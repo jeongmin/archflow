@@ -19,6 +19,7 @@
  * 서브트리가 통째로 복사되므로, 자손을 또 복제하면 같은 것이 두 번 생긴다. `planDeletion` 이
  * 같은 이유로 같은 정리를 한다.
  */
+import { plural } from "@archflow/core";
 import type { DocPatchOp, NodeDef, NodeId, ResolvedModel, Scene, Vec2 } from "@archflow/core";
 import { uniqueNodeId } from "./nodeCreation.js";
 import type { SelectionTarget } from "../selectionVisibility.js";
@@ -155,8 +156,8 @@ function isAutoLayout(model: ResolvedModel, parentId: NodeId): boolean {
 /** 사후 배너 문구. 아무 일도 없었으면 `null`. */
 export function describeDuplicate(plan: DuplicatePlan): string | null {
   if (plan.ids.length === 0) {
-    return plan.skippedEdges > 0 ? "선은 복제할 수 없습니다 — 노드를 고르세요" : null;
+    return plan.skippedEdges > 0 ? "Edges cannot be duplicated; select a node" : null;
   }
-  const head = plan.ids.length === 1 ? `복제: ${plan.ids[0]}` : `${plan.ids.length}개 복제`;
-  return plan.skippedEdges > 0 ? `${head} (선 ${plan.skippedEdges}개는 건너뜀)` : head;
+  const head = plan.ids.length === 1 ? `Duplicated: ${plan.ids[0]}` : `Duplicated ${plural(plan.ids.length, "node")}`;
+  return plan.skippedEdges > 0 ? `${head} (skipped ${plural(plan.skippedEdges, "edge")})` : head;
 }

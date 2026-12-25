@@ -72,7 +72,7 @@ describe("#53 맵 pair 제거가 키 앵커를 남기지 않는다", () => {
     // **이유를 말하며 거부**한다 — 예전에는 손상 가드가 사후에 `UNREADABLE` 로만 잡았다.
     expect(() =>
       applyOpsToSource(src, [{ op: "node.set", id: "a", field: "label", value: undefined }]),
-    ).toThrow(/별칭 \*k/);
+    ).toThrow(/alias \*k/);
   });
 
   it("값에 붙은 앵커는 원래 스팬 안이라 그대로 동작한다", () => {
@@ -106,13 +106,13 @@ describe("통일 규칙 — 별칭 유무가 판정을 가른다", () => {
       "version: 1\nnodes: [&an {id: a}, {id: b}]\nx-ref: *an\n",
       "version: 1\nnodes:\n  - &an {id: a}\n  - {id: b}\nx-ref: *an\n",
     ]) {
-      expect(() => applyOpsToSource(src, removeA), src).toThrow(/별칭 \*an/);
+      expect(() => applyOpsToSource(src, removeA), src).toThrow(/alias \*an/);
     }
   });
 
   it("**항목이 1개**여도 같다 — 예전에는 2개면 거부, 1개면 조용히 삭제였다", () => {
     const one = "version: 1\nnodes:\n  - id: p\n    children: [&an {id: a}]\nx-ref: *an\n";
-    expect(() => applyOpsToSource(one, removeA)).toThrow(/별칭 \*an/);
+    expect(() => applyOpsToSource(one, removeA)).toThrow(/alias \*an/);
     // 별칭이 없으면 통과하고 빈 시퀀스가 된다
     const noAlias = "version: 1\nnodes:\n  - id: p\n    children: [&an {id: a}]\n";
     expect(applyOpsToSource(noAlias, removeA)).toContain("children: []");
@@ -120,7 +120,7 @@ describe("통일 규칙 — 별칭 유무가 판정을 가른다", () => {
 
   it("서브트리 **안쪽** 앵커도 본다 — 통째로 지우면 그것도 끊긴다", () => {
     const src = "version: 1\nnodes:\n  - id: box\n    children:\n      - {id: a, label: &inner L}\nx-ref: *inner\n";
-    expect(() => applyOpsToSource(src, [{ op: "node.remove", id: "box" }])).toThrow(/별칭 \*inner/);
+    expect(() => applyOpsToSource(src, [{ op: "node.remove", id: "box" }])).toThrow(/alias \*inner/);
   });
 
   it("정의와 별칭이 **함께** 사라지면 통과한다 — 과잉 거부하지 않는다", () => {
@@ -133,9 +133,9 @@ describe("통일 규칙 — 별칭 유무가 판정을 가른다", () => {
 
   it("엣지·뷰 제거도 같은 규칙을 쓴다", () => {
     const e = 'version: 1\nnodes: [{id: a}, {id: b}]\nedges: [&ed {from: a, to: b}]\nx-ref: *ed\n';
-    expect(() => applyOpsToSource(e, [{ op: "edge.remove", id: "a->b~0" }])).toThrow(/별칭 \*ed/);
+    expect(() => applyOpsToSource(e, [{ op: "edge.remove", id: "a->b~0" }])).toThrow(/alias \*ed/);
     const v = "version: 1\nnodes: [{id: a}]\nviews: [&vw {id: v1}]\nx-ref: *vw\n";
-    expect(() => applyOpsToSource(v, [{ op: "view.remove", id: "v1" }])).toThrow(/별칭 \*vw/);
+    expect(() => applyOpsToSource(v, [{ op: "view.remove", id: "v1" }])).toThrow(/alias \*vw/);
   });
 });
 
@@ -144,7 +144,7 @@ describe("불투명 후퇴 — 표기를 해석 못 하면 거부한다", () => 
     // `&mm` 을 찾으러 역스캔하면 `&k` 를 먼저 만난다 → 이름 불일치 → 불투명.
     const src = "version: 1\nnodes:\n  - &mm\n    &k id: a\n";
     // 이 문서에서 그 노드를 지우려 하면 바이트를 옮기지 않고 거부해야 한다.
-    expect(() => applyOpsToSource(src, [{ op: "node.remove", id: "a" }])).toThrow(/해석하지 못했습니다|별칭/);
+    expect(() => applyOpsToSource(src, [{ op: "node.remove", id: "a" }])).toThrow(/could not interpret|alias/);
   });
 });
 
@@ -188,20 +188,20 @@ describe("#70 이동은 앵커를 들고 간다 — 거부는 별칭이 정의 �
 
   it("별칭을 정의 앞으로 옮기면 거부하고, **이유를 말한다**", () => {
     // 예전: "패치가 소스를 손상시켰습니다 (node.move): UNREADABLE" — 무엇이 왜 깨지는지 없다.
-    expect(() => move(src, "user", null, 0)).toThrow(/별칭 \*lab 이 앵커 &lab 정의보다 앞에/);
+    expect(() => move(src, "user", null, 0)).toThrow(/alias \*lab before the definition of anchor &lab/);
   });
 
   it("앵커 정의 노드를 별칭 뒤로 옮겨도 같은 이유로 거부한다 — '지우면' 이 아니라 '앞에 놓인다'", () => {
-    expect(() => move(src, "tpl", null)).toThrow(/별칭 \*lab 이 앵커 &lab 정의보다 앞에/);
-    expect(() => move(src, "tpl", null)).not.toThrow(/지우면/);
+    expect(() => move(src, "tpl", null)).toThrow(/alias \*lab before the definition of anchor &lab/);
+    expect(() => move(src, "tpl", null)).not.toThrow(/removing anchor/);
   });
 
   it("진짜 제거는 그대로 거부한다 — 이동만 풀었다", () => {
-    expect(() => applyOpsToSource(src, [{ op: "node.remove", id: "tpl" }])).toThrow(/항목 제거: 앵커 &lab 를 지우면/);
+    expect(() => applyOpsToSource(src, [{ op: "node.remove", id: "tpl" }])).toThrow(/Remove item: removing anchor &lab/);
   });
 
   it("원문을 옮길 수 없는 자리(flow 시퀀스)로 가는 이동은 재직렬화가 앵커를 잃으므로 거부하되, '이동' 이라고 말한다", () => {
     const flow = ["version: 1", "nodes: [{id: tpl, label: &lab 공유}, {id: user, label: *lab}]", ""].join("\n");
-    expect(() => move(flow, "tpl", null)).toThrow(/^이동: .*앵커 &lab 가 사라져/);
+    expect(() => move(flow, "tpl", null)).toThrow(/^Move: .*drop anchor &lab/);
   });
 });

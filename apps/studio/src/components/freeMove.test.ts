@@ -145,8 +145,8 @@ describe("planFreeMove — 끈 것 말고는 안 움직인다", () => {
 
   it("굳힐 것도 못 굳힌 것도 없으면 배너를 띄우지 않는다", () => {
     expect(describeBake({ ops: [], bakedCount: 0, skipped: [] })).toBeNull();
-    expect(describeBake({ ops: [], bakedCount: 2, skipped: [] })).toContain("좌표 2개");
-    expect(describeBake({ ops: [], bakedCount: 0, skipped: ["tpl"] })).toContain("고정하지 못했습니다");
+    expect(describeBake({ ops: [], bakedCount: 2, skipped: [] })).toContain("2 positions");
+    expect(describeBake({ ops: [], bakedCount: 0, skipped: ["tpl"] })).toContain("could not be fixed");
   });
 });
 

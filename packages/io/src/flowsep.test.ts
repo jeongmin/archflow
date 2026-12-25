@@ -146,11 +146,11 @@ describe("삽입 index 정의역 — io (#11)", () => {
   it("node.add·node.move·edge.add 를 SourcePatchError 로 거부한다", () => {
     for (const index of bad) {
       expect(() => applyOpsToSource(src, [{ op: "node.add", parentId: "p", node: { id: "c" }, index }]),
-        String(index)).toThrow(/0 이상의 정수/);
+        String(index)).toThrow(/integer of 0 or more/);
       expect(() => applyOpsToSource(src, [{ op: "node.move", id: "a", parentId: null, index }]))
-        .toThrow(/0 이상의 정수/);
+        .toThrow(/integer of 0 or more/);
       expect(() => applyOpsToSource(src, [{ op: "edge.add", edge: { from: "a", to: "b" }, index }]))
-        .toThrow(/0 이상의 정수/);
+        .toThrow(/integer of 0 or more/);
     }
   });
 
@@ -166,9 +166,9 @@ describe("삽입 index 정의역 — io (#11)", () => {
   it("flow 표기에서도 같다 — 예전에는 표기별로 다른 결과를 냈다", () => {
     const flow = "version: 1\nnodes:\n  - id: p\n    children: [{id: a}, {id: b}]\n";
     expect(() => applyOpsToSource(flow, [{ op: "node.add", parentId: "p", node: { id: "c" }, index: -1 }]))
-      .toThrow(/0 이상의 정수/);
+      .toThrow(/integer of 0 or more/);
     expect(() => applyOpsToSource(flow, [{ op: "node.move", id: "a", parentId: null, index: -1 }]))
-      .toThrow(/0 이상의 정수/);
+      .toThrow(/integer of 0 or more/);
   });
 
   it("합법 정의역은 core 와 같은 결과를 낸다", () => {

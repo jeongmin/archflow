@@ -23,16 +23,16 @@ interface Item {
 
 /** §4.2 의 배치 순서 그대로 — `[좌][수평중앙][우] | [상][수직중앙][하] | [수평분산][수직분산]`. */
 const ITEMS: readonly (Item | "gap")[] = [
-  { op: "left", glyph: "⇤", name: "좌측 정렬", key: "Alt+A" },
-  { op: "hcenter", glyph: "↔", name: "수평 중앙 정렬", key: "Alt+H" },
-  { op: "right", glyph: "⇥", name: "우측 정렬", key: "Alt+D" },
+  { op: "left", glyph: "⇤", name: "Align left", key: "Alt+A" },
+  { op: "hcenter", glyph: "↔", name: "Align horizontal centers", key: "Alt+H" },
+  { op: "right", glyph: "⇥", name: "Align right", key: "Alt+D" },
   "gap",
-  { op: "top", glyph: "⇧", name: "상단 정렬", key: "Alt+W" },
-  { op: "vcenter", glyph: "↕", name: "수직 중앙 정렬", key: "Alt+V" },
-  { op: "bottom", glyph: "⇩", name: "하단 정렬", key: "Alt+S" },
+  { op: "top", glyph: "⇧", name: "Align top", key: "Alt+W" },
+  { op: "vcenter", glyph: "↕", name: "Align vertical centers", key: "Alt+V" },
+  { op: "bottom", glyph: "⇩", name: "Align bottom", key: "Alt+S" },
   "gap",
-  { op: "distributeH", glyph: "⇹", name: "수평 분산", key: "Alt+Shift+H" },
-  { op: "distributeV", glyph: "⇳", name: "수직 분산", key: "Alt+Shift+V" },
+  { op: "distributeH", glyph: "⇹", name: "Distribute horizontally", key: "Alt+Shift+H" },
+  { op: "distributeV", glyph: "⇳", name: "Distribute vertically", key: "Alt+Shift+V" },
 ];
 
 /**

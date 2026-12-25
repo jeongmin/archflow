@@ -57,12 +57,24 @@ export function lintScene(scene: Scene, ctx: LintContext): Diagnostic[] {
   lintEdgeLabels(edges, leaves, fs, pathOfEdge, out);
   for (const e of edges) {
     if (!e.label?.trim()) {
-      out.push(warn("W405", `엣지 ${edgeName(e)} 에 라벨이 없습니다`, pathOfEdge(e), "무엇이 흐르는지 | 라벨로 적으세요"));
+      out.push(
+        warn(
+          "W405",
+          `Edge ${edgeName(e)} has no label`,
+          pathOfEdge(e),
+          "Say what flows along it with a | label",
+        ),
+      );
     }
   }
   if (leaves.length > LINT_MAX_LEAVES) {
     out.push(
-      warn("W406", `리프 상자 ${leaves.length}개 — 한 그림에 너무 많습니다`, ["nodes"], "컨테이너로 묶거나 views로 나누세요"),
+      warn(
+        "W406",
+        `${leaves.length} leaf boxes are too many for one diagram`,
+        ["nodes"],
+        "Group them into containers or split the diagram with views",
+      ),
     );
   }
   lintNodeOverlap(nodes, parentOf, ctx, out);
@@ -83,8 +95,8 @@ function lintLabelFit(leaves: readonly SceneNode[], fs: number, ctx: LintContext
     if (n.isContainer && n.header?.show) continue; // inside·outside 헤더 모두 리프 분기가 아니다
     const availW = n.rect.w - NODE_PAD * 2;
     if (availW <= 0) continue;
-    const fields: [string, string, number][] = [["라벨", n.label, fs]];
-    if (n.sublabel) fields.push(["sublabel", n.sublabel, fs - 2]);
+    const fields: [string, string, number][] = [["Label", n.label, fs]];
+    if (n.sublabel) fields.push(["Sublabel", n.sublabel, fs - 2]);
     for (const [what, s, size] of fields) {
       const est = estimateTextWidth(s, size);
       if (est <= availW) continue;
@@ -92,9 +104,9 @@ function lintLabelFit(leaves: readonly SceneNode[], fs: number, ctx: LintContext
       out.push(
         warn(
           "W401",
-          `${what} "${s}"이 상자 폭보다 ${pct}% 넓어 글자가 압축됩니다`,
+          `${what} "${s}" is ${pct}% wider than its box, so the text is squeezed`,
           ctx.nodePath(n.id),
-          "라벨을 줄이거나 defaultSize가 큰 variant를 쓰세요",
+          "Shorten the label or use a variant with a larger defaultSize",
         ),
       );
     }
@@ -124,9 +136,9 @@ function lintPierce(
     out.push(
       warn(
         "W402",
-        `엣지 ${edgeName(e)} 가 노드 ${list(hit)} 를 관통합니다`,
+        `Edge ${edgeName(e)} runs through node ${list(hit)}`,
         pathOfEdge(e),
-        "fromSide/toSide를 지정하거나 노드 순서·계층을 바꾸세요",
+        "Set fromSide/toSide, or change the node order or grouping",
       ),
     );
   }
@@ -180,9 +192,9 @@ function lintCrossings(edges: readonly SceneEdge[], out: Diagnostic[]): Map<Edge
   out.push(
     warn(
       "W403",
-      `엣지 교차 ${total}곳: ${list(pairs)}`,
+      `${total} edge crossing${total === 1 ? "" : "s"}: ${list(pairs)}`,
       ["edges"],
-      "교차하는 엣지의 끝점 노드를 같은 컨테이너로 묶으세요(최상위 노드 순서만 바꾸면 레이어가 그대로라 대개 효과가 없습니다)",
+      "Put the endpoints of the crossing edges in the same container (reordering top-level nodes usually has no effect because the layers stay the same)",
     ),
   );  return crossed;
 }
@@ -216,7 +228,7 @@ function lintEdgeLabels(
   out: Diagnostic[],
 ): void {
   const labelRects = edges.map((e) => edgeLabelRect(e, fs));
-  const hint = "라벨을 줄이거나 layerSpacing을 늘리세요";
+  const hint = "Shorten the label or increase layerSpacing";
   for (let i = 0; i < edges.length; i++) {
     const r = labelRects[i];
     if (!r) continue;
@@ -224,7 +236,8 @@ function lintEdgeLabels(
     // 자기 엣지의 from/to 상자도 센다 — 라벨이 끝점 상자를 덮는 것이 실제로 보기 나쁜 경우다.
     const hitNodes = leaves.filter((n) => overlapArea(r, n.rect) > 0).map((n) => n.id);
     if (hitNodes.length > 0) {
-      out.push(warn("W404", `엣지 라벨 "${e.label}"이 노드 ${list(hitNodes)} 와 겹칩니다`, pathOfEdge(e), hint));
+      const message = `Edge label "${e.label}" overlaps node ${list(hitNodes)}`;
+      out.push(warn("W404", message, pathOfEdge(e), hint));
     }
     // 라벨끼리는 한 쌍을 한 번만 — 나중 엣지 쪽에 낸다.
     const hitLabels: string[] = [];
@@ -233,9 +246,8 @@ function lintEdgeLabels(
       if (o && overlapArea(r, o) > 0) hitLabels.push(`"${edges[j]!.label}"(${edgeName(edges[j]!)})`);
     }
     if (hitLabels.length > 0) {
-      out.push(
-        warn("W404", `엣지 라벨 "${e.label}"이 엣지 라벨 ${list(hitLabels)} 와 겹칩니다`, pathOfEdge(e), hint),
-      );
+      const message = `Edge label "${e.label}" overlaps edge label ${list(hitLabels)}`;
+      out.push(warn("W404", message, pathOfEdge(e), hint));
     }
   }
 }
@@ -264,9 +276,9 @@ function lintNodeOverlap(
     out.push(
       warn(
         "W407",
-        `노드 ${b.id} 가 노드 ${list(hit)} 와 겹칩니다`,
+        `Node ${b.id} overlaps node ${list(hit)}`,
         ctx.nodePath(b.id),
-        "에디터에서 위치를 다시 잡으세요(좌표는 사람 소유)",
+        "Reposition it in the editor (coordinates belong to people, not agents)",
       ),
     );
   }
@@ -367,17 +379,17 @@ function lintFixedOrder(
     }
     const skipped = [...pairs.values()].map((p) => {
       const between = kids.slice(at.get(p.a)! + 1, at.get(p.b)!).join(", ");
-      return `${p.a} ↔ ${p.b}${p.count > 1 ? ` ×${p.count}` : ""}(${between} 건너뜀)`;
+      return `${p.a} ↔ ${p.b}${p.count > 1 ? ` ×${p.count}` : ""} (skips ${between})`;
     });
     const hint =
       chain !== null
-        ? `children 순서를 [${chain.order.join(", ")}] 로 바꾸면 건너뛰는 엣지가 없어집니다`
-        : `어떤 순서로도 건너뛰는 엣지를 없앨 수 없습니다. layout 에서 mode: ${mode} 를 빼면 자동 배치가 엣지를 따라 형제를 놓습니다`;
-    const caveat = " (순서가 계층·단계를 뜻하면 그대로 두세요)";
+        ? `Reorder children to [${chain.order.join(", ")}] and no edge skips a sibling`
+        : `No order avoids the skipping edges. Remove mode: ${mode} from layout so auto layout places the siblings along their edges`;
+    const caveat = " (leave it as is if the order stands for tiers or steps)";
     out.push(
       warn(
         "W408",
-        `${n.id} 의 ${mode} 순서 때문에 엣지 ${now.skips}개가 형제를 건너뜁니다: ${list(skipped)}`,
+        `The ${mode} order of ${n.id} makes ${now.skips} edge${now.skips === 1 ? "" : "s"} skip over siblings: ${list(skipped)}`,
         [...ctx.nodePath(n.id), "layout"],
         hint + caveat,
       ),
@@ -423,7 +435,7 @@ function edgeName(e: SceneEdge): string {
 function list(items: readonly string[]): string {
   const shown = items.slice(0, LINT_MAX_LIST).join(", ");
   const rest = items.length - LINT_MAX_LIST;
-  return rest > 0 ? `${shown} 외 ${rest}개` : shown;
+  return rest > 0 ? `${shown} and ${rest} more` : shown;
 }
 
 function warn(code: string, message: string, path: (string | number)[], hint: string): Diagnostic {

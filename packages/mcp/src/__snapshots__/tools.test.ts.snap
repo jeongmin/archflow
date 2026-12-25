@@ -3,11 +3,11 @@
 exports[`diagram_read > outline 스냅숏 — fixtures/platform.arch.yaml 1`] = `
 "# platform.arch.yaml — "AI 서비스 운영망 (예시)"
 nodes (18):
-user  "사용자"  [external]  (수동 배치)
-vpn  "VPN"  [external]  (수동 배치)
+user  "사용자"  [external]  (placed by hand)
+vpn  "VPN"  [external]  (placed by hand)
 cloud  "AWS 운영망"  [band]
   app-server  "앱 서버 (EC2)"  [ec2]
-    nginx  "nginx"  (수동 배치)
+    nginx  "nginx"  (placed by hand)
     svcs  "서비스 (SSO 세션 인증 연동)"  [band]
       shop  "shop web"  [service]
       blog  [service]

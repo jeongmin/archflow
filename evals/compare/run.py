@@ -44,7 +44,7 @@ def read(name):
 
 
 def must_replace(s, old, new):
-    assert s.count(old) == 1, f"편집 대상이 정확히 한 번 있어야 한다: {old!r}"
+    assert s.count(old) == 1, f"the text to edit must occur exactly once: {old!r}"
     return s.replace(old, new)
 
 
@@ -191,7 +191,7 @@ def af_check(path):
         if not (c.startswith("W4") or c.startswith("E")):
             continue
         # W403 은 진단 하나가 "엣지 교차 N곳" 으로 개수를 싣는다. 나머지는 진단 하나가 한 건이다.
-        m = re.search(r"교차 (\d+)곳", d.get("message", "")) if c == "W403" else None
+        m = re.search(r"^(\d+) edge crossing", d.get("message", "")) if c == "W403" else None
         out[c] = out.get(c, 0) + (int(m.group(1)) if m else 1)
     return dict(sorted(out.items()))
 
@@ -208,11 +208,11 @@ def main():
     if MMDC:
         res["test2"]["mermaid"] = measure("mm", mm_edits(read("trade.mmd")), "mm")
     else:
-        print("(MMDC 미지정 — Mermaid 건너뜀)")
+        print("(MMDC not set; skipping Mermaid)")
     if D2:
         res["test2"]["d2-elk"] = measure("d2", d2_edits(read("trade.d2")), "d2")
     else:
-        print("(d2 없음 — D2 건너뜀)")
+        print("(d2 not found; skipping D2)")
     res["test2"]["archflow-first"] = measure("af", FIRST_EDITS(read("trade-first.arch.yaml")), "af-first")
     final = read("trade.arch.yaml")
     res["test2"]["archflow-band"] = measure("af", FINAL_EDITS(final), "af-band")
@@ -221,13 +221,13 @@ def main():
 
     with open(os.path.join(OUT, "result.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
-    print("시험 1 (Archflow 진단)")
+    print("Test 1 (Archflow diagnostics)")
     for k, v in res["test1"].items():
         print(f"  {k:24} {v}")
-    print("시험 2 (움직인 상자/비교한 상자, 평균·최대 이동은 그림 너비 대비 %)")
+    print("Test 2 (boxes moved/compared; mean and max shift as % of diagram width)")
     for k, rows in res["test2"].items():
-        print(f"  {k:16} " + " | ".join(f"{r['step']} {r['moved']}/{r['n']} 평균 {r['mean_pct']}% 최대 {r['max_pct']}%" for r in rows))
-    print(f"\n출력: {OUT}")
+        print(f"  {k:16} " + " | ".join(f"{r['step']} {r['moved']}/{r['n']} mean {r['mean_pct']}% max {r['max_pct']}%" for r in rows))
+    print(f"\nOutput: {OUT}")
 
 
 if __name__ == "__main__":

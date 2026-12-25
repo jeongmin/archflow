@@ -10,7 +10,7 @@
  * 않으므로(#9 Phase 2 사안) "공유 ×N" 처럼 상태만 말하면 사용자가 무엇을 조심해야 하는지 모른다.
  */
 import type { CSSProperties, ReactNode } from "react";
-import { STATE } from "@archflow/core";
+import { STATE, plural } from "@archflow/core";
 import type { AnchorGraph, AnchorSite } from "@archflow/io";
 
 const badgeStyle: CSSProperties = {
@@ -57,12 +57,12 @@ export function anchorBadge(graph: AnchorGraph, prefix: readonly (string | numbe
   const where = fields.size > 0 ? ` (${[...fields].join(", ")})` : "";
   const text =
     shared > 0
-      ? `고치면 ${shared}곳도 바뀜`
-      : `${borrowed}곳에서 빌려온 값`;
+      ? `editing changes ${plural(shared, "other place")}`
+      : `value borrowed from ${plural(borrowed, "place")}`;
   const title =
     shared > 0
-      ? `이 항목의 값이 YAML 앵커로 공유됩니다${where} — 여기서 고치면 별칭 ${shared}곳이 함께 바뀝니다`
-      : `이 항목의 값이 다른 곳의 앵커를 참조합니다${where}`;
+      ? `This item's value is shared through a YAML anchor${where}; editing it here also changes ${plural(shared, "alias", "aliases")}`
+      : `This item's value refers to an anchor elsewhere${where}`;
   return (
     <span style={badgeStyle} title={title}>
       {text}

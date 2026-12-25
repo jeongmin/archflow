@@ -23,6 +23,7 @@
  * 그 충돌은 판결이 없었다 — **R41** 로 ux 채택을 기록했다(그 문단이 "컨텍스트가 없다" 는 전제로
  * 쓰였기 때문). 깊은 것을 직접 고르는 길은 `Alt+클릭`(R42)과 진입(R24)이 맡는다.
  */
+import { plural } from "@archflow/core";
 import type { ArchDoc, NodeId, Scene, SceneNode } from "@archflow/core";
 import { ancestorChain, type SelectionTarget } from "../selectionVisibility.js";
 
@@ -154,16 +155,16 @@ export type EnterOk = { ok: true; contextId: NodeId };
  */
 export function enterContext(scene: Scene | null, id: NodeId, current: ContextId): EnterOk | EnterRefusal {
   const node = scene === null ? undefined : nodeIn(scene, id);
-  if (node === undefined) return { ok: false, reason: "notfound", message: "그 요소가 화면에 없습니다" };
-  if (id === current) return { ok: false, reason: "same", message: "이미 그 안에 있습니다" };
+  if (node === undefined) return { ok: false, reason: "notfound", message: "That item is not on screen" };
+  if (id === current) return { ok: false, reason: "same", message: "Already inside it" };
   if (!node.isContainer) {
-    return { ok: false, reason: "leaf", message: "리프에는 들어갈 수 없습니다 — 라벨 편집은 더블클릭·Enter·F2 입니다(03-ux §3.1)" };
+    return { ok: false, reason: "leaf", message: "You cannot go inside a leaf; edit its label with double-click, Enter, or F2 (03-ux §3.1)" };
   }
   if (node.collapsed) {
-    return { ok: false, reason: "collapsed", message: `"${node.label}" 은 접혀 있습니다 — Mod+. 로 펼친 뒤 들어가세요` };
+    return { ok: false, reason: "collapsed", message: `"${node.label}" is collapsed; expand it with Mod+. first` };
   }
   if (directChildren(scene, id).length === 0) {
-    return { ok: false, reason: "empty", message: `"${node.label}" 안에 보이는 자식이 없습니다` };
+    return { ok: false, reason: "empty", message: `"${node.label}" has no visible children` };
   }
   return { ok: true, contextId: id };
 }
@@ -312,8 +313,8 @@ export function rovingTabIndex(
 
 /** 배너 문구 — 진입/탈출을 말로 확인해 준다(다른 도구들의 `describe*` 와 같은 결). */
 export function describeContext(scene: Scene | null, contextId: ContextId): string {
-  if (contextId === null) return "루트 컨텍스트 — 최상위 요소를 고릅니다";
+  if (contextId === null) return "Root context: selecting top-level items";
   const label = (scene === null ? undefined : nodeIn(scene, contextId))?.label ?? contextId;
   const n = directChildren(scene, contextId).length;
-  return `"${label}" 안으로 들어왔습니다 — 직계 자식 ${n}개가 선택 대상입니다 · Esc 로 나가기`;
+  return `Inside "${label}": selecting its ${plural(n, "direct child", "direct children")} · Esc to go out`;
 }

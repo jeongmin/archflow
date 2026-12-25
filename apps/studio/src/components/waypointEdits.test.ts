@@ -65,7 +65,7 @@ describe("W308 진단 — 자동배치 엔드포인트를 지목한다", () => {
     expect(d).toHaveLength(1);
     expect(d[0]!.severity).toBe("warning");
     expect(d[0]!.message).toContain("b");
-    expect(d[0]!.message).toContain("무시됨");
+    expect(d[0]!.message).toContain("waypoints ignored");
     expect(d[0]!.path).toEqual(["edges", 0, "waypoints"]);
   });
 
@@ -331,6 +331,6 @@ describe("planWaypointCommit — 커밋이 전제를 만들어 준다", () => {
       waypoints: [{ x: 1, y: 2 }], toRelativeIn: rel(s),
     });
     if (!plan.ok) return;
-    expect(describeWaypointCommit(plan)).toContain(`좌표 ${plan.bakedCount}개`);
+    expect(describeWaypointCommit(plan)).toContain(`${plan.bakedCount} position`);
   });
 });

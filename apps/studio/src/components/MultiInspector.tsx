@@ -13,6 +13,7 @@
  * 그룹에서는 대표가 이미 그 값이면 커밋이 통째로 사라진다(백로그 #60). 그 선례를 베끼지 않고
  * [[multiEdits]] 의 순수 함수를 쓴다 — 이미 그 값인 대상만 건너뛰고 나머지는 나간다.
  */
+import { plural } from "@archflow/core";
 import { useState } from "react";
 import type { DocPatchOp, NodeDef } from "@archflow/core";
 import type { EditorSnapshot } from "../store/editorStore.js";
@@ -103,28 +104,28 @@ export function MultiInspector({
     commit(planAddTag(defs, t));
   };
 
-  const summary = [nodeIds.length > 0 ? `노드 ${nodeIds.length}개` : null, edgeIds.length > 0 ? `선 ${edgeIds.length}개` : null]
+  const summary = [nodeIds.length > 0 ? `${plural(nodeIds.length, "node")}` : null, edgeIds.length > 0 ? `${plural(edgeIds.length, "edge")}` : null]
     .filter((x): x is string => x !== null)
     .join(" · ");
 
   return (
     <InspectorPanel
-      title={`${targets.length}개 선택됨`}
+      title={`${targets.length} selected`}
       subtitle={summary}
       onDeselect={onDeselect}
       onDelete={onDelete}
       deleteLabel={deleteLabel}
-      deleteTitle="Delete · 선택 전체와 그 자손·연결된 엣지가 함께 지워집니다"
+      deleteTitle="Delete · removes the whole selection with its descendants and connected edges"
     >
       {/* 무엇을 골랐는지 — 다중에서는 캔버스 링만으로 헷갈린다. 누르면 그 하나로 좁힌다. */}
-      <div style={rowLabel}>선택 목록</div>
+      <div style={rowLabel}>Selected items</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>
         {targets.map((t) => (
           <button
             key={`${t.kind}:${t.id}`}
             type="button"
             style={{ ...chipButton, fontSize: 11 }}
-            title={`${t.kind === "node" ? "노드" : "엣지"} ${t.id} — 눌러서 이것만 선택`}
+            title={`${t.kind === "node" ? "Node" : "Edge"} ${t.id}: click to select only this`}
             onClick={() => onSelectOne(t)}
           >
             {t.id}
@@ -132,11 +133,11 @@ export function MultiInspector({
         ))}
       </div>
 
-      <div style={rowLabel}>정렬·분산</div>
+      <div style={rowLabel}>Align & distribute</div>
       <AlignGrid model={snapshot.model} scene={snapshot.scene} targets={targets} onAlign={onAlign} />
 
       {/* §4.2 의 두 드롭다운 — 툴바와 같은 플래너를 쓴다(§1.5 가 같은 도구를 인스펙터에도 둔다). */}
-      <div style={{ ...rowLabel, marginTop: 6 }}>간격 · 배치</div>
+      <div style={{ ...rowLabel, marginTop: 6 }}>Spacing · Layout</div>
       <div style={{ display: "flex", gap: 6 }}>
         <SpacingMenu
           model={snapshot.model}
@@ -156,10 +157,10 @@ export function MultiInspector({
         type="button"
         style={{ ...chipButton, width: "100%", marginTop: 6, ...(groupRefusal !== null ? { opacity: 0.5, cursor: "not-allowed" } : null) }}
         disabled={groupRefusal !== null}
-        title={groupRefusal ?? "선택을 감싸는 free 컨테이너를 만든다 (Mod+G)"}
+        title={groupRefusal ?? "Creates a free container around the selection (Mod+G)"}
         onClick={onGroup}
       >
-        그룹으로 묶기 (Mod+G)
+        Group (Mod+G)
       </button>
 
       {/*
@@ -170,24 +171,24 @@ export function MultiInspector({
       {edges.length > 0 && (
         <>
           <div style={rowLabel}>
-            선 kind
-            {edges.length !== edgeIds.length && <span style={muted}> (문서 {edges.length}개 — 병합 포함)</span>}
+            Edge kind
+            {edges.length !== edgeIds.length && <span style={muted}> ( {edges.length} in the document, including merged)</span>}
           </div>
           <KindPicker
             kinds={kindOptions(snapshot.model)}
             active={edgeKind.kind === "mixed" ? "mixed" : edgeKind.value}
             onPick={(k) => onPickEdgeKind(k)}
-            titlePrefix={`선 ${edges.length}개를 `}
+            titlePrefix={`${plural(edges.length, "edge")}: `}
           />
-          {edgeKind.kind === "mixed" && <div style={muted}>지금은 kind 가 갈려 있습니다 — 하나를 고르면 전부 그 값이 됩니다</div>}
+          {edgeKind.kind === "mixed" && <div style={muted}>The kinds are mixed; picking one applies it to all of them</div>}
         </>
       )}
 
       {defs.length === 0 ? (
-        <div style={muted}>선만 골랐습니다 — 위 kind 외의 일괄 편집은 노드 속성만 지원합니다.</div>
+        <div style={muted}>Only edges are selected. Apart from the kind above, bulk editing supports node properties only.</div>
       ) : (
         <>
-          <div style={rowLabel}>variant{nodeIds.length !== defs.length ? " (노드만)" : ""}</div>
+          <div style={rowLabel}>variant{nodeIds.length !== defs.length ? " (nodes only)" : ""}</div>
           <select
             style={textInput}
             value={variantValue}
@@ -198,10 +199,10 @@ export function MultiInspector({
           >
             {variant.kind === "mixed" && (
               <option value={MIXED} disabled>
-                혼합
+                Mixed
               </option>
             )}
-            <option value="">(기본)</option>
+            <option value="">(default)</option>
             {variantList.map((v) => (
               <option key={v} value={v}>
                 {v}
@@ -216,7 +217,7 @@ export function MultiInspector({
                 key={t}
                 type="button"
                 style={{ ...chipButton, fontSize: 11 }}
-                title={`전원이 가진 태그 — 누르면 ${defs.length}개 전부에서 제거`}
+                title={`On every selected node: click to remove it from all ${defs.length}`}
                 onClick={() => commit(planRemoveTag(defs, t))}
               >
                 {t} ✕
@@ -229,7 +230,7 @@ export function MultiInspector({
                 key={t}
                 type="button"
                 style={{ ...chipButton, fontSize: 11, opacity: 0.55 }}
-                title={`일부만 가진 태그 — 누르면 ${defs.length}개 전부에 추가`}
+                title={`On some nodes only: click to add it to all ${defs.length}`}
                 onClick={() => commit(planAddTag(defs, t))}
               >
                 {t} +
@@ -240,7 +241,7 @@ export function MultiInspector({
             <input
               style={{ ...textInput, flex: 1, minWidth: 0 }}
               value={tagDraft}
-              placeholder="태그 추가 — 전원에게"
+              placeholder="Add a tag to all"
               onChange={(e) => setTagDraft(e.target.value)}
               onKeyDown={(e) => {
                 // IME 조합 중 Enter 는 "조합 확정" 이지 커밋이 아니다(단일 인스펙터와 같은 가드).
@@ -248,7 +249,7 @@ export function MultiInspector({
               }}
             />
             <button type="button" style={chipButton} onClick={addTag}>
-              추가
+              Add
             </button>
           </div>
         </>

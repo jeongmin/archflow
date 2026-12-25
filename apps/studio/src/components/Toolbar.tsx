@@ -74,20 +74,20 @@ export function Toolbar(props: ToolbarProps) {
         {snapshot.fileName}
       </span>
 
-      <button style={btn} onClick={props.onOpenFile} disabled={!props.canOpenFile} title="파일 열기(Chromium)">
-        파일 열기
+      <button style={btn} onClick={props.onOpenFile} disabled={!props.canOpenFile} title="Open file (Chromium)">
+        Open file
       </button>
       <button style={btn} onClick={props.onSave} title="Mod+S">
-        저장
+        Save
       </button>
 
       <span style={{ width: 1, height: 24, background: LINE.hairline }} />
 
       <button style={btn} onClick={props.onUndo} disabled={!snapshot.canUndo} title="Mod+Z">
-        실행 취소
+        Undo
       </button>
       <button style={btn} onClick={props.onRedo} disabled={!snapshot.canRedo} title="Mod+Shift+Z">
-        다시 실행
+        Redo
       </button>
 
       <span style={{ width: 1, height: 24, background: LINE.hairline }} />
@@ -96,7 +96,7 @@ export function Toolbar(props: ToolbarProps) {
           자식을 클립해서 밖으로 밀린 칩이 **클릭 불가**가 된다(실측). 스크롤러는 하나여야 한다. */}
       <div style={{ display: "flex", gap: 6, flex: "0 0 auto" }}>
         <button style={chip(snapshot.viewState.activeViewId === null)} onClick={() => props.onSelectView(null)}>
-          전체
+          All
         </button>
         {views.map((v) => {
           const active = snapshot.viewState.activeViewId === v.id;
@@ -108,7 +108,7 @@ export function Toolbar(props: ToolbarProps) {
               {active && (
                 <button
                   type="button"
-                  title={`뷰 삭제: ${v.label ?? v.id}`}
+                  title={`Delete view: ${v.label ?? v.id}`}
                   onClick={() => props.onDeleteView(v.id)}
                   style={{
                     border: "none",
@@ -129,8 +129,8 @@ export function Toolbar(props: ToolbarProps) {
 
       <span style={{ width: 1, height: 24, background: LINE.hairline }} />
 
-      <button style={btn} onClick={props.onToggleOthers} title="dim/hide 전역 모드">
-        {othersMode === "hide" ? "숨김" : "흐리게"}
+      <button style={btn} onClick={props.onToggleOthers} title="Global dim/hide mode">
+        {othersMode === "hide" ? "Hide" : "Dim"}
       </button>
       <button
         style={btn}
@@ -138,7 +138,7 @@ export function Toolbar(props: ToolbarProps) {
         disabled={!props.selectedNodeId}
         title="Mod+."
       >
-        접기/펼치기
+        Collapse/expand
       </button>
 
       <span style={{ flex: 1 }} />
@@ -153,9 +153,9 @@ export function Toolbar(props: ToolbarProps) {
       {/* 패널 토글은 uiStore 를 **직접** 읽고 쓴다(04 §3.1) — App 을 거쳐 prop 6개로 내려보내면
           커맨드 팔레트(§6)가 같은 묶음을 또 요구한다. 컬럼은 접히면 0px 라(§1.1 — 아이콘 스트립
           없음) 복원 경로가 여기뿐이므로 세 버튼이 다 필요하다. */}
-      <PanelButton open={panels.source} name="source" label="소스" title="소스 패널 (Mod+\\)" />
-      <PanelButton open={panels.palette} name="palette" label="팔레트" title="팔레트 접기/펴기 (Mod+B)" />
-      <PanelButton open={panels.inspector} name="inspector" label="인스펙터" title="인스펙터 접기/펴기 (Mod+Alt+B)" />
+      <PanelButton open={panels.source} name="source" label="Source" title="Source panel (Mod+\\)" />
+      <PanelButton open={panels.palette} name="palette" label="Palette" title="Collapse or expand the palette (Mod+B)" />
+      <PanelButton open={panels.inspector} name="inspector" label="Inspector" title="Collapse or expand the inspector (Mod+Alt+B)" />
       <SettingsMenu buttonStyle={btn} onShowShortcuts={props.onShowShortcuts} />
     </header>
   );

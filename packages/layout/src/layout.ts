@@ -93,7 +93,7 @@ export async function layout(
 
   const node = (id: NodeId): ResolvedNode => {
     const n = model.nodes.get(id);
-    if (!n) throw new Error(`layout: 알 수 없는 노드 ${id}`);
+    if (!n) throw new Error(`layout: unknown node ${id}`);
     return n;
   };
 

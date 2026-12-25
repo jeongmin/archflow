@@ -925,8 +925,8 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       const autoContainer = sceneNode.isContainer && def?.size == null;
       if (sceneNode.collapsed || autoContainer) {
         const resizeHint = autoContainer
-          ? "auto 크기 — 인스펙터에서 고정 크기로 전환"
-          : "접힘 — 펼친 뒤 크기를 조절할 수 있다";
+          ? "Auto size: switch to a fixed size in the inspector"
+          : "Collapsed: expand it to resize";
         return { ...n, selected: true, data: { ...n.data, resizeHint } };
       }
       const min = minSizeOf(childBoundsOf(snapshot.scene?.nodes, selectedNodeId, sceneNode));
@@ -1507,7 +1507,7 @@ function MultiSelectFrame({
             <button
               type="button"
               disabled={!scope.ok}
-              title={scope.ok ? "그룹으로 묶기 (Mod+G)" : `그룹으로 묶기 — ${scope.message}`}
+              title={scope.ok ? "Group (Mod+G)" : `Group: ${scope.message}`}
               style={{
                 height: 24,
                 padding: "0 8px",
@@ -1521,7 +1521,7 @@ function MultiSelectFrame({
               }}
               onClick={onGroup}
             >
-              그룹
+              Group
             </button>
           );
         })()}
@@ -1909,7 +1909,7 @@ function PortDots({
           key={side}
           data-testid={`port-${side}`}
           className="af-port nopan nodrag"
-          title="끌어서 연결"
+          title="Drag to connect"
           onPointerEnter={onEnter}
           onPointerLeave={onLeave}
           onPointerDown={onDown}
@@ -1967,10 +1967,10 @@ function ConnectHint({
           : connect === null
             ? null
             : connect.drag === true
-            ? `"${connect.source}" → 타깃 노드에 놓기 (Tab·휠: kind, Esc: 취소)`
+            ? `"${connect.source}" → drop on a target node (Tab/wheel: kind, Esc: cancel)`
             : connect.source === null
-            ? `연결 도구 · ${connect.kind} — 소스 노드를 클릭 (Tab: kind, Esc: 종료)`
-            : `"${connect.source}" → 타깃 노드를 클릭 (Esc: 취소)`}
+            ? `Connect tool · ${connect.kind}: click a source node (Tab: kind, Esc: exit)`
+            : `"${connect.source}" → click a target node (Esc: cancel)`}
       </span>
     </div>
   );

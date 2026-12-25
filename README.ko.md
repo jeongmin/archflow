@@ -43,8 +43,8 @@ edges:
 
 ```text
 $ archflow check shop.arch.yaml --png shop.png
-W403  W edges  엣지 교차 7곳: order -> cache × order -> pay, pay -> pg × order -> db, pay -> pg × order -> queue, pay -> pg × queue -> worker, order -> db × order -> queue
-      ↳ 교차하는 엣지의 끝점 노드를 같은 컨테이너로 묶으세요(최상위 노드 순서만 바꾸면 레이어가 그대로라 대개 효과가 없습니다)
+W403  W edges  7 edge crossings: order -> cache × order -> pay, pay -> pg × order -> db, pay -> pg × order -> queue, pay -> pg × queue -> worker, order -> db × order -> queue
+      ↳ Put the endpoints of the crossing edges in the same container (reordering top-level nodes usually has no effect because the layers stay the same)
 
 0 error, 1 warning
 ```
@@ -79,7 +79,7 @@ cd archflow
 npm install
 ```
 
-**에디터.** 아래 명령으로 띄운 뒤, 터미널에 뜨는 주소(기본 `http://localhost:5173`)를 Chrome이나 Edge 창에서 엽니다. 상단의 `파일 열기`로 내 `.arch.yaml`을 열고 `Mod+S`로 저장합니다.
+**에디터.** 아래 명령으로 띄운 뒤, 터미널에 뜨는 주소(기본 `http://localhost:5173`)를 Chrome이나 Edge 창에서 엽니다. 상단의 `Open file`로 내 `.arch.yaml`을 열고 `Mod+S`로 저장합니다.
 
 ```bash
 npm run dev
@@ -119,7 +119,7 @@ edges:
 
 ## 에디터에서 할 수 있는 것
 
-- 상자를 끌면 그 상자만 움직이고, 처음 끌 때 주변 상자의 자리가 함께 고정됩니다. `Mod+Z` 한 번이면 고정까지 전부 되돌아가고, 인스펙터의 `자동배치로`를 누르면 엔진 배치로 돌아갑니다.
+- 상자를 끌면 그 상자만 움직이고, 처음 끌 때 주변 상자의 자리가 함께 고정됩니다. `Mod+Z` 한 번이면 고정까지 전부 되돌아가고, 인스펙터의 `Back to auto layout`을 누르면 엔진 배치로 돌아갑니다.
 - 상자 가장자리의 점을 끌어 선을 만들고, 정렬·분산·간격 맞추기와 행·열·격자 배치 전환을 툴바에서 합니다.
 - 소스 패널(`Mod+\`)에서 YAML 원문을 고치면 캔버스에 바로 반영되고, 캔버스에서 고르면 해당 줄이 강조됩니다.
 - AI가 같은 파일을 고치면 에디터가 다시 읽습니다. 저장하지 않은 내 편집과 충돌하면 디스크 쪽, 내 쪽, 또는 "구조는 파일 쪽·좌표는 내 쪽" 가운데 고릅니다.

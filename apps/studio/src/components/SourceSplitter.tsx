@@ -32,12 +32,12 @@ export function SourceSplitter() {
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="소스 패널 폭"
+      aria-label="Source panel width"
       aria-valuemin={Math.round(SOURCE_FRACTION.min * 100)}
       aria-valuemax={Math.round(SOURCE_FRACTION.max * 100)}
       aria-valuenow={Math.round(fraction * 100)}
       tabIndex={0}
-      title="끌어서 폭 조절 · 더블클릭으로 40% 복원"
+      title="Drag to resize · double-click to restore 40%"
       data-testid="source-splitter"
       onPointerDown={(e) => {
         if (e.button !== 0) return;

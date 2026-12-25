@@ -6,17 +6,17 @@ function ptr(path: (string | number)[]): string {
 }
 
 export function formatDiagnosticsText(diags: Diagnostic[], max = 50): string {
-  if (diags.length === 0) return "✓ 오류 없음";
+  if (diags.length === 0) return "✓ no problems found";
   const shown = diags.slice(0, max);
   const lines: string[] = [];
   for (const d of shown) {
     const sev = d.severity === "error" ? "E" : "W";
     const loc = d.line != null ? ` (line ${d.line})` : "";
-    const sug = d.suggestions?.length ? ` — 비슷한: ${d.suggestions.join(", ")}` : "";
+    const sug = d.suggestions?.length ? ` (similar: ${d.suggestions.join(", ")})` : "";
     lines.push(`${d.code}  ${sev} ${ptr(d.path)}${loc}  ${d.message}${sug}`);
     if (d.hint) lines.push(`      ↳ ${d.hint}`);
   }
-  if (diags.length > max) lines.push(`…외 ${diags.length - max}건`);
+  if (diags.length > max) lines.push(`…and ${diags.length - max} more`);
   const e = diags.filter((d) => d.severity === "error").length;
   const w = diags.length - e;
   lines.push(`\n${e} error, ${w} warning`);

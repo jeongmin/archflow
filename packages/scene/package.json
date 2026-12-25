@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow Scene 컴파일 — ResolvedModel+LayoutResult+ViewState→Scene (뷰 투영·collapse 승격/병합, IR 3단)",
+  "description": "archflow scene compiler: ResolvedModel + LayoutResult + ViewState to Scene (view projection, collapse promotion and merging)",
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@archflow/core": "*"

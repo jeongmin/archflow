@@ -71,6 +71,7 @@
  * 자식 높이 400→1200 에서 조부모 형제가 (0,104)→(360,0)). 픽스처가 그 조건을 통과시키지 않을 뿐이다.
  * bake 는 무손실·멱등이므로(같은 표) 보증을 사는 값이 싸다. `bakedCount` 를 배너가 알린다.
  */
+import { plural } from "@archflow/core";
 import type { DocPatchOp, LayoutDef, LayoutMode, NodeDef, NodeId, Rect, ResolvedModel, Scene, Vec2 } from "@archflow/core";
 import { bakeRectOf, bakeTargets } from "./bake.js";
 import { inDocOrder, planGroup, type GroupRefusal } from "./grouping.js";
@@ -123,7 +124,7 @@ export interface LayoutModePlan {
 
 const refuse = (reason: LayoutModeRefusalReason, message: string): LayoutModeRefusal => ({ ok: false, reason, message });
 
-const MODE_LABEL: Record<LayoutMode, string> = { free: "자유", row: "행", column: "열", grid: "격자" };
+const MODE_LABEL: Record<LayoutMode, string> = { free: "free", row: "row", column: "column", grid: "grid" };
 
 const rectOf = (scene: Scene | null, id: NodeId): Rect | undefined =>
   scene?.nodes.find((n) => n.id === id && !n.hidden)?.rect;
@@ -149,16 +150,16 @@ export function layoutModeScope(args: {
   target: LayoutTarget;
 }): { ok: true; kind: "convert"; containerId: NodeId } | { ok: true; kind: "group" } | LayoutModeRefusal {
   const { model, scene, targets, target } = args;
-  if (model === null) return refuse("nomodel", "문서가 아직 없습니다");
+  if (model === null) return refuse("nomodel", "No document yet");
 
   const ids = nodeIdsOf(targets);
-  if (ids.length === 0) return refuse("few", "컨테이너 하나 또는 요소 두 개 이상을 선택하세요");
+  if (ids.length === 0) return refuse("few", "Select one container, or two or more items");
 
   // ── 다중선택 → 묶어서 변환. 가드는 `groupScope` 가 전부 갖고 있다(#59 의 다섯 가드).
   if (ids.length > 1) {
     if (target === "free") {
       // 새로 만든 그룹은 이미 free 다 — 묶기를 원하면 `Mod+G` 가 그 일을 한다.
-      return refuse("group", "여러 개를 자유 배치로 묶으려면 그룹으로 묶기(Mod+G)를 쓰세요");
+      return refuse("group", "To put several items in a free layout, use Group (Mod+G)");
     }
     return { ok: true, kind: "group" };
   }
@@ -166,27 +167,27 @@ export function layoutModeScope(args: {
   // ── 단일 선택 → 그 노드가 컨테이너여야 한다.
   const containerId = ids[0]!;
   const node = model.nodes.get(containerId);
-  if (node === undefined) return refuse("nomodel", `노드 없음: ${containerId}`);
+  if (node === undefined) return refuse("nomodel", `No such node: ${containerId}`);
   if (!node.isContainer || node.childIds.length === 0) {
     // 리프에 `layout` 을 쓰면 W304(효과 없음)다 — 실측으로 뜬다(`validate.ts:217`).
-    return refuse("nochildren", "자식이 있는 컨테이너만 배치를 바꿀 수 있습니다");
+    return refuse("nochildren", "Only a container with children can change its layout");
   }
   const current = modeOf(node.def);
   if (current === target) {
     // **팬텀 히스토리 금지.** 같은 값을 다시 고르면 op 이 나가지 않아야 한다 — 이 세션에
     // `fromSide: auto` 에서 정확히 그 결함이 있었다(dirty + undo 엔트리 1건 + redo 스택 소실).
-    return refuse("same", `이미 ${MODE_LABEL[target]} 배치입니다`);
+    return refuse("same", `The layout is already ${MODE_LABEL[target]}`);
   }
   // 접힌 컨테이너는 자식 rect 가 씬에 없어(§5.2 프리셋 카드) 순서·간격·동결 좌표를 읽을 수 없다.
   // 정렬이 같은 이유로 거부한다(`alignment.ts` `USES_EXTENT`).
   if (isCollapsed(scene, containerId)) {
-    return refuse("collapsed", "접힌 컨테이너는 배치를 바꿀 수 없습니다 — 펼친 뒤 다시 시도하세요");
+    return refuse("collapsed", "A collapsed container cannot change its layout; expand it and try again");
   }
   // 접힘과 **별개 사유**다: `H` 로 개별 숨긴 자식(§5.6)이나 뷰 투영에서 빠진 자식이 있으면 그
   // 좌표를 읽을 수 없다. 해결 방법이 달라서(펼치기 vs 숨김 해제) 사유를 나눈다 — 같은 reason 을
   // 쓰면 두 가드가 서로를 가려 mutant 스윕이 앞의 가드 제거를 검출하지 못한다(실측 m10).
   if (node.childIds.some((id) => rectOf(scene, id) === undefined)) {
-    return refuse("hidden", "자식이 화면에 없어 배치를 바꿀 수 없습니다 — 숨김을 해제하세요");
+    return refuse("hidden", "The layout cannot be changed because the children are not on screen; unhide them first");
   }
   return { ok: true, kind: "convert", containerId };
 }
@@ -491,14 +492,14 @@ function reorderOps(current: readonly NodeId[], containerId: NodeId, ordered: re
 /** 결과 한 문장 — 배너가 쓴다(`describeAlign`·`describeGroup` 과 같은 관례). */
 export function describeLayoutMode(plan: LayoutModePlan): string {
   const head = plan.created
-    ? `${plan.childCount}개를 묶어 ${MODE_LABEL[plan.target]} 배치로 바꿨습니다`
-    : `${MODE_LABEL[plan.target]} 배치로 바꿨습니다 (자식 ${plan.childCount}개)`;
+    ? `Grouped ${plural(plan.childCount, "item")} into a ${MODE_LABEL[plan.target]} layout`
+    : `Changed the layout to ${MODE_LABEL[plan.target]} (${plural(plan.childCount, "child", "children")})`;
   const parts: string[] = [];
-  if (plan.gap !== null) parts.push(`간격 ${plan.gap}`);
-  if (plan.cols !== null) parts.push(`열 ${plan.cols.value}`);
-  if (plan.frozenPositions > 0) parts.push(`좌표 ${plan.frozenPositions}개 동결`);
-  if (plan.clearedPositions > 0) parts.push(`죽은 좌표 ${plan.clearedPositions}개 삭제`);
-  if (plan.bakedCount > 0) parts.push(`좌표 ${plan.bakedCount}개가 문서에 고정됨`);
+  if (plan.gap !== null) parts.push(`gap ${plan.gap}`);
+  if (plan.cols !== null) parts.push(`${plural(plan.cols.value, "column")}`);
+  if (plan.frozenPositions > 0) parts.push(`froze ${plural(plan.frozenPositions, "position")}`);
+  if (plan.clearedPositions > 0) parts.push(`removed ${plural(plan.clearedPositions, "unused position")}`);
+  if (plan.bakedCount > 0) parts.push(`${plural(plan.bakedCount, "position")} fixed in the document`);
   const tail = parts.length > 0 ? ` · ${parts.join(" · ")}` : "";
-  return `${head}${tail} — Mod+Z 로 되돌리기`;
+  return `${head}${tail} · Mod+Z to undo`;
 }

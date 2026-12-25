@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow 계약 타입·검증·모델·패치 (순수 TS, DOM/React 무의존)",
+  "description": "archflow contract types, validation, model, and patches (pure TS, no DOM/React)",
   "exports": {
     ".": "./src/index.ts"
   },

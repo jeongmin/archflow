@@ -21,7 +21,7 @@ const ARROW_RE = /\s(<->|->|--)\s/;
 export function parseEdgeString(raw: string): ParsedEdge | { error: string } {
   const s = raw.trim();
   const m = ARROW_RE.exec(s);
-  if (!m) return { error: "화살표(-> / <-> / --)를 찾지 못했습니다" };
+  if (!m) return { error: "no arrow (-> / <-> / --) found" };
   const arrow = m[1]!;
   const from = s.slice(0, m.index).trim();
   let rest = s.slice(m.index + m[0].length);
@@ -51,8 +51,8 @@ export function parseEdgeString(raw: string): ParsedEdge | { error: string } {
   }
   const to = toPart.trim();
 
-  if (!from) return { error: "출발 노드 id 가 비어 있습니다" };
-  if (!to) return { error: "도착 노드 id 가 비어 있습니다" };
+  if (!from) return { error: "the source node id is empty" };
+  if (!to) return { error: "the target node id is empty" };
 
   const edge: EdgeDef = { from, to };
   if (kind) edge.kind = kind;

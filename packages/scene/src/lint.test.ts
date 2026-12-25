@@ -126,7 +126,7 @@ describe("W401 — 리프 라벨 압축", () => {
     const ds = only(lint(scene([node("a", R(0, 0, 160, 84), { label: "a".repeat(80) })])), "W401");
     expect(ds).toHaveLength(1);
     // 80 × 0.55 × 13 = 572, 가용 폭 140 → 309% 넓다
-    expect(ds[0]!.message).toBe(`라벨 "${"a".repeat(80)}"이 상자 폭보다 309% 넓어 글자가 압축됩니다`);
+    expect(ds[0]!.message).toBe(`Label "${"a".repeat(80)}" is 309% wider than its box, so the text is squeezed`);
     expect(ds[0]!.path).toEqual(["nodes", "a"]);
     expect(ds[0]!.severity).toBe("warning");
   });
@@ -137,7 +137,7 @@ describe("W401 — 리프 라벨 압축", () => {
     expect(ds).toEqual([]);
     const over = only(lint(scene([node("a", R(0, 0, 160, 84), { sublabel: "가".repeat(13) })])), "W401");
     expect(over).toHaveLength(1);
-    expect(over[0]!.message).toContain("sublabel");
+    expect(over[0]!.message).toContain("Sublabel");
   });
 
   it("짧은 라벨, 헤더 있는 컨테이너는 알리지 않는다", () => {
@@ -168,7 +168,7 @@ describe("W402 — 엣지가 노드를 관통", () => {
     // 중심에서 중심으로 — a·b 내부를 지나지만 끝점 노드라 세지 않는다.
     const ds = only(lint(scene([a, c, b], [edge("a", "b", [P(50, 30), P(450, 30)])])), "W402");
     expect(ds).toHaveLength(1);
-    expect(ds[0]!.message).toBe("엣지 a -> b 가 노드 c 를 관통합니다");
+    expect(ds[0]!.message).toBe("Edge a -> b runs through node c");
     expect(ds[0]!.path).toEqual(["edges", "a->b~0"]);
   });
 
@@ -217,7 +217,7 @@ describe("W403 — 엣지 교차", () => {
     );
     expect(ds).toHaveLength(1);
     expect(ds[0]!.path).toEqual(["edges"]);
-    expect(ds[0]!.message).toBe("엣지 교차 2곳: a -> b × c -> d, a -> b × e -> f");
+    expect(ds[0]!.message).toBe("2 edge crossings: a -> b × c -> d, a -> b × e -> f");
   });
 
   it("대각 선분 교차", () => {
@@ -229,7 +229,7 @@ describe("W403 — 엣지 교차", () => {
     const ds = lint(
       scene([], [edge("a", "b", [P(0, 50), P(100, 50)]), edge("c", "d", [P(20, 0), P(50, 50), P(80, 100)])]),
     );
-    expect(only(ds, "W403")[0]?.message).toBe("엣지 교차 1곳: a -> b × c -> d");
+    expect(only(ds, "W403")[0]?.message).toBe("1 edge crossing: a -> b × c -> d");
   });
 
   it("공통 끝점·공선 겹침·T 접촉·꺾여 돌아가기는 교차가 아니다", () => {
@@ -280,7 +280,7 @@ describe("W404 — 엣지 라벨 겹침", () => {
     const e = edge("a", "db", [P(100, 30), P(300, 30)], { label: "SQL 조회", labelAnchor: P(300, 30) });
     const ds = only(lint(scene([a, db], [e])), "W404");
     expect(ds).toHaveLength(1);
-    expect(ds[0]!.message).toBe('엣지 라벨 "SQL 조회"이 노드 db 와 겹칩니다');
+    expect(ds[0]!.message).toBe('Edge label "SQL 조회" overlaps node db');
   });
 
   it("라벨끼리 겹치면 나중 엣지에 한 번 낸다", () => {
@@ -289,7 +289,7 @@ describe("W404 — 엣지 라벨 겹침", () => {
     const ds = only(lint(scene([a, db], [e1, e2])), "W404");
     expect(ds).toHaveLength(1);
     expect(ds[0]!.path).toEqual(["edges", "db->a~0"]);
-    expect(ds[0]!.message).toBe('엣지 라벨 "y"이 엣지 라벨 "x"(a -> db) 와 겹칩니다');
+    expect(ds[0]!.message).toBe('Edge label "y" overlaps edge label "x"(a -> db)');
   });
 
   it("빈 공간의 라벨은 알리지 않는다", () => {
@@ -314,8 +314,8 @@ describe("W405 — 라벨 없는 엣지", () => {
       ),
       "W405",
     );
-    expect(ds.map((d) => d.message)).toEqual(["엣지 a -> b 에 라벨이 없습니다", "엣지 c -> d 에 라벨이 없습니다"]);
-    expect(ds[0]!.hint).toBe("무엇이 흐르는지 | 라벨로 적으세요");
+    expect(ds.map((d) => d.message)).toEqual(["Edge a -> b has no label", "Edge c -> d has no label"]);
+    expect(ds[0]!.hint).toBe("Say what flows along it with a | label");
   });
 
   it("라벨이 있으면 알리지 않는다", () => {
@@ -345,7 +345,7 @@ describe("W406 — 리프 상자 수", () => {
     const ds = only(lint(scene([...leaves(LINT_MAX_LEAVES), collapsed])), "W406");
     expect(ds).toHaveLength(1);
     expect(ds[0]!.path).toEqual(["nodes"]);
-    expect(ds[0]!.message).toBe(`리프 상자 ${LINT_MAX_LEAVES + 1}개 — 한 그림에 너무 많습니다`);
+    expect(ds[0]!.message).toBe(`${LINT_MAX_LEAVES + 1} leaf boxes are too many for one diagram`);
   });
 
   it(`${LINT_MAX_LEAVES}개까지는 괜찮다 — 펼친 컨테이너는 세지 않는다`, () => {
@@ -360,7 +360,7 @@ describe("W407 — 노드 겹침", () => {
   it("관계없는 두 노드가 겹치면 나중 노드에 낸다", () => {
     const ds = only(lint(scene([node("a", R(0, 0, 100, 60)), node("b", R(50, 30, 100, 60))])), "W407");
     expect(ds).toHaveLength(1);
-    expect(ds[0]!.message).toBe("노드 b 가 노드 a 와 겹칩니다");
+    expect(ds[0]!.message).toBe("Node b overlaps node a");
     expect(ds[0]!.path).toEqual(["nodes", "b"]);
   });
 
@@ -424,7 +424,7 @@ describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다
   it("건너뛰는 쌍과 끼어 있는 형제를 이름으로 알리고, 경로는 그 컨테이너의 layout 이다", () => {
     const ds = lintWith(setup(["a", "b", "c"]));
     expect(ds).toHaveLength(1);
-    expect(ds[0]!.message).toBe("stage 의 row 순서 때문에 엣지 2개가 형제를 건너뜁니다: a ↔ c ×2(b 건너뜀)");
+    expect(ds[0]!.message).toBe("The row order of stage makes 2 edges skip over siblings: a ↔ c ×2 (skips b)");
     expect(ds[0]!.path).toEqual(["nodes", "stage", "layout"]);
     expect(ds[0]!.severity).toBe("warning");
   });
@@ -436,7 +436,7 @@ describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다
     const ds = lintWith(setup(["a", "b", "c"], { extra: [ab, bc] }));
     expect(ds).toHaveLength(1);
     expect(ds[0]!.hint).toBe(
-      "어떤 순서로도 건너뛰는 엣지를 없앨 수 없습니다. layout 에서 mode: row 를 빼면 자동 배치가 엣지를 따라 형제를 놓습니다 (순서가 계층·단계를 뜻하면 그대로 두세요)",
+      "No order avoids the skipping edges. Remove mode: row from layout so auto layout places the siblings along their edges (leave it as is if the order stands for tiers or steps)",
     );
   });
 
@@ -446,7 +446,7 @@ describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다
     const ds = lintWith(setup(["a", "b", "c"], { extra: [cb] }));
     expect(ds).toHaveLength(1);
     expect(ds[0]!.hint).toBe(
-      "children 순서를 [a, c, b] 로 바꾸면 건너뛰는 엣지가 없어집니다 (순서가 계층·단계를 뜻하면 그대로 두세요)",
+      "Reorder children to [a, c, b] and no edge skips a sibling (leave it as is if the order stands for tiers or steps)",
     );
   });
 
@@ -464,8 +464,8 @@ describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다
     const cb = edge("c", "b", [P(400, 40), P(360, 40)], { id: "cb" });
     const ds = lintWith(setup(["a", "b", "c"], { mode: "column", extra: [cb] }));
     expect(ds).toHaveLength(1);
-    expect(ds[0]!.message).toBe("stage 의 column 순서 때문에 엣지 2개가 형제를 건너뜁니다: a ↔ c ×2(b 건너뜀)");
-    expect(ds[0]!.hint).toContain("children 순서를 [a, c, b] 로");
+    expect(ds[0]!.message).toBe("The column order of stage makes 2 edges skip over siblings: a ↔ c ×2 (skips b)");
+    expect(ds[0]!.hint).toContain("Reorder children to [a, c, b]");
   });
 
   it("grid·free 와 model 없는 호출에는 내지 않는다", () => {
@@ -537,7 +537,7 @@ describe("lintScene — 공통 계약", () => {
       edge(`v${i}`, `w${i}`, [P(10 + i * 10, 0), P(10 + i * 10, 100)]),
     );
     const ds = only(lint(scene([], [edge("h", "k", [P(0, 50), P(500, 50)]), ...many])), "W403");
-    expect(ds[0]!.message).toMatch(/^엣지 교차 12곳: .* 외 2개$/);
+    expect(ds[0]!.message).toMatch(/^12 edge crossings: .* and 2 more$/);
     expect(ds[0]!.message.split(" × ")).toHaveLength(LINT_MAX_LIST + 1);
   });
 });

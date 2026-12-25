@@ -94,7 +94,7 @@ export function applyOpsToSourceReported(
     const next = applyOneToSource(src, op, ops, report);
     const introduced = newErrorCodes(yamlErrorCodes(next), baseline);
     if (introduced.length > 0) {
-      throw new SourcePatchError(`패치가 소스를 손상시켰습니다 (${op.op}): ${introduced.join(", ")}`);
+      throw new SourcePatchError(`The patch would corrupt the source (${op.op}): ${introduced.join(", ")}`);
     }
     src = next;
   }
@@ -295,6 +295,9 @@ export interface SourceCheck {
   issues: SourceIssue[];
 }
 
+/** 기준선에 이미 있던 오류를 경고로 강등할 때 붙이는 꼬리말. */
+const PREEXISTING_NOTE = " (already present; does not block the change)";
+
 export function checkSource(source: string, baselineSource?: string): SourceCheck {
   let ydoc: YamlDocument;
   let data: unknown;
@@ -329,7 +332,7 @@ export function checkSource(source: string, baselineSource?: string): SourceChec
           code: "E000",
           severity: preexisting ? ("warning" as const) : ("error" as const),
           // 파서 메시지는 여러 줄(코드 프레임 포함)이라 첫 줄만 — 위치는 span 이 말해준다.
-          message: (e.message.split("\n")[0] ?? e.message) + (preexisting ? " (기존 오류 — 커밋은 막지 않음)" : ""),
+          message: (e.message.split("\n")[0] ?? e.message) + (preexisting ? PREEXISTING_NOTE : ""),
           path: [],
         },
         span: spanForErrorPos(e.pos),
@@ -381,7 +384,15 @@ function checkData(ydoc: YamlDocument, data: unknown, source: string, baselineSo
     return {
       ok: false,
       issues: [
-        { diagnostic: { code: "E000", severity: "error", message: `검증 불가 상태: ${message}`, path: [] }, span: null },
+        {
+          diagnostic: {
+            code: "E000",
+            severity: "error",
+            message: `Could not validate the document: ${message}`,
+            path: [],
+          },
+          span: null,
+        },
       ],
     };
   }
@@ -401,7 +412,7 @@ function checkData(ydoc: YamlDocument, data: unknown, source: string, baselineSo
       if (left > 0) {
         budget.set(diagnostic.code, left - 1);
         // 강등해도 **보이기는 해야 한다** — 사라지면 사용자가 고칠 대상을 잃는다.
-        shown = { ...diagnostic, severity: "warning", message: `${diagnostic.message} (기존 오류 — 커밋은 막지 않음)` };
+        shown = { ...diagnostic, severity: "warning", message: diagnostic.message + PREEXISTING_NOTE };
       } else {
         hasNew = true;
       }
@@ -452,9 +463,9 @@ export function detectUnquotedEdgeTag(source: string): Diagnostic[] {
       out.push({
         code: "E106",
         severity: "error",
-        message: '비인용 EdgeString 의 " #tag" 가 YAML 주석으로 소실됩니다 — 따옴표로 감싸세요',
+        message: 'The " #tag" in an unquoted EdgeString is lost as a YAML comment; wrap the edge in quotes',
         path: ["edges", i],
-        hint: '예: `- "a -> b : kind #tag"` (전체를 따옴표로)',
+        hint: 'Example: `- "a -> b : kind #tag"` (quote the whole item)',
       });
     }
   });
@@ -593,7 +604,7 @@ function replacePairValueEdit(
 /** 키 범위 뒤의 `:` offset. */
 function colonAfterKey(src: string, keyR: readonly [number, number, number]): number {
   const colon = src.indexOf(":", keyR[1]);
-  if (colon < 0) throw new SourcePatchError("키 뒤 ':' 을 찾지 못했습니다");
+  if (colon < 0) throw new SourcePatchError("Could not find ':' after the key");
   return colon;
 }
 
@@ -796,7 +807,7 @@ function serializeSeqItem(value: unknown, dashIndent: number): string {
 
 function rootMap(doc: YamlDocument): YAML.YAMLMap {
   const c = doc.contents;
-  if (!YAML.isMap(c)) throw new SourcePatchError("문서 최상위가 매핑이 아닙니다");
+  if (!YAML.isMap(c)) throw new SourcePatchError("The document root is not a mapping");
   return c;
 }
 
@@ -812,7 +823,7 @@ function keyName(pair: YAML.Pair): string | undefined {
 
 function requireRange(node: YNode): [number, number, number] {
   const r = (node as YAML.Node).range;
-  if (!r) throw new SourcePatchError("노드에 소스 range 가 없습니다");
+  if (!r) throw new SourcePatchError("The node has no source range");
   return r as [number, number, number];
 }
 
@@ -846,7 +857,7 @@ function locateNode(doc: YamlDocument, id: string): NodeLoc | null {
 
 function nodesSeqOf(doc: YamlDocument): YAML.YAMLSeq {
   const seq = doc.get("nodes", true);
-  if (!YAML.isSeq(seq)) throw new SourcePatchError("nodes 시퀀스가 없습니다");
+  if (!YAML.isSeq(seq)) throw new SourcePatchError("There is no nodes sequence");
   return seq;
 }
 
@@ -1031,7 +1042,7 @@ function applyOneToSource(
   // doc↔source 분기의 원인이었다(백로그 #11, `isValidInsertIndex` 의 주석 참조). 여기서 막지 않으면
   // 소수 index 는 삽입점 계산에서 생 `TypeError` 로, 음수는 조용한 append 로 나간다.
   if ((op.op === "node.add" || op.op === "node.move" || op.op === "edge.add") && !isValidInsertIndex(op.index)) {
-    throw new SourcePatchError(`${op.op} 의 index 는 0 이상의 정수여야 합니다: ${String(op.index)}`);
+    throw new SourcePatchError(`${op.op} needs an index that is an integer of 0 or more: ${String(op.index)}`);
   }
   switch (op.op) {
     case "node.set":
@@ -1132,7 +1143,7 @@ function setNodeField(
   value: unknown,
 ): Edit {
   const loc = locateNode(doc, id);
-  if (!loc) throw new SourcePatchError(`노드 없음: ${id}`);
+  if (!loc) throw new SourcePatchError(`No such node: ${id}`);
   return setMapField(src, doc, loc.map, field, value, KNOWN_KEYS.node);
 }
 
@@ -1208,7 +1219,7 @@ function setMapField(
   // 찾은 노드 맵이나 `from`/`to` 를 가진 엣지 맵을 넘기므로 `items[0]` 이 항상 있다. 예전에
   // 있던 "빈 block 맵 — 드묾" 분기는 그래서 죽은 코드였다.
   const first = map.items[0];
-  if (!first) throw new SourcePatchError(`빈 맵에는 키를 추가할 수 없습니다: ${field}`);
+  if (!first) throw new SourcePatchError(`Cannot add a key to an empty map: ${field}`);
   // 앵커 = 랭크가 새 키보다 **앞이거나 같은** 마지막 pair. 없으면 첫 pair 로 clamp 한다(노드는
   // `id` 가 늘 맨 앞이라 실무에서 도달하지 않는다).
   //
@@ -1237,7 +1248,7 @@ function setMapField(
 function flowCloseOffset(src: string, node: YAML.YAMLMap | YAML.YAMLSeq, close: "}" | "]"): number {
   let i = requireRange(node)[1] - 1;
   while (i >= 0 && /\s/.test(src[i] ?? "")) i--;
-  if (src[i] !== close) throw new SourcePatchError(`flow 컬렉션 닫힘 \`${close}\` 을 찾지 못했습니다`);
+  if (src[i] !== close) throw new SourcePatchError(`Could not find the closing \`${close}\` of the flow collection`);
   return i;
 }
 
@@ -1297,7 +1308,7 @@ function removePair(src: string, doc: YamlDocument, map: YAML.YAMLMap, pair: YAM
   const graph = extractAnchorGraph(doc, src);
   if (graph.entries.length > 0) {
     const from = YAML.isNode(pair.key) ? nodeStartWithProps(src, pair.key) : keyR[0];
-    assertNoDanglingAliases(src, graph, from, valR[1], "필드 제거");
+    assertNoDanglingAliases(src, graph, from, valR[1], "Remove field");
   }
   if (map.flow === true) {
     /**
@@ -1334,7 +1345,7 @@ function addNode(
     return insertSeqItem(src, nodesSeqOf(doc), node, index);
   }
   const loc = locateNode(doc, parentId);
-  if (!loc) throw new SourcePatchError(`부모 노드 없음: ${parentId}`);
+  if (!loc) throw new SourcePatchError(`No such parent node: ${parentId}`);
   const chPair = pairOf(loc.map, "children");
   // children 키가 아예 없다 — flow 맵엔 블록 키를 붙일 수 없어 setMapField 의 flow 경로로 보낸다.
   if (!chPair) {
@@ -1345,7 +1356,7 @@ function addNode(
   if (isEmptySeqPair(chPair)) {
     return fillEmptySeqEdit(src, loc.map, chPair, [node], (i) => serializeSeqItem(node, i));
   }
-  if (!YAML.isSeq(chPair.value)) throw new SourcePatchError(`children 이 시퀀스가 아닙니다: ${parentId}`);
+  if (!YAML.isSeq(chPair.value)) throw new SourcePatchError(`children is not a sequence: ${parentId}`);
   return insertSeqItem(src, chPair.value, node, index);
 }
 
@@ -1380,7 +1391,7 @@ function insertSeqItem(src: string, seq: YAML.YAMLSeq, value: unknown, index?: n
 
 function removeNode(src: string, doc: YamlDocument, id: string): Edit {
   const loc = locateNode(doc, id);
-  if (!loc) throw new SourcePatchError(`노드 없음: ${id}`);
+  if (!loc) throw new SourcePatchError(`No such node: ${id}`);
   return nodeRemovalEdit(src, doc, loc);
 }
 
@@ -1432,8 +1443,8 @@ function assertNoDanglingAliases(src: string, graph: AnchorGraph, start: number,
   const first = hits[0]!;
   const where = first.site.path.length > 0 ? ` (${first.site.path.join("/")})` : "";
   throw new SourcePatchError(
-    `${what}: 앵커 &${first.name} 를 지우면 별칭 *${first.name}${where} 이 해소되지 않습니다` +
-      ` — 그 별칭을 먼저 없애세요`,
+    `${what}: removing anchor &${first.name} would leave alias *${first.name}${where} unresolved` +
+      `; remove the alias first`,
   );
 }
 
@@ -1478,16 +1489,16 @@ function removeSeqItemEdit(
       const hit = danglingAliases(graph, r[0], r[1])[0];
       if (hit !== undefined) {
         throw new SourcePatchError(
-          `이동: 이 자리로는 원문을 그대로 옮길 수 없어 항목을 다시 써야 하는데, 그러면 앵커 &${hit.name} 가 ` +
-            `사라져 별칭 *${hit.name} 이 해소되지 않습니다 — 소스에서 직접 옮기세요`,
+          `Move: the source text cannot be moved here as is, and rewriting the item would drop anchor &${hit.name}, ` +
+            `leaving alias *${hit.name} unresolved; move it in the source instead`,
         );
       }
     } else {
-      assertNoDanglingAliases(src, graph, r[0], r[1], "항목 제거");
+      assertNoDanglingAliases(src, graph, r[0], r[1], "Remove item");
     }
     const opaque = opaqueAnchorIn(graph, r[0], r[1]);
     if (opaque !== null) {
-      throw new SourcePatchError(`항목 제거: 앵커 &${opaque} 의 표기를 해석하지 못했습니다 — 소스에서 직접 지우세요`);
+      throw new SourcePatchError(`Remove item: could not interpret the notation of anchor &${opaque}; remove it in the source instead`);
     }
   }
   if (seq.items.length === 1 && ownerPair) return emptySeqValueEdit(src, ownerPair);
@@ -1588,7 +1599,7 @@ function insertFlowSeqItem(src: string, seq: YAML.YAMLSeq, text: string, index?:
 function moveNode(src: string, id: string, parentId: string | null, index?: number): string {
   const { doc } = parseDocument(src);
   const loc = locateNode(doc, id);
-  if (!loc) throw new SourcePatchError(`노드 없음: ${id}`);
+  if (!loc) throw new SourcePatchError(`No such node: ${id}`);
 
   // 이동은 원본 텍스트를 **그대로 들어 옮긴다**(P1·P6). 재직렬화하면 서식이 파괴된다 — 실측:
   // flow 한 줄 `- {id: a, label: A}          # 첫째` 가 block 여러 줄이 되고 **주석이 사라지고**
@@ -1669,7 +1680,7 @@ function relocateNode(
  * 판정은 오프셋 순서다. 같은 이름의 앵커가 여럿이면 별칭보다 앞선 것이 하나라도 있으면 해소된다
  * (어느 것에 묶이는지가 바뀌는 재바인딩은 보지 않는다 — 같은 이름을 두 번 정의한 문서에서만 생긴다).
  */
-function assertAliasesAfterAnchors(src: string, movedId: string, verb = "이동"): void {
+function assertAliasesAfterAnchors(src: string, movedId: string, verb = "Move"): void {
   const doc = YAML.parseDocument(src, { keepSourceTokens: true });
   const anchors = new Map<string, number>(); // 이름 → 가장 앞선 정의 offset
   const aliases: { name: string; at: number }[] = [];
@@ -1690,8 +1701,8 @@ function assertAliasesAfterAnchors(src: string, movedId: string, verb = "이동"
     const def = anchors.get(a.name);
     if (def === undefined || def > a.at) {
       throw new SourcePatchError(
-        `${verb}: ${movedId} 를 그 자리로 옮기면 별칭 *${a.name} 이 앵커 &${a.name} 정의보다 앞에 놓입니다` +
-          ` — YAML 은 앵커 정의가 먼저 나와야 합니다`,
+        `${verb}: moving ${movedId} there would put alias *${a.name} before the definition of anchor &${a.name}` +
+          `; YAML requires the anchor to be defined first`,
       );
     }
   }
@@ -1746,8 +1757,8 @@ function shiftIndent(text: string, shift: number): string | null {
 
 function renameNode(src: string, doc: YamlDocument, id: string, newId: string): Edit[] {
   const loc = locateNode(doc, id);
-  if (!loc) throw new SourcePatchError(`노드 없음: ${id}`);
-  if (locateNode(doc, newId)) throw new SourcePatchError(`id 충돌: ${newId}`);
+  if (!loc) throw new SourcePatchError(`No such node: ${id}`);
+  if (locateNode(doc, newId)) throw new SourcePatchError(`The id already exists: ${newId}`);
   const edits: Edit[] = [];
 
   // 1) 노드 id 값 치환
@@ -1836,10 +1847,10 @@ function addEdge(src: string, doc: YamlDocument, edge: EdgeDef, index?: number):
 
 function removeEdge(src: string, doc: YamlDocument, id: string): Edit {
   const info = edgeInfos(doc).find((e) => e.id === id);
-  if (!info) throw new SourcePatchError(`엣지 없음: ${id}`);
+  if (!info) throw new SourcePatchError(`No such edge: ${id}`);
   const pair = pairOf(rootMap(doc), "edges");
   const seq = pair?.value;
-  if (!YAML.isSeq(seq)) throw new SourcePatchError("edges 시퀀스가 없습니다");
+  if (!YAML.isSeq(seq)) throw new SourcePatchError("There is no edges sequence");
   return removeSeqItemEdit(src, doc, seq, info.item, pair ?? null);
 }
 
@@ -1895,7 +1906,7 @@ function hasUnportableTrivia(node: YNode): boolean {
 
 function setEdgeField(src: string, doc: YamlDocument, id: string, field: string, value: unknown): Edit {
   const info = edgeInfos(doc).find((e) => e.id === id);
-  if (!info) throw new SourcePatchError(`엣지 없음: ${id}`);
+  if (!info) throw new SourcePatchError(`No such edge: ${id}`);
   const item = info.item;
   const next: Record<string, unknown> = { ...info.base };
   delete next.id;
@@ -2077,10 +2088,10 @@ function hasAnchorOrAlias(node: YNode): boolean {
  */
 function reverseEdge(src: string, doc: YamlDocument, id: string): string {
   const info = edgeInfos(doc).find((e) => e.id === id);
-  if (!info) throw new SourcePatchError(`엣지 없음: ${id}`);
+  if (!info) throw new SourcePatchError(`No such edge: ${id}`);
   const item = info.item;
   if (hasAnchorOrAlias(item)) {
-    throw new SourcePatchError(`앵커·별칭이 걸린 엣지는 반전할 수 없습니다: ${id}`);
+    throw new SourcePatchError(`An edge with an anchor or alias cannot be reversed: ${id}`);
   }
   const want = structuredClone(info.base) as EdgeDef;
   delete want.id;
@@ -2099,11 +2110,11 @@ function reverseEdge(src: string, doc: YamlDocument, id: string): string {
     if (want.waypoints !== undefined && want.waypoints.length > 1) {
       const { doc: d2 } = parseDocument(out);
       const moved = edgeInfos(d2).find((e) => e.index === info.index);
-      if (!moved) throw new SourcePatchError(`반전 뒤 엣지를 찾지 못했습니다: ${id}`);
+      if (!moved) throw new SourcePatchError(`Could not find the edge after reversing it: ${id}`);
       out = applyEdits(out, [setEdgeField(out, d2, moved.id, "waypoints", want.waypoints)]);
     }
   } else {
-    throw new SourcePatchError(`반전할 수 없는 엣지 표기입니다: ${id}`);
+    throw new SourcePatchError(`This edge notation cannot be reversed: ${id}`);
   }
 
   // 사후 확인 — 같은 자리의 엣지가 의도한 정의가 됐는가. 어긋나면 바이트를 내보내지 않는다.
@@ -2115,7 +2126,7 @@ function reverseEdge(src: string, doc: YamlDocument, id: string): string {
     delete c.id;
     return canonicalJson(c);
   };
-  if (norm(got) !== norm(want)) throw new SourcePatchError(`엣지 반전이 소스에서 어긋났습니다: ${id}`);
+  if (norm(got) !== norm(want)) throw new SourcePatchError(`Reversing the edge did not match the source: ${id}`);
   return out;
 }
 
@@ -2227,7 +2238,7 @@ function upsertViewFields(src: string, viewId: string, next: Record<string, unkn
     const map = findViewMap(doc, viewId);
     // 도달할 수 없다 — 호출부가 찾아서 넘기고 `id` 는 `sameValue` 가 걸러 안 바뀐다. 그래도
     // `break` 로 조용히 멈추면 **반쯤 편집된 소스**가 나가므로 던진다(손상 가드가 op 를 취소한다).
-    if (map === undefined) throw new SourcePatchError(`뷰 없음: ${viewId}`);
+    if (map === undefined) throw new SourcePatchError(`No such view: ${viewId}`);
     const cur = (findViewData(data, viewId) ?? {})[field];
     const want = next[field];
     if (sameValue(cur, want)) continue; // **안 바뀐 필드는 바이트를 건드리지 않는다**
@@ -2283,9 +2294,9 @@ function upsertView(src: string, doc: YamlDocument, view: ViewDef): string {
 function removeView(src: string, doc: YamlDocument, id: string): Edit {
   const pair = pairOf(rootMap(doc), "views");
   const views = pair?.value;
-  if (!YAML.isSeq(views)) throw new SourcePatchError("views 시퀀스가 없습니다");
+  if (!YAML.isSeq(views)) throw new SourcePatchError("There is no views sequence");
   const target = views.items.find((v) => YAML.isMap(v) && getStr(v, "id") === id);
-  if (!target) throw new SourcePatchError(`뷰 없음: ${id}`);
+  if (!target) throw new SourcePatchError(`No such view: ${id}`);
   return removeSeqItemEdit(src, doc, views, target as YNode, pair ?? null);
 }
 
@@ -2380,21 +2391,21 @@ function parentIdOf(seq: YAML.YAMLSeq, id: string, parent: string | null = null)
  * 컨테이너는 **첫 항목(문서 순서) 자리**에 들어가고, 자식 순서는 `ids` 순서다(core 계약).
  */
 function wrapNode(src: string, doc: YamlDocument, ids: readonly string[], container: NodeDef): string {
-  if (ids.length === 0) throw new SourcePatchError("wrap 대상이 없습니다");
-  if (new Set(ids).size !== ids.length) throw new SourcePatchError("wrap 대상에 중복 id 가 있습니다");
-  if (locateNode(doc, container.id)) throw new SourcePatchError(`컨테이너 id 충돌: ${container.id}`);
+  if (ids.length === 0) throw new SourcePatchError("Nothing to wrap");
+  if (new Set(ids).size !== ids.length) throw new SourcePatchError("The ids to wrap contain duplicates");
+  if (locateNode(doc, container.id)) throw new SourcePatchError(`The container id already exists: ${container.id}`);
   const locs = ids.map((id) => {
     const loc = locateNode(doc, id);
-    if (!loc) throw new SourcePatchError(`노드 없음: ${id}`);
+    if (!loc) throw new SourcePatchError(`No such node: ${id}`);
     return loc;
   });
   const seq = locs[0]!.parentSeq;
-  if (locs.some((l) => l.parentSeq !== seq)) throw new SourcePatchError("wrap 대상은 형제여야 합니다");
+  if (locs.some((l) => l.parentSeq !== seq)) throw new SourcePatchError("The nodes to wrap must be siblings");
   const { children: _drop, ...head } = container;
 
   const inPlace = wrapInPlace(src, seq, locs, head);
   if (inPlace !== null) {
-    assertAliasesAfterAnchors(inPlace, ids.join(", "), "묶기");
+    assertAliasesAfterAnchors(inPlace, ids.join(", "), "Group");
     return inPlace;
   }
   // 합성 폴백 — 플레이스홀더 자식을 둔다(빈 컨테이너로 옮기면 이동이 재직렬화로 떨어진다, `grouping.ts`).
@@ -2448,7 +2459,7 @@ function wrapInPlace(src: string, seq: YAML.YAMLSeq, locs: readonly NodeLoc[], h
  */
 function unwrapNode(src: string, doc: YamlDocument, id: string): string {
   const loc = locateNode(doc, id);
-  if (!loc) throw new SourcePatchError(`노드 없음: ${id}`);
+  if (!loc) throw new SourcePatchError(`No such node: ${id}`);
   const inPlace = unwrapInPlace(src, doc, loc);
   if (inPlace !== null) return inPlace;
   // 합성 폴백 — 자식을 하나씩 컨테이너 자리 앞으로 올리고, 빈 컨테이너를 지운다.

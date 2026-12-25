@@ -45,7 +45,7 @@ export function validate(input: unknown): { doc?: ArchDoc; diagnostics: Diagnost
 
   // ── 0. 최소 형태 ──────────────────────────────
   if (input === null || typeof input !== "object" || Array.isArray(input)) {
-    diagnostics.push(D("E000", "error", "문서 최상위는 객체여야 합니다", []));
+    diagnostics.push(D("E000", "error", "The document root must be an object", []));
     return { diagnostics };
   }
   const raw = input as Record<string, unknown>;
@@ -88,23 +88,23 @@ function mapAjvError(e: ErrorObject): Diagnostic {
   switch (e.keyword) {
     case "required": {
       const miss = (e.params as { missingProperty: string }).missingProperty;
-      return D("E101", "error", `필수 필드 '${miss}' 가 없습니다`, [...path, miss]);
+      return D("E101", "error", `Missing required field '${miss}'`, [...path, miss]);
     }
     case "enum": {
       const allowed = (e.params as { allowedValues: unknown[] }).allowedValues;
-      return D("E103", "error", `허용되지 않은 값 — 가능: ${allowed.join(", ")}`, path,
-        { hint: `허용값: ${allowed.join(" | ")}` });
+      return D("E103", "error", `Value not allowed; expected one of: ${allowed.join(", ")}`, path,
+        { hint: `Allowed values: ${allowed.join(" | ")}` });
     }
     case "pattern":
-      return D("E105", "error", "id 패턴 위반 — ^[a-z][a-z0-9_-]{0,63}$ (소문자 kebab)", path,
-        { hint: "예: sso, crm-server" });
+      return D("E105", "error", "Invalid id; it must match ^[a-z][a-z0-9_-]{0,63}$ (lowercase kebab-case)", path,
+        { hint: "Examples: sso, crm-server" });
     case "type":
-      return D("E104", "error", `타입 불일치 — 기대: ${(e.params as { type: string }).type}`, path);
+      return D("E104", "error", `Wrong type; expected ${(e.params as { type: string }).type}`, path);
     case "minimum":
     case "maximum":
-      return D("E104", "error", `범위 위반 — ${e.message}`, path);
+      return D("E104", "error", `Out of range: ${e.message}`, path);
     default:
-      return D("E104", "error", e.message ?? "구조 오류", path);
+      return D("E104", "error", e.message ?? "Invalid structure", path);
   }
 }
 
@@ -140,8 +140,8 @@ function normalizeDoc(
     if (typeof er === "string") {
       const p = parseEdgeString(er);
       if ("error" in p) {
-        diags.push(D("E106", "error", `EdgeString 문법 오류: ${p.error}`, ["edges", i],
-          { hint: '형식: "from -> to : kind #tag | label"' }));
+        diags.push(D("E106", "error", `EdgeString syntax error: ${p.error}`, ["edges", i],
+          { hint: 'Format: "from -> to : kind #tag | label"' }));
       } else {
         edges.push(p.edge);
         edgeAt.push(i);
@@ -198,8 +198,8 @@ function semanticChecks(
       if (id !== undefined) {
         if (allIds.has(id)) {
           const first = idFirstPath.get(id)!;
-          diags.push(D("E202", "error", `노드 id 중복: "${id}"`, [...np, "id"],
-            { hint: `최초 정의: ${first.join("/")}` }));
+          diags.push(D("E202", "error", `Duplicate node id "${id}"`, [...np, "id"],
+            { hint: `First defined at: ${first.join("/")}` }));
         } else {
           allIds.add(id);
           idFirstPath.set(id, np);
@@ -214,13 +214,13 @@ function semanticChecks(
       if (id !== undefined) isContainer.set(id, hasChildren);
 
       if (ignoresChildPosition(parentLayoutMode) && n.position) {
-        diags.push(D("W303", "warning", `${parentLayoutMode} 레이아웃 자식의 position 은 무시됩니다`, [...np, "position"]));
+        diags.push(D("W303", "warning", `position is ignored on children of a ${parentLayoutMode} layout`, [...np, "position"]));
       }
       // `position` 이 없거나 부모가 auto 면 ELK 가 자리를 정한다 — 그 노드에 붙은 절대 waypoints 는
       // 재배치 때마다 어긋난다(§4.1 의 좌표계 근거가 그 트레이드오프를 명시한다).
       if (id !== undefined && isLayoutPlaced(n.position != null, parentLayoutMode)) layoutPlaced.add(id);
       if (!hasChildren && (n.layout || n.header)) {
-        diags.push(D("W304", "warning", "리프 노드에 layout/header 는 효과가 없습니다", np));
+        diags.push(D("W304", "warning", "layout/header has no effect on a leaf node", np));
       }
       /**
        * **선언만 되어 있고 아무도 읽지 않는 필드**(W309, 백로그 #18).
@@ -241,7 +241,7 @@ function semanticChecks(
        */
       if (Array.isArray(n.badges) && n.badges.length > 0) {
         diags.push(
-          D("W309", "warning", "badges 는 아직 렌더되지 않습니다 — 값은 보존되지만 화면·export 에 나오지 않습니다", [
+          D("W309", "warning", "badges are not rendered yet; the value is kept but does not appear on the canvas or in exports", [
             ...np,
             "badges",
           ]),
@@ -280,8 +280,8 @@ function semanticChecks(
       if (variant !== undefined && variant !== "") {
         usedVariants.add(variant);
         if (!variantSet.has(variant)) {
-          diags.push(D("E204", "error", `미정의 variant "${variant}"`, [...np, "variant"],
-            { suggestions: suggest(variant, [...variantSet]), hint: `정의된 variant: ${[...variantSet].join(", ")}` }));
+          diags.push(D("E204", "error", `Undefined variant "${variant}"`, [...np, "variant"],
+            { suggestions: suggest(variant, [...variantSet]), hint: `Defined variants: ${[...variantSet].join(", ")}` }));
         }
       }
       walk2(arrOf(n.children) as NodeDef[], [...np, "children"]);
@@ -300,23 +300,23 @@ function semanticChecks(
     for (const [end, val] of [["from", from], ["to", to]] as const) {
       // 문자열이 아니면(누락 포함) 스키마가 이미 E101/E104 를 냈다 — 겹쳐 내지 않는다.
       if (val !== undefined && !allIds.has(val)) {
-        diags.push(D("E201", "error", `알 수 없는 노드 id "${val}"`, [...ep, end],
-          { suggestions: suggest(val, [...allIds]), hint: "edges.from/to 는 nodes[].id (컨테이너 포함) 여야 합니다" }));
+        diags.push(D("E201", "error", `Unknown node id "${val}"`, [...ep, end],
+          { suggestions: suggest(val, [...allIds]), hint: "edges.from/to must be a nodes[].id (containers included)" }));
       }
     }
-    if (from !== undefined && from === to) diags.push(D("E206", "error", `from == to ("${from}") 자기 루프`, ep));
+    if (from !== undefined && from === to) diags.push(D("E206", "error", `Self-loop: from == to ("${from}")`, ep));
     const kind = strOf(e.kind ?? "default");
     if (kind !== undefined) {
       usedKinds.add(kind);
       if (!kindSet.has(kind)) {
-        diags.push(D("E203", "error", `미정의 kind "${kind}"`, [...ep, "kind"],
-          { suggestions: suggest(kind, [...kindSet]), hint: `정의된 kind: ${[...kindSet].join(", ")}` }));
+        diags.push(D("E203", "error", `Undefined kind "${kind}"`, [...ep, "kind"],
+          { suggestions: suggest(kind, [...kindSet]), hint: `Defined kinds: ${[...kindSet].join(", ")}` }));
       }
     }
     // 조상↔자손 (R12 = error)
     if (from !== undefined && to !== undefined && allIds.has(from) && allIds.has(to)) {
       if (ancestorsOf.get(to)?.has(from) || ancestorsOf.get(from)?.has(to)) {
-        diags.push(D("E211", "error", `조상↔자손 엣지 (${from} ↔ ${to}) — 포함 관계에서 라우팅 미정의 [R12]`, ep));
+        diags.push(D("E211", "error", `Edge between a container and its own descendant (${from} ↔ ${to}); routing is undefined when one contains the other [R12]`, ep));
       }
     }
     /**
@@ -334,7 +334,7 @@ function semanticChecks(
       const loose = [from, to].filter((v) => v !== undefined && layoutPlaced.has(v));
       if (loose.length > 0) {
         diags.push(D("W308", "warning",
-          `엔드포인트(${loose.join(", ")})의 자리를 자동배치가 정하므로 waypoints 무시됨 — 그 노드에 position 을 주면 적용됩니다`,
+          `waypoints ignored because auto layout places the endpoint (${loose.join(", ")}); they apply once that node has a position`,
           [...ep, "waypoints"]));
       }
     }
@@ -352,7 +352,7 @@ function semanticChecks(
     // 객체가 아닌 뷰 항목은 건너뛴다 — 스키마가 E104 를 냈다. views 는 1:1 정규화라 인덱스는 안 밀린다.
     if (view === null || typeof view !== "object" || Array.isArray(view)) return;
     const v = view as ViewDef;
-    if (v.id === "all") diags.push(D("E207", "error", 'view id "all" 은 예약어입니다 [R21]', [...vp, "id"]));
+    if (v.id === "all") diags.push(D("E207", "error", 'View id "all" is reserved [R21]', [...vp, "id"]));
     /**
      * `highlight` → `focus` 디프리케이션(#83 · §8.4). 읽기는 `compile` 이 유지하므로 이 경고는
      * **동작이 아니라 표기**를 고치라는 안내다. `focus` 가 함께 있으면 그쪽이 정본이라고 알린다 —
@@ -361,8 +361,8 @@ function semanticChecks(
     if (v.highlight !== undefined) {
       diags.push(D("W305", "warning",
         v.focus === undefined
-          ? 'highlight 는 deprecated 입니다 — focus: "highlight" 로 씁니다'
-          : 'highlight 는 deprecated 이고 focus 가 함께 있습니다 — focus 가 정본입니다',
+          ? 'highlight is deprecated; use focus: "highlight"'
+          : 'highlight is deprecated and focus is also set; focus takes precedence',
         [...vp, "highlight"]));
     }
     if (v.default) defaultCount++;
@@ -377,47 +377,47 @@ function semanticChecks(
         // 글롭 0건은 **W310** 이다. 예전에는 W305 를 빌려 썼는데 카탈로그의 W305 는
         // "deprecated 필드 사용" 이고(§8.3) 그 뜻은 #83 이 실제로 쓰기 시작했다.
         diags.push(D(isGlob ? "W310" : "E205", isGlob ? "warning" : "error",
-          `view match 노드 ${isGlob ? "글롭 0건" : "미존재"}: "${sel}"`, [...vp, "match", "nodes", j],
+          isGlob ? `View match glob matches no nodes: "${sel}"` : `View match refers to an unknown node: "${sel}"`, [...vp, "match", "nodes", j],
           isGlob ? {} : { suggestions: suggest(sel, [...allIds]) }));
       }
     });
     arrOf(match.kinds).forEach((kRaw, j) => {
       const k = strOf(kRaw);
       if (k === undefined) return;
-      if (!kindSet.has(k)) diags.push(D("E205", "error", `view match kind 미존재: "${k}"`, [...vp, "match", "kinds", j],
+      if (!kindSet.has(k)) diags.push(D("E205", "error", `View match refers to an unknown kind: "${k}"`, [...vp, "match", "kinds", j],
         { suggestions: suggest(k, [...kindSet]) }));
     });
     arrOf(match.variants).forEach((vaRaw, j) => {
       const va = strOf(vaRaw);
       if (va === undefined) return;
-      if (!variantSet.has(va)) diags.push(D("E205", "error", `view match variant 미존재: "${va}"`, [...vp, "match", "variants", j]));
+      if (!variantSet.has(va)) diags.push(D("E205", "error", `View match refers to an unknown variant: "${va}"`, [...vp, "match", "variants", j]));
     });
     arrOf(v.collapse).forEach((idRaw, j) => {
       const id = strOf(idRaw);
       if (id === undefined) return;
       if (allIds.has(id) && isContainer.get(id) === false) {
-        diags.push(D("W307", "warning", `view.collapse 대상 "${id}" 은 리프(컨테이너 아님)`, [...vp, "collapse", j]));
+        diags.push(D("W307", "warning", `view.collapse target "${id}" is a leaf, not a container`, [...vp, "collapse", j]));
       } else if (!allIds.has(id)) {
-        diags.push(D("E205", "error", `view.collapse 미존재 노드 "${id}"`, [...vp, "collapse", j]));
+        diags.push(D("E205", "error", `view.collapse refers to an unknown node: "${id}"`, [...vp, "collapse", j]));
       }
     });
     checkUnknownKeys(v as unknown as Record<string, unknown>, KNOWN_KEYS.view, vp, diags, "view");
   });
-  if (defaultCount > 1) diags.push(D("E208", "error", `default:true 뷰가 ${defaultCount}개 (최대 1)`, ["views"]));
+  if (defaultCount > 1) diags.push(D("E208", "error", `${defaultCount} views have default: true (at most 1 allowed)`, ["views"]));
 
   // 미사용 kind/variant (W302)
   for (const k of Object.keys(objOf(doc.kinds))) {
-    if (!usedKinds.has(k)) diags.push(D("W302", "warning", `미사용 kind "${k}"`, ["kinds", k]));
+    if (!usedKinds.has(k)) diags.push(D("W302", "warning", `Unused kind "${k}"`, ["kinds", k]));
   }
   for (const va of Object.keys(objOf(doc.variants))) {
-    if (!usedVariants.has(va)) diags.push(D("W302", "warning", `미사용 variant "${va}"`, ["variants", va]));
+    if (!usedVariants.has(va)) diags.push(D("W302", "warning", `Unused variant "${va}"`, ["variants", va]));
   }
 
   // 렌더되지 않는 선언 필드 (W309) — `badges` 와 같은 부류가 하나 더 있다: `icons.inline` 은 타입과
   // 스키마에만 있고 소비자가 0명이라, 문서에 인라인 SVG 를 넣어도 아이콘 해석이 참조하지 않는다.
   if (Object.keys(objOf(objOf(doc.icons).inline)).length > 0) {
     diags.push(
-      D("W309", "warning", "icons.inline 은 아직 소비되지 않습니다 — 인라인 SVG 가 아이콘 해석에 쓰이지 않습니다", [
+      D("W309", "warning", "icons.inline is not used yet; inline SVGs are not considered when resolving icons", [
         "icons",
         "inline",
       ]),
@@ -435,7 +435,7 @@ function detectVariantCycles(variants: Record<string, VariantDef>, diags: Diagno
     const chain: string[] = [];
     while (cur && variants[cur]) {
       if (seen.has(cur)) {
-        diags.push(D("E210", "error", `variant extends 순환: ${[...chain, cur].join(" → ")}`, ["variants", start]));
+        diags.push(D("E210", "error", `Circular variant extends: ${[...chain, cur].join(" → ")}`, ["variants", start]));
         break;
       }
       seen.add(cur);
@@ -454,11 +454,11 @@ function checkUnknownKeys(
     if ((known as readonly string[]).includes(key)) continue;
     const near = suggest(key, known as string[], 2);
     if (near.length > 0) {
-      diags.push(D("E102", "error", `알 수 없는 키 "${key}" — "${near[0]}" 오타인가요?`, [...path, key],
+      diags.push(D("E102", "error", `Unknown key "${key}"; did you mean "${near[0]}"?`, [...path, key],
         { suggestions: near }));
     } else {
-      diags.push(D("W102", "warning", `알 수 없는 키 "${key}"`, [...path, key],
-        { hint: `유효 키: ${known.join(", ")}` }));
+      diags.push(D("W102", "warning", `Unknown key "${key}"`, [...path, key],
+        { hint: `Valid keys: ${known.join(", ")}` }));
     }
   }
 }

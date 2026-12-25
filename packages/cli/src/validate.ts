@@ -14,7 +14,9 @@ export function parseSource(source: string): { data: unknown } | { error: Diagno
   try {
     return { data: parse(source) };
   } catch (e) {
-    return { error: { code: "E000", severity: "error", path: [], message: `YAML 파스 실패: ${(e as Error).message}` } };
+    const why = (e as Error).message;
+    const message = `Could not parse YAML: ${why}`;
+    return { error: { code: "E000", severity: "error", path: [], message } };
   }
 }
 

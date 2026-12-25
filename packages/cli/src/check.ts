@@ -36,8 +36,10 @@ export async function runCheck(
     if (!ids.includes(view)) {
       const d: Diagnostic = {
         code: "E205", severity: "error", path: ["views"],
-        message: `뷰 "${view}" 가 없습니다`,
-        hint: ids.length ? `있는 뷰: all, ${ids.join(", ")}` : "이 문서에는 뷰가 없습니다(all 만 있음)",
+        message: `There is no view "${view}"`,
+        hint: ids.length
+          ? `Available views: all, ${ids.join(", ")}`
+          : "This document defines no views (only all is available)",
       };
       const diagnostics = [...r.diagnostics, d];
       return { diagnostics, exitCode: exitCodeFor(diagnostics, opts.strict) };

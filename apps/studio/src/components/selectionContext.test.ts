@@ -188,7 +188,7 @@ describe("§3.3 진입 — 거부 사유가 화면 상태를 말한다", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.reason).toBe("leaf");
-      expect(r.message).toContain("라벨 편집");
+      expect(r.message).toContain("edit its label");
     }
   });
 
@@ -439,12 +439,12 @@ describe("#78 rovingTabIndex — 캔버스의 탭 스톱은 하나", () => {
 
 describe("describeContext — 배너가 사실을 말한다", () => {
   it("루트", () => {
-    expect(describeContext(scene, null)).toContain("루트 컨텍스트");
+    expect(describeContext(scene, null)).toContain("Root context");
   });
 
   it("컨테이너는 라벨과 직계 자식 수를 말한다", () => {
     const s = describeContext(scene, "svcs");
-    expect(s).toContain("직계 자식 4개");
+    expect(s).toContain("4 direct children");
     expect(s).toContain("Esc");
   });
 });

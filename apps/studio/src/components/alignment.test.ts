@@ -81,7 +81,7 @@ describe("alignScope — 언제 쓸 수 있는가", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.reason).toBe("mixed-parent");
-      expect(r.message).toBe("같은 컨테이너의 요소만 정렬할 수 있습니다");
+      expect(r.message).toBe("Only items in the same container can be aligned");
     }
   });
 
@@ -139,7 +139,7 @@ describe("alignScope — 언제 쓸 수 있는가", () => {
     if (!r.ok) {
       expect(r.reason).toBe("degenerate");
       // 구제책이 생겼으므로 문구가 그쪽을 가리켜야 한다(#62) — "미구현" 이라고 적어 두면 거짓말이다.
-      expect(r.message).toContain("간격 ▾");
+      expect(r.message).toContain("Spacing ▾");
     }
   });
 });
@@ -419,14 +419,14 @@ describe("결과 보고", () => {
     expect(p.ok).toBe(true);
     if (!p.ok) return;
     expect(p.overlapPairs).toBeGreaterThan(0);
-    expect(describeAlign(p)).toContain("겹친 쌍");
+    expect(describeAlign(p)).toContain("overlap");
   });
 
   it("배너 문구가 bake 를 알린다 — 좌표가 문서에 고정된 것은 되돌리기 어려운 변화다", async () => {
     const s = await loaded();
     const p = plan(s, ["rds", "crm-server"], "left");
     if (!p.ok) throw new Error("plan failed");
-    expect(describeAlign(p)).toMatch(/좌표 \d+개가 문서에 고정됨/);
+    expect(describeAlign(p)).toMatch(/\d+ positions? fixed in the document/);
     expect(describeAlign(p)).toContain("Mod+Z");
   });
 });
@@ -639,8 +639,8 @@ describe("planEvenSpacing — 첫 요소 고정, 뒤를 밀어낸다", () => {
     const p = spacing(s, ["rds", "crm-server"], "h", 30);
     if (!p.ok) throw new Error(p.message);
     const msg = describeSpacing(p);
-    expect(msg).toContain("수평 간격 30");
-    expect(msg).toMatch(/좌표 \d+개가 문서에 고정됨/);
+    expect(msg).toContain("horizontal spacing to 30");
+    expect(msg).toMatch(/\d+ positions? fixed in the document/);
     expect(msg).toContain("Mod+Z");
   });
 });
@@ -719,9 +719,9 @@ describe("#64 겹침 예보 — 누르기 전에 안다", () => {
     const s = await loaded(minimal);
     await s.setActiveView(null);
     const msg = describeForecast(forecastOverlap({ model: M(s), scene: S(s), targets: sel(...ALL8), op: "left" }));
-    expect(msg).toContain("21/28");
-    expect(msg).toContain("세로");
-    expect(msg).toContain("간격 ▾");
+    expect(msg).toContain("21 of 28");
+    expect(msg).toContain("vertical");
+    expect(msg).toContain("Spacing ▾");
   });
 
   it("배너도 숫자로 끝내지 않고 구제책을 이름으로 말한다", async () => {
@@ -731,8 +731,8 @@ describe("#64 겹침 예보 — 누르기 전에 안다", () => {
     expect(p.ok).toBe(true);
     if (!p.ok) return;
     const banner = describeAlign(p);
-    expect(banner).toContain("겹친 쌍 21개");
-    expect(banner).toContain("세로 균등");
+    expect(banner).toContain("21 pairs overlap");
+    expect(banner).toContain("even vertical spacing");
   });
 
   it("**구제책이 실제로 듣는다** — 좌정렬 21쌍 → 세로 균등 → 0쌍", async () => {

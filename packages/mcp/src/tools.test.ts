@@ -159,7 +159,7 @@ describe("diagram_write", () => {
     const file = put("a.arch.yaml", DOC);
     const b = body(await diagramWrite({ file, yaml: DOC.replace("# 사람이 남긴 주석\n", "") }));
     expect(b.applied).toBe(true);
-    expect(String((b.warnings as string[])[0])).toContain("주석");
+    expect(String((b.warnings as string[])[0])).toContain("1 comment disappeared");
   });
 });
 

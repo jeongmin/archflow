@@ -10,7 +10,7 @@
  * 막으려는 것은 좌표의 **의미** 변경이지 표기가 아니다.
  */
 import { Lexer, parse } from "yaml";
-import { normalizeSize, normalizeVec2 } from "@archflow/core";
+import { normalizeSize, normalizeVec2, plural } from "@archflow/core";
 
 export type CoordField = "position" | "size";
 
@@ -68,7 +68,7 @@ export function guardCoordinates(
         if (v !== undefined) {
           violations.push({
             nodeId: id, field, kind: "added", after: v,
-            message: `새 노드 "${id}" 에 ${field} 를 쓸 수 없습니다 — 좌표는 자동 배치가 정합니다(AGENTS.md §1)`,
+            message: `${field} cannot be set on the new node "${id}"; auto layout decides coordinates (AGENTS.md §1)`,
           });
         }
       }
@@ -81,7 +81,7 @@ export function guardCoordinates(
       if (canon(a) === canon(b)) {
         if (field === "position" && parentChanged && b !== undefined) {
           warnings.push(
-            `"${id}" 의 부모가 바뀌었는데 position 이 남아 있습니다 — 옛 부모 기준 좌표라 새 부모에서 다른 자리를 뜻합니다. 지우는 편이 맞습니다(AGENTS.md §3 계층 변경)`,
+            `The parent of "${id}" changed but its position is still there. It is relative to the old parent and means a different place in the new one, so it should be removed (AGENTS.md §3)`,
           );
         }
         continue;
@@ -89,10 +89,10 @@ export function guardCoordinates(
       // AGENTS.md §3 "계층 변경": 부모가 바뀌면 position 은 옛 부모 기준이라 지우는 것이 맞다.
       if (field === "position" && parentChanged && b === undefined) continue;
       const kind = a === undefined ? "added" : b === undefined ? "removed" : "changed";
-      const verb = kind === "added" ? "새로 쓸" : kind === "removed" ? "지울" : "바꿀";
+      const verb = kind === "added" ? "added" : kind === "removed" ? "removed" : "changed";
       violations.push({
         nodeId: id, field, kind, before: a, after: b,
-        message: `"${id}" 의 ${field} 를 ${verb} 수 없습니다 — 사람이 배치한 좌표입니다(AGENTS.md §1)`,
+        message: `${field} of "${id}" cannot be ${verb}; a person placed it there (AGENTS.md §1)`,
       });
     }
   }
@@ -101,7 +101,7 @@ export function guardCoordinates(
     const lost = lostComments(before, after);
     if (lost.length > 0) {
       warnings.push(
-        `주석 ${lost.length}개가 사라졌습니다(노드를 지웠다면 정상일 수 있습니다): ${lost.map((c) => JSON.stringify(c)).join(", ")}`,
+        `${plural(lost.length, "comment")} disappeared (this can be fine if you deleted the node): ${lost.map((c) => JSON.stringify(c)).join(", ")}`,
       );
     }
   }

@@ -18,7 +18,7 @@ export function buildOutline(source: string, fileLabel?: string): string {
   try {
     data = parse(source);
   } catch (e) {
-    return `YAML 파스 실패: ${(e as Error).message}\nformat: "yaml" 로 원문을 읽으세요.`;
+    return `Could not parse YAML: ${(e as Error).message}\nRead the source with format: "yaml".`;
   }
   const doc = isObj(data) ? data : {};
   const lines: string[] = [];
@@ -55,11 +55,11 @@ export function buildOutline(source: string, fileLabel?: string): string {
 
 /** `id  "label"  [variant]  (수동 배치)` — 없는 칸은 생략한다. */
 function nodeLine(n: Record<string, unknown>): string {
-  const parts = [typeof n.id === "string" ? n.id : "(id 없음)"];
+  const parts = [typeof n.id === "string" ? n.id : "(no id)"];
   if (typeof n.label === "string") parts.push(JSON.stringify(n.label));
   if (typeof n.variant === "string") parts.push(`[${n.variant}]`);
   const sized = n.size != null && n.size !== "auto";
-  if (n.position != null || sized) parts.push("(수동 배치)");
+  if (n.position != null || sized) parts.push("(placed by hand)");
   return parts.join("  ");
 }
 
@@ -78,7 +78,7 @@ function edgeLines(edges: unknown[]): string[] {
       const extra = Object.keys(item).filter((k) => !["id", "from", "to", "kind", "tags", "label"].includes(k));
       line = JSON.stringify(serializeEdgeString(item as unknown as EdgeDef)) + (extra.length > 0 ? `  {${extra.join(", ")}}` : "");
     } else {
-      return `(읽을 수 없는 엣지) ${JSON.stringify(item)}`;
+      return `(unreadable edge) ${JSON.stringify(item)}`;
     }
     const ref = refs.get(index);
     if (ref !== undefined && (ref.explicit || ref.ordinal > 0)) line += `  = ${ref.id}`;
@@ -87,6 +87,6 @@ function edgeLines(edges: unknown[]): string[] {
 }
 
 function list(xs: string[]): string {
-  return xs.length === 0 ? "(없음)" : xs.join(", ");
+  return xs.length === 0 ? "(none)" : xs.join(", ");
 }
 

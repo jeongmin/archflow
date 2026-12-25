@@ -309,7 +309,7 @@ describe("describeDeletion", () => {
         invisibleEdges: [],
         rewrittenViews: [],
       }),
-    ).toBe("노드 2개 · 엣지 1개 삭제 — Mod+Z 로 되돌리기");
+    ).toBe("Deleted 2 nodes · 1 edge · Mod+Z to undo");
   });
 
   it("화면에 없던 엣지 수를 밝힌다", () => {
@@ -322,7 +322,7 @@ describe("describeDeletion", () => {
       invisibleEdges: ["y~0"],
       rewrittenViews: [],
     });
-    expect(s).toContain("화면에 없던 것 1개");
+    expect(s).toContain("1 not on screen");
   });
 
   it("뷰 재작성은 되돌릴 수 없다고 말한다 — undo 안내로 대체하지 않는다", () => {
@@ -336,7 +336,7 @@ describe("describeDeletion", () => {
       rewrittenViews: ["overview"],
     });
     expect(s).toContain("overview");
-    expect(s).toContain("복원되지 않습니다");
+    expect(s).toContain("undo does not restore");
   });
 });
 

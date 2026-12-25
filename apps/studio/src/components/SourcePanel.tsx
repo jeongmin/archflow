@@ -528,27 +528,27 @@ export function SourcePanel({
           {fileName}
         </span>
         {errorCount !== null && (
-          <span style={{ color: STATE.danger.text }} title="후보가 커밋되지 않았다 — 캔버스는 마지막 유효 상태다">
-            오류 {errorCount}
+          <span style={{ color: STATE.danger.text }} title="The change was not committed; the canvas shows the last valid state">
+            Errors {errorCount}
           </span>
         )}
         {/* §2.1 `캔버스에 적용` — 자동 적용 실패 시 수동 재시도. debounce 를 기다리지 않는다. */}
         <button type="button" style={chipButton} disabled={locked} onClick={() => void applyNow()}>
-          캔버스에 적용
+          Apply to canvas
         </button>
         {/* §2.1 `읽기전용 잠금`(기본 off) — 에이전트 데모 시 실수 방지용. */}
         <button
           type="button"
           style={{ ...chipButton, background: locked ? ACCENT.soft : SURFACE.panel }}
           onClick={() => setLocked((v) => !v)}
-          title="읽기전용 잠금 — 켜면 타이핑이 막힌다(읽기·커서 이동·선택 동기화는 그대로)"
+          title="Read-only lock: blocks typing while on (reading, moving the cursor, and selection sync still work)"
         >
-          {locked ? "잠금 해제" : "잠금"}
+          {locked ? "Unlock" : "Lock"}
         </button>
         <button
           type="button"
           onClick={onClose}
-          title="소스 패널 닫기 (Mod+\)"
+          title="Close the source panel (Mod+\)"
           style={{ border: "none", background: "none", cursor: "pointer", fontSize: 13, color: INK.muted, padding: 0 }}
         >
           ✕

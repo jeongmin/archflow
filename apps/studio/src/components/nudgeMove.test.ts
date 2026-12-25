@@ -80,14 +80,14 @@ describe("auto 부모 — 순서를 옮긴다", () => {
       expect(plan.ops, dir).toEqual([]);
       expect(plan.skipped, dir).toBe(1);
       expect(plan.block, dir).toBe("cross-axis");
-      expect(describeNudge(plan)).toContain("교차축");
+      expect(describeNudge(plan)).toContain("cross axis");
     }
   });
 
   it("목록 양 끝을 넘지 않는다", async () => {
     const first = await planOf(nodes("shop"), "left"); // orderIndex 0
     expect(first.ops).toEqual([]);
-    expect(describeNudge(first)).toBe("목록의 끝입니다");
+    expect(describeNudge(first)).toBe("This is the end of the list");
     const last = await planOf(nodes("chat"), "right"); // 마지막
     expect(last.ops).toEqual([]);
     expect(last.block).toBe("list-end");
@@ -98,7 +98,7 @@ describe("auto 부모 — 순서를 옮긴다", () => {
     expect(plan.ops).toEqual([]);
     expect(plan.skipped).toBe(2);
     expect(plan.block).toBe("multi-auto");
-    expect(describeNudge(plan)).toContain("하나씩만");
+    expect(describeNudge(plan)).toContain("one at a time");
   });
 });
 
@@ -107,7 +107,7 @@ describe("가드", () => {
     const plan = await planOf([{ kind: "edge", id: "user->vpn~0" }], "right");
     expect(plan.ops).toEqual([]);
     expect(plan.skipped).toBe(1);
-    expect(describeNudge(plan)).toContain("노드를 고르세요");
+    expect(describeNudge(plan)).toContain("select a node");
   });
 
   it("소스에 못 쓰는 노드는 건너뛴다 (#81 과 같은 가드)", async () => {

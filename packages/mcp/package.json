@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow MCP 서버 — diagram_read / diagram_render / diagram_write / diagram_patch (AI 피드백 루프)",
+  "description": "archflow MCP server: diagram_read / diagram_render / diagram_write / diagram_patch (AI feedback loop)",
   "bin": {
     "archflow-mcp": "./src/server.ts"
   },

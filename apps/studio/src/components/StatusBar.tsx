@@ -10,7 +10,7 @@
  * 올리면 마우스를 움직일 때마다 캔버스가 함께 리렌더된다.
  */
 import { useRef, useState, useSyncExternalStore } from "react";
-import { ELEVATION, INK, LINE, RADIUS, STATE, SURFACE } from "@archflow/core";
+import { ELEVATION, INK, LINE, RADIUS, STATE, SURFACE, plural } from "@archflow/core";
 import type { Eol } from "@archflow/io";
 import type { EditorSnapshot } from "../store/editorStore.js";
 import { getCanvasReadout, subscribeCanvasReadout } from "../canvasReadout.js";
@@ -108,8 +108,8 @@ const menuItem: React.CSSProperties = {
 /** `줌 %` 메뉴 항목 — §1.6 이 적은 두 가지. 단축키 표기는 §9.1 과 같은 글자를 쓴다. */
 const ZOOM_MENU: readonly { cmd: CameraCommand; label: string; hint: string }[] = [
   { cmd: "reset", label: "100%", hint: "Shift+0" },
-  { cmd: "fit", label: "전체 맞춤", hint: "Shift+1" },
-  { cmd: "zoomSelection", label: "선택으로 줌", hint: "Shift+2" },
+  { cmd: "fit", label: "Zoom to fit", hint: "Shift+1" },
+  { cmd: "zoomSelection", label: "Zoom to selection", hint: "Shift+2" },
 ];
 
 /**
@@ -131,12 +131,12 @@ function ZoomMenu({ zoom, onCamera }: { zoom: number; onCamera: (cmd: CameraComm
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        title="카메라 — 100% · 전체 맞춤 · 선택으로 줌"
+        title="Camera: 100% · zoom to fit · zoom to selection"
         aria-haspopup="menu"
         aria-expanded={open}
         style={plainButton}
       >
-        줌 {Math.round(zoom * 100)}%
+        Zoom {Math.round(zoom * 100)}%
       </button>
       {open && (
         <span role="menu" style={menuBox}>
@@ -173,10 +173,10 @@ function SnapToggle() {
       type="button"
       aria-pressed={s.snap}
       onClick={() => setSettings({ snap: !s.snap })}
-      title={s.snap ? "그리드 스냅 끄기" : `그리드 스냅 켜기 (${s.snapStep}px)`}
+      title={s.snap ? "Turn grid snap off" : `Turn grid snap on (${s.snapStep}px)`}
       style={{ ...plainButton, color: s.snap ? "inherit" : INK.faint }}
     >
-      스냅 {s.snap ? `${s.snapStep}px` : "끔"}
+      Snap {s.snap ? `${s.snapStep}px` : "Off"}
     </button>
   );
 }
@@ -191,10 +191,10 @@ function SaveState({ snapshot }: { snapshot: EditorSnapshot }) {
   return (
     <span
       style={{ color: snapshot.dirty ? STATE.warn.text : INK.muted }}
-      title={halted ? "디스크의 파일과 충돌해서 자동 저장을 멈췄습니다 — 배너에서 하나를 고르면 이어집니다" : undefined}
+      title={halted ? "Autosave is paused because of a conflict with the file on disk; choose an option in the banner to resume" : undefined}
     >
-      {halted ? "자동 저장 멈춤" : snapshot.dirty ? "저장 안 됨" : "저장됨"}
-      {autoSave && !halted ? " · 자동" : ""}
+      {halted ? "Autosave paused" : snapshot.dirty ? "Unsaved" : "Saved"}
+      {autoSave && !halted ? " · auto" : ""}
     </span>
   );
 }
@@ -203,11 +203,11 @@ function SaveState({ snapshot }: { snapshot: EditorSnapshot }) {
 function selectionLabel(selection: readonly SelectionTarget[]): string {
   const nodes = selection.filter((t) => t.kind === "node").length;
   const edges = selection.length - nodes;
-  if (selection.length === 0) return "선택 없음";
+  if (selection.length === 0) return "No selection";
   const parts: string[] = [];
-  if (nodes > 0) parts.push(`노드 ${nodes}개`);
-  if (edges > 0) parts.push(`선 ${edges}개`);
-  return `${parts.join(" · ")} 선택`;
+  if (nodes > 0) parts.push(`${plural(nodes, "node")}`);
+  if (edges > 0) parts.push(`${plural(edges, "edge")}`);
+  return `${parts.join(" · ")} selected`;
 }
 
 export function StatusBar({ snapshot, selection, sourceErrors, watching, onCamera }: StatusBarProps) {
@@ -220,7 +220,7 @@ export function StatusBar({ snapshot, selection, sourceErrors, watching, onCamer
   const hiddenCount = snapshot.viewState.hidden?.size ?? 0;
   const viewName =
     snapshot.viewState.activeViewId === null
-      ? "전체"
+      ? "All"
       : (snapshot.doc?.views?.find((v) => v.id === snapshot.viewState.activeViewId)?.label ??
         snapshot.viewState.activeViewId);
 
@@ -238,7 +238,7 @@ export function StatusBar({ snapshot, selection, sourceErrors, watching, onCamer
       <button
         type="button"
         onClick={() => togglePanel("diagnostics")}
-        title={panels.diagnostics ? "진단 패널 닫기" : "진단 패널 열기"}
+        title={panels.diagnostics ? "Close the diagnostics panel" : "Open the diagnostics panel"}
         style={{
           border: "none",
           background: "none",
@@ -250,29 +250,29 @@ export function StatusBar({ snapshot, selection, sourceErrors, watching, onCamer
         }}
       >
         {errors === 0 && warnings === 0
-          ? "✓ 스키마 통과"
-          : [warnings > 0 && `경고 ${warnings}`, errors > 0 && `오류 ${errors}`].filter(Boolean).join(" · ")}
+          ? "✓ Schema valid"
+          : [warnings > 0 && `${plural(warnings, "warning")}`, errors > 0 && `${plural(errors, "error")}`].filter(Boolean).join(" · ")}
       </button>
       {/* §2.1: 미적용 소스 후보의 오류 — 스토어 진단과 별개다(후보는 스토어에 없다). */}
-      {sourceErrors !== null && <span style={{ color: STATE.danger.text }} title="소스 패널의 미적용 후보 — 커밋된 문서(왼쪽 표시)와 별개다">미적용 소스 오류 {sourceErrors}</span>}
+      {sourceErrors !== null && <span style={{ color: STATE.danger.text }} title="Unapplied change in the source panel, separate from the committed document (shown on the left)">Unapplied source errors: {sourceErrors}</span>}
       {/* §5.6 수동 숨김 카운터. 세션 상태라 dirty 가 아니다 — 숨긴 것을 잊고 "노드가 사라졌다" 로
           읽는 것을 막는 유일한 표시다. 개별 복원은 아웃라인 눈 아이콘이 맡는다(스펙의 목록 팝업보다
           그쪽이 문맥이 있다). */}
       {hiddenCount > 0 && (
-        <span title="수동으로 숨긴 노드 — 아웃라인에서 눈 아이콘으로 되돌린다 (Shift+H = 전체 해제)">
-          숨김 {hiddenCount}
+        <span title="Nodes you hid; bring them back with the eye icon in the outline (Shift+H = show all)">
+          Hidden: {hiddenCount}
         </span>
       )}
 
       <span style={{ flex: 1 }} />
 
       {watching && (
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }} title="외부 파일 변경을 감시 중">
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }} title="Watching the file for outside changes">
           <span
             className="af-watch-dot"
             style={{ width: 6, height: 6, borderRadius: 3, background: STATE.ok.text, display: "inline-block" }}
           />
-          파일 감시 중
+          Watching file
         </span>
       )}
       {/*
@@ -288,16 +288,16 @@ export function StatusBar({ snapshot, selection, sourceErrors, watching, onCamer
         style={{ color: snapshot.eolMixed ? STATE.warn.text : INK.muted }}
         title={
           snapshot.eolMixed
-            ? `줄바꿈이 섞인 파일입니다 — 저장하면 ${EOL_LABEL[snapshot.eol]} 로 통일됩니다`
-            : `파일 줄바꿈: ${EOL_LABEL[snapshot.eol]}`
+            ? `This file has mixed line endings; saving converts them all to ${EOL_LABEL[snapshot.eol]}`
+            : `File line endings: ${EOL_LABEL[snapshot.eol]}`
         }
       >
         {EOL_LABEL[snapshot.eol]}
-        {snapshot.eolMixed ? " (혼합)" : ""}
+        {snapshot.eolMixed ? " (mixed)" : ""}
       </span>
       <SaveState snapshot={snapshot} />
       <ThemeSegments />
-      <span title="현재 뷰">뷰: {viewName}</span>
+      <span title="Current view">View: {viewName}</span>
     </footer>
   );
 }

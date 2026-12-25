@@ -40,15 +40,15 @@ export function planFreeMove(args: {
   toRelativeIn(parentId: NodeId | null, absolute: Vec2): Vec2;
 }): MovePlan | MoveRefusal {
   const { model, scene, writable, nodeId, absolute, toRelativeIn } = args;
-  if (model === null) return { ok: false, reason: "nomodel", message: "문서가 아직 없습니다" };
+  if (model === null) return { ok: false, reason: "nomodel", message: "No document yet" };
   const node = model.nodes.get(nodeId);
-  if (node === undefined) return { ok: false, reason: "nonode", message: `없는 노드입니다: "${nodeId}"` };
+  if (node === undefined) return { ok: false, reason: "nonode", message: `No such node: "${nodeId}"` };
 
   const parentId = node.parentId;
   const next = toRelativeIn(parentId, absolute);
   const cur = node.def.position;
   if (cur != null && Math.round(cur.x) === next.x && Math.round(cur.y) === next.y) {
-    return { ok: false, reason: "noop", message: "제자리입니다" };
+    return { ok: false, reason: "noop", message: "It is already there" };
   }
 
   const bake = planBake({
@@ -90,10 +90,10 @@ export function planResizeCommit(args: {
   toRelativeIn(parentId: NodeId | null, absolute: Vec2): Vec2;
 }): MovePlan | MoveRefusal {
   const { model, scene, writable, nodeId, sizeOp, origin, toRelativeIn } = args;
-  if (model === null) return { ok: false, reason: "nomodel", message: "문서가 아직 없습니다" };
+  if (model === null) return { ok: false, reason: "nomodel", message: "No document yet" };
   const node = model.nodes.get(nodeId);
-  if (node === undefined) return { ok: false, reason: "nonode", message: `없는 노드입니다: "${nodeId}"` };
-  if (sizeOp === null && origin === null) return { ok: false, reason: "noop", message: "바뀐 것이 없습니다" };
+  if (node === undefined) return { ok: false, reason: "nonode", message: `No such node: "${nodeId}"` };
+  if (sizeOp === null && origin === null) return { ok: false, reason: "noop", message: "Nothing changed" };
 
   const parentId = node.parentId;
   const own: DocPatchOp[] = [];

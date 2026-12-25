@@ -75,7 +75,7 @@ describe("checkSource", () => {
 
   /**
    * #30 회귀 기준. `validate` 가 던지던 입력들은 `checkData` 의 try/catch 에 걸려 **위치 없는**
-   * E000 "검증 불가 상태" 하나로 뭉개졌다 — 커밋은 막았지만 사용자는 어느 줄이 문제인지 알 수
+   * E000 "Could not validate" 하나로 뭉개졌다 — 커밋은 막았지만 사용자는 어느 줄이 문제인지 알 수
    * 없었다. 이제 validate 가 진단으로 보고하므로 **거터 마커가 그 줄에 찍힌다**.
    */
   describe("validate 가 던지던 입력이 위치 있는 진단을 갖는다 (#30)", () => {
@@ -85,7 +85,7 @@ describe("checkSource", () => {
       const errs = errorsOf(r);
       expect(errs.length).toBeGreaterThan(0);
       // 뭉개진 E000 이 아니라 구체적인 코드여야 하고, 전부 위치를 가져야 한다
-      expect(errs.some((e) => e.diagnostic.message.startsWith("검증 불가 상태"))).toBe(false);
+      expect(errs.some((e) => e.diagnostic.message.startsWith("Could not validate"))).toBe(false);
       for (const e of errs) expect(e.span, `${e.diagnostic.code} ${e.diagnostic.path.join("/")}`).not.toBeNull();
       return errs.map((e) => [e.diagnostic.code, src.slice(e.span!.start, e.span!.end)] as const);
     };
@@ -152,7 +152,7 @@ describe("의미 오류의 기준선 강등 (#55)", () => {
     // 강등돼도 **보이기는 해야 한다** — 사라지면 사용자가 고칠 대상을 잃는다
     const e201 = r.issues.find((i) => i.diagnostic.code === "E201");
     expect(e201?.diagnostic.severity).toBe("warning");
-    expect(e201?.diagnostic.message).toContain("기존 오류");
+    expect(e201?.diagnostic.message).toContain("already present");
     expect(e201?.span).not.toBeNull();
   });
 

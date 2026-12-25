@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow 에디터 앱 — 정적 SPA(Vite), FilePort 로컬 파일, 뷰/포커스/collapse/정렬, undo/redo (Chromium 전용 v1)",
+  "description": "archflow editor app: static SPA (Vite) with local files, views, focus, collapse, alignment, and undo/redo (Chromium only in v1)",
   "dependencies": {
     "@archflow/core": "*",
     "@archflow/export": "*",

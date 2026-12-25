@@ -78,16 +78,16 @@ export function planReparent(args: {
   writable?: ReadonlySet<NodeId>;
 }): ReparentPlan | ReparentRefusal {
   const { model, nodeId, parentId, index, anchor, toRelativeIn, scene, writable } = args;
-  if (model === null) return refuse("missing", "문서가 아직 없습니다");
+  if (model === null) return refuse("missing", "No document yet");
   const node = model.nodes.get(nodeId);
-  if (node === undefined) return refuse("missing", `없는 노드입니다: "${nodeId}"`);
-  if (parentId !== null && !model.nodes.has(parentId)) return refuse("missing", `없는 부모입니다: "${parentId}"`);
+  if (node === undefined) return refuse("missing", `No such node: "${nodeId}"`);
+  if (parentId !== null && !model.nodes.has(parentId)) return refuse("missing", `No such parent: "${parentId}"`);
   if (parentId !== null && subtreeOf(model, nodeId).has(parentId)) {
     // 자기 자신 포함 — `subtreeOf` 가 뿌리를 집합에 넣는다.
-    return refuse("cycle", `자기 자신이나 자기 자손 안으로는 옮길 수 없습니다 — "${nodeId}" → "${parentId}"`);
+    return refuse("cycle", `A node cannot move into itself or its own descendant: "${nodeId}" → "${parentId}"`);
   }
   if (index !== undefined && (!Number.isInteger(index) || index < 0)) {
-    return refuse("index", `삽입 위치가 정수 0 이상이어야 합니다: ${index}`);
+    return refuse("index", `The insert index must be an integer of 0 or more: ${index}`);
   }
   /**
    * **이 이동이 조상↔자손 엣지를 만들면 거부한다**(E211 / R12 — 포함 관계에서 라우팅이 정의되지
@@ -117,7 +117,7 @@ export function planReparent(args: {
   if (crossing !== undefined) {
     return refuse(
       "hierarchy",
-      `옮기면 포함 관계 엣지가 됩니다 — "${crossing.from}" ↔ "${crossing.to}" [R12]. 그 엣지를 먼저 지우세요`,
+      `Moving it would connect a container to its own descendant: "${crossing.from}" ↔ "${crossing.to}" [R12]. Delete that edge first`,
     );
   }
   // **제자리는 op 를 내지 않는다.** 내보내면 `core.patch` 의 `node.move` 가 제자리 이동에도 항상
@@ -134,7 +134,7 @@ export function planReparent(args: {
     // 앞 형제 `cur` 개 뒤 = 원래 위치이고, `cur ≤ siblings.length` 가 항상 성립하므로(자기가 그
     // 리스트에 있었다) 클램프가 필요 없다. 처음엔 `Math.min(cur, siblings.length)` 를 함께 봤는데
     // mutant 스윕이 그것을 **도달 불가한 중복**으로 드러냈다.
-    if (at === cur) return refuse("noop", "이미 그 자리입니다");
+    if (at === cur) return refuse("noop", "It is already there");
   }
 
   const move: Extract<DocPatchOp, { op: "node.move" }> = { op: "node.move", id: nodeId, parentId };

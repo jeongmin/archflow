@@ -154,16 +154,16 @@ export function planNudge(args: {
 }
 
 const BLOCK_TEXT: Record<NudgeBlock, string> = {
-  "no-node": "선은 화살표로 옮길 수 없습니다 — 노드를 고르세요",
-  unwritable: "이 노드는 좌표를 쓸 수 없습니다 — 항목 전체가 별칭이면 소스에서 찾을 수 없습니다",
-  "cross-axis": "이 방향으로는 순서가 없습니다 — 자동배치 컨테이너의 교차축입니다",
-  "list-end": "목록의 끝입니다",
-  "multi-auto": "자동배치 컨테이너의 순서 이동은 하나씩만 됩니다",
+  "no-node": "Edges cannot be moved with the arrow keys; select a node",
+  unwritable: "This node cannot store a position; an item written entirely as an alias cannot be located in the source",
+  "cross-axis": "There is no order in this direction; it is the cross axis of an auto layout container",
+  "list-end": "This is the end of the list",
+  "multi-auto": "Items in an auto layout container can only be reordered one at a time",
 };
 
 /** 사후 배너 — 건너뛴 것이 있을 때만 말한다(성공은 화면이 이미 보여 준다). */
 export function describeNudge(plan: NudgePlan): string | null {
   if (plan.block !== null) return BLOCK_TEXT[plan.block];
   if (plan.skipped === 0) return null;
-  return `${plan.skipped}개는 건너뜀`;
+  return `skipped ${plan.skipped}`;
 }

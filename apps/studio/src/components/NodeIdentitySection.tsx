@@ -10,9 +10,9 @@ import { useCommitDraft } from "./inspectorDraft.js";
 import { blankAsAbsent, planCommit, type FieldCommitter } from "./inspectorEdits.js";
 
 const TEXT_FIELDS = [
-  { field: "label", label: "label", placeholder: "(id 를 표시)" },
-  { field: "sublabel", label: "sublabel", placeholder: "(없음)" },
-  { field: "endpoint", label: "endpoint", placeholder: "(없음)" },
+  { field: "label", label: "label", placeholder: "(shows the id)" },
+  { field: "sublabel", label: "sublabel", placeholder: "(none)" },
+  { field: "endpoint", label: "endpoint", placeholder: "(none)" },
 ] as const;
 
 type TextField = (typeof TEXT_FIELDS)[number]["field"];
@@ -59,7 +59,7 @@ export function NodeIdentitySection({ def, setField, nodeId, onRename }: NodeIde
           }}
           onDiscard={() => id.write("id", undefined)}
         />
-        <div style={{ ...muted, marginTop: 2 }}>소문자 kebab — 엣지·뷰의 참조도 함께 바뀐다</div>
+        <div style={{ ...muted, marginTop: 2 }}>Lowercase kebab-case; references in edges and views change too</div>
       </div>
       {TEXT_FIELDS.map(({ field, label, placeholder }) => (
         <div key={field}>

@@ -124,18 +124,18 @@ describe("node.wrap — 합성 폴백", () => {
 describe("node.wrap — core 와 같은 가드", () => {
   const src = ["version: 1", "nodes:", "  - {id: a}", "  - id: P", "    children:", "      - {id: b}", ""].join("\n");
   it.each([
-    ["빈 목록", wrap([]), /대상이 없습니다/],
-    ["중복", wrap(["a", "a"]), /중복/],
-    ["없는 노드", wrap(["a", "zz"]), /노드 없음/],
-    ["형제 아님", wrap(["a", "b"]), /형제/],
-    ["컨테이너 id 충돌", wrap(["a"], { id: "P" }), /충돌/],
+    ["빈 목록", wrap([]), /Nothing to wrap/],
+    ["중복", wrap(["a", "a"]), /duplicates/],
+    ["없는 노드", wrap(["a", "zz"]), /No such node/],
+    ["형제 아님", wrap(["a", "b"]), /siblings/],
+    ["컨테이너 id 충돌", wrap(["a"], { id: "P" }), /container id already exists/],
   ] as const)("%s", (_name, op, msg) => {
     expect(() => applyOpsToSource(src, [op])).toThrow(msg);
   });
 
   it("별칭이 앵커 정의보다 앞에 놓이면 이유를 말하고 거부한다", () => {
     const anchored = ["version: 1", "nodes:", "  - {id: a, label: &L x}", "  - {id: b, label: *L}", ""].join("\n");
-    expect(() => applyOpsToSource(anchored, [wrap(["b", "a"])])).toThrow(/묶기: .*별칭 \*L/);
+    expect(() => applyOpsToSource(anchored, [wrap(["b", "a"])])).toThrow(/Group: .*alias \*L/);
   });
 });
 
@@ -181,7 +181,7 @@ describe("node.unwrap", () => {
       "  - {id: c, label: *L}",
       "",
     ].join("\n");
-    expect(() => applyOpsToSource(src, [{ op: "node.unwrap", id: "g" }])).toThrow(/앵커 &L/);
+    expect(() => applyOpsToSource(src, [{ op: "node.unwrap", id: "g" }])).toThrow(/anchor &L/);
   });
 });
 

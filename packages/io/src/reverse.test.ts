@@ -121,7 +121,7 @@ describe("edge.reverse — io 소스 편집", () => {
 
   it("앵커가 걸린 엣지는 거부한다 — 공유 값을 바꾸면 core 와 갈린다", () => {
     const src = docOf("  - &e {from: a, to: bb}");
-    expect(() => applyOpsToSource(src, [{ op: "edge.reverse", id: "a->bb~0" }])).toThrow(/앵커/);
+    expect(() => applyOpsToSource(src, [{ op: "edge.reverse", id: "a->bb~0" }])).toThrow(/anchor/);
   });
 });
 

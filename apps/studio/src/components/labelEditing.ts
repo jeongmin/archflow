@@ -51,13 +51,13 @@ export function labelEditScope(args: {
   entry: LabelEditEntry;
 }): LabelEditOk | LabelEditRefusal {
   const { model, scene, nodeId, entry } = args;
-  if (model === null) return { ok: false, reason: "nomodel", message: "문서가 아직 없습니다" };
+  if (model === null) return { ok: false, reason: "nomodel", message: "No document yet" };
   const node = model.nodes.get(nodeId);
-  if (node === undefined) return { ok: false, reason: "notfound", message: `노드 없음: ${nodeId}` };
+  if (node === undefined) return { ok: false, reason: "notfound", message: `No such node: ${nodeId}` };
 
   const sceneNode = scene?.nodes.find((n) => n.id === nodeId && !n.hidden);
   if (sceneNode === undefined) {
-    return { ok: false, reason: "hidden", message: "화면에 없는 노드는 편집할 수 없습니다" };
+    return { ok: false, reason: "hidden", message: "A node that is not on screen cannot be edited" };
   }
 
   // 더블클릭·Enter 는 컨테이너를 건드리지 않는다 — 그 제스처는 컨텍스트 진입 소유다(R24 · §3.3).
@@ -65,7 +65,7 @@ export function labelEditScope(args: {
     return {
       ok: false,
       reason: "container",
-      message: "컨테이너 라벨은 F2 로 고칩니다 — 더블클릭·Enter 는 컨텍스트 진입입니다",
+      message: "Press F2 to edit a container label; double-click and Enter go inside it",
     };
   }
 
@@ -94,6 +94,6 @@ export function planLabelCommit(args: {
 /** 배너 문구 — 삭제와 변경을 구분해 말한다. */
 export function describeLabelCommit(nodeId: NodeId, next: string): string {
   return next.trim() === ""
-    ? `"${nodeId}" 라벨을 지웠습니다 — id 가 표시됩니다 · Mod+Z 로 되돌리기`
-    : `라벨을 "${next.trim()}" 로 바꿨습니다 — Mod+Z 로 되돌리기`;
+    ? `Cleared the label of "${nodeId}"; the id is shown instead · Mod+Z to undo`
+    : `Changed the label to "${next.trim()}" · Mod+Z to undo`;
 }

@@ -41,20 +41,20 @@ export function planRename(args: {
   const { model, id } = args;
   // 앞뒤 공백은 사용자가 의도한 값이 아니다 — 붙여넣기에서 흔하고, R3 를 확실히 어긴다.
   const to = args.newId.trim();
-  if (model === null) return { ok: false, reason: "missing", message: "문서가 없습니다" };
+  if (model === null) return { ok: false, reason: "missing", message: "There is no document" };
   if (!model.nodes.has(id)) {
-    return { ok: false, reason: "missing", message: `노드 없음: ${id}` };
+    return { ok: false, reason: "missing", message: `No such node: ${id}` };
   }
   if (to === id) return { ok: true, ops: [], from: id, to };
   if (!ID_RE.test(to)) {
     return {
       ok: false,
       reason: "pattern",
-      message: `id 는 소문자 kebab 이어야 합니다 — ^[a-z][a-z0-9_-]{0,63}$ (받은 값: ${to === "" ? "(빈 값)" : to})`,
+      message: `An id must be lowercase kebab-case: ^[a-z][a-z0-9_-]{0,63}$ (got ${to === "" ? "an empty value" : to})`,
     };
   }
   if (model.nodes.has(to)) {
-    return { ok: false, reason: "collision", message: `이미 있는 id 입니다: ${to}` };
+    return { ok: false, reason: "collision", message: `This id already exists: ${to}` };
   }
   return { ok: true, ops: [{ op: "node.rename", id, newId: to }], from: id, to };
 }
@@ -66,6 +66,6 @@ export function planRename(args: {
  * 엣지 문자열 안의 이름과 뷰의 노드 목록이 손대지 않아도 따라간다(io `renameNode`).
  */
 export function describeRename(plan: RenamePlan): string {
-  if (plan.ops.length === 0) return "id 가 그대로입니다";
-  return `id 를 ${plan.from} → ${plan.to} 로 바꿨습니다 — 엣지·뷰의 참조도 함께 고쳤습니다 (Mod+Z 로 되돌리기)`;
+  if (plan.ops.length === 0) return "The id is unchanged";
+  return `Renamed the id ${plan.from} → ${plan.to} and updated references in edges and views (Mod+Z to undo)`;
 }

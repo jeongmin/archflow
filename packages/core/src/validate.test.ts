@@ -160,7 +160,7 @@ describe("W305 — view.highlight 는 deprecated 다", () => {
   it("둘이 함께 있으면 **누가 이기는지 말한다**", () => {
     const w = w305({ focus: "normal", highlight: true });
     expect(w).toHaveLength(1);
-    expect(w[0]!.message).toContain("focus 가 정본");
+    expect(w[0]!.message).toContain("focus takes precedence");
   });
 });
 

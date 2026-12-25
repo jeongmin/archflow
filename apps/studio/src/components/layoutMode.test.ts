@@ -160,7 +160,7 @@ describe("layoutModeScope — 툴바·인스펙터 활성 판정 그 자체", ()
     // 방법이 다르다(펼치기 vs 숨김 해제). 문구까지 확인해 두 가드를 구분한다.
     if (!r.ok) {
       expect(r.reason).toBe("collapsed");
-      expect(r.message).toContain("펼친 뒤");
+      expect(r.message).toContain("expand it and try again");
     }
   });
 });
@@ -580,7 +580,7 @@ describe("describeLayoutMode — 배너 문장", () => {
     expect(p.ok).toBe(true);
     if (!p.ok) return;
     const msg = describeLayoutMode(p);
-    expect(msg).toContain("행 배치");
+    expect(msg).toContain("layout to row");
     expect(msg).toContain("Mod+Z");
   });
 
@@ -589,6 +589,6 @@ describe("describeLayoutMode — 배너 문장", () => {
     const p = plan(s, ["svcs"], "free");
     expect(p.ok).toBe(true);
     if (!p.ok) return;
-    expect(describeLayoutMode(p)).toContain("좌표 4개 동결");
+    expect(describeLayoutMode(p)).toContain("froze 4 positions");
   });
 });

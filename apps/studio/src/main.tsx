@@ -13,7 +13,7 @@ installCssVars(loadTheme());
 installElkWorker();
 
 const rootEl = document.getElementById("root");
-if (!rootEl) throw new Error("#root 엘리먼트를 찾을 수 없습니다");
+if (!rootEl) throw new Error("Could not find the #root element");
 
 createRoot(rootEl).render(
   <StrictMode>

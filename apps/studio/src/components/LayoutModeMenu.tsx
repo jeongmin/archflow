@@ -30,10 +30,10 @@ interface Item {
 
 /** §4.3 의 순서 — 정변환 셋을 먼저, 역변환을 끝에. */
 const ITEMS: readonly Item[] = [
-  { target: "row", label: "행으로", hint: "가로 한 줄 — 현재 x 순서를 물려받는다" },
-  { target: "column", label: "열로", hint: "세로 한 줄 — 현재 y 순서를 물려받는다" },
-  { target: "grid", label: "격자로", hint: "행 우선 격자 — 현재 열 수를 감지한다" },
-  { target: "free", label: "자유 배치로", hint: "현재 보이는 좌표를 그대로 동결한다" },
+  { target: "row", label: "To row", hint: "One horizontal line, keeping the current x order" },
+  { target: "column", label: "To column", hint: "One vertical line, keeping the current y order" },
+  { target: "grid", label: "To grid", hint: "Row-first grid; the current number of columns is detected" },
+  { target: "free", label: "To free layout", hint: "Freezes the positions currently on screen" },
 ];
 
 const trigger = (open: boolean): CSSProperties => ({
@@ -87,11 +87,11 @@ export function LayoutModeMenu({ model, scene, targets, onPick }: LayoutModeMenu
         type="button"
         data-testid="layout-mode-trigger"
         disabled={!anyEnabled}
-        title={anyEnabled ? "배치 바꾸기 (§4.3)" : "배치를 바꿀 수 있는 선택이 아닙니다"}
+        title={anyEnabled ? "Change layout (§4.3)" : "The layout of this selection cannot be changed"}
         style={{ ...trigger(open), ...(anyEnabled ? null : { color: INK.faint, cursor: "not-allowed" }) }}
         onClick={() => setOpen((v) => !v)}
       >
-        배치 ▾
+        Layout ▾
       </button>
       {open && (
         <div

@@ -104,8 +104,8 @@ describe("planUnbake — 좌표를 지워 자동배치로", () => {
     const s = await loaded();
     const plan = planUnbake({ model: M(s), nodeId: "user", scope: "self" });
     if (!plan.ok) return;
-    expect(describeUnbake(plan)).toContain("좌표 1개");
-    expect(describeUnbake(plan)).toContain("자동배치");
+    expect(describeUnbake(plan)).toContain("1 position");
+    expect(describeUnbake(plan)).toContain("auto layout");
   });
 });
 
@@ -164,7 +164,7 @@ describe("겹침 예보 — bake 가 잃은 자동 회피", () => {
     expect(describeNewOverlap(0, 0)).toBeNull();
     expect(describeNewOverlap(2, 2)).toBeNull();
     expect(describeNewOverlap(3, 1)).toBeNull();
-    expect(describeNewOverlap(0, 2)).toContain("2쌍");
+    expect(describeNewOverlap(0, 2)).toContain("2 more pairs");
   });
 
   it("드래그로 형제를 덮으면 예보가 뜬다 — 진단은 0건인 상황이다", async () => {
@@ -180,7 +180,7 @@ describe("겹침 예보 — bake 가 잃은 자동 회피", () => {
     await s.dispatch(plan.ops);
     const after = countSiblingOverlaps(M(s), S(s), "box");
     expect(after).toBeGreaterThan(before);
-    expect(describeNewOverlap(before, after)).toContain("겹치는 노드가");
+    expect(describeNewOverlap(before, after)).toContain("pair of nodes overlaps");
     // 그리고 진단은 조용하다 — 그래서 배너가 필요하다.
     expect(s.getState().diagnostics.filter((d) => d.severity === "error")).toHaveLength(0);
   });

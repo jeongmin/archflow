@@ -36,7 +36,7 @@ export function isValidInsertIndex(index: unknown): boolean {
 
 function assertInsertIndex(op: string, index: unknown): void {
   if (!isValidInsertIndex(index)) {
-    throw new PatchError(`${op} 의 index 는 0 이상의 정수여야 합니다: ${String(index)}`);
+    throw new PatchError(`${op} needs an index that is an integer of 0 or more: ${String(index)}`);
   }
 }
 
@@ -105,7 +105,7 @@ function findNode(doc: ArchDoc, id: string): NodeCtx | null {
 function childListOf(doc: ArchDoc, parentId: string | null): NodeDef[] {
   if (parentId === null) return doc.nodes;
   const ctx = findNode(doc, parentId);
-  if (!ctx) throw new PatchError(`부모 노드 없음: ${parentId}`);
+  if (!ctx) throw new PatchError(`No such parent node: ${parentId}`);
   if (!ctx.node.children) ctx.node.children = [];
   return ctx.node.children;
 }
@@ -149,7 +149,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
     }
     case "node.remove": {
       const ctx = findNode(doc, op.id);
-      if (!ctx) throw new PatchError(`노드 없음: ${op.id}`);
+      if (!ctx) throw new PatchError(`No such node: ${op.id}`);
       const removed = structuredClone(ctx.node);
       ctx.list.splice(ctx.index, 1);
       return [{ op: "node.add", parentId: ctx.parentId, index: ctx.index, node: removed }];
@@ -157,7 +157,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
     case "node.move": {
       assertInsertIndex("node.move", op.index);
       const ctx = findNode(doc, op.id);
-      if (!ctx) throw new PatchError(`노드 없음: ${op.id}`);
+      if (!ctx) throw new PatchError(`No such node: ${op.id}`);
       const { parentId: oldParent, index: oldIndex } = ctx;
       const [moved] = ctx.list.splice(ctx.index, 1);
       const dest = childListOf(doc, op.parentId);
@@ -167,7 +167,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
     }
     case "node.set": {
       const ctx = findNode(doc, op.id);
-      if (!ctx) throw new PatchError(`노드 없음: ${op.id}`);
+      if (!ctx) throw new PatchError(`No such node: ${op.id}`);
       const rec = ctx.node as unknown as Record<string, unknown>;
       const old = rec[op.field];
       if (op.value === undefined) delete rec[op.field];
@@ -176,25 +176,25 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
     }
     case "node.rename": {
       const ctx = findNode(doc, op.id);
-      if (!ctx) throw new PatchError(`노드 없음: ${op.id}`);
-      if (findNode(doc, op.newId)) throw new PatchError(`id 충돌: ${op.newId}`);
+      if (!ctx) throw new PatchError(`No such node: ${op.id}`);
+      if (findNode(doc, op.newId)) throw new PatchError(`The id already exists: ${op.newId}`);
       ctx.node.id = op.newId;
       rewriteRefs(doc, op.id, op.newId);
       return [{ op: "node.rename", id: op.newId, newId: op.id }];
     }
     case "node.wrap": {
       // 전제: ids 는 같은 부모의 형제. 연속이 아니어도 되고, 컨테이너 안 순서는 **ids 순서**다.
-      if (op.ids.length === 0) throw new PatchError("wrap 대상이 없습니다");
+      if (op.ids.length === 0) throw new PatchError("Nothing to wrap");
       // 중복을 받으면 같은 노드가 두 번 복제돼 id 가 겹치는 문서가 된다.
-      if (new Set(op.ids).size !== op.ids.length) throw new PatchError("wrap 대상에 중복 id 가 있습니다");
+      if (new Set(op.ids).size !== op.ids.length) throw new PatchError("The ids to wrap contain duplicates");
       const ctxs = op.ids.map((id) => {
         const c = findNode(doc, id);
-        if (!c) throw new PatchError(`노드 없음: ${id}`);
+        if (!c) throw new PatchError(`No such node: ${id}`);
         return c;
       });
       const parentId = ctxs[0]!.parentId;
-      if (ctxs.some((c) => c.parentId !== parentId)) throw new PatchError("wrap 대상은 형제여야 합니다");
-      if (findNode(doc, op.container.id)) throw new PatchError(`컨테이너 id 충돌: ${op.container.id}`);
+      if (ctxs.some((c) => c.parentId !== parentId)) throw new PatchError("The nodes to wrap must be siblings");
+      if (findNode(doc, op.container.id)) throw new PatchError(`The container id already exists: ${op.container.id}`);
       const list = ctxs[0]!.list;
       const before = list.map((n) => n.id);
       const insertPos = Math.min(...ctxs.map((c) => c.index));
@@ -209,7 +209,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
     }
     case "node.unwrap": {
       const ctx = findNode(doc, op.id);
-      if (!ctx) throw new PatchError(`노드 없음: ${op.id}`);
+      if (!ctx) throw new PatchError(`No such node: ${op.id}`);
       const children = ctx.node.children ?? [];
       const containerSansChildren: NodeDef = { ...structuredClone(ctx.node) };
       delete containerSansChildren.children;
@@ -235,7 +235,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
     case "edge.remove": {
       const ids = edgeIds(doc);
       const idx = ids.indexOf(op.id);
-      if (idx < 0) throw new PatchError(`엣지 없음: ${op.id}`);
+      if (idx < 0) throw new PatchError(`No such edge: ${op.id}`);
       const removed = structuredClone(doc.edges![idx]!);
       doc.edges!.splice(idx, 1);
       return [{ op: "edge.add", edge: removed, index: idx }];
@@ -243,7 +243,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
     case "edge.set": {
       const ids = edgeIds(doc);
       const idx = ids.indexOf(op.id);
-      if (idx < 0) throw new PatchError(`엣지 없음: ${op.id}`);
+      if (idx < 0) throw new PatchError(`No such edge: ${op.id}`);
       const edge = doc.edges![idx]! as unknown as Record<string, unknown>;
       const old = edge[op.field];
       if (op.value === undefined) delete edge[op.field];
@@ -252,7 +252,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
     }
     case "edge.reverse": {
       const idx = edgeIds(doc).indexOf(op.id);
-      if (idx < 0) throw new PatchError(`엣지 없음: ${op.id}`);
+      if (idx < 0) throw new PatchError(`No such edge: ${op.id}`);
       reverseEdgeDef(doc.edges![idx]!);
       // 역연산은 **반전 뒤의 id** 에 다시 반전이다. 파생 id 는 `{to}->{from}~n` 으로 바뀌고 서수도
       // 그 쌍 안에서 다시 매겨지므로(#54) 계산해서 얻는다. 명시 id 면 그대로다.
@@ -271,7 +271,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
     }
     case "view.remove": {
       const idx = (doc.views ?? []).findIndex((v) => v.id === op.id);
-      if (idx < 0) throw new PatchError(`뷰 없음: ${op.id}`);
+      if (idx < 0) throw new PatchError(`No such view: ${op.id}`);
       const removed = structuredClone(doc.views![idx]!) as ViewDef;
       doc.views!.splice(idx, 1);
       return [{ op: "view.upsert", view: removed }];

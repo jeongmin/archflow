@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow 엣지 라우팅 — floating 직교(중심선-테두리 교점) + @xyflow/system path 패리티(R29)",
+  "description": "archflow edge routing: floating orthogonal routes with path parity to @xyflow/system",
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@archflow/core": "*",

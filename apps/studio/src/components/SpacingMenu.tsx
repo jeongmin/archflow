@@ -23,8 +23,8 @@ import { spacingScope, suggestGap, type SpacingAxis } from "./alignment.js";
 import { useDismissable } from "./useDismissable.js";
 
 const AXES: readonly { axis: SpacingAxis; label: string }[] = [
-  { axis: "h", label: "수평" },
-  { axis: "v", label: "수직" },
+  { axis: "h", label: "Horizontal" },
+  { axis: "v", label: "Vertical" },
 ];
 
 const trigger = (open: boolean, enabled: boolean): CSSProperties => ({
@@ -82,11 +82,11 @@ export function SpacingMenu({ model, scene, targets, onApply }: SpacingMenuProps
         data-testid="spacing-trigger"
         disabled={!scope.ok}
         // 비활성 이유를 **툴팁이 말한다** — 이 앱에는 모달이 없다.
-        title={scope.ok ? "간격 균등 (§4.2) — 첫 요소를 고정하고 뒤를 밀어낸다" : scope.message}
+        title={scope.ok ? "Even spacing (§4.2): the first item stays and the rest move" : scope.message}
         style={trigger(open, scope.ok)}
         onClick={() => setOpen((v) => !v)}
       >
-        간격 ▾
+        Spacing ▾
       </button>
       {open && (
         <div
@@ -140,7 +140,7 @@ export function SpacingMenu({ model, scene, targets, onApply }: SpacingMenuProps
               <button
                 type="button"
                 data-testid={`spacing-apply-${axis}`}
-                title={`${label} 간격을 이 값으로 균등화`}
+                title={`Set the ${label.toLowerCase()} spacing to this value`}
                 style={{
                   height: 22,
                   padding: "0 8px",
@@ -153,7 +153,7 @@ export function SpacingMenu({ model, scene, targets, onApply }: SpacingMenuProps
                 }}
                 onClick={() => apply(axis)}
               >
-                적용
+                Apply
               </button>
             </div>
           ))}

@@ -243,7 +243,7 @@ export function InspectorPanel({
         <button
           type="button"
           onClick={onDeselect}
-          title="선택 해제"
+          title="Clear selection"
           style={{ border: "none", background: "none", cursor: "pointer", fontSize: 14, color: INK.muted, padding: 0 }}
         >
           ✕
@@ -254,7 +254,7 @@ export function InspectorPanel({
       {onDelete !== undefined && (
         <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${LINE.hairline}` }}>
           <button type="button" onClick={onDelete} title={deleteTitle} style={dangerButton}>
-            {deleteLabel ?? "삭제"}
+            {deleteLabel ?? "Delete"}
           </button>
         </div>
       )}

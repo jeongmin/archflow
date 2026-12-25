@@ -20,8 +20,8 @@ type SizeChoice = "auto" | "fixed";
 type Axis = "w" | "h";
 
 const SIZE_CHOICES: readonly SegmentOption<SizeChoice>[] = [
-  { value: "auto", label: "자동", title: "레이아웃이 결정 (필드 삭제)" },
-  { value: "fixed", label: "지정", title: "w·h 를 문서에 고정" },
+  { value: "auto", label: "Auto", title: "Decided by the layout (removes the field)" },
+  { value: "fixed", label: "Custom", title: "Fixes w and h in the document" },
 ];
 
 export interface NodeSizeRowProps {
@@ -99,15 +99,15 @@ export function NodeSizeRow({
   // 레이아웃 산출값이 아니라 프리셋(R15)이라 "레이아웃이 결정" 이라고 말하면 거짓이 된다.
   return (
     <>
-      <div style={rowLabel}>크기</div>
+      <div style={rowLabel}>Size</div>
       <SegmentGroup options={SIZE_CHOICES} active={choice} disabled={collapsed} onPick={pick} />
       {collapsed ? (
         <>
           <div style={{ ...muted, marginTop: 4 }}>
-            {explicit ? `${explicit.w} × ${explicit.h} (문서 값)` : "자동 — 펼친 뒤 확인"}
+            {explicit ? `${explicit.w} × ${explicit.h} (document value)` : "Auto; expand to see it"}
           </div>
           <div style={{ ...muted, marginTop: 2, color: STATE.warn.text }}>
-            접혀 있어 편집할 수 없다 — 접힌 카드는 프리셋 크기라 조절해도 화면이 바뀌지 않는다
+            Collapsed, so it cannot be edited; a collapsed card has a preset size and resizing would not show
           </div>
         </>
       ) : /* `choice` 가 아니라 `explicit` 으로 분기한다 — 같은 조건이지만 이쪽만 w·h 접근을 좁혀준다. */
@@ -128,17 +128,17 @@ export function NodeSizeRow({
         </div>
       ) : (
         <div style={{ ...muted, marginTop: 4 }}>
-          {rendered.w} × {rendered.h} — 레이아웃이 결정
+          {rendered.w} × {rendered.h} (decided by the layout)
         </div>
       )}
       {tied && (
         <div style={{ ...muted, marginTop: 2, color: STATE.warn.text }}>
-          부모가 {parentLayout} + align:stretch — {tied} 는 형제 최대값과 묶인다
+          The parent is {parentLayout} + align:stretch — {tied} follows the largest sibling
         </div>
       )}
       {childBounds && (
         <div style={{ ...muted, marginTop: 2 }}>
-          하한 {childBounds.w} × {childBounds.h} (자식이 차지하는 크기, R16)
+          Minimum {childBounds.w} × {childBounds.h} (space taken by the children, R16)
         </div>
       )}
     </>

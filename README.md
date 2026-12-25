@@ -23,7 +23,7 @@ edges:
 ```
 
 > [!NOTE]
-> The editor UI, diagnostic messages, and most of the linked docs are currently in Korean. Diagnostic codes, YAML keys, and CLI options are in English.
+> The guides and design docs linked below, and the comments in the source code, are currently in Korean.
 
 ## Why Archflow
 
@@ -46,13 +46,11 @@ This is what `check` reports for that draft:
 
 ```text
 $ archflow check shop.arch.yaml --png shop.png
-W403  W edges  엣지 교차 7곳: order -> cache × order -> pay, pay -> pg × order -> db, pay -> pg × order -> queue, pay -> pg × queue -> worker, order -> db × order -> queue
-      ↳ 교차하는 엣지의 끝점 노드를 같은 컨테이너로 묶으세요(최상위 노드 순서만 바꾸면 레이어가 그대로라 대개 효과가 없습니다)
+W403  W edges  7 edge crossings: order -> cache × order -> pay, pay -> pg × order -> db, pay -> pg × order -> queue, pay -> pg × queue -> worker, order -> db × order -> queue
+      ↳ Put the endpoints of the crossing edges in the same container (reordering top-level nodes usually has no effect because the layers stay the same)
 
 0 error, 1 warning
 ```
-
-In English: there are seven edge crossings, and the hint is to put the endpoints of the crossing edges in the same container, because reordering top-level nodes usually has no effect.
 
 Following the hint, we grouped the event queue with the notification worker, and the payment service with the payment processor. That brought the crossings down to zero and produced the diagram at the top, still without writing a single coordinate.
 
@@ -86,7 +84,7 @@ npm install
 
 ### Editor
 
-Start the dev server, then open the address shown in the terminal (`http://localhost:5173` by default) in Chrome or Edge. Click `파일 열기` (Open file) in the top bar to open an `.arch.yaml` file, and press `Mod+S` to save. `Mod` is Cmd on macOS and Ctrl elsewhere.
+Start the dev server, then open the address shown in the terminal (`http://localhost:5173` by default) in Chrome or Edge. Click `Open file` in the top bar to open an `.arch.yaml` file, and press `Mod+S` to save. `Mod` is Cmd on macOS and Ctrl elsewhere.
 
 ```bash
 npm run dev
@@ -132,7 +130,7 @@ Use `children` to put boxes in a group, `kinds` to define line types (color, das
 
 ## In the editor
 
-- **Move:** drag a box and only that box moves. The first drag also pins its neighbors. A single `Mod+Z` undoes both, and `자동배치로` (Back to auto layout) in the inspector returns to the engine's layout.
+- **Move:** drag a box and only that box moves. The first drag also pins its neighbors. A single `Mod+Z` undoes both, and `Back to auto layout` in the inspector returns to the engine's layout.
 - **Connect and arrange:** drag from a dot on a box's edge to draw a line. The toolbar has align, distribute, and spacing tools, and switches between row, column, and grid layouts.
 - **Edit the source:** open the source panel with `Mod+\`. Changes to the YAML appear on the canvas, and selecting something on the canvas highlights its lines.
 - **Work alongside an agent:** when an agent changes the file, the editor reloads it. If that conflicts with your unsaved edits, you can keep the version on disk, keep yours, or take the structure from disk and the positions from yours.

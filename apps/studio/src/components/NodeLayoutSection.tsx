@@ -18,26 +18,26 @@ import { useCommitDraft } from "./inspectorDraft.js";
 import { asWritten, falseAsAbsent, mergeInto, planCommit, type FieldCommitter } from "./inspectorEdits.js";
 
 const MODES: readonly SegmentOption<LayoutMode>[] = [
-  { value: "free", label: "자유", title: "자식 position 또는 ELK 자동배치 (기본값 — 필드 삭제)" },
-  { value: "row", label: "행", title: "가로 나열" },
-  { value: "column", label: "열", title: "세로 나열" },
-  { value: "grid", label: "격자", title: "행 우선 격자 — cols 필수" },
+  { value: "free", label: "Free", title: "Child positions, or ELK auto layout (default; removes the field)" },
+  { value: "row", label: "Row", title: "Side by side" },
+  { value: "column", label: "Column", title: "Stacked vertically" },
+  { value: "grid", label: "Grid", title: "Row-first grid; cols is required" },
 ];
 
 type Justify = NonNullable<LayoutDef["justify"]>;
 const JUSTIFYS: readonly SegmentOption<Justify>[] = [
-  { value: "start", label: "시작", title: "주축 시작 정렬 (기본값)" },
-  { value: "center", label: "중앙" },
-  { value: "end", label: "끝" },
-  { value: "space-between", label: "양끝", title: "남는 공간을 자식 사이에 나눈다 — 양 끝은 변에 붙는다" },
+  { value: "start", label: "Start", title: "Align to the start of the main axis (default)" },
+  { value: "center", label: "Center" },
+  { value: "end", label: "End" },
+  { value: "space-between", label: "Between", title: "Splits the free space between children; the outer ones touch the edges" },
 ];
 
 type Align = NonNullable<LayoutDef["align"]>;
 const ALIGNS: readonly SegmentOption<Align>[] = [
-  { value: "start", label: "시작", title: "교차축 시작 정렬 (기본값)" },
-  { value: "center", label: "중앙" },
-  { value: "end", label: "끝" },
-  { value: "stretch", label: "채움", title: "교차축을 형제 최대값으로 통일" },
+  { value: "start", label: "Start", title: "Align to the start of the cross axis (default)" },
+  { value: "center", label: "Center" },
+  { value: "end", label: "End" },
+  { value: "stretch", label: "Stretch", title: "Matches the cross axis to the largest sibling" },
 ];
 
 type NumField = "gap" | "padding" | "cols";
@@ -49,11 +49,11 @@ function scalarOf(v: number | object | undefined): string {
 
 type CollapseChoice = "open" | "closed";
 const COLLAPSE_CHOICES: readonly SegmentOption<CollapseChoice>[] = [
-  { value: "open", label: "펼침", title: "기본값 — 필드 삭제" },
-  { value: "closed", label: "접힘", title: "이 파일을 열면 접힌 상태로 시작" },
+  { value: "open", label: "Expanded", title: "Default; removes the field" },
+  { value: "closed", label: "Collapsed", title: "Starts collapsed when this file is opened" },
 ];
 
-const ORIGIN_LABEL: Record<"view" | "session", string> = { view: "뷰", session: "세션" };
+const ORIGIN_LABEL: Record<"view" | "session", string> = { view: "view", session: "session" };
 
 export interface NodeLayoutSectionProps {
   def: NodeDef;
@@ -113,7 +113,7 @@ export function NodeLayoutSection({
 
   return (
     <>
-      <div style={rowLabel}>레이아웃</div>
+      <div style={rowLabel}>Layout</div>
       <SegmentGroup options={MODES} active={mode} onPick={onPickMode} />
 
       {manual && (
@@ -121,7 +121,7 @@ export function NodeLayoutSection({
           <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
             {(["gap", "padding"] as const).map((field) => (
               <label key={field} style={{ ...muted, flex: 1, display: "flex", alignItems: "center", gap: 4 }}>
-                {field === "gap" ? "간격" : "여백"}
+                {field === "gap" ? "Gap" : "Padding"}
                 <CommitInput
                   value={draft[field] ?? scalarOf(layout?.[field] as number | object | undefined)}
                   numeric={{ min: 0, step: 4 }}
@@ -135,14 +135,14 @@ export function NodeLayoutSection({
           </div>
           {(objectGap || objectPadding) && (
             <div style={{ ...muted, marginTop: 2 }}>
-              문서가 {[objectGap && "간격", objectPadding && "여백"].filter(Boolean).join("·")}을 방향별
-              객체로 적어 두었다 — 숫자를 넣으면 그 방향값이 사라진다
+              The document sets {[objectGap && "Gap", objectPadding && "Padding"].filter(Boolean).join("·")} per direction
+as an object; entering a number replaces those values
             </div>
           )}
 
           {mode === "grid" ? (
             <>
-              <div style={rowLabel}>열 수 (cols)</div>
+              <div style={rowLabel}>Columns (cols)</div>
               <CommitInput
                 value={draft.cols ?? String(layout?.cols ?? "")}
                 numeric={{ min: 1, step: 1 }}
@@ -150,12 +150,12 @@ export function NodeLayoutSection({
                 onCommit={() => commitNum("cols")}
                 onDiscard={() => write("cols", undefined)}
               />
-              <div style={{ ...muted, marginTop: 2 }}>격자는 cols 가 필수다 — 비우면 파일을 열 수 없게 된다</div>
+              <div style={{ ...muted, marginTop: 2 }}>A grid needs cols; without it the file can no longer be opened</div>
             </>
           ) : (
             <>
               {/* grid 는 align 을 무시한다(01-schema §3.3) — 안 먹는 컨트롤을 그리지 않는다. */}
-              <div style={rowLabel}>교차축 정렬 (align)</div>
+              <div style={rowLabel}>Cross-axis alignment (align)</div>
               <SegmentGroup
                 options={ALIGNS}
                 active={layout?.align ?? "start"}
@@ -166,7 +166,7 @@ export function NodeLayoutSection({
                 적용한다). auto 크기면 남는 공간이 정의상 0이라 값이 있어도 아무 일이 없으므로,
                 좌표의 "자동배치 — 무시됨" 표기와 같은 방식으로 그 사실을 적는다.
               */}
-              <div style={rowLabel}>주축 분배 (justify)</div>
+              <div style={rowLabel}>Main-axis distribution (justify)</div>
               <SegmentGroup
                 options={JUSTIFYS}
                 active={layout?.justify ?? "start"}
@@ -174,7 +174,7 @@ export function NodeLayoutSection({
               />
               {def.size === undefined && (
                 <div style={{ ...muted, marginTop: 2 }}>
-                  auto 크기 — 남는 공간이 없어 무시된다. 고정 크기(위 `크기`)에서만 적용된다
+                  Auto size leaves no free space, so this is ignored. It applies only with a fixed size (`Size` above)
                 </div>
               )}
             </>
@@ -184,13 +184,13 @@ export function NodeLayoutSection({
 
       {mode === "free" && (
         <div style={{ ...muted, marginTop: 4 }}>
-          자식이 `position` 을 가지면 그 좌표, 없으면 ELK 가 배치한다
+          Children with a `position` stay there; ELK places the rest
         </div>
       )}
 
       {/* 접기 — **문서 기본값**을 편집한다(§1.5). 캔버스 툴바의 접기는 세션 상태이고 문서를
           건드리지 않는다(§10.1) — 같은 이름의 다른 기능이다. */}
-      <div style={rowLabel}>접기 (기본값)</div>
+      <div style={rowLabel}>Collapse (default)</div>
       <SegmentGroup
         options={COLLAPSE_CHOICES}
         active={def.collapsed === true ? "closed" : "open"}
@@ -200,19 +200,19 @@ export function NodeLayoutSection({
       {collapseOrigin !== "doc" && (
         <div style={{ ...muted, marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ flex: 1 }}>
-            지금은 {collapsed ? "접힘" : "펼침"} ← {ORIGIN_LABEL[collapseOrigin]}
+            Now {collapsed ? "Collapsed" : "Expanded"} ← {ORIGIN_LABEL[collapseOrigin]}
           </span>
           {/* 세션 값만 사용자가 버릴 수 있다 — 뷰 값은 뷰 편집의 소관이다. */}
           {collapseOrigin === "session" && (
-            <button type="button" style={chipButton} onClick={onClearSessionCollapse} title="세션 오버라이드 버리기">
-              세션 값 지우기
+            <button type="button" style={chipButton} onClick={onClearSessionCollapse} title="Discard the session override">
+              Clear session value
             </button>
           )}
         </div>
       )}
       {collapseOrigin === "session" && (
         <div style={{ ...muted, marginTop: 2 }}>
-          세션 값이 문서 값을 가린다 — 기본값을 바꿔도 지금 화면은 그대로다(의도된 동작)
+          The session value hides the document value, so changing the default does not change the screen now (intended)
         </div>
       )}
     </>

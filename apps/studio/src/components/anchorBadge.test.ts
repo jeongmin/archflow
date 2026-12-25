@@ -21,13 +21,13 @@ describe("anchorBadge", () => {
 
   it("정의를 가진 노드는 **결과**를 말한다 — 상태가 아니라", () => {
     const b = anchorBadge(graphOf(src), ["nodes", 0]);
-    expect(textOf(b)).toBe("고치면 1곳도 바뀜");
+    expect(textOf(b)).toBe("editing changes 1 other place");
     expect(titleOf(b)).toContain("label");
   });
 
   it("별칭 쪽 노드는 빌려온 값이라고 말한다 — 역할을 섞지 않는다", () => {
     const b = anchorBadge(graphOf(src), ["nodes", 1]);
-    expect(textOf(b)).toBe("1곳에서 빌려온 값");
+    expect(textOf(b)).toBe("value borrowed from 1 place");
   });
 
   it("앵커가 없거나 이 노드와 무관하면 배지가 없다", () => {
@@ -41,6 +41,6 @@ describe("anchorBadge", () => {
       "version: 1\nnodes:\n  - id: box\n    children:\n      - {id: a, label: &v L}\n  - {id: b, label: *v}\n";
     // box 자신은 앵커가 없다 — 자식 것이다
     expect(anchorBadge(graphOf(nested), ["nodes", 0])).toBeUndefined();
-    expect(textOf(anchorBadge(graphOf(nested), ["nodes", 0, "children", 0]))).toBe("고치면 1곳도 바뀜");
+    expect(textOf(anchorBadge(graphOf(nested), ["nodes", 0, "children", 0]))).toBe("editing changes 1 other place");
   });
 });

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow 파일 IO — FilePort 추상화·YAML Document 왕복(§10). WP0: FilePort 계약 확정.",
+  "description": "archflow file IO: FilePort abstraction and YAML document round-trip",
   "exports": {
     ".": "./src/index.ts"
   },

@@ -34,7 +34,7 @@ describe("planRename — 누르기 전에 판정한다", () => {
     const store = await loaded();
     const plan = planRename({ model: store.getState().model, id: "nginx", newId: "nginx" });
     expect(plan.ok && plan.ops).toEqual([]);
-    expect(plan.ok && describeRename(plan)).toBe("id 가 그대로입니다");
+    expect(plan.ok && describeRename(plan)).toBe("The id is unchanged");
   });
 
   it("앞뒤 공백은 벗긴다 — 붙여넣기에서 흔하고 R3 를 어긴다", async () => {

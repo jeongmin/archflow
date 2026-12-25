@@ -117,8 +117,8 @@ function expansionEdits(src: string, entry: AnchorEntry): readonly SourceEdit[] 
   if (text.includes("\n")) {
     const where = entry.aliases.map((a) => a.path.join("/")).join(", ");
     throw new AnchorWriteError(
-      `앵커 &${entry.name} 의 값이 여러 줄이라 별칭 자리(${where})로 전개할 수 없습니다 — ` +
-        `그 값을 한 줄로 적거나 별칭을 먼저 없애세요`,
+      `The value of anchor &${entry.name} spans several lines and cannot be expanded where its aliases are (${where}); ` +
+        `write the value on one line or remove the aliases first`,
     );
   }
   return entry.aliases.map((a) => ({ start: a.range[0], end: a.range[1], text }));

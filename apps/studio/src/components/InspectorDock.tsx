@@ -43,11 +43,11 @@ export function InspectorDock({ children, open }: InspectorDockProps) {
 function EmptySelection() {
   return (
     <div style={{ padding: "12px", fontSize: 12, color: INK.muted, lineHeight: 1.6 }}>
-      <div style={{ fontWeight: 600, color: INK.strong, marginBottom: 4 }}>선택된 요소 없음</div>
-      노드나 선을 클릭하면 속성이 여기에 나온다.
+      <div style={{ fontWeight: 600, color: INK.strong, marginBottom: 4 }}>Nothing selected</div>
+      Click a node or edge to see its properties here.
       <div style={{ marginTop: 8 }}>
-        무선택 상태의 <strong>문서 편집</strong>(제목·뷰 목록·태그 사전·기본 variant)은 미구현이다 —
-        03-ux §1.5.
+        With nothing selected, <strong>document editing</strong> (title, view list, tag dictionary, default variant) is not implemented yet; see
+03-ux §1.5.
       </div>
     </div>
   );

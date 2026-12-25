@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { INK, LINE, STATE, SURFACE } from "@archflow/core";
+import { INK, LINE, STATE, SURFACE, plural } from "@archflow/core";
 import "@xyflow/react/dist/style.css";
 import { MemoryFilePort, watchFile, type WatchHandle } from "@archflow/io";
 import { toSvg, toStandaloneHtml } from "@archflow/export";
-import fixtureYaml from "../../../examples/shop.arch.yaml?raw";
+import fixtureYaml from "../../../examples/shop.en.arch.yaml?raw";
 import { createEditorStore, type EditorStore } from "./store/editorStore.js";
 import { useEditorStore } from "./useEditorStore.js";
 import { FsaFilePort } from "./fsaFilePort.js";
@@ -72,7 +72,7 @@ import { connectEscapeState } from "./components/connectDrag.js";
 import { cycleKind, kindOptions, normalizeKind, DEFAULT_KIND, type ConnectMode } from "./components/edgeCreation.js";
 import type { CanvasApiRef } from "./canvasApi.js";
 
-const FIXTURE_NAME = "shop.arch.yaml";
+const FIXTURE_NAME = "shop.en.arch.yaml";
 
 /**
  * 소스 패널을 넓혀도 캔버스가 지키는 최소 폭(#87). 캔버스 셀의 하한(320)에서 **기본 40% 가 남기는
@@ -349,7 +349,7 @@ export function App() {
   useEffect(() => {
     if (sharingBreak === null || sharingBreak.seq === announcedBreak.current) return;
     announcedBreak.current = sharingBreak.seq;
-    announce(`YAML 앵커 공유를 끊었습니다 — 다른 ${sharingBreak.count}곳은 옛 값으로 남습니다 · Mod+Z 로 되돌리기`);
+    announce(`YAML anchor sharing was broken; ${plural(sharingBreak.count, "other place keeps", "other places keep")} the old value · Mod+Z to undo`);
   }, [sharingBreak, announce]);
 
   /**
@@ -361,7 +361,7 @@ export function App() {
   useEffect(() => {
     if (coordsDropped === null || coordsDropped.seq === announcedDropped.current) return;
     announcedDropped.current = coordsDropped.seq;
-    announce(`좌표 ${coordsDropped.count}개는 파일 쪽에서 부모가 바뀌어 버렸습니다 — 그 노드는 파일의 배치를 따릅니다`);
+    announce(`Dropped ${plural(coordsDropped.count, "position")} because the parent changed in the file; those nodes follow the file's layout`);
   }, [coordsDropped, announce]);
 
   const deleteSelectionOnce = useCallback(
@@ -800,7 +800,7 @@ export function App() {
   const unbake = useQueued(editQueue, unbakeOnce);
 
   const announceStaleDrag = useCallback(() => {
-    announce("드래그하는 동안 파일이 바뀌어 이동을 취소했습니다 — 다시 끌어 주세요");
+    announce("The move was canceled because the file changed while you were dragging. Drag again");
   }, [announce]);
 
   /**
@@ -948,7 +948,7 @@ export function App() {
       const wasActive = store.getState().viewState.activeViewId === id;
       await store.dispatch({ op: "view.remove", id });
       if (wasActive) await store.setActiveView(null);
-      setNotice((cur) => ({ text: `뷰 "${id}" 삭제 — Mod+Z 로 되돌리기`, seq: (cur?.seq ?? 0) + 1 }));
+      setNotice((cur) => ({ text: `Deleted view "${id}" · Mod+Z to undo`, seq: (cur?.seq ?? 0) + 1 }));
     },
     [store],
   );
@@ -966,11 +966,11 @@ export function App() {
       nodeIds: nodeIdsOf(targets),
       edgeIds: edgeIdsOf(targets),
     });
-    if (!plan.ok) return "삭제";
+    if (!plan.ok) return "Delete";
     const extra: string[] = [];
     // **지목한 노드 수**를 뺀다 — 단일에서는 1 이지만 다중에서는 N 이다.
     const cascadeNodes = plan.removedNodes.length - nodeIdsOf(targets).length;
-    if (cascadeNodes > 0) extra.push(`자손 ${cascadeNodes}개`);
+    if (cascadeNodes > 0) extra.push(`${plural(cascadeNodes, "descendant")}`);
     /**
      * **지목한 엣지는 "함께" 가 아니다.** 예전에는 `removedEdges` 를 통째로 셌고, 그래서 선 하나를
      * 고르고 삭제하면 `삭제 (엣지 1개 함께)` 가 됐다 — 지운 그 선을 곁다리로 부르는 문장이다.
@@ -979,10 +979,10 @@ export function App() {
      * 수 있고(`SceneEdge.sources`), 그때는 한 번의 삭제가 N줄을 지운다는 사실이 눌리기 전에 보여야 한다.
      */
     const cascadeEdges = plan.removedEdges.length - plan.explicitEdges.length;
-    if (cascadeEdges > 0) extra.push(`엣지 ${cascadeEdges}개`);
-    if (plan.explicitEdges.length > 1) extra.push(`문서 엣지 ${plan.explicitEdges.length}줄`);
-    if (plan.rewrittenViews.length > 0) extra.push(`뷰 ${plan.rewrittenViews.length}개 재작성`);
-    return extra.length === 0 ? "삭제" : `삭제 (${extra.join(" · ")} 함께)`;
+    if (cascadeEdges > 0) extra.push(`${plural(cascadeEdges, "edge")}`);
+    if (plan.explicitEdges.length > 1) extra.push(`${plural(plan.explicitEdges.length, "edge line")} in the document`);
+    if (plan.rewrittenViews.length > 0) extra.push(`${plural(plan.rewrittenViews.length, "view")} rewritten`);
+    return extra.length === 0 ? "Delete" : `Delete (also ${extra.join(" · ")})`;
   };
 
   /**
@@ -1121,8 +1121,8 @@ export function App() {
       selectNow([{ kind: "edge", id: plan.selectId }]);
       announce(
         sources.length > 1
-          ? `병합된 ${sources.length}개 엣지의 방향을 반전했습니다`
-          : `방향을 반전했습니다: ${se.to} → ${se.from}`,
+          ? `Reversed the direction of ${sources.length} merged edges`
+          : `Reversed the direction: ${se.to} → ${se.from}`,
       );
     });
   }, [store, announce, selectNow]);
@@ -1131,7 +1131,7 @@ export function App() {
   // §7.2 자동 저장 — 시계는 [[autoSave]], 디스크 대조·충돌 판정은 스토어가 갖는다.
   const [autoSaver] = useState(() =>
     createAutoSaver(() =>
-      announceRef.current("자동 저장하지 못했습니다 — Mod+S 로 직접 저장하면 파일 쓰기 권한을 다시 묻습니다"),
+      announceRef.current("Autosave failed. Press Mod+S to save; the browser will ask for write permission again"),
     ),
   );
   useEffect(() => {
@@ -1374,7 +1374,7 @@ export function App() {
           const sole = selectionRef.current.length === 1 ? selectionRef.current[0] : undefined;
           if (sole === undefined || sole.kind !== "node") return;
           const parent = store.getState().scene?.nodes.find((n) => n.id === sole.id)?.parentId ?? null;
-          if (parent === null) announce("이미 최상위입니다 — 더 올라갈 부모가 없습니다");
+          if (parent === null) announce("Already at the top level; there is no parent to go up to");
           else setRawSelection([{ kind: "node", id: parent }]);
           return;
         }
@@ -1664,7 +1664,7 @@ export function App() {
                   fontSize: 12,
                 }}
               >
-                소스에 오류 — 캔버스는 이전 상태입니다
+                Source has errors; the canvas shows the previous state
               </div>
             )}
             {/* 삭제 결과 알림(#54) — 모달 대신 사후 배너. `key` 로 리마운트해 연속 삭제에서도 눈에 띈다. */}
@@ -1754,7 +1754,7 @@ export function App() {
               onDeselect={() => setSelection(null)}
               onDelete={() => deleteSelection(selection)}
               deleteLabel={deleteLabelFor(selection)}
-              deleteTitle="Delete · 자손과 연결된 엣지가 함께 지워집니다"
+              deleteTitle="Delete · also removes descendants and connected edges"
               onPickLayoutMode={pickLayoutMode}
               {...((snapshot.model?.nodes.get(soleNodeId)?.childIds.length ?? 0) > 0
                 ? { onUngroup: () => ungroupSelection(soleNodeId), ungroupLabel: ungroupLabelFor(soleNodeId) }

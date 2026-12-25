@@ -37,7 +37,7 @@
  * 그래서 아래 다섯 가드는 **장식이 아니라 이 파일의 본체**다.
  */
 import type { ArchDoc, DocPatchOp, NodeDef, NodeId, Rect, ResolvedModel, Scene, Vec2 } from "@archflow/core";
-import { applyOps, resolve } from "@archflow/core";
+import { applyOps, resolve, plural } from "@archflow/core";
 import { bakeRectOf, bakeTargets } from "./bake.js";
 import { planDeletion } from "./deletion.js";
 import { uniqueNodeId } from "./nodeCreation.js";
@@ -98,13 +98,13 @@ export function groupScope(args: {
   targets: readonly SelectionTarget[];
 }): { ok: true; ids: NodeId[]; parentId: NodeId | null } | GroupRefusal {
   const { model, scene, targets } = args;
-  if (model === null) return refuse("nomodel", "문서가 아직 없습니다");
+  if (model === null) return refuse("nomodel", "No document yet");
 
   const ids = nodeIdsOf(targets).filter((id) => rectOf(scene, id) !== undefined);
-  if (ids.length < 2) return refuse("few", "두 개 이상 선택하세요");
+  if (ids.length < 2) return refuse("few", "Select two or more");
 
   const parents = new Set(ids.map((id) => model.nodes.get(id)?.parentId ?? null));
-  if (parents.size > 1) return refuse("mixed-parent", "같은 컨테이너의 요소만 묶을 수 있습니다");
+  if (parents.size > 1) return refuse("mixed-parent", "Only items in the same container can be grouped");
   const parentId = [...parents][0] ?? null;
 
   // 조상과 자손을 함께 고르면 조상이 자식을 잃고 `children: []` 가 된다(진단 0건, 실측).
@@ -113,7 +113,7 @@ export function groupScope(args: {
   for (const a of ids) {
     for (const b of ids) {
       if (a !== b && isAncestorOf(model, a, b)) {
-        return refuse("ancestor", "조상과 자손을 함께 묶을 수 없습니다");
+        return refuse("ancestor", "An ancestor and its descendant cannot be grouped together");
       }
     }
   }
@@ -123,7 +123,7 @@ export function groupScope(args: {
   // ("자식 절대좌표 유지")을 지킬 수 없으므로 거부한다(백로그 #72).
   if (isAutoParent(model, parentId)) {
     const mode = model.nodes.get(parentId)?.def.layout?.mode ?? "auto";
-    return refuse("managed", `${mode} 레이아웃 안에서는 묶을 수 없습니다 — 자식 좌표가 무시됩니다`);
+    return refuse("managed", `Items inside a ${mode} layout cannot be grouped, because child positions are ignored`);
   }
 
   return { ok: true, ids, parentId };
@@ -159,7 +159,7 @@ export function planGroup(args: {
    */
   contentOffsetOf(def: Readonly<NodeDef>): Vec2;
 }): GroupPlan | GroupRefusal {
-  const { model, scene, targets, label = "그룹", toRelativeIn, contentOffsetOf, writable } = args;
+  const { model, scene, targets, label = "Group", toRelativeIn, contentOffsetOf, writable } = args;
   const scope = groupScope({ model, scene, targets });
   if (!scope.ok) return scope;
   const m = model!;
@@ -227,11 +227,11 @@ export function planUngroup(args: {
   toRelativeIn(parentId: NodeId | null, absolute: Vec2): Vec2;
 }): UngroupPlan | GroupRefusal {
   const { model, scene, doc, containerId, toRelativeIn } = args;
-  if (model === null || doc === null) return refuse("nomodel", "문서가 아직 없습니다");
+  if (model === null || doc === null) return refuse("nomodel", "No document yet");
   const node = model.nodes.get(containerId);
-  if (node === undefined) return refuse("nomodel", `노드 없음: ${containerId}`);
+  if (node === undefined) return refuse("nomodel", `No such node: ${containerId}`);
   if (!node.isContainer || node.childIds.length === 0) {
-    return refuse("notcontainer", "자식이 있는 컨테이너만 해제할 수 있습니다");
+    return refuse("notcontainer", "Only a container with children can be ungrouped");
   }
 
   const grandParent = node.parentId;
@@ -271,23 +271,23 @@ export function planUngroup(args: {
 
 /** 해제 버튼 라벨 — 누르기 전에 연쇄를 밝힌다(#54 의 관례). */
 export function describeUngroupLabel(plan: UngroupPlan | GroupRefusal): string {
-  if (!plan.ok) return "그룹 해제";
-  const extra: string[] = [`자식 ${plan.promotedCount}개 승격`];
-  if (plan.removedEdges.length > 0) extra.push(`엣지 ${plan.removedEdges.length}개 삭제`);
-  if (plan.rewrittenViews.length > 0) extra.push(`뷰 ${plan.rewrittenViews.length}개 재작성`);
-  return `그룹 해제 (${extra.join(" · ")})`;
+  if (!plan.ok) return "Ungroup";
+  const extra: string[] = [`${plural(plan.promotedCount, "child", "children")} moved up`];
+  if (plan.removedEdges.length > 0) extra.push(`${plural(plan.removedEdges.length, "edge")} deleted`);
+  if (plan.rewrittenViews.length > 0) extra.push(`${plural(plan.rewrittenViews.length, "view")} rewritten`);
+  return `Ungroup (${extra.join(" · ")})`;
 }
 
 export function describeGroup(plan: GroupPlan): string {
-  const parts = [`${plan.memberCount}개를 묶었습니다`];
-  if (plan.bakedCount > 0) parts.push(`좌표 ${plan.bakedCount}개가 문서에 고정됨`);
-  return `${parts.join(" · ")} — 인스펙터에서 라벨을 고치세요 · Mod+Z 로 되돌리기`;
+  const parts = [`Grouped ${plural(plan.memberCount, "item")}`];
+  if (plan.bakedCount > 0) parts.push(`${plural(plan.bakedCount, "position")} fixed in the document`);
+  return `${parts.join(" · ")} · edit the label in the inspector · Mod+Z to undo`;
 }
 
 export function describeUngroup(plan: UngroupPlan): string {
-  const parts = [`자식 ${plan.promotedCount}개를 올렸습니다`];
-  if (plan.removedEdges.length > 0) parts.push(`엣지 ${plan.removedEdges.length}개 삭제`);
+  const parts = [`Moved ${plural(plan.promotedCount, "child", "children")} up`];
+  if (plan.removedEdges.length > 0) parts.push(`${plural(plan.removedEdges.length, "edge")} deleted`);
   const head = parts.join(" · ");
-  if (plan.rewrittenViews.length === 0) return `${head} — Mod+Z 로 되돌리기`;
-  return `${head} · 뷰 ${plan.rewrittenViews.length}개 재작성 — 그 뷰의 주석은 되돌려도 복원되지 않습니다`;
+  if (plan.rewrittenViews.length === 0) return `${head} · Mod+Z to undo`;
+  return `${head} · rewrote ${plural(plan.rewrittenViews.length, "view")}; undo does not restore comments in those views`;
 }

@@ -36,7 +36,7 @@ export function NodeMetaSection({ doc, def, setField }: NodeMetaSectionProps) {
         onRemove={(tag) => commitTags(tags.filter((t) => t !== tag))}
         suggestions={documentTags(doc)}
         listId={TAG_LIST_ID}
-        emptyHint="뷰의 match.tags 가 이 값으로 노드를 고른다"
+        emptyHint="The match.tags of a view selects nodes by this value"
       />
     </>
   );

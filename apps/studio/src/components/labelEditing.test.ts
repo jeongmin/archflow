@@ -166,8 +166,8 @@ describe("planLabelCommit — 스토어에 태워 실제로 문서가 바뀐다"
 
 describe("describeLabelCommit", () => {
   it("삭제와 변경을 구분해 말한다", () => {
-    expect(describeLabelCommit("nginx", "")).toContain("지웠습니다");
-    expect(describeLabelCommit("nginx", "  ")).toContain("id 가 표시됩니다");
+    expect(describeLabelCommit("nginx", "")).toContain("Cleared the label");
+    expect(describeLabelCommit("nginx", "  ")).toContain("the id is shown");
     expect(describeLabelCommit("nginx", "새 이름")).toContain('"새 이름"');
   });
 });

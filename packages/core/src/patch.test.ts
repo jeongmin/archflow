@@ -133,14 +133,14 @@ describe("applyOps — 삽입 index 정의역 (#11)", () => {
   it("node.add 는 음수·소수를 거부한다", () => {
     for (const index of bad) {
       expect(() => applyOps(base(), [{ op: "node.add", parentId: "a", node: { id: "x" }, index }]),
-        String(index)).toThrow(/0 이상의 정수/);
+        String(index)).toThrow(/integer of 0 or more/);
     }
   });
 
   it("node.move·edge.add 도 같다", () => {
     for (const index of bad) {
-      expect(() => applyOps(base(), [{ op: "node.move", id: "a1", parentId: null, index }])).toThrow(/0 이상의 정수/);
-      expect(() => applyOps(base(), [{ op: "edge.add", edge: { from: "b", to: "c" }, index }])).toThrow(/0 이상의 정수/);
+      expect(() => applyOps(base(), [{ op: "node.move", id: "a1", parentId: null, index }])).toThrow(/integer of 0 or more/);
+      expect(() => applyOps(base(), [{ op: "edge.add", edge: { from: "b", to: "c" }, index }])).toThrow(/integer of 0 or more/);
     }
   });
 
@@ -209,7 +209,7 @@ describe("node.wrap — 비연속 형제·ids 순서의 역연산 (#68)", () => 
 
   it("중복 id 는 거부한다 — 같은 노드가 두 번 복제된다", () => {
     expect(() => applyOps(flat(["a", "b"]), [{ op: "node.wrap", ids: ["a", "a"], container: { id: "g" } }])).toThrow(
-      /중복/,
+      /duplicates/,
     );
   });
 

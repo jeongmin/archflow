@@ -236,12 +236,12 @@ export const SCHEMA = {
         others: { enum: ["dim", "hide"] },
         focus: {
           enum: ["normal", "highlight"],
-          description: "match 가 고른 요소의 강조 여부. highlight 의 정본 이름이다 [R19].",
+          description: "Whether to emphasize the elements selected by match. Replaces highlight [R19].",
         },
         highlight: {
           type: "boolean",
           deprecated: true,
-          description: 'deprecated — focus: "highlight" 를 쓴다. 읽기는 유지되지만 W305 가 뜬다.',
+          description: 'Deprecated: use focus: "highlight". Still read, but reports W305.',
         },
         dimOpacity: { type: "number", minimum: 0, maximum: 1 },
         collapse: { type: "array", items: { type: "string" } },

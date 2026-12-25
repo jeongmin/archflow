@@ -17,7 +17,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { z } from "zod";
 import { parse } from "yaml";
-import { validate } from "@archflow/core";
+import { validate, plural } from "@archflow/core";
 import type { Diagnostic, DocPatchOp } from "@archflow/core";
 import { applyOpsToSourceReported, checkSource, readEolInfo, restoreEol, toLf } from "@archflow/io";
 import type { EolInfo, SourceIssue } from "@archflow/io";
@@ -52,46 +52,46 @@ const fail = (message: string): ToolResult => ({ content: [text(message)], isErr
 
 const fileArg = z
   .string()
-  .describe("다이어그램 파일의 **절대 경로**. `.arch.yaml` 로 끝나야 한다(상대 경로·다른 확장자는 거부)");
+  .describe("**Absolute path** of the diagram file. Must end in `.arch.yaml` (relative paths and other extensions are rejected)");
 
-const nodeId = z.string().describe("노드 id (소문자로 시작, 소문자·숫자·_·-)");
-const parentId = z.string().nullable().describe("부모 컨테이너 id. 최상위면 null");
-const index = z.number().int().min(0).optional().describe("형제 배열 안 위치(0부터). 생략하면 끝");
+const nodeId = z.string().describe("Node id (starts with a lowercase letter; lowercase letters, digits, _ and -)");
+const parentId = z.string().nullable().describe("Parent container id. null for the top level");
+const index = z.number().int().min(0).optional().describe("Position among the siblings, from 0. Omit to append");
 const nodeDef = z
   .looseObject({ id: nodeId })
-  .describe("NodeDef — id·label·sublabel·variant·icon·tags·children 등. **position·size 는 쓰지 않는다**");
+  .describe("NodeDef: id, label, sublabel, variant, icon, tags, children, and so on. **Do not write position or size**");
 
 /** 좌표 필드(`position`·`size`)는 일부러 뺐다 — 쓰면 거부된다(AGENTS.md §1). */
 const NODE_SET_FIELDS = [
   "label", "sublabel", "variant", "icon", "endpoint", "tags", "z", "header", "layout", "collapsed", "style", "badges",
 ] as const;
 const EDGE_SET_FIELDS = ["kind", "tags", "label", "fromSide", "toSide", "routing", "style", "waypoints"] as const;
-const edgeId = z.string().describe("엣지 id — 명시 id, 없으면 `from->to~n`(같은 from·to 쌍의 n번째, 0부터)");
+const edgeId = z.string().describe("Edge id: the explicit id, or `from->to~n` (the nth edge of the same from/to pair, from 0)");
 
 export const patchOpSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("node.add"), parentId, index, node: nodeDef }),
   z
     .object({ op: z.literal("node.remove"), id: nodeId })
-    .describe("노드와 자손 전부 삭제. 참조 엣지·뷰 참조는 서버가 자동으로 함께 지운다(cascade)"),
+    .describe("Deletes the node and all its descendants. The server also removes references from edges and views (cascade)"),
   z
     .object({ op: z.literal("node.move"), id: nodeId, parentId, index })
-    .describe("다른 부모로 옮기거나 순서 변경. 부모가 바뀌면 서버가 position 을 자동으로 지운다"),
+    .describe("Moves the node to another parent or changes its order. If the parent changes, the server clears position"),
   z.object({
     op: z.literal("node.set"),
     id: nodeId,
     field: z.enum(NODE_SET_FIELDS),
-    value: z.unknown().describe("새 값. 생략하면 그 필드를 지운다"),
+    value: z.unknown().describe("New value. Omit to remove the field"),
   }),
   z
     .object({ op: z.literal("node.rename"), id: nodeId, newId: nodeId })
-    .describe("id 변경. 엣지·뷰 참조도 함께 바뀐다"),
+    .describe("Changes the id. References in edges and views change too"),
   z
     .object({ op: z.literal("node.wrap"), ids: z.array(nodeId).min(1), container: nodeDef })
-    .describe("형제 노드들을 새 컨테이너로 묶는다"),
-  z.object({ op: z.literal("node.unwrap"), id: nodeId }).describe("컨테이너를 풀어 자식을 한 단계 위로 올린다"),
+    .describe("Wraps sibling nodes in a new container"),
+  z.object({ op: z.literal("node.unwrap"), id: nodeId }).describe("Dissolves the container and moves its children up one level"),
   z.object({
     op: z.literal("edge.add"),
-    edge: z.looseObject({ from: nodeId, to: nodeId }).describe("EdgeDef — from·to·kind·tags·label 등"),
+    edge: z.looseObject({ from: nodeId, to: nodeId }).describe("EdgeDef: from, to, kind, tags, label, and so on"),
     index,
   }),
   z.object({ op: z.literal("edge.remove"), id: edgeId }),
@@ -99,12 +99,12 @@ export const patchOpSchema = z.discriminatedUnion("op", [
     op: z.literal("edge.set"),
     id: edgeId,
     field: z.enum(EDGE_SET_FIELDS),
-    value: z.unknown().describe("새 값. 생략하면 그 필드를 지운다"),
+    value: z.unknown().describe("New value. Omit to remove the field"),
   }),
-  z.object({ op: z.literal("edge.reverse"), id: edgeId }).describe("방향 반전"),
+  z.object({ op: z.literal("edge.reverse"), id: edgeId }).describe("Reverses the direction"),
   z
     .object({ op: z.literal("view.upsert"), view: z.looseObject({ id: z.string() }) })
-    .describe("뷰 전체를 이 값으로 만든다(없으면 추가)"),
+    .describe("Sets the whole view to this value (adds it if missing)"),
   z.object({ op: z.literal("view.remove"), id: z.string() }),
 ]);
 
@@ -113,27 +113,27 @@ export const readInput = {
   format: z
     .enum(["outline", "yaml", "normalized"])
     .optional()
-    .describe("outline(기본): 노드 트리·엣지·이름 목록만, 토큰 최소 · yaml: 원문 전체 · normalized: 검증·정규화된 문서 JSON"),
+    .describe("outline (default): node tree, edges, and names only, fewest tokens · yaml: full source · normalized: validated, normalized document as JSON"),
 };
 
 export const renderInput = {
   file: fileArg,
-  view: z.string().optional().describe("렌더할 뷰 id. 생략하면 default 뷰(없으면 전체)"),
-  image: z.boolean().optional().describe("PNG 이미지를 함께 돌려줄지. 기본 true"),
+  view: z.string().optional().describe("Id of the view to render. Omit for the default view (or everything if there is none)"),
+  image: z.boolean().optional().describe("Whether to return a PNG image as well. Default true"),
 };
 
 export const writeInput = {
   file: fileArg,
-  yaml: z.string().describe("파일에 쓸 YAML 전문. 기존 position·size·주석을 그대로 옮겨 적어야 한다"),
+  yaml: z.string().describe("The full YAML to write. Copy existing position, size, and comments as they are"),
   create: z
     .boolean()
     .optional()
-    .describe("true 면 새 파일을 만든다(이미 있으면 거부). false/생략이면 기존 파일만 덮어쓴다(없으면 거부)"),
+    .describe("true creates a new file (rejected if it exists). false or omitted overwrites an existing file only (rejected if missing)"),
 };
 
 export const patchInput = {
   file: fileArg,
-  ops: z.array(patchOpSchema).min(1).describe("순서대로 적용할 DocPatchOp 열. 하나라도 실패하면 전부 취소"),
+  ops: z.array(patchOpSchema).min(1).describe("DocPatchOps to apply in order. If any fails, all are canceled"),
 };
 
 type Infer<T extends z.ZodRawShape> = z.infer<z.ZodObject<T>>;
@@ -149,9 +149,9 @@ export type PatchArgs = { file: string; ops: DocPatchOp[] };
 
 /** 경로 규칙 위반 사유. 통과면 null. */
 export function checkFilePath(file: unknown): string | null {
-  if (typeof file !== "string" || file === "") return "file 이 비었습니다";
-  if (!path.isAbsolute(file)) return `file 은 절대 경로여야 합니다: ${file}`;
-  if (!file.endsWith(".arch.yaml")) return `file 은 .arch.yaml 로 끝나야 합니다: ${file}`;
+  if (typeof file !== "string" || file === "") return "file is empty";
+  if (!path.isAbsolute(file)) return `file must be an absolute path: ${file}`;
+  if (!file.endsWith(".arch.yaml")) return `file must end in .arch.yaml: ${file}`;
   return null;
 }
 
@@ -172,7 +172,7 @@ function issueToJson(issue: SourceIssue, lfSource: string): Diagnostic {
 function eolNotes(info: EolInfo): string[] {
   if (!info.mixed) return [];
   const name = info.eol === "\r\n" ? "CRLF" : info.eol === "\r" ? "CR" : "LF";
-  return [`원본 파일의 줄바꿈이 섞여 있어 지배 EOL(${name})로 통일해 썼습니다`];
+  return [`The original file had mixed line endings, so it was written with the dominant one (${name})`];
 }
 
 interface WriteOutcome {
@@ -217,8 +217,8 @@ function commit(args: {
   if (guard.violations.length > 0 || !check.ok) {
     outcome.notes.push(
       guard.violations.length > 0
-        ? "좌표 가드에 걸려 파일을 바꾸지 않았습니다. position·size 는 원문 그대로 두세요"
-        : "검증 에러가 있어 파일을 바꾸지 않았습니다. diagnostics 의 error 를 고쳐 다시 시도하세요",
+        ? "The coordinate guard blocked this, and the file was not changed. Keep position and size as in the original"
+        : "There are validation errors, and the file was not changed. Fix the errors in diagnostics and try again",
     );
     return { content: [json(outcome)], isError: true };
   }
@@ -228,12 +228,12 @@ function commit(args: {
   if (raw?.startsWith("﻿") && !body.startsWith("﻿")) body = `﻿${body}`;
   const out = restoreEol(body, eol.eol);
   if (raw !== null && fs.existsSync(file) && readRaw(file) !== raw) {
-    outcome.notes.push("읽은 뒤 파일이 바뀌었습니다(사람이 편집 중일 수 있습니다). diagram_read 로 다시 읽고 시도하세요");
+    outcome.notes.push("The file changed after it was read (someone may be editing it). Read it again with diagram_read and retry");
     return { content: [json(outcome)], isError: true };
   }
   if (out === raw) {
     outcome.applied = true;
-    outcome.notes.push("변경 없음 — 결과가 원본과 바이트 단위로 같습니다");
+    outcome.notes.push("No change: the result is byte-for-byte identical to the original");
     return { content: [json(outcome)] };
   }
   if (raw === null) {
@@ -242,14 +242,14 @@ function commit(args: {
     try {
       fs.writeFileSync(file, out, { encoding: "utf8", flag: "wx" });
     } catch {
-      outcome.notes.push("그 사이 같은 경로에 파일이 생겼습니다. diagram_read 로 읽은 뒤 create 없이 다시 시도하세요");
+      outcome.notes.push("A file appeared at this path in the meantime. Read it with diagram_read and retry without create");
       return { content: [json(outcome)], isError: true };
     }
   } else {
     fs.writeFileSync(file, out, "utf8");
   }
   outcome.applied = true;
-  outcome.notes.push(...eolNotes(eol), "적용했습니다. diagram_render 로 그림과 W4xx 진단을 확인하세요");
+  outcome.notes.push(...eolNotes(eol), "Applied. Check the picture and the W4xx diagnostics with diagram_render");
   return { content: [json(outcome)] };
 }
 
@@ -261,7 +261,7 @@ function commit(args: {
 function readExisting(file: string): { raw: string } | { error: ToolResult } {
   const bad = checkFilePath(file);
   if (bad) return { error: fail(bad) };
-  if (!fs.existsSync(file)) return { error: fail(`파일이 없습니다: ${file}`) };
+  if (!fs.existsSync(file)) return { error: fail(`File not found: ${file}`) };
   return { raw: readRaw(file) };
 }
 
@@ -277,7 +277,7 @@ export async function diagramRead(args: ReadArgs): Promise<ToolResult> {
       try {
         data = parse(source);
       } catch (e) {
-        return fail(`YAML 파스 실패: ${(e as Error).message}`);
+        return fail(`Could not parse YAML: ${(e as Error).message}`);
       }
       const { doc, diagnostics } = validate(data);
       return { content: [json(doc === undefined ? { doc: null, diagnostics } : { doc, diagnostics })] };
@@ -304,7 +304,7 @@ export async function diagramRender(args: RenderArgs): Promise<ToolResult> {
     warnings: result.diagnostics.length - errors,
     stats: result.stats ?? null,
     diagnostics: result.diagnostics,
-    ...(result.svg === undefined ? { note: "검증 에러로 렌더하지 못했습니다 — error 를 먼저 고치세요" } : {}),
+    ...(result.svg === undefined ? { note: "Not rendered because of validation errors; fix the errors first" } : {}),
   };
   const content: ToolContent[] = [json(summary)];
   if (result.svg !== undefined && args.image !== false) {
@@ -321,8 +321,8 @@ export async function diagramWrite(args: WriteArgs): Promise<ToolResult> {
   const bad = checkFilePath(args.file);
   if (bad) return fail(bad);
   const exists = fs.existsSync(args.file);
-  if (args.create === true && exists) return fail(`이미 있는 파일입니다(create: true 는 새 파일 전용): ${args.file}`);
-  if (args.create !== true && !exists) return fail(`파일이 없습니다. 새로 만들려면 create: true: ${args.file}`);
+  if (args.create === true && exists) return fail(`The file already exists (create: true is only for new files): ${args.file}`);
+  if (args.create !== true && !exists) return fail(`File not found. To create it, use create: true: ${args.file}`);
 
   return commit({ file: args.file, raw: exists ? readRaw(args.file) : null, after: toLf(args.yaml) });
 }
@@ -330,14 +330,14 @@ export async function diagramWrite(args: WriteArgs): Promise<ToolResult> {
 export async function diagramPatch(args: PatchArgs): Promise<ToolResult> {
   const r = readExisting(args.file);
   if ("error" in r) return r.error;
-  if (!Array.isArray(args.ops) || args.ops.length === 0) return fail("ops 가 비었습니다");
+  if (!Array.isArray(args.ops) || args.ops.length === 0) return fail("ops is empty");
 
   const raw = r.raw;
   const before = toLf(raw);
   const expanded = expandOps(before, args.ops);
   if (!expanded.ok) {
     return {
-      content: [json({ applied: false, file: args.file, errors: expanded.errors, notes: ["파일을 바꾸지 않았습니다"] })],
+      content: [json({ applied: false, file: args.file, errors: expanded.errors, notes: ["The file was not changed"] })],
       isError: true,
     };
   }
@@ -349,7 +349,7 @@ export async function diagramPatch(args: PatchArgs): Promise<ToolResult> {
     expandedAliases = r.report.expandedAliases;
   } catch (e) {
     return {
-      content: [json({ applied: false, file: args.file, errors: [(e as Error).message], notes: ["파일을 바꾸지 않았습니다"] })],
+      content: [json({ applied: false, file: args.file, errors: [(e as Error).message], notes: ["The file was not changed"] })],
       isError: true,
     };
   }
@@ -361,7 +361,7 @@ export async function diagramPatch(args: PatchArgs): Promise<ToolResult> {
     extra: { appliedOps: expanded.ops },
     extraWarnings:
       expandedAliases > 0
-        ? [`YAML 별칭 ${expandedAliases}곳을 리터럴로 풀었습니다 — 앵커 공유가 끊겼습니다`]
+        ? [`Expanded ${plural(expandedAliases, "YAML alias", "YAML aliases")} to literals; they no longer share the anchor`]
         : [],
   });
 }

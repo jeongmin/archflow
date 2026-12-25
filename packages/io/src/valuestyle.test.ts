@@ -522,7 +522,7 @@ describe("빈 맵에 값 넣기 (#11 — 결함 없음 확인)", () => {
 
   it("컬렉션 자리의 빈 맵은 큰 소리로 거부한다", () => {
     expect(() => applyOpsToSource("version: 1\nnodes:\n  - id: a\n    children: {}\n",
-      [{ op: "node.add", parentId: "a", node: { id: "c" } }])).toThrow(/시퀀스가 아닙니다/);
+      [{ op: "node.add", parentId: "a", node: { id: "c" } }])).toThrow(/is not a sequence/);
     expect(() => applyOpsToSource("version: 1\nnodes: {}\n",
       [{ op: "node.add", parentId: null, node: { id: "c" } }])).toThrow();
   });

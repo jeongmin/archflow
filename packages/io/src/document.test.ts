@@ -552,7 +552,7 @@ nodes:
         applyOpsToSource(`version: 1\nnodes:\n  - id: grp\n    children: ${bad}\n`, [
           { op: "node.add", parentId: "grp", node: { id: "leaf" } },
         ]),
-      ).toThrow(/children 이 시퀀스가 아닙니다/);
+      ).toThrow(/children is not a sequence/);
     }
   });
 
@@ -686,7 +686,7 @@ describe("applyOpsToSource — flow 시퀀스 삽입·제거", () => {
   it("별칭이 밖에 남는 앵커 항목 제거는 거부한다", () => {
     expect(() =>
       applyOpsToSource(`version: 1\nnodes: [&a {id: x}, {id: y}]\nx-ref: *a\n`, [{ op: "node.remove", id: "x" }]),
-    ).toThrow(/별칭 \*a/);
+    ).toThrow(/alias \*a/);
   });
 
   it("별칭이 없으면 앵커 토큰까지 함께 지운다 — 남기면 다음 항목에 재바인딩된다", () => {
@@ -776,7 +776,7 @@ describe("applyOpsToSource — 손상 검출 가드", () => {
       ["edges: nope", { op: "edge.add", edge: { from: "a", to: "a" } } as DocPatchOp],
     ] as const) {
       expect(() => applyOpsToSource(`version: 1\nnodes:\n  - {id: a}\n${collection}\n`, [op])).toThrow(
-        /패치가 소스를 손상시켰습니다.*DUPLICATE_KEY/,
+        /would corrupt the source.*DUPLICATE_KEY/,
       );
     }
   });

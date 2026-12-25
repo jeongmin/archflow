@@ -28,7 +28,7 @@
  * 그대로다("먹지 않는 버튼" 의 변종).
  */
 import type { DocPatchOp, NodeId, ResolvedModel, Scene, Vec2 } from "@archflow/core";
-import { isLayoutPlaced } from "@archflow/core";
+import { isLayoutPlaced, plural } from "@archflow/core";
 import { bakeTargets } from "./bake.js";
 import { isAutoParent } from "./reparent.js";
 
@@ -76,9 +76,9 @@ export function planWaypointCommit(args: {
   toRelativeIn(parentId: NodeId | null, absolute: Vec2): Vec2;
 }): WaypointPlan | WaypointRefusal {
   const { model, scene, edgeId, waypoints, toRelativeIn, writable } = args;
-  if (model === null) return { ok: false, reason: "nomodel", message: "문서가 아직 없습니다" };
+  if (model === null) return { ok: false, reason: "nomodel", message: "No document yet" };
   const edge = model.edges.find((e) => e.id === edgeId);
-  if (edge === undefined) return { ok: false, reason: "noedge", message: `엣지 없음: ${edgeId}` };
+  if (edge === undefined) return { ok: false, reason: "noedge", message: `No such edge: ${edgeId}` };
 
   const set: DocPatchOp = {
     op: "edge.set",
@@ -99,7 +99,7 @@ export function planWaypointCommit(args: {
     return {
       ok: false,
       reason: "managed",
-      message: `엔드포인트(${managed.join(", ")})가 ${mode} 레이아웃 안이라 좌표를 고정할 수 없어 경유점이 무시됩니다 — 그 컨테이너를 free 로 바꾸세요`,
+      message: `The endpoint (${managed.join(", ")}) is inside a ${mode} layout and its position cannot be fixed, so waypoints are ignored; change that container to free`,
     };
   }
 
@@ -129,5 +129,5 @@ export function planWaypointCommit(args: {
 /** 결과 한 문장 — 좌표를 굳혔을 때만 말한다(그것이 사용자가 시키지 않은 부분이다). */
 export function describeWaypointCommit(plan: WaypointPlan): string | null {
   if (plan.bakedCount === 0) return null;
-  return `경유점을 적용하려고 좌표 ${plan.bakedCount}개를 문서에 고정했습니다 — Mod+Z 로 되돌리기`;
+  return `Fixed ${plural(plan.bakedCount, "position")} in the document to apply the waypoint · Mod+Z to undo`;
 }

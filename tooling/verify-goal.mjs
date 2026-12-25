@@ -39,20 +39,20 @@ const allGates = results.every((g) => g.pass);
 const allWps = pendingWps.length === 0 && wps.length > 0;
 
 console.log("\n─────────────────────────────");
-console.log(`WP 완료: ${wps.length - pendingWps.length}/${wps.length}`);
-console.log(`헤드리스 게이트: ${results.filter((g) => g.pass).length}/${results.length}`);
-console.log("환경 제약(비판정 항목): L3 라이브 RF 드래그 E2E — 프리뷰 히든탭 스로틀로 실행 불가(§7 ENVIRONMENT-BLOCKED). 정적 뷰어(standalone HTML)·엔진 파이프라인·스튜디오 렌더는 실브라우저 수동 확인됨.");
+console.log(`WPs done: ${wps.length - pendingWps.length}/${wps.length}`);
+console.log(`Headless gates: ${results.filter((g) => g.pass).length}/${results.length}`);
+console.log("Environment limit (not judged): the L3 live RF drag E2E cannot run because hidden preview tabs are throttled (§7 ENVIRONMENT-BLOCKED). The static viewer (standalone HTML), engine pipeline, and studio rendering were checked by hand in a real browser.");
 
 if (allGates && allWps) {
   const verdict =
-    "GOAL: ACHIEVED (headless-verified) — L0/L1/L2/build + §6 헤드리스 시나리오(1·3·4·5(SVG/HTML)·6) 전부 green. " +
-    "L3 라이브 에디터 드래그 E2E 는 ENVIRONMENT-BLOCKED (프리뷰 히든탭 RF 측정 제약, 코드 결함 아님).";
+    "GOAL: ACHIEVED (headless-verified): L0/L1/L2/build and the §6 headless scenarios (1, 3, 4, 5 (SVG/HTML), 6) are all green. " +
+    "The L3 live editor drag E2E is ENVIRONMENT-BLOCKED (RF measurement limit in hidden preview tabs, not a code defect).";
   writeFileSync(statusPath, status.replace(/^GOAL: .*$/m, verdict), "utf8");
   console.log(`\n🏁 ${verdict}`);
   process.exit(0);
 }
 
-console.log("\nGOAL 미달 — 남은 항목:");
+console.log("\nGOAL not met. Remaining:");
 pendingWps.forEach((w) => console.log(`  · ${w.label}`));
-results.filter((g) => !g.pass).forEach((g) => console.log(`  · 게이트 실패: ${g.name}`));
+results.filter((g) => !g.pass).forEach((g) => console.log(`  · Gate failed: ${g.name}`));
 process.exit(1);

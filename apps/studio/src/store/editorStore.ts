@@ -662,7 +662,7 @@ class EditorStoreImpl implements EditorStore {
         diag: {
           code: "E999",
           severity: "error",
-          message: `내부 계산 오류: ${err instanceof Error ? err.message : String(err)}`,
+          message: `Internal error: ${err instanceof Error ? err.message : String(err)}`,
           path: [],
         },
       };
@@ -731,7 +731,7 @@ class EditorStoreImpl implements EditorStore {
         diag: {
           code: "E999",
           severity: "error",
-          message: `패치 적용 실패: ${err instanceof Error ? err.message : String(err)}`,
+          message: `Could not apply the patch: ${err instanceof Error ? err.message : String(err)}`,
           path: [],
         },
       };
@@ -929,7 +929,7 @@ class EditorStoreImpl implements EditorStore {
         diag: {
           code: "E999",
           severity: "error",
-          message: `저장하지 않았습니다 — 문서에 새 오류가 있습니다${first ? `: ${first.code} ${first.message}` : ""}`,
+          message: `Not saved: the document has a new error${first ? `: ${first.code} ${first.message}` : ""}`,
           path: [],
         },
       };

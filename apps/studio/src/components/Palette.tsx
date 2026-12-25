@@ -63,10 +63,10 @@ function PaletteImpl({ onCreate, connect, onToggleConnect, onSelectKind, kinds, 
     >
       <div style={{ flex: "0 0 auto", display: "flex", borderBottom: `1px solid ${LINE.hairline}` }}>
         <TabButton active={tab === "nodes"} onClick={() => setTab("nodes")}>
-          노드
+          Nodes
         </TabButton>
         <TabButton active={tab === "outline"} onClick={() => setTab("outline")}>
-          아웃라인
+          Outline
         </TabButton>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 10 }}>
@@ -101,7 +101,7 @@ function ConnectTool({
     <div style={{ flex: "0 0 auto", borderTop: `1px solid ${LINE.hairline}`, padding: 10, background: SURFACE.panel }}>
       {active && kinds.length > 0 && (
         <>
-          <div style={{ ...rowLabel, marginTop: 0 }}>kind — Tab 으로 순환</div>
+          <div style={{ ...rowLabel, marginTop: 0 }}>kind (Tab to cycle)</div>
           <div style={{ marginBottom: 8 }}>
             {/* 색 견본 칩은 엣지 인스펙터(§8.2)와 **같은 부품**이다 — 두 벌이면 결이 갈린다. */}
             <KindPicker kinds={kinds} active={connect.kind} onPick={onSelectKind} />
@@ -113,7 +113,7 @@ function ConnectTool({
         onClick={onToggle}
         aria-pressed={active}
         data-testid="connect-tool"
-        title="연결 도구 — 소스 노드를 클릭하고 타깃 노드를 클릭한다 (E)"
+        title="Connect tool: click a source node, then a target node (E)"
         style={{
           width: "100%",
           display: "flex",
@@ -132,7 +132,7 @@ function ConnectTool({
         }}
       >
         <span aria-hidden style={{ fontSize: 13 }}>⤳</span>
-        연결 도구
+        Connect tool
         <kbd
           style={{
             padding: "0 4px",
@@ -177,18 +177,18 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick(): 
 function NodesTabImpl({ onCreate }: Pick<PaletteProps, "onCreate">) {
   return (
     <>
-      <div style={rowLabel}>기본</div>
+      <div style={rowLabel}>Basic</div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
         {BASIC_ITEMS.map((item) => (
           <Tile key={item.key} item={item} onCreate={onCreate} />
         ))}
       </div>
       <p style={{ ...muted, margin: "12px 2px 0", lineHeight: 1.6 }}>
-        캔버스로 <strong>끌어다 놓으면</strong> 그 자리에, <strong>클릭하면</strong> 화면 중앙에 만든다.
-        컨테이너 위에 놓으면 그 자식이 된다.
+         <strong>Drag</strong> onto the canvas to place it there, or <strong>click</strong> to create it in the center.
+Dropping it on a container makes it a child.
       </p>
       <p style={{ ...muted, margin: "10px 2px 0", lineHeight: 1.6 }}>
-        아이콘 카탈로그(AWS·일반)·variant 프리셋·검색은 미구현 — 03-ux §1.3.
+        The icon catalog (AWS and general), variant presets, and search are not implemented yet; see 03-ux §1.3.
       </p>
     </>
   );

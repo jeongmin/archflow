@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "archflow — 배치는 draw.io처럼, 관리는 코드처럼. 인터랙티브 아키텍처 다이어그램 에디터.",
+  "description": "archflow: lay it out like draw.io, maintain it like code. Interactive architecture diagram editor.",
   "workspaces": [
     "packages/*",
     "apps/*",

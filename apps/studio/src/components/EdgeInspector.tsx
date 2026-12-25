@@ -49,11 +49,11 @@ export interface EdgeInspectorProps {
 const EDGE_TAG_LIST_ID = "af-edge-tag-suggestions";
 
 const SIDES: readonly SegmentOption<SideHint>[] = [
-  { value: "auto", label: "자동" },
-  { value: "top", label: "상" },
-  { value: "right", label: "우" },
-  { value: "bottom", label: "하" },
-  { value: "left", label: "좌" },
+  { value: "auto", label: "Auto" },
+  { value: "top", label: "Top" },
+  { value: "right", label: "Right" },
+  { value: "bottom", label: "Bottom" },
+  { value: "left", label: "Left" },
 ];
 
 /**
@@ -64,10 +64,10 @@ const SIDES: readonly SegmentOption<SideHint>[] = [
  * `routing` 기본값이 `kind 의 routing`).
  */
 const ROUTINGS: readonly SegmentOption<RoutingMode | "inherit">[] = [
-  { value: "inherit", label: "기본값", title: "kind 의 라우팅에 맡김 (필드 삭제)" },
-  { value: "orthogonal", label: "직교" },
-  { value: "straight", label: "직선" },
-  { value: "bezier", label: "베지어" },
+  { value: "inherit", label: "Default", title: "Leave it to the routing of the kind (removes the field)" },
+  { value: "orthogonal", label: "Orthogonal" },
+  { value: "straight", label: "Straight" },
+  { value: "bezier", label: "Bezier" },
 ];
 
 export function EdgeInspector({
@@ -114,7 +114,7 @@ export function EdgeInspector({
   };
 
   const merged = sources.length > 1;
-  const scope = merged ? `병합된 ${sources.length}개 전부에서 ` : "";
+  const scope = merged ? `All ${sources.length} merged edges: ` : "";
   /** 병합 sources 의 label 이 갈리면 대표 값을 보여 주지 않는다 — 그것을 고치면 전원이 바뀌기 때문이다. */
   const label = commonEdgeValue(sources, (e) => e.label, blankAsAbsent);
   const tags = edgeTagBuckets(sources);
@@ -153,10 +153,10 @@ export function EdgeInspector({
           <button
             type="button"
             style={chipButton}
-            title={`${merged ? `병합된 ${sources.length}개 전부의 ` : ""}출발·도착과 부착변을 맞바꾸고 경유점 순서를 뒤집습니다`}
+            title={`Swaps source and target and their sides, and reverses the waypoint order${merged ? ` (all ${sources.length} merged edges)` : ""}`}
             onClick={onReverse}
           >
-            ⇄ 방향 반전
+            ⇄ Reverse direction
           </button>
         </div>
       )}
@@ -166,7 +166,7 @@ export function EdgeInspector({
         kinds={kindOptions(snapshot.model)}
         active={def.kind}
         onPick={(k) => commitField("kind", (e) => e.kind, defaultKindAsAbsent, k)}
-        titlePrefix={sceneEdge.mergedCount > 1 ? `병합된 ${sceneEdge.mergedCount}개 전부를 ` : ""}
+        titlePrefix={sceneEdge.mergedCount > 1 ? `All ${sceneEdge.mergedCount} merged edges: ` : ""}
       />
 
       {/*
@@ -176,7 +176,7 @@ export function EdgeInspector({
       <div style={rowLabel}>label</div>
       <CommitInput
         value={draft.label ?? (label.kind === "same" ? (label.value ?? "") : "")}
-        placeholder={label.kind === "mixed" ? `혼합 — 입력하면 ${sources.length}개 전부에` : "(없음)"}
+        placeholder={label.kind === "mixed" ? `Mixed; typing applies to all ${sources.length}` : "(none)"}
         onInput={(v) => write("label", v)}
         onCommit={commitLabel}
         onDiscard={() => write("label", undefined)}
@@ -196,14 +196,14 @@ export function EdgeInspector({
       {/* "auto" 는 YAML 에서 필드 삭제로 표현한다(기본값 = 파일 최소화). resolve 가
           `fromSide ?? "auto"` 로 채우므로 문서 값은 "auto" 로 올라오고, 그것을 다시 골랐을 때
           no-op 이 되려면 **양쪽을 같은 투영으로** 비교해야 한다([[inspectorEdits]]). */}
-      <div style={rowLabel}>나가는 변 (fromSide)</div>
+      <div style={rowLabel}>Source side (fromSide)</div>
       <SegmentGroup
         options={SIDES}
         active={def.fromSide}
         onPick={(v) => commitField("fromSide", (e) => e.fromSide, autoAsAbsent, v)}
       />
 
-      <div style={rowLabel}>들어오는 변 (toSide)</div>
+      <div style={rowLabel}>Target side (toSide)</div>
       <SegmentGroup
         options={SIDES}
         active={def.toSide}
@@ -213,8 +213,8 @@ export function EdgeInspector({
       {/* `active` 는 **문서 값**(`def.routing`)이다 — `def.style.routing` 은 kind 기본값이 덮인 실효
           값이라 언제나 채워져 있어서 "문서가 안 적었다" 를 표현할 수 없다(그것이 #15 의 원인이었다). */}
       <div style={rowLabel}>
-        라우팅{" "}
-        {def.routing === undefined && <span style={muted}>— kind 기본값: {def.style.routing}</span>}
+        Routing{" "}
+        {def.routing === undefined && <span style={muted}>· kind default: {def.style.routing}</span>}
       </div>
       <SegmentGroup
         options={ROUTINGS}
@@ -222,10 +222,10 @@ export function EdgeInspector({
         onPick={(v) => commitField("routing", (e) => e.routing ?? "inherit", inheritAsAbsent<RoutingMode>, v)}
       />
 
-      <div style={rowLabel}>경유점 (waypoints)</div>
+      <div style={rowLabel}>Waypoints</div>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{ flex: 1 }}>
-          {def.waypoints.length > 0 ? `${def.waypoints.length}개` : "없음 — 선을 드래그해 추가"}
+          {def.waypoints.length > 0 ? `${def.waypoints.length}` : "None; drag the edge to add one"}
         </span>
         {def.waypoints.length > 0 && (
           <button
@@ -234,7 +234,7 @@ export function EdgeInspector({
             // 버튼이 보이는 조건이 이미 `length > 0` 이라 값 동일 검사가 필요 없다.
             onClick={() => onDispatch([{ op: "edge.set", id: sceneEdge.id, field: "waypoints", value: undefined }])}
           >
-            모두 제거
+            Remove all
           </button>
         )}
       </div>

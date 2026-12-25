@@ -168,7 +168,7 @@ describe("planGroup — 바이트 보존이 계약이다", () => {
     const p = group(s, ["llm-path", "rds"]);
     if (!p.ok) throw new Error("plan failed");
     const structural = p.ops.filter((o) => o.op !== "node.set");
-    expect(structural).toEqual([{ op: "node.wrap", ids: ["rds", "llm-path"], container: { id: p.containerId, label: "그룹" } }]);
+    expect(structural).toEqual([{ op: "node.wrap", ids: ["rds", "llm-path"], container: { id: p.containerId, label: "Group" } }]);
     // 컨테이너는 첫 선택 자리에 들어간다.
     const rdsIdx = M(s).nodes.get("rds")!.orderIndex;
     expect(await s.dispatch(p.ops)).toBe(true);

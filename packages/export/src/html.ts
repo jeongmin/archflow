@@ -37,7 +37,7 @@ export function toStandaloneHtml(scene: Scene, opts: HtmlOptions = {}): string {
     : "";
 
   return (
-    `<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n` +
+    `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">\n` +
     `<title>${escText(title)}</title>\n` +
     `<style>\n` +
@@ -48,7 +48,7 @@ export function toStandaloneHtml(scene: Scene, opts: HtmlOptions = {}): string {
     `color:#334155;background:rgba(255,255,255,0.85);padding:4px 10px;border-radius:6px;` +
     `box-shadow:0 1px 4px rgba(0,0,0,0.15);}\n` +
     `</style>\n</head>\n<body>\n` +
-    `<div class="af-toolbar">${escText(title)} — 휠: 확대/축소 · 드래그: 이동</div>\n` +
+    `<div class="af-toolbar">${escText(title)} · wheel: zoom · drag: pan</div>\n` +
     `<div id="af-stage">${svg}</div>\n` +
     `<script type="application/json" id="af-scene">${sceneJson}</script>\n` +
     yamlBlock +

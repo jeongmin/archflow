@@ -5,9 +5,9 @@ import { seg, segRadius } from "./inspectorShell.js";
 
 /** §1.2 테마 항목. 라벨은 짧은 우리말로 — 툴바의 `흐리게`·`접기/펼치기` 와 같은 결이다. */
 const THEME_SEGMENTS: readonly { name: ThemeName; label: string; hint: string }[] = [
-  { name: "light", label: "밝게", hint: "라이트 테마" },
-  { name: "dark", label: "어둡게", hint: "다크 테마" },
-  { name: "system", label: "시스템", hint: "OS 설정을 따른다" },
+  { name: "light", label: "Light", hint: "Light theme" },
+  { name: "dark", label: "Dark", hint: "Dark theme" },
+  { name: "system", label: "System", hint: "Follow the OS setting" },
 ];
 
 /**
@@ -27,8 +27,8 @@ export function ThemeSegments() {
   return (
     <span
       role="group"
-      aria-label="테마"
-      title={`테마 — 지금 ${effectiveTheme() === "dark" ? "어둡게" : "밝게"} 그리는 중`}
+      aria-label="Theme"
+      title={`Theme (drawing in ${effectiveTheme()} now)`}
       style={{ display: "inline-flex" }}
     >
       {THEME_SEGMENTS.map((item, i) => (

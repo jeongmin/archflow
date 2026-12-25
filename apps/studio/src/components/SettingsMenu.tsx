@@ -57,7 +57,7 @@ export function SettingsMenu({ buttonStyle, onShowShortcuts }: { buttonStyle: CS
     setAt({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
   };
   const steps: { key: string; label: ReactNode; active: boolean; pick(): void }[] = [
-    { key: "off", label: "끔", active: !s.snap, pick: () => setSettings({ snap: false }) },
+    { key: "off", label: "Off", active: !s.snap, pick: () => setSettings({ snap: false }) },
     ...SNAP_STEPS.map((step) => ({
       key: String(step),
       label: `${step}px`,
@@ -86,8 +86,8 @@ export function SettingsMenu({ buttonStyle, onShowShortcuts }: { buttonStyle: CS
         type="button"
         style={{ ...buttonStyle, background: at !== null ? ACCENT.soft : SURFACE.panel }}
         onClick={() => (at === null ? open() : close())}
-        title="설정"
-        aria-label="설정"
+        title="Settings"
+        aria-label="Settings"
         aria-haspopup="dialog"
         aria-expanded={at !== null}
       >
@@ -96,7 +96,7 @@ export function SettingsMenu({ buttonStyle, onShowShortcuts }: { buttonStyle: CS
       {at !== null && (
         <div
           role="dialog"
-          aria-label="설정"
+          aria-label="Settings"
           style={{
             // `fixed` 여야 한다 — 툴바가 `overflow-x: auto` 라 `absolute` 로 두면 48px 안에서 잘린다.
             position: "fixed",
@@ -110,12 +110,12 @@ export function SettingsMenu({ buttonStyle, onShowShortcuts }: { buttonStyle: CS
           }}
         >
           <div style={row}>
-            <Label text="테마" />
+            <Label text="Theme" />
             <ThemeSegments />
           </div>
           <div style={row}>
-            <Label text="그리드 스냅" />
-            <span role="group" aria-label="그리드 스냅" style={{ display: "inline-flex" }}>
+            <Label text="Grid snap" />
+            <span role="group" aria-label="Grid snap" style={{ display: "inline-flex" }}>
               {steps.map((item, i) => (
                 <button
                   key={item.key}
@@ -130,14 +130,14 @@ export function SettingsMenu({ buttonStyle, onShowShortcuts }: { buttonStyle: CS
             </span>
           </div>
           <Toggle
-            text="자동 저장"
-            hint="편집을 멈추고 2초 뒤에 저장합니다"
+            text="Autosave"
+            hint="Saves 2 seconds after you stop editing"
             checked={s.autoSave}
             onChange={(autoSave) => setSettings({ autoSave })}
           />
           <Toggle
-            text="카메라 동기화"
-            hint="소스에서 커서를 옮기면 캔버스도 따라갑니다"
+            text="Camera follows source"
+            hint="The canvas follows when you move the cursor in the source"
             checked={s.cameraSync}
             onChange={(cameraSync) => setSettings({ cameraSync })}
           />
@@ -157,7 +157,7 @@ export function SettingsMenu({ buttonStyle, onShowShortcuts }: { buttonStyle: CS
               cursor: "pointer",
             }}
           >
-            <Label text="단축키 보기" />
+            <Label text="Keyboard shortcuts" />
             <span style={{ color: INK.faint }}>?</span>
           </button>
         </div>

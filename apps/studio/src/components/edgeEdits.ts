@@ -40,7 +40,7 @@
  * **sources 전체**를 같은 값으로 바꾸므로 그 상황을 만들지 않는다.
  */
 import type { DocPatchOp, EdgeField, EdgeId, ResolvedEdge, ResolvedModel, Scene } from "@archflow/core";
-import { canonicalJson } from "@archflow/core";
+import { canonicalJson, plural } from "@archflow/core";
 import type { Projection } from "./inspectorEdits.js";
 import { DEFAULT_KIND } from "./edgeCreation.js";
 import type { CommonValue } from "./multiEdits.js";
@@ -178,18 +178,18 @@ export function planEdgeKind(args: {
   kind: string;
 }): EdgeKindPlan | EdgeEditRefusal {
   const { model, scene, targets, kind } = args;
-  if (model === null) return refuse("nomodel", "문서가 아직 없습니다");
+  if (model === null) return refuse("nomodel", "No document yet");
   const edges = edgeTargets({ model, scene, targets });
-  if (edges.length === 0) return refuse("noedge", "선을 하나 이상 선택하세요");
+  if (edges.length === 0) return refuse("noedge", "Select at least one edge");
   // 없는 kind 는 **E203(error)** 이다(실측) — 다음 로드에서 문서를 못 읽는다. UI 가 목록 밖 값을
   // 주지 않지만, 이 함수가 유일한 통로라 여기서도 막는다(`normalizeKind` 를 쓰지 않는 이유: 조용히
   // 다른 값으로 바꾸면 사용자가 고른 것과 다른 결과가 나간다 — 거부가 정직하다).
   if (!model.kinds.has(kind)) {
-    return refuse("noedge", `문서에 없는 kind 입니다: ${kind} — kinds 에 먼저 정의하세요`);
+    return refuse("noedge", `The document has no such kind: ${kind}. Define it in kinds first`);
   }
   const ops = planEdgeFieldForAll(edges, "kind", (e) => e.kind, defaultKindAsAbsent, kind);
   if (ops.length === 0) {
-    return refuse("same", edges.length === 1 ? `이미 ${kind} 입니다` : `선택한 ${edges.length}개가 모두 ${kind} 입니다`);
+    return refuse("same", edges.length === 1 ? `Already ${kind}` : `All ${edges.length} selected edges are already ${kind}`);
   }
   return {
     ok: true,
@@ -203,14 +203,14 @@ export function planEdgeKind(args: {
 
 /** 결과 한 문장 — 배너가 쓴다(`describeAlign`·`describeSpacing` 관례). */
 export function describeEdgeKind(plan: EdgeKindPlan): string {
-  const parts = [`선 ${plan.changedCount}개를 ${plan.kind} 로 바꿨습니다`];
+  const parts = [`Changed ${plural(plan.changedCount, "edge")} to ${plan.kind}`];
   // 병합 때문에 "고른 개수" 와 "바뀐 개수" 가 다를 수 있다 — 그때만 밝힌다(§4.4 승격/병합).
   if (plan.targetCount !== plan.selectedCount) {
-    parts.push(`선택 ${plan.selectedCount}개가 문서의 ${plan.targetCount}개를 가리킵니다(병합)`);
+    parts.push(`${plan.selectedCount} selected, standing for ${plan.targetCount} in the document (merged)`);
   } else if (plan.changedCount !== plan.targetCount) {
-    parts.push(`${plan.targetCount - plan.changedCount}개는 이미 그 값이라 건너뜀`);
+    parts.push(`skipped ${plan.targetCount - plan.changedCount} that already had that value`);
   }
-  return `${parts.join(" · ")} — Mod+Z 로 되돌리기`;
+  return `${parts.join(" · ")} · Mod+Z to undo`;
 }
 
 /**

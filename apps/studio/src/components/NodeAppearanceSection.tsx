@@ -30,9 +30,9 @@ import {
  * 계약은 [[01-schema]] §6.3.
  */
 const ICON_CHOICES: readonly SegmentOption<IconChoice>[] = [
-  { value: "auto", label: "자동", title: "variant 아이콘 또는 id 추론에 맡김 (필드 삭제)" },
-  { value: "none", label: "없음", title: "아이콘 억제 (빈 문자열)" },
-  { value: "key", label: "지정", title: "팩·별칭에서 선택" },
+  { value: "auto", label: "Auto", title: "Leave it to the variant icon or the id-based guess (removes the field)" },
+  { value: "none", label: "None", title: "Suppress the icon (empty string)" },
+  { value: "key", label: "Custom", title: "Choose from packs and aliases" },
 ];
 
 export interface NodeAppearanceSectionProps {
@@ -67,9 +67,9 @@ export function NodeAppearanceSection({
     effectiveIcon === undefined
       ? undefined
       : def.icon === undefined
-        ? "자동 결정"
+        ? "Auto"
         : effectiveIcon !== def.icon
-          ? "별칭"
+          ? "Alias"
           : undefined;
 
   // "지정" 으로 전환할 때는 지금 보이는 아이콘을 명시화한다 — 첫 팩 키로 폴백하면 아이콘이
@@ -95,7 +95,7 @@ export function NodeAppearanceSection({
         ))}
       </select>
 
-      <div style={rowLabel}>아이콘</div>
+      <div style={rowLabel}>Icon</div>
       <SegmentGroup options={ICON_CHOICES} active={iconChoice} onPick={(c) => setIcon(iconValueFor(c, iconSeed))} />
       {iconChoice === "key" && (
         <select style={{ ...textInput, marginTop: 4 }} value={def.icon ?? ""} onChange={(e) => setIcon(e.target.value)}>
@@ -117,23 +117,23 @@ export function NodeAppearanceSection({
             )}
             <span>{effectiveIcon}</span>
             {iconOrigin && (
-              <span title={def.icon ? `문서에는 ${def.icon}` : "문서에 icon 필드 없음"}>← {iconOrigin}</span>
+              <span title={def.icon ? `The document says ${def.icon}` : "The document has no icon field"}>← {iconOrigin}</span>
             )}
             {/* 팩에 없는 키 — 원인이 다르면 조치도 다르다. 직접 지정한 키면 오타이고, 자동 결정된
                 키면 id·variant 에 맞는 팩 아이콘이 없는 것이다(실전 문서에서 흔한 기본 상태). */}
             {!iconDataUri && (
-              <span style={{ color: STATE.danger.text }}>{iconChoice === "key" ? "미등록 키" : "맞는 팩 아이콘 없음"}</span>
+              <span style={{ color: STATE.danger.text }}>{iconChoice === "key" ? "Unknown key" : "No matching pack icon"}</span>
             )}
           </>
         ) : (
-          <span>표시 아이콘 없음</span>
+          <span>No icon shown</span>
         )}
       </div>
 
       {sceneNode.isContainer && (
         <div style={{ ...muted, marginTop: 2 }}>
-          컨테이너는 id 자동추론이 없다(자동 = variant 아이콘 또는 없음). 지금은 아이콘이 export 에만
-          나온다 — 접힌 카드 렌더는 미구현(03-ux §5.2)
+          Containers do not get an icon guessed from their id (auto = the variant icon or none). For now the icon appears
+only in exports; collapsed cards do not draw it yet (03-ux §5.2)
         </div>
       )}
 

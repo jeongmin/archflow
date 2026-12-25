@@ -90,14 +90,14 @@ describe("planDuplicate", () => {
     const plan = planDuplicate({ model, scene, targets, toRelativeIn: idToRel });
     expect(plan.ids).toEqual(["user-2"]);
     expect(plan.skippedEdges).toBe(1);
-    expect(describeDuplicate(plan)).toBe("복제: user-2 (선 1개는 건너뜀)");
+    expect(describeDuplicate(plan)).toBe("Duplicated: user-2 (skipped 1 edge)");
   });
 
   it("엣지만 고르면 아무 op 도 없고 사유를 말한다", async () => {
     const { model, scene } = await storeOf(fixtureSource);
     const plan = planDuplicate({ model, scene, targets: [{ kind: "edge", id: "user->vpn~0" }], toRelativeIn: idToRel });
     expect(plan.ops).toEqual([]);
-    expect(describeDuplicate(plan)).toContain("선은 복제할 수 없습니다");
+    expect(describeDuplicate(plan)).toContain("Edges cannot be duplicated");
   });
 
   it("드롭 지점·부모를 주면 그쪽으로 간다 (`Alt+드래그` 경로)", async () => {
@@ -159,7 +159,7 @@ describe("planDuplicate", () => {
     const plan = planDuplicate({ model, scene, targets: nodes("user", "vpn"), toRelativeIn: idToRel });
     expect(plan.ids).toEqual(["user-2", "vpn-2"]);
     expect(new Set(plan.ids).size).toBe(2);
-    expect(describeDuplicate(plan)).toBe("2개 복제");
+    expect(describeDuplicate(plan)).toBe("Duplicated 2 nodes");
   });
 
   /**

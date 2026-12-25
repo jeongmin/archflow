@@ -66,8 +66,8 @@ export function Breadcrumb({ scene, contextId, onJump }: BreadcrumbProps) {
         maxWidth: "min(70vw, 520px)",
       }}
     >
-      <button type="button" style={seg(false)} title="루트 스코프로 복귀" onClick={() => onJump(null)}>
-        루트
+      <button type="button" style={seg(false)} title="Back to the root scope" onClick={() => onJump(null)}>
+        Root
       </button>
       {chain.map((id, i) => {
         const current = i === chain.length - 1;
@@ -77,7 +77,7 @@ export function Breadcrumb({ scene, contextId, onJump }: BreadcrumbProps) {
             <button
               type="button"
               style={seg(current)}
-              title={current ? `현재 스코프: ${labelOf(id)}` : `"${labelOf(id)}" 스코프로 복귀`}
+              title={current ? `Current scope: ${labelOf(id)}` : `Back to the "${labelOf(id)}" scope`}
               onClick={() => {
                 if (!current) onJump(id);
               }}

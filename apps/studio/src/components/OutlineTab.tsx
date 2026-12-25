@@ -167,13 +167,13 @@ export function OutlineTab({ store, snapshot, selection, onSelect, canvasApiRef 
     void store.dispatch(plan.ops);
   }
 
-  if (model === null) return <div style={{ ...muted, lineHeight: 1.6 }}>문서를 불러오는 중…</div>;
+  if (model === null) return <div style={{ ...muted, lineHeight: 1.6 }}>Loading the document…</div>;
 
   return (
     <div>
-      <div style={{ ...rowLabel, marginTop: 0 }}>계층 {rows.length > 0 && <span style={muted}>({rows.length})</span>}</div>
+      <div style={{ ...rowLabel, marginTop: 0 }}>Hierarchy {rows.length > 0 && <span style={muted}>({rows.length})</span>}</div>
       <div
-        aria-label="문서 계층"
+        aria-label="Document hierarchy"
         /**
          * 트리를 벗어나면 예고를 지운다. 없으면 마지막 삽입선이 그대로 남고, 드롭 핸들러가 없는
          * 자리에서 놓아 아무 일도 안 일어나는데 화면은 여전히 "여기 꽂힌다" 고 말한다.
@@ -256,14 +256,14 @@ export function OutlineTab({ store, snapshot, selection, onSelect, canvasApiRef 
           justifyContent: "center",
         }}
       >
-        {drag !== null && "최상위로 꺼내기"}
+        {drag !== null && "Move to the top level"}
       </div>
 
       <div style={rowLabel}>
-        엣지 <span style={muted}>({edges.length})</span>
+        Edges <span style={muted}>({edges.length})</span>
       </div>
       {edges.length === 0 ? (
-        <div style={{ ...muted, lineHeight: 1.6 }}>엣지가 없습니다.</div>
+        <div style={{ ...muted, lineHeight: 1.6 }}>No edges.</div>
       ) : (
         <div>
           {edges.map((e) => (
@@ -395,7 +395,7 @@ function RowImpl({
       {row.container ? (
         <button
           type="button"
-          aria-label={`${row.label} ${row.expanded ? "접기" : "펼치기"}`}
+          aria-label={`${row.label} ${row.expanded ? "Collapse" : "Expand"}`}
           aria-expanded={row.expanded}
           onClick={(e) => {
             e.stopPropagation();
@@ -453,13 +453,13 @@ function RowImpl({
           수동 숨김 중이면 항상 보인다(그러지 않으면 되돌릴 방법을 찾을 수 없다). */}
       <span className={row.manuallyHidden ? "af-outline-actions af-outline-actions-pinned" : "af-outline-actions"}>
         <IconButton
-          label={row.manuallyHidden ? "숨김 해제" : "숨기기"}
+          label={row.manuallyHidden ? "Unhide" : "Hide"}
           onClick={onToggleHidden}
           active={row.manuallyHidden}
         >
           {row.manuallyHidden ? "🚫" : "👁"}
         </IconButton>
-        <IconButton label="캔버스에서 보기" onClick={onFocus}>
+        <IconButton label="Show on canvas" onClick={onFocus}>
           ◎
         </IconButton>
       </span>
@@ -535,7 +535,7 @@ function EdgeRowView({ row, selected, onPick }: { row: EdgeRow; selected: boolea
       type="button"
       aria-current={selected}
       onClick={(e) => onPick(e.shiftKey || e.metaKey || e.ctrlKey)}
-      title={row.visible ? `${row.from} → ${row.to} · ${row.kind}` : "지금 화면에 없는 엣지입니다(병합·승격·숨김)"}
+      title={row.visible ? `${row.from} → ${row.to} · ${row.kind}` : "This edge is not on screen right now (merged, promoted, or hidden)"}
       style={{
         width: "100%",
         display: "flex",

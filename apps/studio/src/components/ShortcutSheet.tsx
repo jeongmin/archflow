@@ -10,66 +10,66 @@ import { useDismissable } from "./useDismissable.js";
 
 const GROUPS: readonly { title: string; keys: readonly (readonly [keys: string, what: string])[] }[] = [
   {
-    title: "파일 · 히스토리",
+    title: "File · History",
     keys: [
-      ["Mod+S", "저장"],
-      ["Mod+Z", "실행 취소"],
-      ["Mod+Shift+Z", "다시 실행"],
+      ["Mod+S", "Save"],
+      ["Mod+Z", "Undo"],
+      ["Mod+Shift+Z", "Redo"],
     ],
   },
   {
-    title: "선택",
+    title: "Select",
     keys: [
-      ["Shift+클릭", "선택에 더하기·빼기"],
-      ["Shift+드래그", "영역으로 선택"],
-      ["Alt+클릭", "안쪽 노드 바로 선택"],
-      ["Mod+A", "현재 범위 전체 선택"],
-      ["Tab / Shift+Tab", "다음·이전 형제"],
-      ["Enter", "컨테이너 안으로 들어가기"],
-      ["Shift+Enter", "부모 선택"],
-      ["Esc", "취소 · 선택 해제 · 밖으로 나가기"],
+      ["Shift+Click", "Add to or remove from the selection"],
+      ["Shift+Drag", "Select an area"],
+      ["Alt+Click", "Select the inner node directly"],
+      ["Mod+A", "Select everything in the current scope"],
+      ["Tab / Shift+Tab", "Next or previous sibling"],
+      ["Enter", "Enter the container"],
+      ["Shift+Enter", "Select parent"],
+      ["Esc", "Cancel · clear selection · go out"],
     ],
   },
   {
-    title: "편집",
+    title: "Edit",
     keys: [
-      ["F2 / Enter", "라벨 편집"],
-      ["Mod+D / Alt+드래그", "복제"],
-      ["Delete", "삭제"],
-      ["화살표 / Shift+화살표", "1px / 10px 이동"],
-      ["Mod+드래그", "자동 맞춤 끄고 옮기기"],
-      ["E", "연결 도구"],
-      ["Tab / 휠", "연결 종류 바꾸기(연결 중)"],
+      ["F2 / Enter", "Edit label"],
+      ["Mod+D / Alt+Drag", "Duplicate"],
+      ["Delete", "Delete"],
+      ["Arrows / Shift+Arrows", "Move by 1px / 10px"],
+      ["Mod+Drag", "Move without snapping"],
+      ["E", "Connect tool"],
+      ["Tab / Wheel", "Change the edge kind (while connecting)"],
     ],
   },
   {
-    title: "정렬 · 그룹",
+    title: "Align · Group",
     keys: [
-      ["Alt+A / H / D", "왼쪽·가운데·오른쪽 정렬"],
-      ["Alt+W / V / S", "위·가운데·아래 정렬"],
-      ["Alt+Shift+H / V", "가로·세로 균등 분산"],
-      ["Mod+G / Mod+Shift+G", "그룹 묶기·해제"],
+      ["Alt+A / H / D", "Align left, center, right"],
+      ["Alt+W / V / S", "Align top, middle, bottom"],
+      ["Alt+Shift+H / V", "Distribute horizontally or vertically"],
+      ["Mod+G / Mod+Shift+G", "Group or ungroup"],
     ],
   },
   {
-    title: "보기",
+    title: "View",
     keys: [
-      ["휠 / Mod+휠", "확대·축소 / 천천히"],
-      ["Space+드래그", "화면 이동"],
-      ["Shift+1", "전체 보기"],
-      ["Shift+2", "선택한 것만 크게"],
+      ["Wheel / Mod+Wheel", "Zoom / slowly"],
+      ["Space+Drag", "Pan"],
+      ["Shift+1", "Zoom to fit"],
+      ["Shift+2", "Zoom to selection"],
       ["Shift+0", "100%"],
-      ["Mod+.", "접기·펼치기"],
-      ["H / Shift+H", "숨기기 / 모두 다시 보이기"],
+      ["Mod+.", "Collapse or expand"],
+      ["H / Shift+H", "Hide / show all again"],
     ],
   },
   {
-    title: "패널",
+    title: "Panels",
     keys: [
-      ["Mod+\\", "소스 패널"],
-      ["Mod+B", "팔레트"],
-      ["Mod+Alt+B", "인스펙터"],
-      ["?", "이 표"],
+      ["Mod+\\", "Source panel"],
+      ["Mod+B", "Palette"],
+      ["Mod+Alt+B", "Inspector"],
+      ["?", "This sheet"],
     ],
   },
 ];
@@ -96,7 +96,7 @@ export function ShortcutSheet({ onClose }: { onClose(): void }) {
         ref={box}
         role="dialog"
         aria-modal="true"
-        aria-label="단축키"
+        aria-label="Shortcuts"
         tabIndex={-1}
         // 표를 읽다가 누른 키가 뒤의 캔버스를 편집하면 안 된다(`Delete` 가 선택을 지운다). `Esc` 는 App 의
         // 캡처 단계 중재자가 먼저 받으므로 여기서 멈춰도 닫힌다. `Tab` 은 갈 곳이 닫기 버튼뿐이다.
@@ -119,12 +119,12 @@ export function ShortcutSheet({ onClose }: { onClose(): void }) {
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-          <strong style={{ fontSize: 14 }}>단축키</strong>
+          <strong style={{ fontSize: 14 }}>Shortcuts</strong>
           <button
             type="button"
             autoFocus
             onClick={onClose}
-            aria-label="닫기"
+            aria-label="Close"
             style={{ border: "none", background: "none", color: INK.muted, cursor: "pointer", fontSize: 14 }}
           >
             ✕

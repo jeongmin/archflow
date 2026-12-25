@@ -322,7 +322,7 @@ npm run cli -- validate my.arch.yaml --json      # 스크립트용
 npm run cli -- validate my.arch.yaml --strict    # 경고도 실패로
 ```
 
-에디터를 쓰고 있다면 상태바 가운데가 실시간으로 `✓ 스키마 통과` 또는 `경고 N · 오류 M` 을 보여주고,
+에디터를 쓰고 있다면 상태바 가운데가 실시간으로 `✓ Schema valid` 또는 `N warnings · M errors` 을 보여주고,
 클릭하면 문제 목록에서 해당 줄로 점프합니다.
 
 자주 만나는 것:

@@ -1137,7 +1137,7 @@ describe("save 유효성 가드 (#55)", () => {
     await store.save();
     expect(await diskOf(port)).toBe(fixtureSource); // 디스크 불변
     expect(store.getState().dirty).toBe(true); // dirty 가 풀리지 않는다
-    expect(store.getState().diagnostics.some((d) => d.code === "E999" && d.message.includes("저장하지 않았습니다"))).toBe(true);
+    expect(store.getState().diagnostics.some((d) => d.code === "E999" && d.message.includes("Not saved"))).toBe(true);
   });
 
   it("정상 문서는 그대로 저장된다", async () => {
@@ -1221,7 +1221,7 @@ describe("dispatch 는 적용 여부를 돌려준다 (#56)", () => {
     const before = store.getState().source;
     expect(await store.dispatch({ op: "node.remove", id: "a" })).toBe(false);
     expect(store.getState().source).toBe(before); // 원자성
-    expect(store.getState().diagnostics.some((d) => d.code === "E999" && d.message.includes("별칭"))).toBe(true);
+    expect(store.getState().diagnostics.some((d) => d.code === "E999" && d.message.includes("alias"))).toBe(true);
   });
 
   it("빈 op 열은 false — 아무것도 안 했다", async () => {

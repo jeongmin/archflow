@@ -30,10 +30,10 @@ export function ConflictBanner({
         boxShadow: ELEVATION.mid,
       }}
     >
-      <span>디스크의 파일이 변경되었습니다.</span>
-      <button onClick={onDisk}>디스크 버전 불러오기</button>
-      <button onClick={onMine}>내 변경 유지</button>
-      <button onClick={onCoords}>좌표만 병합</button>
+      <span>The file on disk has changed.</span>
+      <button onClick={onDisk}>Load the version on disk</button>
+      <button onClick={onMine}>Keep my changes</button>
+      <button onClick={onCoords}>Merge positions only</button>
     </div>
   );
 }

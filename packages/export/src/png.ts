@@ -23,7 +23,7 @@ export async function toPng(scene: Scene, opts: PngOptions = {}): Promise<Uint8A
   const hasCanvas =
     typeof g.OffscreenCanvas !== "undefined" || typeof g.document !== "undefined";
   if (!hasCanvas) {
-    throw new Error("PNG 는 브라우저/스튜디오에서 지원");
+    throw new Error("PNG export is supported only in the browser/studio");
   }
 
   const scale = opts.scale ?? 2;
@@ -52,7 +52,7 @@ export async function toPng(scene: Scene, opts: PngOptions = {}): Promise<Uint8A
     }
 
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("2D 컨텍스트를 얻지 못했습니다");
+    if (!ctx) throw new Error("Could not get a 2D context");
     if (opts.background === "theme") {
       ctx.fillStyle = mergeTheme(opts.theme).background;
       ctx.fillRect(0, 0, w, h);
@@ -64,7 +64,7 @@ export async function toPng(scene: Scene, opts: PngOptions = {}): Promise<Uint8A
       out = await canvas.convertToBlob({ type: "image/png" });
     } else {
       out = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((b: Blob | null) => (b ? resolve(b) : reject(new Error("toBlob 실패"))), "image/png");
+        canvas.toBlob((b: Blob | null) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png");
       });
     }
     return new Uint8Array(await out.arrayBuffer());

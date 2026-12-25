@@ -88,18 +88,18 @@ export function planEdgeCreation(args: {
   kind: string;
 }): EdgePlan | EdgeRefusal {
   const { model, from, to, kind } = args;
-  if (model === null) return refuse("missing", "문서가 아직 없습니다");
-  if (!model.nodes.has(from)) return refuse("missing", `없는 노드입니다: "${from}"`);
-  if (!model.nodes.has(to)) return refuse("missing", `없는 노드입니다: "${to}"`);
+  if (model === null) return refuse("missing", "No document yet");
+  if (!model.nodes.has(from)) return refuse("missing", `No such node: "${from}"`);
+  if (!model.nodes.has(to)) return refuse("missing", `No such node: "${to}"`);
   // 자기 루프 먼저 — 조상 판정보다 앞이어야 한다(자기 자신은 자기 조상이 아니라서 안 걸린다).
-  if (from === to) return refuse("self", `자기 자신에는 연결할 수 없습니다 — "${from}"`);
-  if (!model.kinds.has(kind)) return refuse("kind", `문서에 없는 kind 입니다: "${kind}"`);
+  if (from === to) return refuse("self", `A node cannot connect to itself: "${from}"`);
+  if (!model.kinds.has(kind)) return refuse("kind", `The document has no such kind: "${kind}"`);
   if (isAncestor(model, from, to) || isAncestor(model, to, from)) {
-    return refuse("hierarchy", `포함 관계끼리는 연결할 수 없습니다 — "${from}" ↔ "${to}" [R12]`);
+    return refuse("hierarchy", `A container cannot connect to its own descendant: "${from}" ↔ "${to}" [R12]`);
   }
   // 중복은 **kind 까지 같을 때만**이다(§8.1) — 같은 쌍을 다른 kind 로 잇는 것은 정상이다.
   if (model.edges.some((e) => e.from === from && e.to === to && e.kind === kind)) {
-    return refuse("duplicate", `이미 있는 연결입니다 — "${from}" → "${to}"${kindSuffix(kind)}`);
+    return refuse("duplicate", `This connection already exists: "${from}" → "${to}"${kindSuffix(kind)}`);
   }
   const edge: EdgeDef = kind === DEFAULT_KIND ? { from, to } : { from, to, kind };
   return { ok: true, ops: [{ op: "edge.add", edge }] };

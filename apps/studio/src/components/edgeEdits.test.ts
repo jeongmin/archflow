@@ -210,7 +210,7 @@ describe("planEdgeKind — 가드와 op 수", () => {
     const s = await loaded();
     const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->vpn~0"), kind: "nosuchkind" });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toContain("kinds 에 먼저 정의");
+    if (!r.ok) expect(r.message).toContain("Define it in kinds first");
   });
 
   it("가드가 없으면 조용히 통과한다 (대조군) — E203 이 뜬다", async () => {
@@ -355,7 +355,7 @@ describe("describeEdgeKind — 배너 문장", () => {
     const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->vpn~0"), kind: "data" });
     if (!r.ok) throw new Error(r.message);
     const msg = describeEdgeKind(r);
-    expect(msg).toContain("선 1개를 data 로");
+    expect(msg).toContain("1 edge to data");
     expect(msg).toContain("Mod+Z");
   });
 
@@ -363,7 +363,7 @@ describe("describeEdgeKind — 배너 문장", () => {
     const s = await folded();
     const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("a->out~0"), kind: "data" });
     if (!r.ok) throw new Error(r.message);
-    expect(describeEdgeKind(r)).toContain("병합");
+    expect(describeEdgeKind(r)).toContain("merged");
   });
 
   it("이미 그 값인 대상이 있으면 건너뛴 수를 밝힌다", async () => {
@@ -375,7 +375,7 @@ describe("describeEdgeKind — 배너 문장", () => {
       kind: "data",
     });
     if (!r.ok) throw new Error(r.message);
-    expect(describeEdgeKind(r)).toContain("1개는 이미 그 값이라 건너뜀");
+    expect(describeEdgeKind(r)).toContain("skipped 1 that already had that value");
   });
 });
 

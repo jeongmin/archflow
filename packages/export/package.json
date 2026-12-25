@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow export — Scene→SVG 문자열·standalone HTML(자기완결)·PNG. 번들 예산 준수",
+  "description": "archflow export: Scene to SVG string, standalone HTML (self-contained), and PNG",
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@archflow/core": "*",

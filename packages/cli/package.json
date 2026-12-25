@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow CLI — validate / fmt / export (에이전트 자가수정·CI 게이트)",
+  "description": "archflow CLI: validate / check / fmt / export (agent self-correction and CI gates)",
   "bin": {
     "archflow": "./src/cli.ts"
   },

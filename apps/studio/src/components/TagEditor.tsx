@@ -62,7 +62,7 @@ export function TagEditor({ all, some = [], onAdd, onRemove, suggestions, listId
           {all.map((tag) => (
             <span key={tag} style={chip}>
               {tag}
-              <button type="button" title={`${scopeLabel}${tag} 제거`} onClick={() => onRemove(tag)} style={chipX}>
+              <button type="button" title={`${scopeLabel}remove ${tag}`} onClick={() => onRemove(tag)} style={chipX}>
                 ✕
               </button>
             </span>
@@ -72,7 +72,7 @@ export function TagEditor({ all, some = [], onAdd, onRemove, suggestions, listId
               {tag}
               <button
                 type="button"
-                title={`일부만 가진 태그 — 누르면 ${scopeLabel}${tag} 추가`}
+                title={`On some only: click to add. ${scopeLabel}add ${tag}`}
                 onClick={() => onAdd(tag)}
                 style={chipX}
               >
@@ -86,7 +86,7 @@ export function TagEditor({ all, some = [], onAdd, onRemove, suggestions, listId
         <div style={{ flex: 1 }}>
           <CommitInput
             value={draft.add ?? ""}
-            placeholder={hasAny ? "태그 추가" : "(없음) — 태그 추가"}
+            placeholder={hasAny ? "Add a tag" : "(none) Add a tag"}
             listId={listId}
             onInput={(v) => write("add", v)}
             onCommit={add}
@@ -95,7 +95,7 @@ export function TagEditor({ all, some = [], onAdd, onRemove, suggestions, listId
         </div>
         {/* 마우스만 쓰는 사용자를 위한 명시적 추가. Enter 와 같은 경로를 탄다. */}
         <button type="button" style={chipButton} disabled={!cleanTag(draft.add ?? "")} onClick={add}>
-          추가
+          Add
         </button>
       </div>
       <datalist id={listId}>

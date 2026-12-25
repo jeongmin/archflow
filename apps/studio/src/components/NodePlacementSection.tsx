@@ -46,42 +46,42 @@ export function NodePlacementSection({
 
   return (
     <>
-      <div style={rowLabel}>배치</div>
+      <div style={rowLabel}>Placement</div>
       <div style={muted}>
         <div>
-          부모:{" "}
+          Parent:{" "}
           {parentId ? (
             <button onClick={() => onSelectNode(parentId)} style={linkButton}>
               {parentId}
             </button>
           ) : (
-            "루트"
+            "Root"
           )}
         </div>
         {/* 크기는 `모양` 섹션이 편집과 함께 보여준다(§1.5 가 size 를 모양에 둔다) — 여기서 또
             보여주면 같은 값이 두 곳에 뜬다. */}
         <div>
-          좌표: {def.position ? `${def.position.x}, ${def.position.y}` : "자동배치"}
-          {managed && <span style={{ color: STATE.warn.text }}> — {parentLayout} 레이아웃이 관리(무시됨)</span>}
+          Position: {def.position ? `${def.position.x}, ${def.position.y}` : "Auto layout"}
+          {managed && <span style={{ color: STATE.warn.text }}> — {parentLayout} layout controls this (ignored)</span>}
           {/* 이미 자동이면 지울 것이 없다 — 버튼을 두면 "먹지 않는 버튼" 이 된다. */}
           {def.position != null && !managed && (
             <>
               {" · "}
-              <button onClick={() => onUnbake("self")} style={linkButton} title="이 노드의 좌표를 지워 자동배치에 맡깁니다">
-                자동배치로
+              <button onClick={() => onUnbake("self")} style={linkButton} title="Clears this node's position and leaves it to auto layout">
+                Back to auto layout
               </button>
             </>
           )}
         </div>
         {pinnedChildren > 0 && (
           <div>
-            자식 고정 좌표 {pinnedChildren}개{" · "}
+            Children with a fixed position: {pinnedChildren}{" · "}
             <button
               onClick={() => onUnbake("children")}
               style={linkButton}
-              title="직계 자식의 좌표를 모두 지워 이 컨테이너를 다시 자동배치로 만듭니다"
+              title="Clears the positions of all direct children so this container is laid out automatically again"
             >
-              모두 지우기
+              Clear all
             </button>
           </div>
         )}

@@ -60,12 +60,12 @@ function coordinateWrites(op: DocPatchOp): string[] {
   switch (op.op) {
     case "node.set":
       return COORD_FIELDS.has(op.field)
-        ? [`"${op.id}" 의 ${op.field} 는 쓸 수 없습니다 — 좌표는 사람이 UI 로 배치한 결과입니다(AGENTS.md §1)`]
+        ? [`${op.field} of "${op.id}" cannot be written; coordinates are placed by people in the UI (AGENTS.md §1)`]
         : [];
     case "node.add":
-      return coordsInTree(op.node).map((p) => `새 노드에 ${p} 를 쓸 수 없습니다 — 좌표 없이 넣으면 자동 배치됩니다`);
+      return coordsInTree(op.node).map((p) => `${p} cannot be set on a new node; leave coordinates out and auto layout places it`);
     case "node.wrap":
-      return coordsInTree(op.container).map((p) => `새 컨테이너에 ${p} 를 쓸 수 없습니다 — 좌표 없이 넣으면 자동 배치됩니다`);
+      return coordsInTree(op.container).map((p) => `${p} cannot be set on a new container; leave coordinates out and auto layout places it`);
     default:
       return [];
   }

@@ -71,3 +71,6 @@ export function edgeLabelRect(e: SceneEdge, fontSize: number): Rect | undefined 
   const h = fontSize + EDGE_LABEL_PAD_Y * 2;
   return { x: anchor.x - w / 2, y: anchor.y - h / 2, w, h };
 }
+
+/** `3 nodes` · `1 node` — 영어 문구의 단수·복수. 불규칙하면 `many` 를 준다. */
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;

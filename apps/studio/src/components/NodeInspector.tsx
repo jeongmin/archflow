@@ -147,7 +147,7 @@ export function NodeInspector({
       title={def.label ?? nodeId}
       badge={
         <>
-          {sceneNode.isContainer ? <span style={muted}>컨테이너</span> : undefined}
+          {sceneNode.isContainer ? <span style={muted}>Container</span> : undefined}
           {anchorBadge(snapshot.anchors, docPathOf(snapshot.model, nodeId))}
         </>
       }
@@ -159,16 +159,16 @@ export function NodeInspector({
     >
       {summary !== null && (
         <>
-          <div style={rowLabel}>공유 값 편집 범위</div>
+          <div style={rowLabel}>Scope for shared values</div>
           <SegmentGroup<"self" | "all">
             options={[
-              { value: "self", label: "이 자리만", title: "공유를 끊는다 — 다른 자리는 옛 값이 리터럴로 남는다" },
+              { value: "self", label: "This place only", title: "Stops sharing; the other places keep the old value as a literal" },
               {
                 value: "all",
-                label: `공유 ${summary.maxAliases}곳 전부`,
+                label: `All ${summary.maxAliases} shared places`,
                 title: summary.canFanOut
-                  ? "앵커를 유지한 채 참조하는 모든 자리를 함께 바꾼다"
-                  : "편집 대상이 아닌 자리가 섞여 있어 전부 바꿀 수 없다",
+                  ? "Keeps the anchor and changes every place that refers to it"
+                  : "Some of the shared places cannot be edited here, so they cannot all be changed",
                 // **이 칸만** 끈다 — 그룹을 끄면 언제나 가능한 `이 자리만` 까지 죽어 보인다.
                 disabled: !summary.canFanOut,
               },
@@ -178,7 +178,7 @@ export function NodeInspector({
           />
           {!summary.canFanOut && (
             <div style={muted}>
-              별칭 중에 편집 대상이 아닌 자리가 있습니다(kinds·meta·엣지 등) — 이 자리만 바뀌고 공유가 끊깁니다
+              Some aliases are in places that cannot be edited here (kinds, meta, edges, and so on); only this place changes and sharing stops
             </div>
           )}
         </>
@@ -218,10 +218,10 @@ export function NodeInspector({
           type="button"
           style={{ ...chipButton, width: "100%", marginTop: 8 }}
           // 라벨이 **누르기 전에** 연쇄를 밝힌다 — 모달이 없으므로(§4.2 의 경고 모달은 스펙에만 있다).
-          title="Mod+Shift+G · 자식이 조부모로 올라가고 이 컨테이너를 가리키는 엣지는 삭제됩니다"
+          title="Mod+Shift+G · children move up one level and edges pointing to this container are deleted"
           onClick={onUngroup}
         >
-          {ungroupLabel ?? "그룹 해제 (Mod+Shift+G)"}
+          {ungroupLabel ?? "Ungroup (Mod+Shift+G)"}
         </button>
       )}
     </InspectorPanel>

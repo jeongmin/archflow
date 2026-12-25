@@ -10,6 +10,7 @@
  *
  * §4.5 의 전역 자동배치는 이것과 반대다 — 그쪽은 좌표를 **쓴다**(적용이지 복귀가 아니다).
  */
+import { plural } from "@archflow/core";
 import type { DocPatchOp, NodeId, ResolvedModel } from "@archflow/core";
 
 export interface UnbakePlan {
@@ -39,9 +40,9 @@ export function planUnbake(args: {
   scope: "self" | "children";
 }): UnbakePlan | UnbakeRefusal {
   const { model, nodeId, scope } = args;
-  if (model === null) return { ok: false, reason: "nomodel", message: "문서가 아직 없습니다" };
+  if (model === null) return { ok: false, reason: "nomodel", message: "No document yet" };
   const node = model.nodes.get(nodeId);
-  if (node === undefined) return { ok: false, reason: "nonode", message: `없는 노드입니다: "${nodeId}"` };
+  if (node === undefined) return { ok: false, reason: "nonode", message: `No such node: "${nodeId}"` };
 
   const ids = scope === "self" ? [nodeId] : node.childIds;
   const ops: DocPatchOp[] = [];
@@ -53,12 +54,12 @@ export function planUnbake(args: {
     return {
       ok: false,
       reason: "none",
-      message: scope === "self" ? "이미 자동배치입니다" : "자식 중에 고정된 좌표가 없습니다",
+      message: scope === "self" ? "Already on auto layout" : "No child has a fixed position",
     };
   }
   return { ok: true, ops, count: ops.length };
 }
 
 export function describeUnbake(plan: UnbakePlan): string {
-  return `좌표 ${plan.count}개를 지웠습니다 — 자동배치가 다시 자리를 정합니다 · Mod+Z 로 되돌리기`;
+  return `Cleared ${plural(plan.count, "position")}; auto layout places them again · Mod+Z to undo`;
 }

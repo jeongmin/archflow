@@ -19,9 +19,10 @@ async function main(argv: string[]): Promise<number> {
   };
   const fileArg = () => rest.find((a, i) => !a.startsWith("--") && !VALUE_FLAGS.has(rest[i - 1] ?? ""));
 
+  const usage = (line: string) => `Usage: ${line}\n`;
   if (cmd === "fmt") {
     const file = fileArg();
-    if (!file) { process.stderr.write("사용법: archflow fmt <file> [--write]\n"); return 2; }
+    if (!file) { process.stderr.write(usage("archflow fmt <file> [--write]")); return 2; }
     const src = readFileSync(file, "utf8");
     const warns = detectUnquotedEdgeTag(src);
     for (const w of warns) process.stderr.write(`${w.code} ${w.message}\n`);
@@ -33,7 +34,7 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === "export") {
     const file = fileArg();
-    if (!file) { process.stderr.write("사용법: archflow export <file> [--svg out.svg] [--html out.html] [--png out.png] [--view id]\n"); return 2; }
+    if (!file) { process.stderr.write(usage("archflow export <file> [--svg out.svg] [--html out.html] [--png out.png] [--view id]")); return 2; }
     const src = readFileSync(file, "utf8");
     const r = await render(src, { view: arg("--view") ?? null, sourceYaml: true });
     if (!r.scene) {
@@ -54,14 +55,14 @@ async function main(argv: string[]): Promise<number> {
   if (cmd === "check") {
     const file = fileArg();
     if (!file) {
-      process.stderr.write("사용법: archflow check <file.arch.yaml> [--json] [--strict] [--view id] [--png out.png]\n");
+      process.stderr.write(usage("archflow check <file.arch.yaml> [--json] [--strict] [--view id] [--png out.png]"));
       return 2;
     }
     let source: string;
     try {
       source = readFileSync(file, "utf8");
     } catch {
-      process.stderr.write(`파일을 읽을 수 없습니다: ${file}\n`);
+      process.stderr.write(`Cannot read file: ${file}\n`);
       return 1;
     }
     const r = await runCheck(source, { strict: rest.includes("--strict"), view: arg("--view") ?? null });
@@ -84,21 +85,21 @@ async function main(argv: string[]): Promise<number> {
     const strict = rest.includes("--strict");
     const file = fileArg();
     if (!file) {
-      process.stderr.write("사용법: archflow validate <file.arch.yaml> [--json] [--strict]\n");
+      process.stderr.write(usage("archflow validate <file.arch.yaml> [--json] [--strict]"));
       return 2;
     }
     let source: string;
     try {
       source = readFileSync(file, "utf8");
     } catch {
-      process.stderr.write(`파일을 읽을 수 없습니다: ${file}\n`);
+      process.stderr.write(`Cannot read file: ${file}\n`);
       return 1;
     }
     const { diagnostics, exitCode } = runValidate(source, { strict });
     process.stdout.write((json ? formatDiagnosticsJson(diagnostics) : formatDiagnosticsText(diagnostics)) + "\n");
     return exitCode;
   }
-  process.stderr.write("명령: validate | check | fmt | export\n");
+  process.stderr.write("Commands: validate | check | fmt | export\n");
   return 2;
 }
 

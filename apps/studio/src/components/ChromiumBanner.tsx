@@ -13,9 +13,9 @@ export function ChromiumBanner() {
         textAlign: "center",
       }}
     >
-      이 브라우저는 File System Access API 를 지원하지 않습니다 — archflow studio v1 은 Chromium 계열
-      브라우저(Chrome/Edge)에서만 로컬 파일 열기/저장을 지원합니다. 지금은 예시 문서(메모리)만 보기
-      전용으로 사용할 수 있습니다.
+      This browser does not support the File System Access API. archflow studio v1 opens and saves local files
+only in Chromium-based browsers (Chrome or Edge). For now you can only view the example document
+held in memory.
     </div>
   );
 }

@@ -15,7 +15,7 @@ const W4_CODES = ["W401", "W402", "W403", "W404", "W405", "W406", "W407", "W408"
 const COLS = ["E", "W3xx", ...W4_CODES];
 
 const usage = () => {
-  console.error("사용법: npm run eval:corpus -- [dir …] [--update [--force]] [--baseline <path>]");
+  console.error("Usage: npm run eval:corpus -- [dir …] [--update [--force]] [--baseline <path>]");
   process.exit(2);
 };
 
@@ -34,7 +34,7 @@ for (let i = 0; i < argv.length; i++) {
     if (!v) usage();
     baselinePath = resolve(v);
   } else if (a.startsWith("--")) {
-    console.error(`알 수 없는 옵션: ${a}`);
+    console.error(`Unknown option: ${a}`);
     usage();
   } else dirs.push(resolve(a));
 }
@@ -45,14 +45,14 @@ let baseline = {};
 if (existsSync(baselinePath)) {
   baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
 } else {
-  console.log(`(기준선 없음: ${baselinePath} — --update 로 만들 수 있습니다)\n`);
+  console.log(`(no baseline: ${baselinePath}; create one with --update)\n`);
 }
 
 // ── 파일 수집 ────────────────────────────────────
 const files = [];
 for (const d of dirs) {
   if (!existsSync(d)) {
-    console.error(`디렉터리가 없습니다: ${d}`);
+    console.error(`No such directory: ${d}`);
     process.exit(2);
   }
   for (const name of readdirSync(d, { withFileTypes: true })) {
@@ -63,12 +63,12 @@ files.sort((a, b) => basename(a).localeCompare(basename(b)));
 
 const keys = files.map((f) => basename(f));
 const dup = keys.filter((k, i) => keys.indexOf(k) !== i);
-if (dup.length) console.error(`경고: 같은 파일명이 여러 디렉터리에 있습니다(기준선 키 충돌): ${[...new Set(dup)].join(", ")}`);
+if (dup.length) console.error(`Warning: the same file name appears in several directories (baseline keys collide): ${[...new Set(dup)].join(", ")}`);
 
 // ── 개수 계산 ────────────────────────────────────
 /** 교차 N곳의 N. 메시지 형식이 바뀌면 1로 본다. */
 function crossCount(message) {
-  const m = /교차 (\d+)곳/.exec(message);
+  const m = /^(\d+) edge crossing/.exec(message);
   return m ? Number(m[1]) : 1;
 }
 
@@ -93,7 +93,7 @@ for (const f of files) {
     results.push({ key, row: countRow(r.diagnostics) });
   } catch (e) {
     crashed++;
-    console.error(`실패: ${key} — ${e?.message ?? e}`);
+    console.error(`Failed: ${key}: ${e?.message ?? e}`);
     results.push({ key, row: null });
   }
 }
@@ -125,24 +125,24 @@ for (const { key, row } of results) {
   const name = base ? key : `${key} (new, W4xx ${w4})`;
   table.push([name, ...COLS.map((c) => cell(row[c], base?.[c]))]);
 }
-if (results.length === 0) console.log("(대상 *.arch.yaml 없음)");
+if (results.length === 0) console.log("(no *.arch.yaml files found)");
 else {
   const widths = table[0].map((_, i) => Math.max(...table.map((r) => String(r[i]).length)));
   for (const r of table) {
     console.log(r.map((v, i) => (i === 0 ? String(v).padEnd(widths[i]) : String(v).padStart(widths[i]))).join("  "));
   }
 }
-console.log(`\n늘어난 칸 ${increased}개` + (decreased ? ` (줄어든 칸 ${decreased}개)` : "") + (crashed ? `, 실패 ${crashed}개` : ""));
+console.log(`\nIncreased cells: ${increased}` + (decreased ? ` (decreased: ${decreased})` : "") + (crashed ? `, failed: ${crashed}` : ""));
 
 // ── 기준선 쓰기 ──────────────────────────────────
 if (update && increased > 0 && !force) {
-  console.log("기준선을 갱신하지 않았습니다 — 늘어난 칸이 있습니다. 의도한 변화라면 --force 를 붙이세요");
+  console.log("The baseline was not updated because some cells increased. If that is intended, add --force");
 } else if (update) {
   for (const { key, row } of results) if (row) baseline[key] = row;
   const sorted = Object.fromEntries(Object.keys(baseline).sort().map((k) => [k, baseline[k]]));
   mkdirSync(dirname(baselinePath), { recursive: true });
   writeFileSync(baselinePath, JSON.stringify(sorted, null, 2) + "\n", "utf8");
-  console.log(`기준선 갱신: ${baselinePath} (${results.filter((r) => r.row).length}개 파일)`);
+  console.log(`Baseline updated: ${baselinePath} (${results.filter((r) => r.row).length} files)`);
 }
 
 process.exit(increased > 0 || crashed > 0 ? 1 : 0);

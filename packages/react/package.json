@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow React Flow 어댑터 — Scene→RF 노드/엣지(절대좌표·parentId 미사용), 컨테이너 히트 모델, reparent op",
+  "description": "archflow React Flow adapter: Scene to RF nodes/edges, container hit model, reparent ops",
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@archflow/core": "*",

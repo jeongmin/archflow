@@ -37,6 +37,7 @@
  * *"역변환(row→free): 현재 렌더된 좌표를 free 좌표로 동결"* 과 같은 성질이고, 대안은 제스처를 아예
  * 안 내보내는 것뿐이라 수용한다. 대신 UI 가 배너로 알리고 겹침은 예보한다(#64).
  */
+import { plural } from "@archflow/core";
 import type { DocPatchOp, NodeId, Rect, ResolvedModel, Scene, Vec2 } from "@archflow/core";
 import { isAutoParent } from "./reparent.js";
 
@@ -174,12 +175,12 @@ export function planBake(args: {
  */
 export function describeBake(plan: BakePlan): string | null {
   const parts: string[] = [];
-  if (plan.bakedCount > 0) parts.push(`주변 노드가 밀리지 않게 좌표 ${plan.bakedCount}개를 문서에 고정했습니다`);
+  if (plan.bakedCount > 0) parts.push(`Fixed ${plural(plan.bakedCount, "position")} in the document so that nearby nodes stay in place`);
   if (plan.skipped.length > 0) {
-    parts.push(`${plan.skipped.length}개는 별칭으로 적혀 있어 고정하지 못했습니다(그 노드는 밀릴 수 있습니다)`);
+    parts.push(`${plural(plan.skipped.length, "node is", "nodes are")} written as an alias and could not be fixed, so they may move`);
   }
   if (parts.length === 0) return null;
-  return `${parts.join(" · ")} — Mod+Z 로 되돌리기`;
+  return `${parts.join(" · ")} · Mod+Z to undo`;
 }
 
 // ── bake 의 대가: 굳은 레벨은 겹침 회피를 잃는다 (#64 확장 · #81-D) ──────────
@@ -220,5 +221,5 @@ export function countSiblingOverlaps(
 /** 겹침이 **늘었을 때만** 말한다. 원래 겹쳐 있던 것은 이 제스처의 결과가 아니다. */
 export function describeNewOverlap(before: number, after: number): string | null {
   if (after <= before) return null;
-  return `⚠ 겹치는 노드가 ${after - before}쌍 생겼습니다 — 자동 회피가 없는 자리입니다(툴바 \`간격 ▾\` 으로 벌리거나 Mod+Z)`;
+  return `⚠ ${plural(after - before, "more pair of nodes overlaps", "more pairs of nodes overlap")}; nothing avoids overlaps automatically here (spread them with \`Spacing ▾\` in the toolbar, or press Mod+Z)`;
 }

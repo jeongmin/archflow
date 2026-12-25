@@ -29,6 +29,7 @@
  * **조용히 엉뚱한 엣지가 지워진다**(실측: `[a->b~0, a->b~1]` → 첫째와 **셋째**가 사라진다.
  * 진단 0건). 내림차순이면 아직 안 만진 앞쪽 항목들의 서수가 바뀌지 않는다.
  */
+import { plural } from "@archflow/core";
 import { subtreeOf } from "./insertionIndex.js";
 import type { DocPatchOp, EdgeId, NodeId, ResolvedModel, Scene, ViewDef } from "@archflow/core";
 
@@ -170,11 +171,11 @@ export function planDeletion(args: {
   edgeIds: readonly EdgeId[];
 }): DeletionPlan | DeletionRefusal {
   const { model, scene, nodeIds, edgeIds } = args;
-  if (model === null) return refuse("nomodel", "문서가 아직 없습니다");
-  if (nodeIds.length === 0 && edgeIds.length === 0) return refuse("missing", "선택된 것이 없습니다");
+  if (model === null) return refuse("nomodel", "No document yet");
+  if (nodeIds.length === 0 && edgeIds.length === 0) return refuse("missing", "Nothing is selected");
 
   const missing = nodeIds.find((id) => !model.nodes.has(id));
-  if (missing !== undefined) return refuse("missing", `노드 없음: ${missing}`);
+  if (missing !== undefined) return refuse("missing", `No such node: ${missing}`);
 
   // ① 노드 서브트리 합집합
   const doomed = new Set<NodeId>();
@@ -199,7 +200,7 @@ export function planDeletion(args: {
     for (const s of group ? group.sources : [id]) explicit.add(s);
   }
   const unknownEdge = [...explicit].find((id) => !model.edges.some((e) => e.id === id));
-  if (unknownEdge !== undefined) return refuse("missing", `엣지 없음: ${unknownEdge}`);
+  if (unknownEdge !== undefined) return refuse("missing", `No such edge: ${unknownEdge}`);
 
   // ④ 부수 엣지(합집합 1회) ⑤ 명시 엣지 중 ④가 이미 걷은 것은 뺀다
   const cascade = edgeOpsFor(model, doomed);
@@ -262,15 +263,15 @@ export function planEdgeDeletion(args: {
 /** 삭제 결과를 한 문장으로 — 배너가 쓴다. 문장 조립을 UI 층에 두는 관례를 따른다. */
 export function describeDeletion(plan: DeletionPlan): string {
   const parts: string[] = [];
-  if (plan.removedNodes.length > 0) parts.push(`노드 ${plan.removedNodes.length}개`);
+  if (plan.removedNodes.length > 0) parts.push(`${plural(plan.removedNodes.length, "node")}`);
   if (plan.removedEdges.length > 0) {
     const invisible = plan.invisibleEdges.length;
-    parts.push(`엣지 ${plan.removedEdges.length}개${invisible > 0 ? `(화면에 없던 것 ${invisible}개 포함)` : ""}`);
+    parts.push(`${plural(plan.removedEdges.length, "edge")}${invisible > 0 ? ` (${invisible} not on screen)` : ""}`);
   }
-  const head = parts.length === 0 ? "삭제됨" : `${parts.join(" · ")} 삭제`;
-  if (plan.rewrittenViews.length === 0) return `${head} — Mod+Z 로 되돌리기`;
+  const head = parts.length === 0 ? "Deleted" : `Deleted ${parts.join(" · ")}`;
+  if (plan.rewrittenViews.length === 0) return `${head} · Mod+Z to undo`;
   return (
-    `${head} · 뷰 ${plan.rewrittenViews.length}개 재작성(${plan.rewrittenViews.join(", ")}) — ` +
-    "그 뷰의 주석·표기는 되돌려도 복원되지 않습니다"
+    `${head} · rewrote ${plural(plan.rewrittenViews.length, "view")} (${plan.rewrittenViews.join(", ")}); ` +
+    "undo does not restore comments and formatting in those views"
   );
 }

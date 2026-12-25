@@ -427,6 +427,6 @@ describe("toStandaloneHtml", () => {
 
 describe("toPng", () => {
   it("Node(canvas 미가용)에서는 명확히 throw 한다", async () => {
-    await expect(toPng(buildScene())).rejects.toThrow("PNG 는 브라우저/스튜디오에서 지원");
+    await expect(toPng(buildScene())).rejects.toThrow("PNG export is supported only in the browser/studio");
   });
 });

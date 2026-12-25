@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow 아이콘 팩 레지스트리 — 공식 AWS 아키텍처 아이콘 + simple-icons, SVG·PNG 를 인라인 data URI 로 번들(외부요청 0, R7/R30)",
+  "description": "archflow icon packs: official AWS architecture icons and simple-icons, bundled as inline data URIs (no external requests)",
   "exports": { ".": "./src/index.ts" },
   "scripts": { "test": "vitest run" }
 }

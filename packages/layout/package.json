@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "archflow 레이아웃 — ELK 스코프 자동배치 + 부분 핀 + row/column/grid → LayoutResult (IR 2단)",
+  "description": "archflow layout: scoped ELK auto layout, partial pinning, and row/column/grid, producing a LayoutResult",
   "exports": { ".": "./src/index.ts" },
   "dependencies": {
     "@archflow/core": "*",

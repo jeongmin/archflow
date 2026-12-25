@@ -31,6 +31,7 @@
  * §4.3 의 *"역변환(row→free): 현재 렌더된 좌표를 free 좌표로 동결"* 과 같은 성질이고, 대안은
  * 정렬을 아예 안 내보내는 것뿐이라 수용한다. 대신 UI 가 배너로 알린다.
  */
+import { plural } from "@archflow/core";
 import type { DocPatchOp, NodeId, Rect, ResolvedModel, Scene, Vec2 } from "@archflow/core";
 import { bakeRectOf, bakeTargets } from "./bake.js";
 import { isAutoParent } from "./reparent.js";
@@ -105,13 +106,13 @@ function coordScope(args: {
   verb: string;
 }): { ok: true; ids: NodeId[]; parentId: NodeId | null } | AlignRefusal {
   const { model, scene, targets, usesExtent, verb } = args;
-  if (model === null) return refuse("nomodel", "문서가 아직 없습니다");
+  if (model === null) return refuse("nomodel", "No document yet");
 
   const ids = alignTargets(targets).filter((id) => rectOf(scene, id) !== undefined);
-  if (ids.length < 2) return refuse("few", "두 개 이상 선택하세요");
+  if (ids.length < 2) return refuse("few", "Select two or more");
 
   const parents = new Set(ids.map((id) => model.nodes.get(id)?.parentId ?? null));
-  if (parents.size > 1) return refuse("mixed-parent", `같은 컨테이너의 요소만 ${verb}할 수 있습니다`);
+  if (parents.size > 1) return refuse("mixed-parent", `Only items in the same container can be ${verb}`);
   const parentId = [...parents][0] ?? null;
 
   // row/column/grid 부모는 자식 좌표를 **무시한다**(W303). 막지 않으면 dispatch 는 성공하고
@@ -119,13 +120,13 @@ function coordScope(args: {
   // 이 되고 문서에는 죽은 필드가 쌓인다(실측).
   if (isAutoParent(model, parentId)) {
     const mode = model.nodes.get(parentId)?.def.layout?.mode ?? "auto";
-    return refuse("managed", `${mode} 레이아웃은 배열 순서가 배치를 정합니다 — 좌표는 무시됩니다`);
+    return refuse("managed", `In a ${mode} layout the array order decides placement; positions are ignored`);
   }
 
   // 접힌 컨테이너의 rect 는 x·y 만 정확하고 **w·h 는 프리셋 축소 카드**다(R15/§5.2). 그것을 쓰는
   // 동작(우·하·중앙·분산·간격)은 펼치는 순간 어긋난다(실측: 우변 32px). 좌·상 정렬은 x·y 만 본다.
   if (usesExtent && ids.some((id) => isCollapsed(scene, id))) {
-    return refuse("collapsed", `접힌 컨테이너가 있어 ${verb}할 수 없습니다 — 크기가 축소 카드라 펼치면 어긋납니다`);
+    return refuse("collapsed", `Items cannot be ${verb} while a container is collapsed; its card is smaller, so they would be off once expanded`);
   }
 
   return { ok: true, ids, parentId };
@@ -138,12 +139,12 @@ export function alignScope(args: {
   op: AlignOp;
 }): { ok: true; ids: NodeId[]; parentId: NodeId | null } | AlignRefusal {
   const { model, scene, targets, op } = args;
-  const common = coordScope({ model, scene, targets, usesExtent: USES_EXTENT[op], verb: "정렬" });
+  const common = coordScope({ model, scene, targets, usesExtent: USES_EXTENT[op], verb: "aligned" });
   if (!common.ok) return common;
   const { ids } = common;
 
   if (op === "distributeH" || op === "distributeV") {
-    if (ids.length < 3) return refuse("few", "분산은 세 개 이상 선택하세요");
+    if (ids.length < 3) return refuse("few", "Select three or more to distribute");
     const rects = ids.map((id) => rectOf(scene, id)!);
     const horiz = op === "distributeH";
     const span = horiz
@@ -153,7 +154,7 @@ export function alignScope(args: {
     if ((span - total) / (rects.length - 1) < 0) {
       // 겹치게 밀어 넣으면 **순서가 뒤집힌다**(실측). 스펙이 이 경우의 구제책으로 둔 `간격 균등`
       // (§4.2)이 #62 로 구현됐으므로 그쪽으로 보낸다 — 그것은 bbox 를 늘려서 겹침을 피한다.
-      return refuse("degenerate", "선택 범위보다 요소 폭 합이 커서 균등 분산할 수 없습니다 — 툴바의 `간격 ▾` 을 쓰세요");
+      return refuse("degenerate", "The items are wider in total than the selected range, so they cannot be distributed evenly. Use `Spacing ▾` in the toolbar");
     }
   }
 
@@ -290,8 +291,8 @@ function alignedRects(
 /** 예보 한 문장 — 툴팁이 쓴다. 겹침이 없으면 `null`(툴팁에 아무 말도 붙이지 않는다). */
 export function describeForecast(f: OverlapForecast): string | null {
   if (f.pairs === 0 || f.remedy === null) return null;
-  const axis = f.remedy === "v" ? "세로" : "가로";
-  return `⚠ 이 방향으로 정렬하면 ${f.pairs}/${f.total}쌍이 겹칩니다 — 정렬 후 \`간격 ▾\` 의 ${axis} 균등으로 풉니다`;
+  const axis = f.remedy === "v" ? "vertical" : "horizontal";
+  return `⚠ Aligning this way overlaps ${f.pairs} of ${f.total} pairs; afterwards, fix it with even ${axis} spacing in \`Spacing ▾\``;
 }
 
 export function planAlign(args: {
@@ -365,15 +366,15 @@ export function planAlign(args: {
 
 /** 결과 한 문장 — 배너가 쓴다. 문장 조립을 UI 층에 두는 관례를 따른다. */
 export function describeAlign(plan: AlignPlan): string {
-  const parts = [`${plan.movedCount}개 이동`];
-  if (plan.bakedCount > 0) parts.push(`좌표 ${plan.bakedCount}개가 문서에 고정됨`);
+  const parts = [`Moved ${plural(plan.movedCount, "item")}`];
+  if (plan.bakedCount > 0) parts.push(`${plural(plan.bakedCount, "position")} fixed in the document`);
   // 겹침을 세는 것으로 끝내지 않고 **푸는 방법을 이름으로** 말한다(#64) — #62 의 분산 거부 문구가
   // `간격 ▾` 를 가리키는 것과 같은 관례다. 숫자만 주면 사용자는 undo 밖에 할 게 없다.
   if (plan.overlapPairs > 0) {
-    const axis = plan.remedy === "v" ? "세로" : "가로";
-    parts.push(`겹친 쌍 ${plan.overlapPairs}개 — \`간격 ▾\` 의 ${axis} 균등으로 풉니다`);
+    const axis = plan.remedy === "v" ? "vertical" : "horizontal";
+    parts.push(`${plural(plan.overlapPairs, "pair overlaps", "pairs overlap")}; fix it with even ${axis} spacing in \`Spacing ▾\``);
   }
-  return `${parts.join(" · ")} — Mod+Z 로 되돌리기`;
+  return `${parts.join(" · ")} · Mod+Z to undo`;
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -427,7 +428,7 @@ export function spacingScope(args: {
   scene: Scene | null;
   targets: readonly SelectionTarget[];
 }): { ok: true; ids: NodeId[]; parentId: NodeId | null } | AlignRefusal {
-  return coordScope({ ...args, usesExtent: true, verb: "간격 균등을 적용" });
+  return coordScope({ ...args, usesExtent: true, verb: "evenly spaced" });
 }
 
 /**
@@ -528,7 +529,7 @@ export function planEvenSpacing(args: {
 }
 
 export function describeSpacing(plan: SpacingPlan): string {
-  const parts = [`${plan.axis === "h" ? "수평" : "수직"} 간격 ${plan.gap} 적용 · ${plan.movedCount}개 이동`];
-  if (plan.bakedCount > 0) parts.push(`좌표 ${plan.bakedCount}개가 문서에 고정됨`);
-  return `${parts.join(" · ")} — Mod+Z 로 되돌리기`;
+  const parts = [`Set ${plan.axis === "h" ? "horizontal" : "vertical"} spacing to ${plan.gap} · moved ${plural(plan.movedCount, "item")}`];
+  if (plan.bakedCount > 0) parts.push(`${plural(plan.bakedCount, "position")} fixed in the document`);
+  return `${parts.join(" · ")} · Mod+Z to undo`;
 }
