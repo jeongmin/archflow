@@ -140,3 +140,79 @@ describe("pinning a widened box", () => {
     expect(rect(s, "c").w).toBe(w);
   });
 });
+
+describe("relabeling a pinned box", () => {
+  const set = (s: EditorStore, id: NodeId, field: "label" | "sublabel" | "variant", value: unknown) =>
+    s.dispatch({ op: "node.set", id, field, value });
+  const unpin = async (s: EditorStore, id: NodeId) =>
+    run(s, planUnbake({ model: s.getState().model, nodeId: id, scope: "self" }));
+
+  it("a shorter label narrows the box, and going back to auto layout leaves no size", async () => {
+    const s = await storeOf();
+    await drag(s, "c");
+    await set(s, "c", "label", "Pay");
+    expect(rect(s, "c").w).toBe(160);
+    await unpin(s, "c");
+    expect(def(s, "c").size).toBeUndefined();
+  });
+
+  it("the width follows the label through every change, without moving the box", async () => {
+    const s = await storeOf();
+    const auto = rect(s, "c").w;
+    await drag(s, "c");
+    const { x, y } = rect(s, "c");
+    await set(s, "c", "label", `${LONG} v2`);
+    expect(rect(s, "c").w).toBeGreaterThan(auto);
+    await set(s, "c", "label", "Pay");
+    await set(s, "c", "label", LONG);
+    expect(rect(s, "c")).toMatchObject({ x, y, w: auto });
+  });
+
+  it("sublabel and variant changes count too", async () => {
+    const s = await storeOf(`${SOURCE}variants:\n  wide: {defaultSize: {w: 300, h: 100}}\n`);
+    await drag(s, "d");
+    await set(s, "d", "sublabel", "a sublabel that needs more room than that");
+    expect(rect(s, "d").w).toBeGreaterThan(160);
+    await set(s, "d", "variant", "wide");
+    expect(rect(s, "d")).toMatchObject({ w: 300, h: 100 });
+    expect(def(s, "d").size).toBeUndefined();
+  });
+
+  it("renaming a node without a label follows the new id", async () => {
+    const s = await storeOf(SOURCE.replace("{id: d, label: Short}", "{id: d}"));
+    await drag(s, "d");
+    const id = "payment-authorization-service";
+    await s.dispatch({ op: "node.rename", id: "d", newId: id });
+    expect(rect(s, id).w).toBeGreaterThan(160);
+  });
+
+  it("one undo restores label and size together", async () => {
+    const s = await storeOf();
+    await drag(s, "c");
+    const before = s.getState().source;
+    await set(s, "c", "label", "Pay");
+    await s.undo();
+    expect(s.getState().source).toBe(before);
+  });
+
+  it("leaves a size the user chose alone", async () => {
+    const s = await storeOf();
+    await drag(s, "c");
+    await s.dispatch({ op: "node.set", id: "c", field: "size", value: { w: 280, h: 84 } });
+    await set(s, "c", "label", "Pay");
+    expect(def(s, "c").size).toEqual({ w: 280, h: 84 });
+  });
+
+  it("does not widen a hand-placed box that was already narrower than its label", async () => {
+    const s = await storeOf(SOURCE.replace(`{id: c, label: ${LONG}}`, `{id: c, label: ${LONG}, position: {x: 0, y: 0}}`));
+    await set(s, "c", "label", `${LONG} v2`);
+    expect(def(s, "c").size).toBeUndefined();
+  });
+
+  it("writes no size while the node is still on auto layout", async () => {
+    const s = await storeOf();
+    await set(s, "d", "label", LONG);
+    expect(def(s, "d").size).toBeUndefined();
+    expect(rect(s, "d").w).toBeGreaterThan(160);
+  });
+});

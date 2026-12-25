@@ -721,7 +721,7 @@ class EditorStoreImpl implements EditorStore {
     if (requested.length === 0) return false;
     // With blocking errors the model is an older generation than the doc, so no width is read from it.
     const inSync = !this.diagnostics.some((d) => d.severity === "error");
-    const ops = withPinnedSizes(inSync ? this.model : null, requested);
+    const ops = withPinnedSizes(this.doc, inSync ? this.model : null, requested);
     // **Capture the source from before applying** (#74): the only source of truth holding notation,
     // quoting and key position.
     const backwardSource = this.source;

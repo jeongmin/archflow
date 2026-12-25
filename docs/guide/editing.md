@@ -55,6 +55,7 @@ A banner appears once when that happens:
 - A single **`Mod+Z`** reverts everything, including the fixed positions.
 - The banner does not appear from the second drag on (the positions are already fixed).
 - A box that was widened to fit a long label also gets its current `size` recorded, so it does not narrow when it is fixed.
+  That size keeps following the label when you edit it, until you set a size yourself.
 - **To go back to auto layout**: select the node and use **`Back to auto layout`** under `Placement` in the inspector; for a container, use
   **`Children with a fixed position: N · Clear all`**. The document becomes exactly what it was at the start.
 
