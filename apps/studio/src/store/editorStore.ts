@@ -52,6 +52,7 @@ import { compile } from "@archflow/scene";
 import { route } from "@archflow/routing";
 import { toReactFlow, type ToReactFlowResult } from "@archflow/react";
 import * as YAML from "yaml";
+import { isPinnedAutoSize, withPinnedSizes } from "./pinnedSize.js";
 
 export type ConflictResolution = "disk" | "mine" | "coords";
 
@@ -351,16 +352,22 @@ function pruneActiveView(view: ViewState, model: ResolvedModel): ViewState {
 interface LocalPlacement {
   position: Vec2;
   parentId: NodeId | null;
+  /** The width written along with the position (`pinnedSize.ts`): without it the box narrows after the merge. */
+  size?: NodeDef["size"];
 }
 
 function collectPositions(
   nodes: readonly NodeDef[] | undefined,
   parentId: NodeId | null,
   out: Map<NodeId, LocalPlacement>,
+  model: ResolvedModel | null,
 ): void {
   for (const n of nodes ?? []) {
-    if (n.position) out.set(n.id, { position: n.position, parentId });
-    collectPositions(n.children, n.id, out);
+    if (n.position) {
+      const size = isPinnedAutoSize(model?.nodes.get(n.id)) ? n.size : undefined;
+      out.set(n.id, { position: n.position, parentId, ...(size === undefined ? {} : { size }) });
+    }
+    collectPositions(n.children, n.id, out, model);
   }
 }
 
@@ -390,21 +397,27 @@ function applyPositions(
   for (const n of nodes ?? []) {
     const p = placements.get(n.id);
     if (p !== undefined) {
-      if (p.parentId === parentId) n.position = p.position;
-      else dropped.push(n.id);
+      if (p.parentId === parentId) {
+        n.position = p.position;
+        if (p.size !== undefined && n.size === undefined) n.size = p.size;
+      } else dropped.push(n.id);
     }
     applyPositions(n.children, n.id, placements, dropped);
   }
 }
 
-function mergeCoordsOntoDisk(diskSource: string, localDoc: ArchDoc | null): { doc: ArchDoc; dropped: NodeId[] } {
+function mergeCoordsOntoDisk(
+  diskSource: string,
+  localDoc: ArchDoc | null,
+  localModel: ResolvedModel | null,
+): { doc: ArchDoc; dropped: NodeId[] } {
   const { data } = parseDocument(diskSource);
   const { doc } = validate(data);
   const diskDoc: ArchDoc = doc ? structuredClone(doc) : { version: 1, nodes: [] };
   const dropped: NodeId[] = [];
   if (localDoc) {
     const placements = new Map<NodeId, LocalPlacement>();
-    collectPositions(localDoc.nodes, null, placements);
+    collectPositions(localDoc.nodes, null, placements, localModel);
     applyPositions(diskDoc.nodes, null, placements, dropped);
   }
   return { doc: diskDoc, dropped };
@@ -704,8 +717,11 @@ class EditorStoreImpl implements EditorStore {
   // ── dispatch (the only route for edits) ─────────────────────────────────
   async dispatch(op: DocPatchOp | DocPatchOp[]): Promise<boolean> {
     if (!this.doc) return false;
-    const ops = Array.isArray(op) ? op : [op];
-    if (ops.length === 0) return false;
+    const requested = Array.isArray(op) ? op : [op];
+    if (requested.length === 0) return false;
+    // With blocking errors the model is an older generation than the doc, so no width is read from it.
+    const inSync = !this.diagnostics.some((d) => d.severity === "error");
+    const ops = withPinnedSizes(inSync ? this.model : null, requested);
     // **Capture the source from before applying** (#74): the only source of truth holding notation,
     // quoting and key position.
     const backwardSource = this.source;
@@ -1040,7 +1056,7 @@ class EditorStoreImpl implements EditorStore {
       return;
     }
     // coords: disk structure + reapplied local positions (R32).
-    const { doc: merged, dropped } = mergeCoordsOntoDisk(diskSource, this.doc);
+    const { doc: merged, dropped } = mergeCoordsOntoDisk(diskSource, this.doc, this.model);
     if (dropped.length > 0) this.coordsDropped = { count: dropped.length, seq: ++this.editSeq };
     const mergedSource = YAML.stringify(merged);
     this.autoSaveSuspended = false;

@@ -98,6 +98,7 @@ w    = clamp(ceil(need / 8) * 8, variantDefaultW, max(variantDefaultW, AUTO_WIDT
 - Round up to a multiple of 8 to fit the grid. The height does not change.
 - The card of a collapsed container follows the same rule (`scene/nodes.ts` reads `defaultSize`, so deciding it in resolve carries through).
 - `fontSize` is `doc.theme.fontSize ?? DEFAULT_THEME.fontSize`.
+- A node with a `position` is not widened: its neighbors are fixed too, and a wider box would cover them. When the editor pins a widened leaf, it writes the current width into the document as `size`, so the box keeps its width (`apps/studio/src/store/pinnedSize.ts`). Going back to auto layout removes that `size` along with the position.
 
 **Scenarios**
 

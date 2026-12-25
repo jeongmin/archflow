@@ -253,6 +253,11 @@ export interface ResolvedNode {
   isContainer: boolean;
   def: Readonly<NodeDef>;
   effectiveStyle: Required<StyleOverride>; // extends chain + defaults merged
+  /**
+   * Leaves whose label needs more than the variant width: the size auto layout gives them. Set even when
+   * `size` or `position` switches the widening off, so an editor can keep the width when it pins the node.
+   */
+  autoSize?: Size;
 }
 export interface ResolvedEdge {
   id: EdgeId;

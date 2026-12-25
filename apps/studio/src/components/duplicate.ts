@@ -25,6 +25,7 @@ import { plural } from "@archflow/core";
 import type { DocPatchOp, NodeDef, NodeId, ResolvedModel, Scene, Vec2 } from "@archflow/core";
 import { uniqueNodeId } from "./nodeCreation.js";
 import type { SelectionTarget } from "../selectionVisibility.js";
+import { sizeToPin } from "../store/pinnedSize.js";
 
 /**
  * How far the copy is offset from the original (flow px).
@@ -142,7 +143,13 @@ export function planDuplicate(args: {
     } else {
       const base = at ?? offsetOf(scene, id);
       const position = base === null ? undefined : toRelativeIn(parentId, base);
-      ops.push({ op: "node.add", parentId, node: position === undefined ? node : { ...node, position } });
+      // The copy gets a position, which switches label widening off: keep the width of the original.
+      const size = sizeToPin(src);
+      ops.push({
+        op: "node.add",
+        parentId,
+        node: position === undefined ? node : { ...node, position, ...(size === undefined ? {} : { size }) },
+      });
     }
     ids.push(node.id);
   }

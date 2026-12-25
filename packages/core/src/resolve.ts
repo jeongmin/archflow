@@ -4,7 +4,7 @@
  */
 import type {
   ArchDoc, ResolvedModel, ResolvedNode, ResolvedEdge, NodeDef,
-  KindDef, StyleOverride, VariantDef,
+  KindDef, Size, StyleOverride, VariantDef,
 } from "./types.js";
 import { BUILTIN_KINDS, BUILTIN_VARIANTS, DEFAULT_THEME, DEFAULTS, DEFAULT_NODE_SIZE } from "./constants.js";
 import { deriveEdgeId } from "./normalize.js";
@@ -53,7 +53,7 @@ export function resolve(doc: ArchDoc): ResolvedModel {
   const iconAliases = doc.icons?.aliases ?? {};
   const iconAutoById = doc.icons?.autoById !== false;
 
-  const effectiveStyle = (n: NodeDef): Required<StyleOverride> => {
+  const effectiveStyle = (n: NodeDef): { style: Required<StyleOverride>; autoSize?: Size } => {
     const variantName = n.variant ?? DEFAULTS.node.variant ?? "default";
     const v = resolveVariant(variantName);
     const s = { ...base, ...v, ...(n.style ?? {}) } as Required<StyleOverride>;
@@ -68,9 +68,11 @@ export function resolve(doc: ArchDoc): ResolvedModel {
     // are left alone because defaultSize is their minimum width.
     // `defaultSize` is an object shared between nodes by the variant chain and base, so always swap in a
     // new object. Nodes with `position` are not widened: a person arranged that level, so sibling
-    // positions are fixed (bake records only position), and a wider box would cover its neighbor.
+    // positions are fixed, and a wider box would cover its neighbor. The editor therefore writes
+    // `autoSize` into the document when it pins a widened leaf (studio `pinnedSize.ts`).
     const isCard = isLeaf || n.collapsed === true;
-    if (isCard && (n.size == null || n.size === "auto") && n.position == null) {
+    let autoSize: Size | undefined;
+    if (isCard) {
       const fontSize = theme?.fontSize ?? DEFAULT_THEME.fontSize;
       const need =
         Math.max(
@@ -79,9 +81,14 @@ export function resolve(doc: ArchDoc): ResolvedModel {
         ) + NODE_PAD * 2;
       const floor = s.defaultSize.w;
       const w = Math.min(Math.max(Math.ceil(need / 8) * 8, floor), Math.max(floor, AUTO_WIDTH_MAX));
-      s.defaultSize = { ...s.defaultSize, w };
+      if (w > floor) {
+        const widened: Size = { ...s.defaultSize, w };
+        if ((n.size == null || n.size === "auto") && n.position == null) s.defaultSize = widened;
+        // A container's `size` is its expanded size, so a collapsed card's width cannot be kept there.
+        if (isLeaf) autoSize = { ...widened };
+      }
     }
-    return s;
+    return { style: s, ...(autoSize ? { autoSize } : {}) };
   };
 
   // ── index the node tree (DFS, document order) ──
@@ -91,6 +98,7 @@ export function resolve(doc: ArchDoc): ResolvedModel {
     list.forEach((n, orderIndex) => {
       const isContainer = Array.isArray(n.children) && n.children.length > 0;
       const childIds = isContainer ? n.children!.map((c) => c.id) : [];
+      const { style, autoSize } = effectiveStyle(n);
       nodes.set(n.id, {
         id: n.id,
         parentId,
@@ -99,7 +107,8 @@ export function resolve(doc: ArchDoc): ResolvedModel {
         childIds,
         isContainer,
         def: n,
-        effectiveStyle: effectiveStyle(n),
+        effectiveStyle: style,
+        ...(autoSize ? { autoSize } : {}),
       });
       if (parentId === null) rootIds.push(n.id);
       if (isContainer) walk(n.children!, n.id, depth + 1);

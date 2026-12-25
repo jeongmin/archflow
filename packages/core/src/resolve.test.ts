@@ -145,6 +145,26 @@ describe("resolve: automatic label width", () => {
     expect(widthOf(doc, "b").w).toBeGreaterThan(160);
   });
 
+  it("autoSize reports the widened size even when position or size switches the widening off", () => {
+    const label = "Payment Authorization Service";
+    const m = resolve(build({
+      version: 1,
+      nodes: [
+        { id: "auto", label },
+        { id: "placed", label, position: { x: 0, y: 0 } },
+        { id: "sized", label, size: { w: 120, h: 60 } },
+        { id: "short", label: "S" },
+        { id: "card", label, collapsed: true, children: [{ id: "k" }] },
+      ],
+    }));
+    const auto = m.nodes.get("auto")!;
+    expect(auto.autoSize).toEqual(auto.effectiveStyle.defaultSize);
+    expect(m.nodes.get("placed")!.autoSize).toEqual(auto.autoSize);
+    expect(m.nodes.get("sized")!.autoSize).toEqual(auto.autoSize);
+    expect(m.nodes.get("short")!.autoSize).toBeUndefined();
+    expect(m.nodes.get("card")!.autoSize).toBeUndefined(); // `size` would be the expanded size
+  });
+
   it("S5: a larger variant default width is not narrowed", () => {
     const s = widthOf({
       version: 1,
