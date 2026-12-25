@@ -31,7 +31,9 @@ export async function toPng(scene: Scene, opts: PngOptions = {}): Promise<Uint8A
   const w = Math.max(1, Math.ceil((scene.bounds.w + pad * 2) * scale));
   const h = Math.max(1, Math.ceil((scene.bounds.h + pad * 2) * scale));
 
-  const svg = toSvg(scene, opts);
+  // Always static, whatever the caller passes: an SVG image starts its animation, so the canvas could
+  // freeze dots into the picture and they would read as a different line style.
+  const svg = toSvg(scene, { ...opts, motion: false });
   const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   try {

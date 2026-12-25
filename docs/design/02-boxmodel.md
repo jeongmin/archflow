@@ -101,7 +101,7 @@ Why the center point test was chosen (over 50% area overlap): predictability. It
 | 3 layers of state storage | ① doc: structure, positions, styles (no collapsed) ② the doc's `views:` section: curated views can hold collapse/hide/focus sets (what AI authors when making views) ③ session (localStorage or `.arch.local.yaml`, gitignored): temporary interactive collapse and viewport | Solves S4-B. "Save to view" is promoted to doc only via an explicit button |
 | Nesting | `collapsedIds: Set<string>`: an ancestor being collapsed only *hides* descendants and does not clear their own flags | Solves S4-C |
 
-Visibility is computed in one go at step ③ as `visible(n) = all ancestors ¬collapsed ∧ ¬hidden ∧ passes the view filter` → input to the §3 projection.
+Visibility is computed in one go at step ③ as `visible(n) = all ancestors ¬collapsed ∧ ¬hidden ∧ passes the view filter` → input to the §3 projection. Edge lifting and routing leave the view filter out: `others` decides what is drawn, never where (01-schema §5.2).
 
 ---
 

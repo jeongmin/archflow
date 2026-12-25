@@ -44,6 +44,9 @@ export function compile(
   // opposite way from collapse (collapse.ts).
   const manualHidden = computeManualHidden(model, view.hidden);
   const projection = computeProjection(model, viewDef);
+  // What the document's structure hides, kept apart from what the view filter hides: edge geometry
+  // depends on this set only, so switching `others` between dim and hide cannot move a line.
+  const structureHidden = new Set<NodeId>([...collapseHidden, ...manualHidden]);
 
   // dim/hide priority (R22): session othersOverride > view others > default "dim".
   const othersEff = view.othersOverride ?? viewDef?.others ?? "dim";
@@ -62,8 +65,8 @@ export function compile(
     // hidden if the user names it. So it is OR'ed in before the projection decision (placed after, the
     // `keptNodes` branch would overwrite it). Edges need nothing extra: `compileEdges` lifts them to the
     // **nearest visible ancestor** via `isHidden` (excluded when lifting fails), and that function looks
-    // at this set directly.
-    let nodeHidden = collapseHidden.has(id) || manualHidden.has(id);
+    // at `structureHidden`, which contains this set.
+    let nodeHidden = structureHidden.has(id);
     if (projection && !projection.keptNodes.has(id)) {
       if (othersHide) nodeHidden = true;
       else dimmed.add(id);
@@ -77,17 +80,19 @@ export function compile(
 
   const { nodes, rectOf } = compileNodes(model, layout, { collapsed, hidden, dimmed, highlighted });
 
-  // Avoidance obstacle candidates = all visible nodes. compileEdges excludes per edge (EdgeContext).
-  const visibleRects: { id: NodeId; rect: Rect }[] = [];
-  for (const n of nodes) if (!n.hidden) visibleRects.push({ id: n.id, rect: n.rect });
+  // Avoidance obstacle candidates, filter-hidden nodes included (they keep their place, as under dim).
+  // compileEdges excludes per edge (EdgeContext).
+  const obstacleRects: { id: NodeId; rect: Rect }[] = [];
+  for (const n of nodes) if (!structureHidden.has(n.id)) obstacleRects.push({ id: n.id, rect: n.rect });
 
   const edges = compileEdges(model, {
-    isHidden: (id) => hidden.has(id),
+    isHidden: (id) => structureHidden.has(id),
     rectOf,
-    visibleRects,
+    obstacleRects,
     focusEdges: projection ? projection.focusEdges : null,
     othersHide,
     highlightOn,
+    viewFlow: viewDef?.flow === true,
     router,
   });
 

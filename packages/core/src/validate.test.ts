@@ -335,3 +335,27 @@ describe("validate: a leaf error does not turn off the other checks (#30)", () =
       (d) => d.code === "E202")).toBe(false);
   });
 });
+
+describe("edge flow keys", () => {
+  const view = (extra: Record<string, unknown>) =>
+    validate({ version: 1, nodes: [{ id: "a" }], views: [{ id: "v", ...extra }] });
+
+  it("`flow: true` on a view and `style.animated` on an edge validate without diagnostics", () => {
+    expect(view({ flow: true }).diagnostics).toEqual([]);
+    const edge = validate({
+      version: 1, nodes: [{ id: "a" }, { id: "b" }],
+      edges: [{ from: "a", to: "b", style: { animated: false } }],
+    });
+    expect(edge.diagnostics).toEqual([]);
+  });
+
+  it("a misspelt `flows` gets the unknown-key diagnostic", () => {
+    const e = view({ flows: true }).diagnostics.find((d) => d.code === "E102");
+    expect(e?.path).toEqual(["views", 0, "flows"]);
+    expect(e?.suggestions).toContain("flow");
+  });
+
+  it("a non-boolean `flow` is a type error", () => {
+    expect(has(view({ flow: "yes" }).diagnostics, "E104")).toBe(true);
+  });
+});

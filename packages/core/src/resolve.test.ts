@@ -209,3 +209,45 @@ describe("resolve: automatic label width", () => {
     expect(m.nodes.get("c2")!.effectiveStyle.defaultSize.w).toBe(160);
   });
 });
+
+describe("edge `animated`: edge override, then kind, then false", () => {
+  const animatedOf = (kindAnimated: boolean | undefined, edgeAnimated?: boolean) =>
+    resolve(build({
+      version: 1,
+      kinds: { k: kindAnimated === undefined ? {} : { animated: kindAnimated } },
+      nodes: [{ id: "a" }, { id: "b" }],
+      edges: [
+        edgeAnimated === undefined
+          ? "a -> b : k"
+          : { from: "a", to: "b", kind: "k", style: { animated: edgeAnimated } },
+      ],
+    })).edges[0]!.style.animated;
+
+  it("is false when neither says anything", () => {
+    expect(animatedOf(undefined)).toBe(false);
+  });
+
+  it("follows the kind without an override", () => {
+    expect(animatedOf(true)).toBe(true);
+    expect(animatedOf(false)).toBe(false);
+  });
+
+  it("an explicit false on the edge switches an animated kind off", () => {
+    expect(animatedOf(true, false)).toBe(false);
+  });
+
+  it("an explicit true on the edge switches a non-animated kind on", () => {
+    expect(animatedOf(undefined, true)).toBe(true);
+    expect(animatedOf(false, true)).toBe(true);
+  });
+
+  it("an override on one edge leaves the other edges of the kind alone", () => {
+    const m = resolve(build({
+      version: 1,
+      kinds: { k: { animated: true } },
+      nodes: [{ id: "a" }, { id: "b" }],
+      edges: [{ from: "a", to: "b", kind: "k", style: { animated: false } }, "a -> b : k"],
+    }));
+    expect(m.edges.map((e) => e.style.animated)).toEqual([false, true]);
+  });
+});

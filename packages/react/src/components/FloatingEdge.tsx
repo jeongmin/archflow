@@ -4,15 +4,15 @@
  * routing package's job). A pure render wrapper.
  */
 import { memo } from "react";
-import { ACCENT, EDGE_LABEL_PAD_X, EDGE_LABEL_PAD_Y } from "@archflow/core";
-import { BaseEdge, EdgeLabelRenderer, type EdgeProps } from "@xyflow/react";
+import { ACCENT, EDGE_FLOW, EDGE_LABEL_PAD_X, EDGE_LABEL_PAD_Y } from "@archflow/core";
+import { BaseEdge, EdgeLabelRenderer, EdgeText, type EdgeProps } from "@xyflow/react";
 import type { ArchEdge } from "../toReactFlow.js";
 import { dashArrayFor, markerIdFor, midpointOf } from "../edgeMarker.js";
 
 function FloatingEdgeImpl({ id, data, style, markerEnd: markerEndProp, selected }: EdgeProps<ArchEdge>) {
   if (!data) return null;
 
-  const { svgPath, style: kindStyle, label, labelAnchor, points, mergedCount, dimmed, highlighted } = data;
+  const { svgPath, style: kindStyle, label, labelAnchor, points, mergedCount, dimmed, highlighted, flows } = data;
   const opacity = dimmed && !selected ? 0.35 : 1;
   const width = highlighted || selected ? kindStyle.width + 1 : kindStyle.width;
   const hasArrow = kindStyle.arrowEnd !== "none";
@@ -56,11 +56,6 @@ function FloatingEdgeImpl({ id, data, style, markerEnd: markerEndProp, selected 
         id={id}
         path={svgPath}
         markerEnd={hasArrow ? `url(#${markerId})` : markerEndProp}
-        label={label}
-        labelX={anchor?.x}
-        labelY={anchor?.y}
-        labelBgPadding={[EDGE_LABEL_PAD_X, EDGE_LABEL_PAD_Y]}
-        labelBgBorderRadius={3}
         style={{
           ...style,
           stroke: kindStyle.color,
@@ -69,6 +64,31 @@ function FloatingEdgeImpl({ id, data, style, markerEnd: markerEndProp, selected 
           opacity,
         }}
       />
+      {flows && (
+        // `opacity` must stay an attribute: the dots show only while the keyframes raise it, so print and
+        // reduced motion (`animation: none`) fall back to hidden.
+        <path
+          className={EDGE_FLOW.name}
+          d={svgPath}
+          fill="none"
+          stroke={kindStyle.color}
+          opacity={0}
+          strokeWidth={width + EDGE_FLOW.grow}
+          strokeLinecap="round"
+          strokeDasharray={`0 ${EDGE_FLOW.gap}`}
+          style={{ pointerEvents: "none" }}
+        />
+      )}
+      {/* Not passed to BaseEdge, which would draw the label under the flow dots. */}
+      {label && anchor && (
+        <EdgeText
+          x={anchor.x}
+          y={anchor.y}
+          label={label}
+          labelBgPadding={[EDGE_LABEL_PAD_X, EDGE_LABEL_PAD_Y]}
+          labelBgBorderRadius={3}
+        />
+      )}
       {mergedCount > 1 && anchor && (
         <EdgeLabelRenderer>
           <div

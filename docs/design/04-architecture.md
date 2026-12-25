@@ -264,7 +264,7 @@ The intersection and sideOf algorithms of the prototype's `FloatingEdge.tsx` are
 > (core `route-contract.ts`), and `obstacles?: readonly Rect[]` was added to it as an option
 > (R9 non-breaking: when omitted, the behavior is literally identical to before).
 >
-> - **scene collects, routing does the geometry**: scene takes the visible rects, removes the two endpoints, their ancestors and their descendants, and passes the rest.
+> - **scene collects, routing does the geometry**: scene takes the rects of every node the structure does not hide (those a view's `others: hide` removes included, so that `hide` cannot move a line), removes the two endpoints, their ancestors and their descendants, and passes the rest.
 >   Keeping ancestors would block the way from inside to outside, keeping descendants would block the exit path from a container's attachment point,
 >   and removing other containers would bring back edges running through bands.
 > - **Algorithm** (`routing/avoid.ts`): inflate the obstacles by 12px, build a sparse grid from their boundary coordinates and run

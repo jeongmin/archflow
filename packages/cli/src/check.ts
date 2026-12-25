@@ -18,6 +18,10 @@ export interface CheckResult {
   diagnostics: Diagnostic[];
   exitCode: 0 | 1 | 2;
   scene?: Scene;
+  /**
+   * The **static** SVG (no flow overlay): callers of `check` only rasterise it (`check --png`, MCP
+   * `diagram_render`). For the moving file output use `render`.
+   */
   svg?: string;
   stats?: { nodes: number; leaves: number; edges: number; bounds: Rect };
 }
@@ -61,7 +65,7 @@ export async function runCheck(
     diagnostics,
     exitCode: exitCodeFor(diagnostics, opts.strict),
     scene: r.scene,
-    svg: r.svg,
+    svg: r.pngInputSvg,
     stats: {
       nodes: visible.length,
       leaves: visible.filter((n) => !n.isContainer || n.collapsed).length,

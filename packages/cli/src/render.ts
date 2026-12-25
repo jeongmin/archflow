@@ -13,7 +13,13 @@ export interface RenderResult {
   doc?: ArchDoc;
   model?: ResolvedModel;
   scene?: Scene;
+  /** The SVG as a file or stdout: edges that flow move. */
   svg?: string;
+  /**
+   * The same picture without the flow overlay, the only one to hand to `svgToPng`. A raster has no
+   * motion, so it opts out like every PNG path (06-export), not relying on resvg to skip the dots.
+   */
+  pngInputSvg?: string;
   html?: string;
 }
 
@@ -38,8 +44,9 @@ export async function render(
   const model = resolve(doc);
   const lay = await layout(model, toLayoutOptions(doc.defaults?.layout));
   const scene = compile(model, lay, viewStateFor(opts.view ?? null), { router: route });
-  const svg = toSvg(scene);
+  const svg = toSvg(scene, { motion: true });
+  const pngInputSvg = toSvg(scene, { motion: false });
   const html = opts.html === false ? undefined
-    : toStandaloneHtml(scene, opts.sourceYaml ? { sourceYaml: source } : {});
-  return { diagnostics, doc, model, scene, svg, html };
+    : toStandaloneHtml(scene, { motion: true, ...(opts.sourceYaml ? { sourceYaml: source } : {}) });
+  return { diagnostics, doc, model, scene, svg, pngInputSvg, html };
 }

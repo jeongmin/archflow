@@ -141,6 +141,8 @@ export interface ViewDef {
   /** @deprecated Use `focus: "highlight"`. Still read, but reported with W305 (§8.4 deprecation). */
   highlight?: boolean;
   dimOpacity?: number; // 0–1
+  /** The focused edges flow while this view is selected. Default false */
+  flow?: boolean;
   collapse?: NodeId[]; // containers to collapse in this view
   expand?: NodeId[]; // expands collapsed:true ones in this view
   notes?: string;
@@ -191,6 +193,8 @@ export interface EdgeStyleOverride {
   width?: number;
   arrowStart?: ArrowMarker;
   arrowEnd?: ArrowMarker;
+  /** Overrides the `animated` of the kind, in both directions */
+  animated?: boolean;
 }
 
 export interface Defaults {
@@ -415,6 +419,8 @@ export interface SceneEdge {
   sources: readonly EdgeId[];
   /** [R23] Manual waypoints routing actually used (empty if ignored after a lift). For handle UI. */
   waypoints: readonly Vec2[];
+  /** Draws the flow overlay. Settled by the compiler; renderers only read it. */
+  flows: boolean;
   dimmed: boolean;
   hidden: boolean;
   highlighted: boolean;

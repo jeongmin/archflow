@@ -242,7 +242,20 @@ Converting text to outlines (paths) is **not recommended**: no search or editing
 - Attributes sorted alphabetically, with our own string builder (no DOM `outerHTML`: it differs per browser).
 - ids are content-based (`af-ic-aws-rds`), no random values or timestamps. `meta.generatedAt` appears only as a comment and is stripped in golden comparison.
 
+**Motion (flow overlay)**: `SvgOptions.motion`, **default `false`**. With it on, each drawn edge with `SceneEdge.flows` gets one extra `<path class="af-flow">` right after its line and before the markers and label, and the file gets one `<style>` with the animation, only if at least one drawn edge flows. With nothing flowing, or `motion` off, the output is identical to a static export. The overlay carries `opacity="0"` and only the running keyframes raise it, so print, `prefers-reduced-motion: reduce` and viewers without CSS animation show the plain line.
+
+| Call site | `motion` |
+|---|---|
+| Studio SVG and HTML export | `true` |
+| CLI `export --svg`, `export --html`, SVG to stdout | `true` |
+| `toPng` (browser canvas) | `false`, whatever the caller passes |
+| CLI `export --png`, `check --png`, MCP `diagram_render` | `false` |
+
+`toStandaloneHtml` passes `motion` on to `toSvg`.
+
 ### 4.2 PNG (`export/png.ts`)
+
+**PNG is always static.** A raster cannot move, and dots frozen into it would read as a different line style.
 
 ```
 SVG string → Blob(image/svg+xml) → load as <img> → OffscreenCanvas (apply scale) → toBlob(png)
@@ -374,6 +387,7 @@ order inside compile(doc, view):
      (2) edges: keep only those with both ends in the included set
      (3) dimmedMode: "dim"  → keep elements failing the filter, dimmed (opacity 0.15–0.25)  [for talks: "the picture with this view on"]
                      "hide" → remove failing elements entirely                              [for docs: a clean partial diagram]
+                              (edges are still routed as under "dim": 01-schema §5.2)
      (4) recompute bbox (visible elements only) + padding + move the whole coordinate origin (translate)
 ```
 

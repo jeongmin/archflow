@@ -174,4 +174,15 @@ describe("toReactFlow: edge mapping", () => {
       { x: 10, y: 10 },
     ]);
   });
+
+  it("edge data copies `flows`, and a change of `flows` alone reaches it", () => {
+    const nodes = [makeNode({ id: "a" }), makeNode({ id: "b" })];
+    const edge = { id: "e1", from: "a", to: "b" };
+    const still = toReactFlow(makeScene(nodes, [makeEdge(edge)])).edges[0]!;
+    const flowing = toReactFlow(makeScene(nodes, [makeEdge({ ...edge, flows: true })])).edges[0]!;
+    expect(still.data!.flows).toBe(false);
+    expect(flowing.data!.flows).toBe(true);
+    // FloatingEdge is memoised on its props, so the data object itself has to be a new one.
+    expect(flowing.data).not.toBe(still.data);
+  });
 });

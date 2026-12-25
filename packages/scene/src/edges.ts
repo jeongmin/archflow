@@ -1,12 +1,17 @@
 /**
  * Finalizing SceneEdge: §4.4 lift/merge + routing.
- * 1) Lifts invisible endpoints (collapsed descendants, view hide) to the nearest visible ancestor.
+ * 1) Lifts structure-hidden endpoints (collapsed descendants, manual hide) to the nearest visible
+ *    ancestor.
  * 2) After lifting, merges edges with identical (from,to,kind) → mergedCount + sources[].
- * 3) Self-loops (from==to), **ancestor↔descendant**, unliftable and view-hidden edges are hidden
- *    (excluded from the scene).
- * 4) Fills points/svgPath/sides of each visible edge with the router.
+ * 3) Self-loops (from==to), **ancestor↔descendant** and unliftable edges are hidden (excluded from
+ *    the scene).
+ * 4) Fills points/svgPath/sides of each edge with the router.
  * 5) Bundles lines of the same kind coming into the same destination onto one trunk (`bundleFanIn`,
  *    unless the document turned it off).
+ * 6) Under `others: hide`, removes the unfocused edges.
+ *
+ * Steps 1–5 compute the geometry as if `others` were `dim`: `others` decides what is drawn, never
+ * where. So the view filter is applied last, after bundling has seen every path.
  */
 import { isLayoutPlaced } from "@archflow/core";
 import { bundleFanIn, type BundleCandidate } from "./bundle.js";
@@ -18,24 +23,28 @@ import type {
   EdgeId,
   Rect,
   RouteFn,
+  RouteOutput,
 } from "@archflow/core";
 
 export interface EdgeContext {
-  /** Final hidden state of a node (collapsed descendant OR view hide). */
+  /** Whether the structure hides a node (collapsed descendant OR manual hide). Not the view filter. */
   isHidden: (id: NodeId) => boolean;
   rectOf: ReadonlyMap<NodeId, Rect>;
   /** The set of focused edges. null = no projection (all focused). */
   focusEdges: ReadonlySet<EdgeId> | null;
   othersHide: boolean;
   highlightOn: boolean;
+  /** The active view has `flow: true`: every focused edge flows. */
+  viewFlow: boolean;
   router: RouteFn;
   /**
-   * Avoidance obstacle candidates: (id, rect) of **all visible nodes**. Per-edge exclusion (both ends
+   * Avoidance obstacle candidates: (id, rect) of **all nodes the structure does not hide**, those the
+   * view filter hides included. Per-edge exclusion (both ends
    * themselves, ancestors, descendants) happens here: exclusion needs the model (parent chain), while
    * the router should know only geometry (the obstacles comment in route-contract records this
    * division of labor as a contract).
    */
-  visibleRects: ReadonlyArray<{ id: NodeId; rect: Rect }>;
+  obstacleRects: ReadonlyArray<{ id: NodeId; rect: Rect }>;
 }
 
 /** Whether `a` is an ancestor of `b`. Only walks up the parent chain. */
@@ -46,7 +55,7 @@ function isAncestorOf(model: ResolvedModel, a: NodeId, b: NodeId): boolean {
   return false;
 }
 
-/** The first visible node going from itself up through ancestors, or null. */
+/** The first node the structure does not hide, going from itself up through ancestors, or null. */
 function nearestVisible(
   id: NodeId,
   model: ResolvedModel,
@@ -64,8 +73,19 @@ interface Pending {
   edge: ResolvedEdge;
   visFrom: NodeId;
   visTo: NodeId;
+  /** Outside the view's focus. Under `others: hide` such an edge is routed but not drawn. */
   dimmed: boolean;
   highlighted: boolean;
+}
+
+/** One merge group with its geometry, before it is known which of its edges are drawn. */
+interface Routed {
+  group: Pending[];
+  from: NodeId;
+  to: NodeId;
+  route: RouteOutput;
+  /** What routing actually used (empty when ignored). */
+  waypoints: ResolvedEdge["waypoints"];
 }
 
 export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[] {
@@ -74,9 +94,6 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
 
   for (const e of model.edges) {
     const focused = ctx.focusEdges === null ? true : ctx.focusEdges.has(e.id);
-
-    // view hide: non-focus edges are hidden.
-    if (ctx.focusEdges !== null && !focused && ctx.othersHide) continue;
 
     const visFrom = nearestVisible(e.from, model, ctx.isHidden);
     const visTo = nearestVisible(e.to, model, ctx.isHidden);
@@ -92,7 +109,7 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
     // `nginx -> app-server` passed through nginx).
     if (isAncestorOf(model, visFrom, visTo) || isAncestorOf(model, visTo, visFrom)) continue;
 
-    const dimmed = ctx.focusEdges !== null && !focused; // others=dim (hide is excluded above)
+    const dimmed = !focused; // Also under hide: bundling has to see the same state as under dim
     const highlighted = ctx.highlightOn && ctx.focusEdges !== null && focused;
 
     // \u0000 separator: a character that cannot appear in an id (R3) or kind, so composite collisions
@@ -105,7 +122,7 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
     else groups.set(key, [pending]);
   }
 
-  const out: SceneEdge[] = [];
+  const routed: Routed[] = [];
   // Bundling candidates: redrawn all at once after routing finishes.
   const cands: BundleCandidate[] = [];
   for (const group of groups.values()) {
@@ -123,7 +140,7 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
      * are (§4.1).
      *
      * They are ignored in both of these cases (01-schema §450 `"waypoints ignored"`):
-     * 1. **Lifting**: when collapse or view hide changes an endpoint to an ancestor, the original
+     * 1. **Lifting**: when collapse or manual hide changes an endpoint to an ancestor, the original
      *    coordinates point at a different shape.
      * 2. **Auto layout**: if ELK decides where an endpoint goes, waypoints go off on every relayout. This
      *    is the case the spec named W308, and it **was not implemented** (measured: lines detoured along
@@ -142,7 +159,7 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
     const pinned = !autoPlaced(rep.edge.from) && !autoPlaced(rep.edge.to);
     const waypoints = unpromoted && pinned ? rep.edge.waypoints : [];
     /**
-     * Avoidance obstacles: four things are removed from the visible rects: **the ends themselves** (the
+     * Avoidance obstacles: four things are removed from the candidate rects: **the ends themselves** (the
      * attachment targets), **ancestors** of the ends (the way from inside out, the same geometric reason
      * R12 forbids ancestor↔descendant edges), and **descendants** of the ends (the endpoint rect already
      * covers that area; keeping children near a container attach point as obstacles blocks the exit).
@@ -157,7 +174,7 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
       isAncestorOf(model, rep.visFrom, id) ||
       isAncestorOf(model, rep.visTo, id);
     const obstacles: Rect[] = [];
-    for (const v of ctx.visibleRects) if (!related(v.id)) obstacles.push(v.rect);
+    for (const v of ctx.obstacleRects) if (!related(v.id)) obstacles.push(v.rect);
     const sourceSideHint = rep.visFrom === rep.edge.from ? rep.edge.fromSide : "auto";
     const route = ctx.router({
       source: src,
@@ -169,33 +186,12 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
       obstacles,
     });
 
-    const mergedCount = group.length;
-    const edge: SceneEdge = {
-      id: rep.edge.id,
-      from: rep.visFrom,
-      to: rep.visTo,
-      kind: rep.edge.kind,
-      style: rep.edge.style,
-      points: route.points,
-      svgPath: route.svgPath,
-      sourceSide: route.sourceSide,
-      targetSide: route.targetSide,
-      mergedCount,
-      sources: group.map((g) => g.edge.id),
-      waypoints,
-      dimmed: group.every((g) => g.dimmed), // Not dim if any one is focused
-      hidden: false,
-      highlighted: group.some((g) => g.highlighted),
-    };
-    if (route.labelAnchor) edge.labelAnchor = route.labelAnchor;
-    if (mergedCount === 1 && rep.edge.label != null) edge.label = rep.edge.label;
-
-    if (model.edgeBundle && edge.style.routing === "orthogonal" && waypoints.length === 0) {
+    if (model.edgeBundle && rep.edge.style.routing === "orthogonal" && waypoints.length === 0) {
       cands.push({
-        edge: out.length,
+        edge: routed.length,
         // The trunk is drawn as one line, so only lines that look the same are bundled (kind, style,
         // dim/highlight).
-        groupKey: [edge.to, edge.dimmed, edge.highlighted, JSON.stringify(edge.style)].join("\u0000"),
+        groupKey: [rep.visTo, isDimmed(group), isHighlighted(group), JSON.stringify(rep.edge.style)].join("\u0000"),
         source: src,
         target: tgt,
         sourceSideHint,
@@ -203,19 +199,53 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
         obstacles,
       });
     }
+    routed.push({ group, from: rep.visFrom, to: rep.visTo, route, waypoints });
+  }
+
+  const paths = routed.map((r) => r.route.points);
+  for (const [i, r] of bundleFanIn(cands, ctx.router, paths)) routed[i]!.route = r;
+
+  // Only now drop what `hide` hides: `cands` and `paths` refer to positions in `routed`. A group that
+  // keeps some edges keeps the geometry of the whole group and takes everything else from those.
+  const out: SceneEdge[] = [];
+  for (const { group, from, to, route, waypoints } of routed) {
+    const drawn = ctx.othersHide ? group.filter((g) => !g.dimmed) : group;
+    const rep = drawn[0];
+    if (!rep) continue;
+
+    const mergedCount = drawn.length;
+    const dimmed = isDimmed(drawn);
+    const edge: SceneEdge = {
+      id: rep.edge.id,
+      from,
+      to,
+      kind: rep.edge.kind,
+      style: rep.edge.style,
+      points: route.points,
+      svgPath: route.svgPath,
+      sourceSide: route.sourceSide,
+      targetSide: route.targetSide,
+      mergedCount,
+      sources: drawn.map((g) => g.edge.id),
+      waypoints,
+      flows: !dimmed && (rep.edge.style.animated || ctx.viewFlow),
+      dimmed,
+      hidden: false,
+      highlighted: isHighlighted(drawn),
+    };
+    if (route.labelAnchor) edge.labelAnchor = route.labelAnchor;
+    if (mergedCount === 1 && rep.edge.label != null) edge.label = rep.edge.label;
     out.push(edge);
   }
 
-  const paths = out.map((e) => e.points);
-  for (const [i, r] of bundleFanIn(cands, ctx.router, paths)) {
-    const e = out[i]!;
-    e.points = r.points;
-    e.svgPath = r.svgPath;
-    e.sourceSide = r.sourceSide;
-    e.targetSide = r.targetSide;
-    if (r.labelAnchor) e.labelAnchor = r.labelAnchor;
-    else delete e.labelAnchor;
-  }
-
   return out;
+}
+
+/** Not dim if any one is focused. */
+function isDimmed(group: readonly Pending[]): boolean {
+  return group.every((g) => g.dimmed);
+}
+
+function isHighlighted(group: readonly Pending[]): boolean {
+  return group.some((g) => g.highlighted);
 }

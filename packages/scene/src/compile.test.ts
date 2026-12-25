@@ -539,3 +539,143 @@ describe("compile: routing", () => {
     expect(seen).toEqual([{ s: "auto", t: "top" }]);
   });
 });
+
+// ── flows ─────────────────────────────────────────────────────────
+describe("compile: flows (which edges draw the flow overlay)", () => {
+  const doc: ArchDoc = {
+    version: 1,
+    kinds: { live: { animated: true }, still: {} },
+    nodes: [{ id: "a", tags: ["hot"] }, { id: "b", tags: ["hot"] }, { id: "c" }, { id: "d" }],
+    edges: [
+      { from: "a", to: "b", kind: "live" },
+      { from: "b", to: "a", kind: "still", style: { animated: true } },
+      { from: "a", to: "b", kind: "still" },
+      { from: "b", to: "a", kind: "live", style: { animated: false } },
+      { from: "c", to: "d", kind: "live" },
+      { from: "a", to: "b", kind: "both", style: { arrowStart: "arrow" } },
+      { from: "a", to: "b", kind: "none", style: { arrowEnd: "none" } },
+    ],
+    views: [
+      { id: "plain", match: { tags: ["hot"] } },
+      { id: "flow", match: { tags: ["hot"] }, flow: true },
+      { id: "bright", match: { tags: ["hot"] }, focus: "highlight" },
+      { id: "everything", match: {}, flow: true },
+    ],
+  };
+  doc.kinds!.both = {};
+  doc.kinds!.none = {};
+  const model = resolve(doc);
+  const layout = layoutOf({ a: R(0, 0, 100, 60), b: R(300, 0, 100, 60), c: R(0, 200, 100, 60), d: R(300, 200, 100, 60) });
+  /** `flows` by edge in document order: live, override on, plain, override off, c→d, `<->`, `--`. */
+  const flowsIn = (activeViewId: string | null): boolean[] => {
+    const scene = compile(model, layout, viewState({ activeViewId }), { router: straightRouter });
+    return model.edges.map((e) => scene.edges.find((s) => s.id === e.id)!.flows);
+  };
+
+  it("not dimmed: flows when the kind or the edge asks for it, otherwise not", () => {
+    expect(flowsIn(null)).toEqual([true, true, false, false, true, false, false]);
+    expect(flowsIn("plain").slice(0, 4)).toEqual([true, true, false, false]);
+  });
+
+  it("view flow covers every focused edge, an explicit animated: false and any arrow included", () => {
+    expect(flowsIn("flow")).toEqual([true, true, true, true, false, true, true]);
+  });
+
+  it("a dimmed edge does not flow, even with an animated kind", () => {
+    for (const view of ["plain", "flow"]) expect(flowsIn(view)[4]).toBe(false);
+  });
+
+  it("highlighting does not change the answer", () => {
+    expect(flowsIn("bright")).toEqual(flowsIn("plain"));
+  });
+
+  it("a view with an empty match focuses everything, so flow: true makes every edge flow", () => {
+    expect(flowsIn("everything")).toEqual(model.edges.map(() => true));
+  });
+
+  it("a merged edge after a collapse follows its representative's style and its own dimmed", () => {
+    const merged: ArchDoc = {
+      version: 1,
+      kinds: { req: {} },
+      nodes: [{ id: "ext" }, { id: "cont", children: [{ id: "c1" }, { id: "c2" }] }, { id: "other" }],
+      edges: [
+        { from: "ext", to: "c1", kind: "req", style: { animated: true } },
+        { from: "ext", to: "c2", kind: "req" },
+        { from: "other", to: "c1", kind: "req" },
+        { from: "other", to: "c2", kind: "req", style: { animated: true } },
+      ],
+      views: [{ id: "other-only", match: { nodes: ["other", "c1", "c2"] } }],
+    };
+    const rects = layoutOf({ ext: R(0, 0, 100, 60), cont: R(200, 0, 200, 200), c1: R(210, 40, 80, 50), c2: R(210, 120, 80, 50), other: R(0, 300, 100, 60) });
+    const flows = (activeViewId: string | null): [string, number, boolean][] =>
+      compile(resolve(merged), rects, viewState({ activeViewId, sessionCollapsed: new Map([["cont", true]]) }), {
+        router: straightRouter,
+      }).edges.map((e) => [e.from, e.mergedCount, e.flows]);
+    expect(flows(null)).toEqual([["ext", 2, true], ["other", 2, false]]);
+    expect(flows("other-only")).toEqual([["ext", 2, false], ["other", 2, false]]);
+  });
+});
+
+// ── others: dim and hide share the geometry ─────────────────────────
+describe("compile: others decides what is drawn, never where", () => {
+  /** Puts everything routing was given into the path, so equal paths mean equal inputs. */
+  const echo: RouteFn = (input) => ({
+    ...straightRouter(input),
+    svgPath: JSON.stringify([input.routing, input.sourceSideHint, input.targetSideHint, input.obstacles]),
+  });
+  const cold = { from: "ext", to: "c1", kind: "req", label: "cold", fromSide: "bottom" as const, routing: "bezier" as const, style: { color: "#111111" } };
+  const hot = { from: "ext", to: "c2", kind: "req", label: "hot", tags: ["hot"], style: { color: "#222222", animated: true } };
+  const layout = layoutOf({ ext: R(0, 0, 100, 60), cont: R(200, 0, 200, 200), c1: R(210, 40, 80, 50), c2: R(210, 120, 80, 50), bystander: R(120, 0, 40, 40) });
+
+  it.each([
+    ["the unfocused edge first", [cold, hot]],
+    ["the focused edge first", [hot, cold]],
+  ])("a mixed merge group under hide keeps the dim geometry and only the focused edge (%s)", (_name, edges) => {
+    const model = resolve({
+      version: 1,
+      kinds: { req: {} },
+      nodes: [{ id: "ext" }, { id: "cont", children: [{ id: "c1" }, { id: "c2" }] }, { id: "bystander" }],
+      edges,
+      views: [{ id: "v", match: { tags: ["hot"] } }],
+    });
+    const scene = (othersOverride: "dim" | "hide") =>
+      compile(model, layout, viewState({ activeViewId: "v", othersOverride, sessionCollapsed: new Map([["cont", true]]) }), {
+        router: echo,
+      });
+    const dim = scene("dim").edges[0]!;
+    const hide = scene("hide").edges[0]!;
+    const focusedId = model.edges.find((e) => e.label === "hot")!.id;
+
+    expect(dim.mergedCount).toBe(2);
+    expect(hide.svgPath).toBe(dim.svgPath);
+    expect(hide.points).toEqual(dim.points);
+    expect([hide.sourceSide, hide.targetSide]).toEqual([dim.sourceSide, dim.targetSide]);
+    expect(scene("hide").edges).toHaveLength(1);
+    expect(hide.mergedCount).toBe(1);
+    expect([...hide.sources]).toEqual([focusedId]);
+    expect(hide.id).toBe(focusedId);
+    expect(hide.label).toBe("hot");
+    expect(hide.style.color).toBe("#222222");
+    expect(hide.flows).toBe(true);
+    expect(hide.dimmed).toBe(false);
+  });
+
+  it("a filter-hidden node stays an obstacle, and is still left out of the bounds", () => {
+    const model = resolve({
+      version: 1,
+      nodes: [{ id: "a", tags: ["hot"] }, { id: "wall" }, { id: "b", tags: ["hot"] }],
+      edges: [{ from: "a", to: "b" }],
+      views: [{ id: "v", match: { tags: ["hot"] }, others: "hide" }],
+    });
+    const rects = layoutOf({ a: R(0, 0, 100, 60), wall: R(200, 300, 100, 60), b: R(400, 0, 100, 60) });
+    const seen: Rect[][] = [];
+    const spy: RouteFn = (input) => {
+      seen.push([...(input.obstacles ?? [])]);
+      return straightRouter(input);
+    };
+    const scene = compile(model, rects, viewState({ activeViewId: "v" }), { router: spy });
+    expect(seen).toEqual([[R(200, 300, 100, 60)]]);
+    expect(nodeById(scene, "wall").hidden).toBe(true);
+    expect(scene.bounds).toEqual({ x: 0, y: 0, w: 500, h: 60 });
+  });
+});

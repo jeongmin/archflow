@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup v1 · edge flow animation (kinds.*.animated) — archflow</title>
+<style>
+:root{
+  --af-surface-canvas:#f7f8fa;--af-surface-panel:#fff;--af-surface-raised:#f8fafc;--af-surface-sunken:#f1f5f9;
+  --af-ink-strong:#0f172a;--af-ink-body:#334155;--af-ink-muted:#616f85;--af-ink-faint:#788697;
+  --af-line-hairline:#e2e8f0;--af-line-border:#cbd5e1;
+  --af-elevation-low:0 1px 2px rgba(15,23,42,.06);--af-elevation-mid:0 2px 8px rgba(15,23,42,.12);
+  --af-accent-base:#2563eb;--af-accent-soft:#eff6ff;--af-accent-edge:#c7d2fe;--af-state-ok-text:#15803d;
+  --af-font-ui:Inter,Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  --af-font-mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--af-font-ui);color:var(--af-ink-strong);background:var(--af-surface-canvas);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+
+/* ── Mockup strip: not part of the product ─────────────────────── */
+.mk{flex:none;background:#0f172a;color:#e2e8f0;font-size:12px;padding:8px 12px 7px;display:flex;flex-direction:column;gap:6px}
+.mk-row{display:flex;align-items:center;gap:12px;flex-wrap:nowrap;overflow-x:auto}
+.mk-tag{font-weight:700;letter-spacing:.06em;color:#fbbf24;white-space:nowrap}
+.mk-tag span{color:#94a3b8;font-weight:500;letter-spacing:0;margin-left:6px}
+.mk-tag a{color:#93c5fd;text-decoration:underline}.mk-tag b{color:#fff}
+.mk-group{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.mk-group>label,.mk-lbl{color:#94a3b8}
+.seg{display:inline-flex;border:1px solid #475569;border-radius:6px;overflow:hidden}
+.seg button{border:0;background:transparent;color:#cbd5e1;padding:4px 10px;font-size:12px}
+.seg button+button{border-left:1px solid #475569}
+.seg button[aria-pressed="true"]{background:#fbbf24;color:#0f172a;font-weight:600}
+.mk-group[aria-disabled="true"]{opacity:.38;pointer-events:none}
+.chip{border:1px solid #475569;border-radius:999px;background:transparent;color:#cbd5e1;padding:3px 9px 3px 7px;font-size:12px;display:inline-flex;align-items:center;gap:5px;font-family:var(--af-font-mono)}
+.chip i{width:14px;height:0;border-top:2px solid var(--c);display:inline-block}
+.chip[data-dash] i{border-top-style:dashed}
+.chip[aria-pressed="true"]{background:#1e293b;border-color:var(--c);color:#fff}
+.chip[aria-pressed="true"]::after{content:"✓";font-family:var(--af-font-ui);color:var(--c)}
+.mk input[type=range]{width:84px;accent-color:#fbbf24}
+.mk-check{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;color:#cbd5e1}
+.mk-check input{accent-color:#fbbf24;margin:0}
+.mk-cap{color:#cbd5e1;line-height:1.45;min-height:35px}
+.mk-cap b{color:#fff}
+.mk-cap code{font-family:var(--af-font-mono);font-size:11px;background:#1e293b;padding:1px 4px;border-radius:3px}
+.mk-cap em{color:#94a3b8;font-style:normal}
+
+/* ── App shell (mirrors apps/studio at 1440×900) ───────────────── */
+.app{flex:1;min-height:0;display:flex;flex-direction:column}
+.top{flex:none;height:48px;background:var(--af-surface-panel);border-bottom:1px solid var(--af-line-hairline);display:flex;align-items:center;gap:8px;padding:0 12px;white-space:nowrap;overflow:hidden}
+.brand{font-weight:700;font-size:15px}
+.fname{font-size:15px;color:var(--af-ink-body);margin-right:2px}
+.tb{border:1px solid var(--af-line-border);background:#fff;border-radius:6px;padding:4px 10px;font-size:13px;color:#000;line-height:15.5px}
+.tb.on{background:var(--af-accent-soft)}
+.tb.view{color:var(--af-ink-strong)}
+.tb.view[aria-pressed="true"]{background:var(--af-accent-base);border-color:var(--af-accent-base);color:#fff}
+.sep{width:1px;height:22px;background:var(--af-line-hairline);margin:0 4px}
+.grow{flex:1}
+.views{display:flex;gap:6px}
+.body{flex:1;min-height:0;display:flex}
+.palette{flex:none;width:249px;background:var(--af-surface-panel);border-right:1px solid var(--af-line-hairline);display:flex;flex-direction:column}
+.tabs{display:flex;border-bottom:1px solid var(--af-line-hairline)}
+.tabs button{flex:1;border:0;background:transparent;padding:7px 0;font-size:12px;color:var(--af-ink-muted);border-bottom:2px solid transparent}
+.tabs button.cur{color:var(--af-ink-strong);font-weight:600;border-bottom-color:var(--af-accent-base)}
+.pal-body{flex:1;overflow:auto;padding:14px 10px}
+.pal-h{font-size:15px;color:var(--af-ink-body);margin:2px 0 8px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tile{height:83px;border:1px solid var(--af-line-hairline);border-radius:8px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:11px;color:var(--af-ink-strong)}
+.tile svg{width:24px;height:24px;stroke:#334155;fill:none;stroke-width:1.2}
+.pal-hint{font-size:15px;line-height:1.7;color:var(--af-ink-body);margin:12px 2px 0}
+.pal-foot{padding:10px;border-top:1px solid var(--af-line-hairline)}
+.connect{width:100%;border:1px solid var(--af-line-border);background:#fff;border-radius:6px;padding:6px;font-size:12px;color:var(--af-ink-strong)}
+.connect kbd{font-family:var(--af-font-mono);font-size:10px;border:1px solid var(--af-line-border);border-radius:3px;padding:0 4px;margin-left:4px;color:var(--af-ink-muted)}
+.center{flex:1;min-width:0;display:flex;position:relative}
+.canvas{flex:1;min-width:0;position:relative;overflow:hidden;background-color:var(--af-surface-canvas);cursor:default}
+.canvas svg#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.canvas.panning{cursor:grabbing}
+.ctrls{position:absolute;left:14px;bottom:14px;display:flex;flex-direction:column;box-shadow:var(--af-elevation-low)}
+.ctrls button{width:27px;height:27px;border:1px solid var(--af-line-hairline);border-top-width:0;background:#fff;font-size:15px;line-height:1;color:#0f172a;padding:0}
+.ctrls button:first-child{border-top-width:1px}
+.mini{position:absolute;right:38px;bottom:18px;width:152px;height:142px;background:#fff;box-shadow:var(--af-elevation-low)}
+.mini svg{width:100%;height:100%}
+.source{flex:none;width:40%;background:var(--af-surface-panel);border-left:1px solid var(--af-line-hairline);display:none;flex-direction:column}
+.source.open{display:flex}
+.source h4{margin:0;padding:8px 12px;font-size:12px;font-weight:600;border-bottom:1px solid var(--af-line-hairline);display:flex;justify-content:space-between}
+.source h4 span{font-weight:400;color:var(--af-ink-faint)}
+.source pre{margin:0;padding:10px 12px;font:12px/1.6 var(--af-font-mono);color:var(--af-ink-body);overflow:auto;flex:1}
+.source pre .k{color:#0f172a;font-weight:600}.source pre .c{color:var(--af-ink-faint)}
+.source pre mark{background:#fef3c7;color:#92400e;border-radius:3px;padding:0 2px}
+.inspector{flex:none;width:305px;background:var(--af-surface-panel);border-left:1px solid var(--af-line-hairline);padding:14px 12px;font-size:12px;line-height:1.6;color:var(--af-ink-muted)}
+.inspector h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--af-ink-strong)}
+.inspector p{margin:0 0 8px}
+.inspector b{color:var(--af-ink-body)}
+.status{flex:none;height:27px;background:var(--af-surface-panel);border-top:1px solid var(--af-line-hairline);display:flex;align-items:center;gap:12px;padding:0 10px;font-size:11px;color:var(--af-ink-muted);white-space:nowrap}
+.status .ok{color:var(--af-state-ok-text);position:absolute;left:50%;transform:translateX(-50%)}
+.theme{display:inline-flex;border:1px solid var(--af-line-border);border-radius:4px;overflow:hidden}
+.theme span{padding:1px 6px;font-size:10px;color:var(--af-ink-strong)}
+.theme span+span{border-left:1px solid var(--af-line-border)}
+.theme .cur{background:var(--af-accent-base);color:#fff}
+.hidden{display:none!important}
+</style>
+<style id="fx-kf"></style>
+</head>
+<body>
+
+<!-- Mockup controls: everything in this dark strip is scaffolding, not product UI. -->
+<div class="mk">
+  <div class="mk-row">
+    <div class="mk-tag">MOCKUP<span>edge flow animation · <b>v1</b> · <a href="mockup-edge-flow-animation-v2.html">v2</a></span></div>
+    <div class="mk-group"><div class="seg" id="seg-design">
+      <button data-v="current" aria-pressed="false">Current</button>
+      <button data-v="proposed" aria-pressed="true">Proposed</button>
+    </div></div>
+    <div class="mk-group" id="g-fx"><span class="mk-lbl">Effect</span><div class="seg" id="seg-fx">
+      <button data-v="dash" aria-pressed="false">A · Dashes</button>
+      <button data-v="dots" aria-pressed="true">B · Dots</button>
+      <button data-v="pulse" aria-pressed="false">C · Pulse</button>
+    </div></div>
+    <div class="mk-group" id="g-kinds"><span class="mk-lbl">animated:</span>
+      <button class="chip" data-kind="req" style="--c:#60a5fa" aria-pressed="true"><i></i>req</button>
+      <button class="chip" data-kind="data" style="--c:#34d399" aria-pressed="false"><i></i>data</button>
+      <button class="chip" data-kind="event" data-dash style="--c:#a78bfa" aria-pressed="true"><i></i>event</button>
+    </div>
+    <div class="mk-group" id="g-speed"><span class="mk-lbl">Speed</span>
+      <input type="range" id="speed" min="10" max="90" step="2" value="32"><span id="speed-v">32 px/s</span>
+    </div>
+    <label class="mk-check" id="g-rm"><input type="checkbox" id="reduced">reduced motion</label>
+  </div>
+  <div class="mk-cap" id="cap"></div>
+</div>
+
+<div class="app">
+  <div class="top">
+    <span class="brand">archflow</span><span class="fname">shop.en.arch.yaml</span>
+    <button class="tb" title="Not wired in this mockup">Open file</button>
+    <button class="tb" title="Not wired in this mockup">Save</button>
+    <span class="sep"></span>
+    <button class="tb" disabled>Undo</button>
+    <button class="tb" disabled>Redo</button>
+    <span class="sep"></span>
+    <div class="views" id="views">
+      <button class="tb view" data-v="all" aria-pressed="true">All</button>
+      <button class="tb view" data-v="payment" aria-pressed="false">Payment path</button>
+      <button class="tb view" data-v="async" aria-pressed="false">Async processing</button>
+    </div>
+    <span class="sep"></span>
+    <button class="tb" title="Not wired in this mockup">Dim</button>
+    <button class="tb" disabled>Collapse/expand</button>
+    <span class="grow"></span>
+    <button class="tb" id="btn-svg" title="Downloads the SVG an export would produce in the current mockup state">SVG</button>
+    <button class="tb" title="Not wired in this mockup">HTML</button>
+    <button class="tb" id="btn-source">Source</button>
+    <button class="tb on" id="btn-palette">Palette</button>
+    <button class="tb on" id="btn-inspector">Inspector</button>
+    <button class="tb" title="Not wired in this mockup">⚙</button>
+  </div>
+
+  <div class="body">
+    <aside class="palette" id="palette">
+      <div class="tabs"><button class="cur">Nodes</button><button>Outline</button></div>
+      <div class="pal-body">
+        <div class="pal-h">Basic</div>
+        <div class="tiles">
+          <div class="tile"><svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="1"/></svg>Empty node</div>
+          <div class="tile"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>Container</div>
+          <div class="tile"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M6.6 4v16M10.2 4v16M13.8 4v16M17.4 4v16"/></svg>row</div>
+          <div class="tile"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M3 7.2h18M3 10.4h18M3 13.6h18M3 16.8h18"/></svg>column</div>
+          <div class="tile"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16"/><path d="M6.6 4v16M10.2 4v16M13.8 4v16M17.4 4v16M3 7.2h18M3 10.4h18M3 13.6h18M3 16.8h18"/></svg>grid</div>
+        </div>
+        <p class="pal-hint"><b>Drag</b> onto the canvas to place it there, or <b>click</b> to create it in the center. Dropping it on a container makes it a child.</p>
+        <p class="pal-hint">The icon catalog (AWS and general), variant presets, and search are not implemented yet; see 03-ux §1.3.</p>
+      </div>
+      <div class="pal-foot"><button class="connect">→ Connect tool <kbd>E</kbd></button></div>
+    </aside>
+
+    <div class="center">
+      <div class="canvas" id="canvas">
+        <svg id="stage" xmlns="http://www.w3.org/2000/svg" font-family='Inter, Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif' font-size="13"><g id="vp" class="af-viewport"></g></svg>
+        <div class="ctrls">
+          <button id="z-in" title="Zoom in">+</button><button id="z-out" title="Zoom out">−</button><button id="z-fit" title="Fit view">⛶</button><button title="Not wired in this mockup"><svg viewBox="0 0 16 16" width="12" height="12" fill="#0f172a"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v7H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg></button>
+        </div>
+        <div class="mini"><svg id="mini" viewBox="-24 -24 1672 804" preserveAspectRatio="xMidYMid meet"></svg></div>
+      </div>
+      <div class="source" id="source">
+        <h4>Source <span>shop.en.arch.yaml · kinds</span></h4>
+        <pre id="yaml"></pre>
+      </div>
+    </div>
+
+    <aside class="inspector" id="inspector">
+      <h3>Nothing selected</h3>
+      <p>Click a node or edge to see its properties here.</p>
+      <p>With nothing selected, <b>document editing</b> (title, view list, tag dictionary, default variant) is not implemented yet; see 03-ux §1.5.</p>
+    </aside>
+  </div>
+
+  <div class="status">
+    <span>—, —</span><span style="margin-left:60px">No selection</span><span id="st-zoom">Zoom 48%</span><span>Snap 8px</span>
+    <span class="ok">✓ Schema valid</span>
+    <span class="grow"></span>
+    <span>LF</span><span>Saved</span>
+    <span class="theme"><span>Light</span><span>Dark</span><span class="cur">System</span></span>
+    <span id="st-view">View: All</span>
+  </div>
+</div>
+
+<!-- Real output of `archflow export examples/shop.en.arch.yaml [--view …] --svg`, one per view.
+     Only the arrowheads were refilled to match the studio canvas (export draws open chevrons). -->
+<script type="text/plain" id="scene-all"><g class="af-nodes"><g class="af-node" data-id="clients"><rect class="af-box" x="0" y="23" width="208" height="308" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M0.75 33A9.25 9.25 0 0 1 10 23.75H198A9.25 9.25 0 0 1 207.25 33V51H0.75Z" fill="#eef2ff"/><text x="10" y="41.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Customers</text></g><g class="af-node" data-id="web"><rect class="af-box" x="24" y="75" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="104" y="121.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Web browser</text></g><g class="af-node" data-id="app"><rect class="af-box" x="24" y="223" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="104" y="269.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Mobile app</text></g><g class="af-node" data-id="backend"><rect class="af-box" x="312" y="67" width="472" height="176" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M312.75 77A9.25 9.25 0 0 1 322 67.75H774A9.25 9.25 0 0 1 783.25 77V111H312.75Z" fill="#eef2ff"/><text x="322" y="85.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Order backend</text><text x="322" y="106.9" text-anchor="start" fill="#6b7280" font-size="11" font-weight="600">Kubernetes</text></g><g class="af-node" data-id="gateway"><rect class="af-box" x="336" y="135" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><image class="af-icon" data-icon="aws/apigw" x="344" y="143" width="18" height="18" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAMISURBVHgB7Zs/aBRBFMa/FUFBSCqv0iKolTbGIminjWmOWGkabfxTprESUgZsFMEyYq9Wio1V7BQLrWInWNhpZSBFquQ+Xh432WySnd33dg9mfnDM3u7e7rxv3ns7b9grni1sbyNhjiFxsgBInCwAEicLgMTJAiBxjsOBs5eA+SXZfvUIrXi4Ku2XN8DPNZhjKsD0ALi5JAJYMTWQdn73ul9HQvz/CzNMBDhxCpgdAleGsr21Ka0lGyOjL96QD73hx0e5T1ta5wB2iG56bVGMZsfaun0Vb5fHIcB73Xsh925LYw+gO15dHLv7n3VxT7Ye0AM+vZTRv7MiocGwoBjvlpuHRbQAHGUaTncndMPPr30SVBUUgh7G0afxFOLBqty/SX6IEkAN1zinu383isVYaPCvb9If9ouC0BvZH/arLrUFYJxrRqab0x03DLNxEyg8Q2J9TbyBIly/L6LUzUO1BVDjGW9ecd4UzQ/sF/OC9rUO0U+BSTM+pEkecpkJhjx+L+3zW3u/x+zzJNcCcEZH9KDvR+3z9oRcDiNxsgCYAAYz6I3eBeD09e6oslt4gl7oTAAulswO9+/Xklan1TxnOmIm15ZOBKBBt1dknl4W4dyctCxieIzn8NyuRHAXQI3n/JyjzApO4eifHFWW/36Pj7GdGnQngrsAofFc1QkryPPB6JPwHBXBm06TYBFsc3RVgLDAKtAt7gKUR1Td+szuUpq6PSmHC3/rjbsAZbfWpKfJMMwJPHZQuHjhXgwRNejCnCxXcaQ5+eGKTljD61JW6BXedCIAoUGa7C5XjL4Ss55nQS8zQc0DXa0kH0ZnHhDy4Slwekae/33TWy0wCcaTXA4jcfKqMBInrwojcaIFsHgpwYsmfasdAlrM6EsJXi8tNSF8V4DE1BG1BSi/lDAJQlQZHtufqCTIC/PTtxAWhiuNngJ9CWFpuFJY/GWmqmO6XfWIi0Efg+E1LQxXTOYBVR5hja4UWXuY6USoLIQFmtG9QqvI/xpLnCwAEicLgMTJAiBxsgBInB0u6Dl5mu5b5wAAAABJRU5ErkJggg=="/><text x="416" y="181.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">API gateway</text></g><g class="af-node" data-id="order"><rect class="af-box" x="600" y="135" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="680" y="181.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Order service</text></g><g class="af-node" data-id="payment"><rect class="af-box" x="888" y="372" width="472" height="160" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M888.75 382A9.25 9.25 0 0 1 898 372.75H1350A9.25 9.25 0 0 1 1359.25 382V400H888.75Z" fill="#eef2ff"/><text x="898" y="390.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Billing</text></g><g class="af-node" data-id="pay"><rect class="af-box" x="912" y="424" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="992" y="470.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Payment service</text></g><g class="af-node" data-id="pg"><rect class="af-box" x="1176" y="424" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/><text x="1256" y="464.05" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Payment processor</text><text x="1256" y="479.65" text-anchor="middle" fill="#6b7280" font-size="11">Card approval</text></g><g class="af-node" data-id="data"><rect class="af-box" x="888" y="0" width="208" height="308" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M888.75 10A9.25 9.25 0 0 1 898 0.75H1086A9.25 9.25 0 0 1 1095.25 10V28H888.75Z" fill="#eef2ff"/><text x="898" y="18.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Data</text></g><g class="af-node" data-id="cache"><rect class="af-box" x="912" y="52" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="992" y="92.05" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Redis</text><text x="992" y="107.65" text-anchor="middle" fill="#6b7280" font-size="11">Stock cache</text></g><g class="af-node" data-id="db"><rect class="af-box" x="912" y="200" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><image class="af-icon" data-icon="aws/rds" x="920" y="208" width="18" height="18" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAQKADAAQAAAABAAAAQAAAAABGUUKwAAAHoUlEQVRoBe1ZeWwUZRTf7e7s3T27XballN4tR0ES8YgXonglRoPGBMJfokZj/EcxHiAJmngnHiGGGDRG/UOMhATReBKiMYBGbUGgaC2U7bbLttvt3t2j62/2K9Ppzu7M19mW2mQnk91v3vfem/f73vG9mVEea+lSLOSjYiEbz9peBjDfHix7oOyBElegHEIlLmDJ4gveA2rxJWh9v8F6Y2VBnuOt3QXp8oirDrdrazVC2eCR8NmH+oR0jiLhgWLWc/JzPZA0QMIDnH3xvxOnt/ybDqQ5yuwOutad4RSq7eqOjxv1LTqOIjKQ8ACRhPVQB6VQLaJrVqY463FTGoVUALD2lwcD33rcdNYAIHIuA4Y86ynDlcoDWIm5xiDPehhGC2BOMci2XhrA+EASJ/jIwfeD/Q7LJXKp/1CFIiGv0CllPFIyDrXtdsvFT0dKNZwnX73ZEfh6jDLueXIKOQD48vxxha5C36oztOkM7TqNW6O2qkABw0RiIh3MJAeTsTOJWE8ifjYBCl+wlPHs1HVYXPOoy7quklgsbhCsDx4Oe9/zAY84J83sLHjAcbe16bUlbDnIKrDA0ZOx2OlEaiSdiWQy4QyIqkoVTgSeoUNnXK43tOsVSvhF0butf+RgkMZKER6ZHtA3ace9qYk4Gwl1T7lhve+TkaEP/OOeqYwvdlc0bYu2Ol2bHXXb3ASA7RYztMVOxYuJiNBnUEaJlsorja17lq78qs22YbIKaRYxmNI3ahFIFVqsrdhRoa8wrjIYO/RgIoLwRv0LtSsOtCzf32K/zcI6ZybHDDyABG3Ytdi0xgD9WHuVaRp487UmnNlMNt47Hj8dTwXY+GFDSEFCqIJxMECoa9IqVdNsRNoEfww57rEZV+ib362P/hU/t8MTPUnrDdocqN7kqN9eo1QrU/700Ed+/2eB9BhrHI61Zzvxe/4lr+Muq7FTn2dfjmXqBwij3fGRQ0FoA5V7qFCZVFX32twPOzUuBjyeN4YG9/qnxIqPqADUPu6qfcIFJQjZ87sGONOJWgKAmILlZJd5qZZxMWoLr4yOZVK+VOLcOCoPqaF8Kc485PqSZ9zO++2gAMCFVwe5qWID6RBCrLPWZxV9z13wfzFaTBGhw7jInzGc4mzFZhFyfc97godDzW/Vux90xnsSwwck7jgtjoV6EQ/E1553fOLWa2rYVKY8xJlHvw/1bfdA1ZJn3UrNtIQR6pcAUHmVEbUCeend7RMK8ymoS/U7ay3XVSJy+HT+GBGCRK/fUbPyUBufLhxj4ZHHapvaen3hJ3JORCKE9A1asIaPRTiBYgOVoQKlHSeCbfxCMulPZcYy6dBkFQIqpkqtq9fSV8nw8Qjqki5nQLGbgi4BIBNjtyp0NSIqyFT3hp6qjTbLNSbDMr12iQanUATlBbtV6JeIf/9o5zcSTlBZWNuIAUJVHEUCQPjXKFbUus6scTPJwRQnJhygwnjeHPIoFIhaLDZjU6PLx6lUKlKBNNpM/KaG09lkVigrpMBj9g1m0MO/RYWzfIoEALQGgW/HsEG27mk49cA/pHfgywvHMDHpTeEUTlFSsNs0vl6HhBn7OYzWVVxKIokh3P+iNzmUQnVv/7BRu7hAYJAbYBcTvxN/1n5nUWZsZOzbtJvMcNq5HQN8qYJjqo1M36xr29uAKEJEYnPx7wsgmjl1ZEvCJaIITUGkKxY9EU/5UxPjUzzokZgqBkmJRsh2s1nXyNYGHNxOzF4oFc777NjIsPYItp6tfTTtHRUAKEdYN75SZ7mBLWpIBt/Hwxf3BTK5IkMAINjy/INYyu3ZWZVZndfk4TGVvEgkAFRmlXOjHRWMpH74eLT3yf6kjyoIJXKAXZjcQZYED681j1SjztQ97WacTP/L3kvziq71Z8xr2X7OtNqArYPNYLOKceb0ZxVAkh5NIxSxSaMKhY5F1vawHRQO1N/VRzpURjaYAWzgbZ/k7puTm/yhBUDY8diK03y1yb3VOXJw+iafVcAsnJx27OJs/VUq0qMZfshxDGSAsIyeiIEZLg18GRThzBMklzMDQGRCRyM4OXWZ6ATWz7jSADs4IgYwBc9lfAo3NnayPTkECQXvn/kJw7HRDOQAyNM7vD/g2lK1/PPm4E/h4A+hSHcMTZhwIbHG+jadqdNgXW+25nIJgkSVbOshTpvEeUbzL1G2ax6rRvOIpy1CR/qmgmmulUAyqNBK2NRKZrIzw36Cbtm7+6IQJ18zzXgWAJDboJLYbzWb1hhNVxj0TboCPU9WEe9NRP6IRX6PBr4LkQpGY6I4jxwAqDAoRyIvtlA01VY1IGHtcXu0dDA3HUyLhIrsF1sSOSB8boL13NeHYhhgKFvF6Qo5EML6pTtrXZsced9Q8N0Js/xvH0JvSLcSfBnOerzHRD3lT5UyhqqC3x+w2RX8cMa/1wwA8K3PWyq+Rhlj/jvjmX4HogUwd9YTwLIxUAGYa+tLwUAFgGStvPf3M4qoPD/QyFIBkP31gcaCPB4+hrypgpcSZZSTAYY1R5dxl2gbxasbx0k54B4qKPk5NgkP4Es/xzovA0kD5OzE84Kk2E0lPFBM7P9DLwOYb1+UPVD2QIkrUA6hEhewZPEF74H/AEtvm5eo1bKjAAAAAElFTkSuQmCC"/><text x="992" y="240.05" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">PostgreSQL</text><text x="992" y="255.65" text-anchor="middle" fill="#6b7280" font-size="11">Orders · payments</text></g><g class="af-node" data-id="async"><rect class="af-box" x="888" y="596" width="472" height="160" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M888.75 606A9.25 9.25 0 0 1 898 596.75H1350A9.25 9.25 0 0 1 1359.25 606V624H888.75Z" fill="#eef2ff"/><text x="898" y="614.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Async processing</text></g><g class="af-node" data-id="queue"><rect class="af-box" x="912" y="648" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="992" y="694.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Event queue</text></g><g class="af-node" data-id="worker"><rect class="af-box" x="1176" y="648" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><image class="af-icon" data-icon="aws/lambda" x="1184" y="656" width="18" height="18" href="data:image/png;base64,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"/><text x="1256" y="694.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Notification worker</text></g><g class="af-node" data-id="mail"><rect class="af-box" x="1464" y="634" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/><text x="1544" y="680.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Email provider</text></g></g><g class="af-edges"><g class="af-edge" data-id="web-&gt;gateway~0"><path class="af-path" d="M184 117L204 117L 230,117Q 244,117 244,131L 244,163Q 244,177 258,177L284 177L304 177L336 177" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M328.1,181.31 L336,177 L328.1,172.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="196.68" y="137.5" width="94.65" height="19" rx="3" fill="#f7f8fa"/><text x="244" y="150.9" text-anchor="middle" fill="#6b7280" font-size="13">Place order</text></g><g class="af-edge" data-id="app-&gt;gateway~0"><path class="af-path" d="M184 265L204 265L 230,265Q 244,265 244,251L 244,191Q 244,177 258,177L284 177L304 177L336 177" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M328.1,181.31 L336,177 L328.1,172.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="196.68" y="211.5" width="94.65" height="19" rx="3" fill="#f7f8fa"/><text x="244" y="224.9" text-anchor="middle" fill="#6b7280" font-size="13">Place order</text></g><g class="af-edge" data-id="gateway-&gt;order~0"><path class="af-path" d="M 496,177L 600,177" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M592.1,181.31 L600,177 L592.1,172.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="518.55" y="167.5" width="58.9" height="19" rx="3" fill="#f7f8fa"/><text x="548" y="180.9" text-anchor="middle" fill="#6b7280" font-size="13">Create</text></g><g class="af-edge" data-id="order-&gt;cache~0"><path class="af-path" d="M760 155.71794871794873L780 155.71794871794873L 822,155.71794871794873Q 836,155.71794871794873 836,141.71794871794873L 836,129.28205128205127Q 836,115.28205128205128 850,115.28205128205128L892 115.28205128205128L912 115.28205128205128" fill="none" stroke="#059669" stroke-width="1.5"/><path class="af-marker" d="M904.1,119.6 L912,115.28 L904.1,110.97 z" fill="#059669" stroke="#059669" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="788.68" y="126" width="94.65" height="19" rx="3" fill="#f7f8fa"/><text x="836" y="139.4" text-anchor="middle" fill="#6b7280" font-size="13">Check stock</text></g><g class="af-edge" data-id="order-&gt;pay~0"><path class="af-path" d="M725.3425605536332 219L725.3425605536332 239L 725.3425605536332,307.5Q 725.3425605536332,321.5 739.3425605536332,321.5L 932.6574394463668,321.5Q 946.6574394463668,321.5 946.6574394463668,335.5L946.6574394463668 404L946.6574394463668 424" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M942.34,416.1 L946.66,424 L950.97,416.1 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="806.55" y="312" width="58.9" height="19" rx="3" fill="#f7f8fa"/><text x="836" y="325.4" text-anchor="middle" fill="#6b7280" font-size="13">Charge</text></g><g class="af-edge" data-id="pay-&gt;pg~0"><path class="af-path" d="M 1072,466L 1176,466" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M1168.1,470.31 L1176,466 L1168.1,461.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="1083.83" y="456.5" width="80.35" height="19" rx="3" fill="#f7f8fa"/><text x="1124" y="469.9" text-anchor="middle" fill="#6b7280" font-size="13">Authorize</text></g><g class="af-edge" data-id="order-&gt;db~0"><path class="af-path" d="M760 193.66666666666669L780 193.66666666666669L 822,193.66666666666669Q 836,193.66666666666669 836,207.66666666666669L 836,211.33333333333331Q 836,225.33333333333331 850,225.33333333333331L892 225.33333333333331L912 225.33333333333331" fill="none" stroke="#059669" stroke-width="1.5"/><path class="af-marker" d="M904.1,229.65 L912,225.33 L904.1,221.02 z" fill="#059669" stroke="#059669" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="792.25" y="200" width="87.5" height="19" rx="3" fill="#f7f8fa"/><text x="836" y="213.4" text-anchor="middle" fill="#6b7280" font-size="13">Save order</text></g><g class="af-edge" data-id="order-&gt;queue~0"><path class="af-path" d="M705.5438596491229 219L705.5438596491229 616Q705.5438596491229 622 711.5438596491229 622L960.4561403508771 622Q966.4561403508771 622 966.4561403508771 628L966.4561403508771 648" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6 5"/><path class="af-marker" d="M962.14,640.1 L966.46,648 L970.77,640.1 z" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="654.64" y="554.46" width="101.8" height="19" rx="3" fill="#f7f8fa"/><text x="705.54" y="567.86" text-anchor="middle" fill="#6b7280" font-size="13">Order placed</text></g><g class="af-edge" data-id="queue-&gt;worker~0"><path class="af-path" d="M 1072,690L 1176,690" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6 5"/><path class="af-marker" d="M1168.1,694.31 L1176,690 L1168.1,685.69 z" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="1090.97" y="680.5" width="66.05" height="19" rx="3" fill="#f7f8fa"/><text x="1124" y="693.9" text-anchor="middle" fill="#6b7280" font-size="13">Consume</text></g><g class="af-edge" data-id="worker-&gt;mail~0"><path class="af-path" d="M1336 686.1111111111111L1356 686.1111111111111L 1396.888888888889,686.1111111111111Q 1400,686.1111111111111 1400,683L 1400,683Q 1400,679.8888888888889 1403.111111111111,679.8888888888889L1444 679.8888888888889L1464 679.8888888888889" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M1456.1,684.2 L1464,679.89 L1456.1,675.57 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="1349.1" y="673.5" width="101.8" height="19" rx="3" fill="#f7f8fa"/><text x="1400" y="686.9" text-anchor="middle" fill="#6b7280" font-size="13">Confirmation</text></g></g></script>
+<script type="text/plain" id="scene-payment"><g class="af-nodes"><g class="af-node" data-id="clients"><rect class="af-box" x="0" y="23" width="208" height="308" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M0.75 33A9.25 9.25 0 0 1 10 23.75H198A9.25 9.25 0 0 1 207.25 33V51H0.75Z" fill="#eef2ff"/><text x="10" y="41.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Customers</text></g><g class="af-node" data-id="web"><rect class="af-ring" x="21" y="72" width="166" height="90" rx="13" fill="none" stroke="#2563eb" stroke-width="2"/><rect class="af-box" x="24" y="75" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/><text x="104" y="121.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Web browser</text></g><g class="af-node" data-id="app"><rect class="af-ring" x="21" y="220" width="166" height="90" rx="13" fill="none" stroke="#2563eb" stroke-width="2"/><rect class="af-box" x="24" y="223" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/><text x="104" y="269.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Mobile app</text></g><g class="af-node" data-id="backend"><rect class="af-box" x="312" y="67" width="472" height="176" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M312.75 77A9.25 9.25 0 0 1 322 67.75H774A9.25 9.25 0 0 1 783.25 77V111H312.75Z" fill="#eef2ff"/><text x="322" y="85.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Order backend</text><text x="322" y="106.9" text-anchor="start" fill="#6b7280" font-size="11" font-weight="600">Kubernetes</text></g><g class="af-node" data-id="gateway"><rect class="af-ring" x="333" y="132" width="166" height="90" rx="13" fill="none" stroke="#2563eb" stroke-width="2"/><rect class="af-box" x="336" y="135" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/><image class="af-icon" data-icon="aws/apigw" x="344" y="143" width="18" height="18" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAMISURBVHgB7Zs/aBRBFMa/FUFBSCqv0iKolTbGIminjWmOWGkabfxTprESUgZsFMEyYq9Wio1V7BQLrWInWNhpZSBFquQ+Xh432WySnd33dg9mfnDM3u7e7rxv3ns7b9grni1sbyNhjiFxsgBInCwAEicLgMTJAiBxjsOBs5eA+SXZfvUIrXi4Ku2XN8DPNZhjKsD0ALi5JAJYMTWQdn73ul9HQvz/CzNMBDhxCpgdAleGsr21Ka0lGyOjL96QD73hx0e5T1ta5wB2iG56bVGMZsfaun0Vb5fHIcB73Xsh925LYw+gO15dHLv7n3VxT7Ye0AM+vZTRv7MiocGwoBjvlpuHRbQAHGUaTncndMPPr30SVBUUgh7G0afxFOLBqty/SX6IEkAN1zinu383isVYaPCvb9If9ouC0BvZH/arLrUFYJxrRqab0x03DLNxEyg8Q2J9TbyBIly/L6LUzUO1BVDjGW9ecd4UzQ/sF/OC9rUO0U+BSTM+pEkecpkJhjx+L+3zW3u/x+zzJNcCcEZH9KDvR+3z9oRcDiNxsgCYAAYz6I3eBeD09e6oslt4gl7oTAAulswO9+/Xklan1TxnOmIm15ZOBKBBt1dknl4W4dyctCxieIzn8NyuRHAXQI3n/JyjzApO4eifHFWW/36Pj7GdGnQngrsAofFc1QkryPPB6JPwHBXBm06TYBFsc3RVgLDAKtAt7gKUR1Td+szuUpq6PSmHC3/rjbsAZbfWpKfJMMwJPHZQuHjhXgwRNejCnCxXcaQ5+eGKTljD61JW6BXedCIAoUGa7C5XjL4Ss55nQS8zQc0DXa0kH0ZnHhDy4Slwekae/33TWy0wCcaTXA4jcfKqMBInrwojcaIFsHgpwYsmfasdAlrM6EsJXi8tNSF8V4DE1BG1BSi/lDAJQlQZHtufqCTIC/PTtxAWhiuNngJ9CWFpuFJY/GWmqmO6XfWIi0Efg+E1LQxXTOYBVR5hja4UWXuY6USoLIQFmtG9QqvI/xpLnCwAEicLgMTJAiBxsgBInB0u6Dl5mu5b5wAAAABJRU5ErkJggg=="/><text x="416" y="181.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">API gateway</text></g><g class="af-node" data-id="order"><rect class="af-ring" x="597" y="132" width="166" height="90" rx="13" fill="none" stroke="#2563eb" stroke-width="2"/><rect class="af-box" x="600" y="135" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/><text x="680" y="181.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Order service</text></g><g class="af-node" data-id="payment"><rect class="af-box" x="888" y="372" width="472" height="160" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M888.75 382A9.25 9.25 0 0 1 898 372.75H1350A9.25 9.25 0 0 1 1359.25 382V400H888.75Z" fill="#eef2ff"/><text x="898" y="390.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Billing</text></g><g class="af-node" data-id="pay"><rect class="af-ring" x="909" y="421" width="166" height="90" rx="13" fill="none" stroke="#2563eb" stroke-width="2"/><rect class="af-box" x="912" y="424" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/><text x="992" y="470.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Payment service</text></g><g class="af-node" data-id="pg"><rect class="af-ring" x="1173" y="421" width="166" height="90" rx="13" fill="none" stroke="#2563eb" stroke-width="2"/><rect class="af-box" x="1176" y="424" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="6 5"/><text x="1256" y="464.05" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Payment processor</text><text x="1256" y="479.65" text-anchor="middle" fill="#6b7280" font-size="11">Card approval</text></g><g class="af-node" data-id="data" opacity="0.15"><rect class="af-box" x="888" y="0" width="208" height="308" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M888.75 10A9.25 9.25 0 0 1 898 0.75H1086A9.25 9.25 0 0 1 1095.25 10V28H888.75Z" fill="#eef2ff"/><text x="898" y="18.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Data</text></g><g class="af-node" data-id="cache" opacity="0.15"><rect class="af-box" x="912" y="52" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="992" y="92.05" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Redis</text><text x="992" y="107.65" text-anchor="middle" fill="#6b7280" font-size="11">Stock cache</text></g><g class="af-node" data-id="db" opacity="0.15"><rect class="af-box" x="912" y="200" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><image class="af-icon" data-icon="aws/rds" x="920" y="208" width="18" height="18" href="data:image/png;base64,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"/><text x="992" y="240.05" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">PostgreSQL</text><text x="992" y="255.65" text-anchor="middle" fill="#6b7280" font-size="11">Orders · payments</text></g><g class="af-node" data-id="async" opacity="0.15"><rect class="af-box" x="888" y="596" width="472" height="160" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M888.75 606A9.25 9.25 0 0 1 898 596.75H1350A9.25 9.25 0 0 1 1359.25 606V624H888.75Z" fill="#eef2ff"/><text x="898" y="614.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Async processing</text></g><g class="af-node" data-id="queue" opacity="0.15"><rect class="af-box" x="912" y="648" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="992" y="694.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Event queue</text></g><g class="af-node" data-id="worker" opacity="0.15"><rect class="af-box" x="1176" y="648" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><image class="af-icon" data-icon="aws/lambda" x="1184" y="656" width="18" height="18" href="data:image/png;base64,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"/><text x="1256" y="694.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Notification worker</text></g><g class="af-node" data-id="mail" opacity="0.15"><rect class="af-box" x="1464" y="634" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/><text x="1544" y="680.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Email provider</text></g></g><g class="af-edges"><g class="af-edge" data-id="web-&gt;gateway~0"><path class="af-path" d="M184 117L204 117L 230,117Q 244,117 244,131L 244,163Q 244,177 258,177L284 177L304 177L336 177" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/><path class="af-marker" d="M328.1,181.31 L336,177 L328.1,172.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="196.68" y="137.5" width="94.65" height="19" rx="3" fill="#f7f8fa"/><text x="244" y="150.9" text-anchor="middle" fill="#6b7280" font-size="13">Place order</text></g><g class="af-edge" data-id="app-&gt;gateway~0"><path class="af-path" d="M184 265L204 265L 230,265Q 244,265 244,251L 244,191Q 244,177 258,177L284 177L304 177L336 177" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/><path class="af-marker" d="M328.1,181.31 L336,177 L328.1,172.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="196.68" y="211.5" width="94.65" height="19" rx="3" fill="#f7f8fa"/><text x="244" y="224.9" text-anchor="middle" fill="#6b7280" font-size="13">Place order</text></g><g class="af-edge" data-id="gateway-&gt;order~0"><path class="af-path" d="M 496,177L 600,177" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/><path class="af-marker" d="M592.1,181.31 L600,177 L592.1,172.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="518.55" y="167.5" width="58.9" height="19" rx="3" fill="#f7f8fa"/><text x="548" y="180.9" text-anchor="middle" fill="#6b7280" font-size="13">Create</text></g><g class="af-edge" data-id="order-&gt;cache~0" opacity="0.15"><path class="af-path" d="M760 155.71794871794873L780 155.71794871794873L 822,155.71794871794873Q 836,155.71794871794873 836,141.71794871794873L 836,129.28205128205127Q 836,115.28205128205128 850,115.28205128205128L892 115.28205128205128L912 115.28205128205128" fill="none" stroke="#059669" stroke-width="1.5"/><path class="af-marker" d="M904.1,119.6 L912,115.28 L904.1,110.97 z" fill="#059669" stroke="#059669" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="788.68" y="126" width="94.65" height="19" rx="3" fill="#f7f8fa"/><text x="836" y="139.4" text-anchor="middle" fill="#6b7280" font-size="13">Check stock</text></g><g class="af-edge" data-id="order-&gt;pay~0"><path class="af-path" d="M725.3425605536332 219L725.3425605536332 239L 725.3425605536332,307.5Q 725.3425605536332,321.5 739.3425605536332,321.5L 932.6574394463668,321.5Q 946.6574394463668,321.5 946.6574394463668,335.5L946.6574394463668 404L946.6574394463668 424" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/><path class="af-marker" d="M942.34,416.1 L946.66,424 L950.97,416.1 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="806.55" y="312" width="58.9" height="19" rx="3" fill="#f7f8fa"/><text x="836" y="325.4" text-anchor="middle" fill="#6b7280" font-size="13">Charge</text></g><g class="af-edge" data-id="pay-&gt;pg~0"><path class="af-path" d="M 1072,466L 1176,466" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/><path class="af-marker" d="M1168.1,470.31 L1176,466 L1168.1,461.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="1083.83" y="456.5" width="80.35" height="19" rx="3" fill="#f7f8fa"/><text x="1124" y="469.9" text-anchor="middle" fill="#6b7280" font-size="13">Authorize</text></g><g class="af-edge" data-id="order-&gt;db~0" opacity="0.15"><path class="af-path" d="M760 193.66666666666669L780 193.66666666666669L 822,193.66666666666669Q 836,193.66666666666669 836,207.66666666666669L 836,211.33333333333331Q 836,225.33333333333331 850,225.33333333333331L892 225.33333333333331L912 225.33333333333331" fill="none" stroke="#059669" stroke-width="1.5"/><path class="af-marker" d="M904.1,229.65 L912,225.33 L904.1,221.02 z" fill="#059669" stroke="#059669" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="792.25" y="200" width="87.5" height="19" rx="3" fill="#f7f8fa"/><text x="836" y="213.4" text-anchor="middle" fill="#6b7280" font-size="13">Save order</text></g><g class="af-edge" data-id="order-&gt;queue~0" opacity="0.15"><path class="af-path" d="M705.5438596491229 219L705.5438596491229 616Q705.5438596491229 622 711.5438596491229 622L960.4561403508771 622Q966.4561403508771 622 966.4561403508771 628L966.4561403508771 648" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6 5"/><path class="af-marker" d="M962.14,640.1 L966.46,648 L970.77,640.1 z" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="654.64" y="554.46" width="101.8" height="19" rx="3" fill="#f7f8fa"/><text x="705.54" y="567.86" text-anchor="middle" fill="#6b7280" font-size="13">Order placed</text></g><g class="af-edge" data-id="queue-&gt;worker~0" opacity="0.15"><path class="af-path" d="M 1072,690L 1176,690" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6 5"/><path class="af-marker" d="M1168.1,694.31 L1176,690 L1168.1,685.69 z" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="1090.97" y="680.5" width="66.05" height="19" rx="3" fill="#f7f8fa"/><text x="1124" y="693.9" text-anchor="middle" fill="#6b7280" font-size="13">Consume</text></g><g class="af-edge" data-id="worker-&gt;mail~0" opacity="0.15"><path class="af-path" d="M1336 686.1111111111111L1356 686.1111111111111L 1396.888888888889,686.1111111111111Q 1400,686.1111111111111 1400,683L 1400,683Q 1400,679.8888888888889 1403.111111111111,679.8888888888889L1444 679.8888888888889L1464 679.8888888888889" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M1456.1,684.2 L1464,679.89 L1456.1,675.57 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="1349.1" y="673.5" width="101.8" height="19" rx="3" fill="#f7f8fa"/><text x="1400" y="686.9" text-anchor="middle" fill="#6b7280" font-size="13">Confirmation</text></g></g></script>
+<script type="text/plain" id="scene-async"><g class="af-nodes"><g class="af-node" data-id="clients" opacity="0.15"><rect class="af-box" x="0" y="23" width="208" height="308" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M0.75 33A9.25 9.25 0 0 1 10 23.75H198A9.25 9.25 0 0 1 207.25 33V51H0.75Z" fill="#eef2ff"/><text x="10" y="41.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Customers</text></g><g class="af-node" data-id="web" opacity="0.15"><rect class="af-box" x="24" y="75" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="104" y="121.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Web browser</text></g><g class="af-node" data-id="app" opacity="0.15"><rect class="af-box" x="24" y="223" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="104" y="269.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Mobile app</text></g><g class="af-node" data-id="backend"><rect class="af-box" x="312" y="67" width="472" height="176" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M312.75 77A9.25 9.25 0 0 1 322 67.75H774A9.25 9.25 0 0 1 783.25 77V111H312.75Z" fill="#eef2ff"/><text x="322" y="85.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Order backend</text><text x="322" y="106.9" text-anchor="start" fill="#6b7280" font-size="11" font-weight="600">Kubernetes</text></g><g class="af-node" data-id="gateway" opacity="0.15"><rect class="af-box" x="336" y="135" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><image class="af-icon" data-icon="aws/apigw" x="344" y="143" width="18" height="18" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAMISURBVHgB7Zs/aBRBFMa/FUFBSCqv0iKolTbGIminjWmOWGkabfxTprESUgZsFMEyYq9Wio1V7BQLrWInWNhpZSBFquQ+Xh432WySnd33dg9mfnDM3u7e7rxv3ns7b9grni1sbyNhjiFxsgBInCwAEicLgMTJAiBxjsOBs5eA+SXZfvUIrXi4Ku2XN8DPNZhjKsD0ALi5JAJYMTWQdn73ul9HQvz/CzNMBDhxCpgdAleGsr21Ka0lGyOjL96QD73hx0e5T1ta5wB2iG56bVGMZsfaun0Vb5fHIcB73Xsh925LYw+gO15dHLv7n3VxT7Ye0AM+vZTRv7MiocGwoBjvlpuHRbQAHGUaTncndMPPr30SVBUUgh7G0afxFOLBqty/SX6IEkAN1zinu383isVYaPCvb9If9ouC0BvZH/arLrUFYJxrRqab0x03DLNxEyg8Q2J9TbyBIly/L6LUzUO1BVDjGW9ecd4UzQ/sF/OC9rUO0U+BSTM+pEkecpkJhjx+L+3zW3u/x+zzJNcCcEZH9KDvR+3z9oRcDiNxsgCYAAYz6I3eBeD09e6oslt4gl7oTAAulswO9+/Xklan1TxnOmIm15ZOBKBBt1dknl4W4dyctCxieIzn8NyuRHAXQI3n/JyjzApO4eifHFWW/36Pj7GdGnQngrsAofFc1QkryPPB6JPwHBXBm06TYBFsc3RVgLDAKtAt7gKUR1Td+szuUpq6PSmHC3/rjbsAZbfWpKfJMMwJPHZQuHjhXgwRNejCnCxXcaQ5+eGKTljD61JW6BXedCIAoUGa7C5XjL4Ss55nQS8zQc0DXa0kH0ZnHhDy4Slwekae/33TWy0wCcaTXA4jcfKqMBInrwojcaIFsHgpwYsmfasdAlrM6EsJXi8tNSF8V4DE1BG1BSi/lDAJQlQZHtufqCTIC/PTtxAWhiuNngJ9CWFpuFJY/GWmqmO6XfWIi0Efg+E1LQxXTOYBVR5hja4UWXuY6USoLIQFmtG9QqvI/xpLnCwAEicLgMTJAiBxsgBInB0u6Dl5mu5b5wAAAABJRU5ErkJggg=="/><text x="416" y="181.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">API gateway</text></g><g class="af-node" data-id="order"><rect class="af-ring" x="597" y="132" width="166" height="90" rx="13" fill="none" stroke="#2563eb" stroke-width="2"/><rect class="af-box" x="600" y="135" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/><text x="680" y="181.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Order service</text></g><g class="af-node" data-id="payment" opacity="0.15"><rect class="af-box" x="888" y="372" width="472" height="160" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M888.75 382A9.25 9.25 0 0 1 898 372.75H1350A9.25 9.25 0 0 1 1359.25 382V400H888.75Z" fill="#eef2ff"/><text x="898" y="390.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Billing</text></g><g class="af-node" data-id="pay" opacity="0.15"><rect class="af-box" x="912" y="424" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="992" y="470.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Payment service</text></g><g class="af-node" data-id="pg" opacity="0.15"><rect class="af-box" x="1176" y="424" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/><text x="1256" y="464.05" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Payment processor</text><text x="1256" y="479.65" text-anchor="middle" fill="#6b7280" font-size="11">Card approval</text></g><g class="af-node" data-id="data" opacity="0.15"><rect class="af-box" x="888" y="0" width="208" height="308" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M888.75 10A9.25 9.25 0 0 1 898 0.75H1086A9.25 9.25 0 0 1 1095.25 10V28H888.75Z" fill="#eef2ff"/><text x="898" y="18.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Data</text></g><g class="af-node" data-id="cache" opacity="0.15"><rect class="af-box" x="912" y="52" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><text x="992" y="92.05" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Redis</text><text x="992" y="107.65" text-anchor="middle" fill="#6b7280" font-size="11">Stock cache</text></g><g class="af-node" data-id="db" opacity="0.15"><rect class="af-box" x="912" y="200" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><image class="af-icon" data-icon="aws/rds" x="920" y="208" width="18" height="18" href="data:image/png;base64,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"/><text x="992" y="240.05" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">PostgreSQL</text><text x="992" y="255.65" text-anchor="middle" fill="#6b7280" font-size="11">Orders · payments</text></g><g class="af-node" data-id="async"><rect class="af-box" x="888" y="596" width="472" height="160" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/><path class="af-header" d="M888.75 606A9.25 9.25 0 0 1 898 596.75H1350A9.25 9.25 0 0 1 1359.25 606V624H888.75Z" fill="#eef2ff"/><text x="898" y="614.55" text-anchor="start" fill="#0f172a" font-size="13" font-weight="600">Async processing</text></g><g class="af-node" data-id="queue"><rect class="af-ring" x="909" y="645" width="166" height="90" rx="13" fill="none" stroke="#2563eb" stroke-width="2"/><rect class="af-box" x="912" y="648" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/><text x="992" y="694.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Event queue</text></g><g class="af-node" data-id="worker"><rect class="af-ring" x="1173" y="645" width="166" height="90" rx="13" fill="none" stroke="#2563eb" stroke-width="2"/><rect class="af-box" x="1176" y="648" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/><image class="af-icon" data-icon="aws/lambda" x="1184" y="656" width="18" height="18" href="data:image/png;base64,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"/><text x="1256" y="694.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Notification worker</text></g><g class="af-node" data-id="mail" opacity="0.15"><rect class="af-box" x="1464" y="634" width="160" height="84" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 5"/><text x="1544" y="680.55" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="600">Email provider</text></g></g><g class="af-edges"><g class="af-edge" data-id="web-&gt;gateway~0" opacity="0.15"><path class="af-path" d="M184 117L204 117L 230,117Q 244,117 244,131L 244,163Q 244,177 258,177L284 177L304 177L336 177" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M328.1,181.31 L336,177 L328.1,172.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="196.68" y="137.5" width="94.65" height="19" rx="3" fill="#f7f8fa"/><text x="244" y="150.9" text-anchor="middle" fill="#6b7280" font-size="13">Place order</text></g><g class="af-edge" data-id="app-&gt;gateway~0" opacity="0.15"><path class="af-path" d="M184 265L204 265L 230,265Q 244,265 244,251L 244,191Q 244,177 258,177L284 177L304 177L336 177" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M328.1,181.31 L336,177 L328.1,172.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="196.68" y="211.5" width="94.65" height="19" rx="3" fill="#f7f8fa"/><text x="244" y="224.9" text-anchor="middle" fill="#6b7280" font-size="13">Place order</text></g><g class="af-edge" data-id="gateway-&gt;order~0" opacity="0.15"><path class="af-path" d="M 496,177L 600,177" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M592.1,181.31 L600,177 L592.1,172.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="518.55" y="167.5" width="58.9" height="19" rx="3" fill="#f7f8fa"/><text x="548" y="180.9" text-anchor="middle" fill="#6b7280" font-size="13">Create</text></g><g class="af-edge" data-id="order-&gt;cache~0" opacity="0.15"><path class="af-path" d="M760 155.71794871794873L780 155.71794871794873L 822,155.71794871794873Q 836,155.71794871794873 836,141.71794871794873L 836,129.28205128205127Q 836,115.28205128205128 850,115.28205128205128L892 115.28205128205128L912 115.28205128205128" fill="none" stroke="#059669" stroke-width="1.5"/><path class="af-marker" d="M904.1,119.6 L912,115.28 L904.1,110.97 z" fill="#059669" stroke="#059669" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="788.68" y="126" width="94.65" height="19" rx="3" fill="#f7f8fa"/><text x="836" y="139.4" text-anchor="middle" fill="#6b7280" font-size="13">Check stock</text></g><g class="af-edge" data-id="order-&gt;pay~0" opacity="0.15"><path class="af-path" d="M725.3425605536332 219L725.3425605536332 239L 725.3425605536332,307.5Q 725.3425605536332,321.5 739.3425605536332,321.5L 932.6574394463668,321.5Q 946.6574394463668,321.5 946.6574394463668,335.5L946.6574394463668 404L946.6574394463668 424" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M942.34,416.1 L946.66,424 L950.97,416.1 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="806.55" y="312" width="58.9" height="19" rx="3" fill="#f7f8fa"/><text x="836" y="325.4" text-anchor="middle" fill="#6b7280" font-size="13">Charge</text></g><g class="af-edge" data-id="pay-&gt;pg~0" opacity="0.15"><path class="af-path" d="M 1072,466L 1176,466" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M1168.1,470.31 L1176,466 L1168.1,461.69 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="1083.83" y="456.5" width="80.35" height="19" rx="3" fill="#f7f8fa"/><text x="1124" y="469.9" text-anchor="middle" fill="#6b7280" font-size="13">Authorize</text></g><g class="af-edge" data-id="order-&gt;db~0" opacity="0.15"><path class="af-path" d="M760 193.66666666666669L780 193.66666666666669L 822,193.66666666666669Q 836,193.66666666666669 836,207.66666666666669L 836,211.33333333333331Q 836,225.33333333333331 850,225.33333333333331L892 225.33333333333331L912 225.33333333333331" fill="none" stroke="#059669" stroke-width="1.5"/><path class="af-marker" d="M904.1,229.65 L912,225.33 L904.1,221.02 z" fill="#059669" stroke="#059669" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="792.25" y="200" width="87.5" height="19" rx="3" fill="#f7f8fa"/><text x="836" y="213.4" text-anchor="middle" fill="#6b7280" font-size="13">Save order</text></g><g class="af-edge" data-id="order-&gt;queue~0"><path class="af-path" d="M705.5438596491229 219L705.5438596491229 616Q705.5438596491229 622 711.5438596491229 622L960.4561403508771 622Q966.4561403508771 622 966.4561403508771 628L966.4561403508771 648" fill="none" stroke="#7c3aed" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round"/><path class="af-marker" d="M962.14,640.1 L966.46,648 L970.77,640.1 z" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="654.64" y="554.46" width="101.8" height="19" rx="3" fill="#f7f8fa"/><text x="705.54" y="567.86" text-anchor="middle" fill="#6b7280" font-size="13">Order placed</text></g><g class="af-edge" data-id="queue-&gt;worker~0"><path class="af-path" d="M 1072,690L 1176,690" fill="none" stroke="#7c3aed" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round"/><path class="af-marker" d="M1168.1,694.31 L1176,690 L1168.1,685.69 z" fill="#7c3aed" stroke="#7c3aed" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="1090.97" y="680.5" width="66.05" height="19" rx="3" fill="#f7f8fa"/><text x="1124" y="693.9" text-anchor="middle" fill="#6b7280" font-size="13">Consume</text></g><g class="af-edge" data-id="worker-&gt;mail~0" opacity="0.15"><path class="af-path" d="M1336 686.1111111111111L1356 686.1111111111111L 1396.888888888889,686.1111111111111Q 1400,686.1111111111111 1400,683L 1400,683Q 1400,679.8888888888889 1403.111111111111,679.8888888888889L1444 679.8888888888889L1464 679.8888888888889" fill="none" stroke="#2563eb" stroke-width="2"/><path class="af-marker" d="M1456.1,684.2 L1464,679.89 L1456.1,675.57 z" fill="#2563eb" stroke="#2563eb" stroke-width="1" stroke-linejoin="round"/><rect class="af-edge-label-bg" x="1349.1" y="673.5" width="101.8" height="19" rx="3" fill="#f7f8fa"/><text x="1400" y="686.9" text-anchor="middle" fill="#6b7280" font-size="13">Confirmation</text></g></g></script>
+
+<script>
+(function () {
+  "use strict";
+  var BOUNDS = [-24.0, -24.0, 1672.0, 804.0]; // [x, y, w, h] of the export viewBox
+  var FONT = "Inter, Pretendard, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Malgun Gothic\", \"Apple SD Gothic Neo\", sans-serif";
+  var KIND_BY_COLOR = { "#2563eb": "req", "#059669": "data", "#7c3aed": "event" };
+  var VIEW_LABEL = { all: "All", payment: "Payment path", async: "Async processing" };
+
+  // Proposed constants (would live in @archflow/core so both renderers share them).
+  var FX = {
+    dash:  { solidPattern: "6 5" },                 // a solid line borrows the named `dashed` pattern
+    dots:  { gap: 30, grow: 3 },                    // dot diameter = line width + grow
+    pulse: { len: 16, gap: 48, grow: 3, opacity: 0.45 }
+  };
+
+  var state = { design: "proposed", fx: "dots", speed: 32, reduced: false, view: "all",
+                kinds: { req: true, data: false, event: true } };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $("stage"), vp = $("vp"), canvas = $("canvas"), kfStyle = $("fx-kf");
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  // ── scene ────────────────────────────────────────────────────────
+  function loadScene() {
+    vp.innerHTML = $("scene-" + state.view).textContent;
+    var edges = vp.querySelectorAll(".af-edge");
+    for (var i = 0; i < edges.length; i++) {
+      var p = edges[i].querySelector(".af-path");
+      edges[i].setAttribute("data-kind", KIND_BY_COLOR[p.getAttribute("stroke")] || "default");
+    }
+    applyFx();
+  }
+
+  // ── effects ──────────────────────────────────────────────────────
+  var kfSeen = {};
+  function keyframes(period) {
+    var name = "af-flow-" + String(period).replace(".", "_");
+    if (!kfSeen[name]) {
+      kfSeen[name] = true;
+      kfStyle.textContent += "@keyframes " + name + "{from{stroke-dashoffset:" + period + ";opacity:1}to{stroke-dashoffset:0;opacity:1}}";
+    }
+    return name;
+  }
+  function sum(dash) {
+    var a = dash.trim().split(/[\s,]+/).map(Number), s = 0;
+    for (var i = 0; i < a.length; i++) s += a[i];
+    return a.length % 2 ? s * 2 : s;
+  }
+  function clearFx() {
+    var o = vp.querySelectorAll(".af-flow");
+    for (var i = 0; i < o.length; i++) o[i].remove();
+    var p = vp.querySelectorAll(".af-path");
+    for (var j = 0; j < p.length; j++) p[j].removeAttribute("style");
+  }
+  function applyFx() {
+    clearFx();
+    if (state.design !== "proposed" || state.reduced) return;
+    var edges = vp.querySelectorAll(".af-edge");
+    for (var i = 0; i < edges.length; i++) {
+      var g = edges[i];
+      if (!state.kinds[g.getAttribute("data-kind")]) continue;
+      if (g.hasAttribute("opacity")) continue;            // dimmed by the view: stays still
+      var path = g.querySelector(".af-path");
+      var color = path.getAttribute("stroke");
+      var w = parseFloat(path.getAttribute("stroke-width"));
+      if (state.fx === "dash") {
+        var pattern = path.getAttribute("stroke-dasharray") || FX.dash.solidPattern;
+        var period = sum(pattern);
+        path.setAttribute("style", "stroke-dasharray:" + pattern + ";animation:" + keyframes(period) + " " +
+          (period / state.speed).toFixed(3) + "s linear infinite");
+      } else {
+        var c = FX[state.fx];
+        var on = state.fx === "dots" ? 0 : c.len;
+        var per = on + c.gap;
+        var o = document.createElementNS(SVGNS, "path");
+        o.setAttribute("class", "af-flow");
+        o.setAttribute("d", path.getAttribute("d"));
+        o.setAttribute("fill", "none");
+        o.setAttribute("opacity", "0");                      // visible only while the animation runs
+        o.setAttribute("stroke", color);
+        o.setAttribute("stroke-width", String(w + c.grow));
+        o.setAttribute("stroke-linecap", "round");
+        o.setAttribute("stroke-dasharray", on + " " + c.gap);
+        if (c.opacity) o.setAttribute("stroke-opacity", String(c.opacity));
+        o.setAttribute("style", "animation:" + keyframes(per) + " " + (per / state.speed).toFixed(3) + "s linear infinite");
+        path.parentNode.insertBefore(o, path.nextSibling);   // above the line, below marker and label
+      }
+    }
+  }
+
+  // ── camera (viewBox pan/zoom) ────────────────────────────────────
+  var cam = { k: 1, cx: BOUNDS[0] + BOUNDS[2] / 2, cy: BOUNDS[1] + BOUNDS[3] / 2 };
+  function size() { var r = canvas.getBoundingClientRect(); return { w: Math.max(1, r.width), h: Math.max(1, r.height) }; }
+  function fit() {
+    var s = size();
+    cam.k = Math.min(s.w / BOUNDS[2], s.h / BOUNDS[3]) * 0.9;
+    cam.cx = BOUNDS[0] + BOUNDS[2] / 2; cam.cy = BOUNDS[1] + BOUNDS[3] / 2;
+    draw();
+  }
+  function draw() {
+    var s = size(), w = s.w / cam.k, h = s.h / cam.k, x = cam.cx - w / 2, y = cam.cy - h / 2;
+    stage.setAttribute("viewBox", x + " " + y + " " + w + " " + h);
+    var gap = 22 * cam.k, r = Math.max(0.5, 0.5 * cam.k);
+    canvas.style.backgroundImage = "radial-gradient(circle, #d5dbe5 " + r + "px, transparent " + (r + 0.4) + "px)";
+    canvas.style.backgroundSize = gap + "px " + gap + "px";
+    canvas.style.backgroundPosition = (-x * cam.k) + "px " + (-y * cam.k) + "px";
+    $("st-zoom").textContent = "Zoom " + Math.round(cam.k * 100) + "%";
+  }
+  function zoomAt(f, px, py) {
+    var s = size(), k = Math.min(4, Math.max(0.15, cam.k * f));
+    var wx = cam.cx + (px - s.w / 2) / cam.k, wy = cam.cy + (py - s.h / 2) / cam.k;
+    cam.cx = wx - (px - s.w / 2) / k; cam.cy = wy - (py - s.h / 2) / k; cam.k = k; draw();
+  }
+  canvas.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    var r = canvas.getBoundingClientRect();
+    zoomAt(Math.exp(-e.deltaY * 0.0022), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  var drag = null;
+  stage.addEventListener("pointerdown", function (e) { drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); canvas.classList.add("panning"); });
+  stage.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    cam.cx -= (e.clientX - drag.x) / cam.k; cam.cy -= (e.clientY - drag.y) / cam.k;
+    drag.x = e.clientX; drag.y = e.clientY; draw();
+  });
+  function endDrag() { drag = null; canvas.classList.remove("panning"); }
+  stage.addEventListener("pointerup", endDrag); stage.addEventListener("pointercancel", endDrag);
+  $("z-in").onclick = function () { var s = size(); zoomAt(1.25, s.w / 2, s.h / 2); };
+  $("z-out").onclick = function () { var s = size(); zoomAt(0.8, s.w / 2, s.h / 2); };
+  $("z-fit").onclick = fit;
+  window.addEventListener("resize", draw);
+
+  // ── minimap ──────────────────────────────────────────────────────
+  function drawMini() {
+    var boxes = vp.querySelectorAll(".af-node");
+    var out = "";
+    for (var i = 0; i < boxes.length; i++) {
+      var id = boxes[i].getAttribute("data-id");
+      var isTop = boxes[i].querySelector(".af-header") || id === "mail";
+      if (!isTop) continue;
+      var b = boxes[i].querySelector(".af-box");
+      out += '<rect x="' + b.getAttribute("x") + '" y="' + b.getAttribute("y") + '" width="' + b.getAttribute("width") +
+             '" height="' + b.getAttribute("height") + '" fill="#e2e2e2"/>';
+    }
+    $("mini").innerHTML = out;
+  }
+
+  // ── source panel ─────────────────────────────────────────────────
+  function drawYaml() {
+    var on = state.design === "proposed" || true; // the document says the same thing in both designs
+    function a(kind) { return state.kinds[kind] && on ? ', <mark>animated: true</mark>' : ""; }
+    $("yaml").innerHTML =
+      '<span class="k">kinds</span>:\n' +
+      '  <span class="k">req</span>:   {label: Request, color: "#2563eb", width: 2' + a("req") + '}\n' +
+      '  <span class="k">data</span>:  {label: Data, color: "#059669"' + a("data") + '}\n' +
+      '  <span class="k">event</span>: {label: Event, color: "#7c3aed", dash: dashed' + a("event") + '}\n\n' +
+      '<span class="k">edges</span>:\n' +
+      '  - "web -> gateway : req | Place order"\n  - "app -> gateway : req | Place order"\n' +
+      '  - "gateway -> order : req | Create"\n  - "order -> cache : data | Check stock"\n' +
+      '  - "order -> pay : req | Charge"\n  - "pay -> pg : req | Authorize"\n' +
+      '  - "order -> db : data | Save order"\n  - "order -> queue : event | Order placed"\n' +
+      '  - "queue -> worker : event | Consume"\n  - "worker -> mail : req | Confirmation"\n\n' +
+      '<span class="c"># The YAML is identical in Current and Proposed.\n# Only what the renderers do with `animated` changes.</span>';
+  }
+
+  // ── captions ─────────────────────────────────────────────────────
+  var CAP = {
+    current: "<b>Current.</b> <code>animated: true</code> passes validation and reaches the Scene (<code>SceneEdge.style.animated</code>), but neither renderer reads it. Nothing moves, and nothing warns.",
+    dash: "<b>A · Marching dashes.</b> The line itself turns into a moving dash pattern (React Flow's built-in look). Watch solid <code>req</code>: it now reads as dashed, the vocabulary <code>event</code> already uses for “async”.",
+    dots: "<b>B · Moving dots.</b> The line keeps its own dash; dots in the edge colour travel on top. Solid stays solid, dashed stays dashed, and a still frame equals the static render minus the dots.",
+    pulse: "<b>C · Traveling pulse.</b> The line keeps its own dash; a soft, thicker segment travels on top. Quieter than dots, and harder to see when zoomed out.",
+    tail: " <em>Try: Payment path view (dimmed edges stand still) · wheel zoom · SVG downloads this state · Source shows the YAML.</em>",
+    reduced: " <em>prefers-reduced-motion is on: every effect is off and the picture equals the static export.</em>"
+  };
+  function drawCaption() {
+    var key = state.design === "current" ? "current" : state.fx;
+    $("cap").innerHTML = CAP[key] + (state.reduced && state.design === "proposed" ? CAP.reduced : CAP.tail);
+  }
+
+  // ── controls ─────────────────────────────────────────────────────
+  function press(seg, v) {
+    var b = seg.querySelectorAll("button");
+    for (var i = 0; i < b.length; i++) b[i].setAttribute("aria-pressed", String(b[i].getAttribute("data-v") === v));
+  }
+  function refresh() {
+    press($("seg-design"), state.design); press($("seg-fx"), state.fx); press($("views"), state.view);
+    var off = String(state.design === "current");
+    $("g-fx").setAttribute("aria-disabled", off); $("g-speed").setAttribute("aria-disabled", off);
+    $("speed-v").textContent = state.speed + " px/s";
+    $("st-view").textContent = "View: " + VIEW_LABEL[state.view];
+    var chips = document.querySelectorAll(".chip");
+    for (var i = 0; i < chips.length; i++) chips[i].setAttribute("aria-pressed", String(!!state.kinds[chips[i].getAttribute("data-kind")]));
+    drawCaption(); drawYaml(); applyFx();
+  }
+  function onSeg(id, key) {
+    $(id).addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-v]"); if (!b) return;
+      state[key] = b.getAttribute("data-v");
+      if (key === "view") loadScene();
+      refresh();
+    });
+  }
+  onSeg("seg-design", "design"); onSeg("seg-fx", "fx"); onSeg("views", "view");
+  $("g-kinds").addEventListener("click", function (e) {
+    var b = e.target.closest(".chip"); if (!b) return;
+    var k = b.getAttribute("data-kind"); state.kinds[k] = !state.kinds[k]; refresh();
+  });
+  $("speed").addEventListener("input", function (e) { state.speed = Number(e.target.value); refresh(); });
+  $("reduced").addEventListener("change", function (e) { state.reduced = e.target.checked; refresh(); });
+  function panelToggle(btn, panel, cls) {
+    $(btn).onclick = function () {
+      var el = $(panel);
+      if (cls) el.classList.toggle(cls); else el.classList.toggle("hidden");
+      var open = cls ? el.classList.contains(cls) : !el.classList.contains("hidden");
+      $(btn).classList.toggle("on", open);
+      draw();
+    };
+  }
+  panelToggle("btn-palette", "palette"); panelToggle("btn-inspector", "inspector"); panelToggle("btn-source", "source", "open");
+
+  // ── SVG export of the current state ──────────────────────────────
+  $("btn-svg").onclick = function () {
+    var inner = new XMLSerializer().serializeToString(vp);
+    var css = kfStyle.textContent +
+      "@media print,(prefers-reduced-motion:reduce){.af-path,.af-flow{animation:none!important}}";
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + BOUNDS.join(" ") + '" width="' + BOUNDS[2] +
+      '" height="' + BOUNDS[3] + '" font-family="' + FONT.replace(/"/g, "&quot;") + '" font-size="13">' +
+      "<style>" + css + "</style>" +
+      '<rect class="af-bg" x="' + BOUNDS[0] + '" y="' + BOUNDS[1] + '" width="' + BOUNDS[2] + '" height="' + BOUNDS[3] +
+      '" fill="#f7f8fa"/>' + inner + "</svg>";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    a.download = "shop." + (state.design === "current" || state.reduced ? "static" : state.fx) + ".svg";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+
+  // ── boot ─────────────────────────────────────────────────────────
+  loadScene(); drawMini(); refresh(); fit();
+})();
+</script>
+</body>
+</html>

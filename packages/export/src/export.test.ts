@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { DEFAULT_THEME, LIGHT } from "@archflow/core";
 import type {
   Scene,
@@ -76,6 +76,7 @@ function edge(over: Partial<SceneEdge> & Pick<SceneEdge, "id" | "from" | "to" | 
     mergedCount: 1,
     sources: [over.id],
     waypoints: [],
+    flows: false,
     dimmed: false,
     hidden: false,
     highlighted: false,
@@ -372,6 +373,82 @@ describe("toSvg", () => {
   });
 });
 
+// ── Edge flow overlay ────────────────────────────────────────────
+
+/** `buildScene` with the given edges flowing */
+function flowing(...ids: string[]): Scene {
+  const scene = buildScene();
+  return { ...scene, edges: scene.edges.map((e) => ({ ...e, flows: ids.includes(e.id) })) };
+}
+
+const overlays = (s: string): string[] => s.match(/<path class="af-flow"[^>]*>/g) ?? [];
+const lines = (s: string): string[] => s.match(/<path class="af-path"[^>]*>/g) ?? [];
+const styles = (s: string): number => (s.match(/<style>/g) ?? []).length;
+
+/** `grp->leaf~0` is dashed, `leaf->hot~0` has a diamond end and a ×3 badge */
+const FLOW_IDS = ["grp->leaf~0", "leaf->hot~0"];
+
+describe("toSvg edge flow", () => {
+  it("draws one overlay per flowing edge and one <style>", () => {
+    const svg = toSvg(flowing(...FLOW_IDS), { motion: true });
+    expect(overlays(svg)).toHaveLength(2);
+    expect(styles(svg)).toBe(1);
+    expect(svg).toContain(
+      "<style>@keyframes af-flow{from{stroke-dashoffset:30;opacity:1}to{stroke-dashoffset:0;opacity:1}}\n" +
+        ".af-flow{animation:af-flow 0.938s linear infinite}\n" +
+        "@media print,(prefers-reduced-motion:reduce){.af-flow{animation:none}}</style>",
+    );
+  });
+
+  it("with nothing flowing the output is byte-identical with motion on and off", () => {
+    const svg = toSvg(buildScene(), { motion: true });
+    expect(svg).toBe(toSvg(buildScene()));
+    expect(styles(svg)).toBe(0);
+  });
+
+  it("a flowing edge that is not rendered adds no <style>", () => {
+    const scene = flowing("hidden->x~0");
+    expect(toSvg(scene, { motion: true })).toBe(toSvg(scene));
+  });
+
+  it("is opt-in: default options draw no overlay", () => {
+    expect(toSvg(flowing(...FLOW_IDS))).toBe(toSvg(buildScene()));
+  });
+
+  it("leaves every af-path element as it was", () => {
+    const svg = toSvg(flowing(...FLOW_IDS), { motion: true });
+    expect(lines(svg)).toEqual(lines(toSvg(buildScene())));
+    expect(lines(svg)[0]).toContain('stroke-dasharray="6 5"');
+  });
+
+  it("sits after the line and before the marker", () => {
+    const svg = toSvg(flowing("grp->leaf~0"), { motion: true });
+    const group = svg.match(/<g class="af-edge" data-id="grp-&gt;leaf~0".*?<\/g>/)![0];
+    expect(group).toMatch(/<path class="af-path"[^>]*\/><path class="af-flow"[^>]*\/><path class="af-marker"/);
+  });
+
+  it("follows the line path and colour, with a dot diameter of the drawn width + 3", () => {
+    const svg = toSvg(flowing("grp->leaf~0"), { motion: true });
+    expect(overlays(svg)).toEqual([
+      '<path class="af-flow" d="M300 60 L360 60" fill="none" stroke="#2563eb" opacity="0" ' +
+        'stroke-width="4.5" stroke-linecap="round" stroke-dasharray="0 30"/>',
+    ]);
+  });
+
+  it("a highlighted edge grows its dots with the line", () => {
+    const scene = flowing("grp->leaf~0");
+    const lit = { ...scene, edges: scene.edges.map((e) => ({ ...e, highlighted: e.flows })) };
+    expect(overlays(toSvg(lit, { motion: true }))[0]).toContain('stroke-width="6"');
+  });
+
+  it("works together with fontEmbed", () => {
+    const svg = toSvg(flowing(...FLOW_IDS), { motion: true, fontEmbed: true });
+    expect(svg).toContain("<style>text{font-family:");
+    expect(svg).toContain("<style>@keyframes af-flow{");
+    expect(styles(svg)).toBe(2);
+  });
+});
+
 // ── standalone HTML ──────────────────────────────────────────────
 
 describe("toStandaloneHtml", () => {
@@ -396,6 +473,12 @@ describe("toStandaloneHtml", () => {
     expect(parsed.nodes.length).toBe(scene.nodes.length);
     expect(parsed.edges.length).toBe(scene.edges.length);
     expect(parsed.bounds).toEqual(scene.bounds);
+  });
+
+  it("passes motion through to the inlined SVG", () => {
+    const scene = flowing(...FLOW_IDS);
+    expect(overlays(toStandaloneHtml(scene, { motion: true }))).toHaveLength(2);
+    expect(overlays(toStandaloneHtml(scene))).toHaveLength(0);
   });
 
   it("includes sourceYaml alongside as text/plain", () => {
@@ -431,5 +514,39 @@ describe("toStandaloneHtml", () => {
 describe("toPng", () => {
   it("throws clearly under Node (no canvas)", async () => {
     await expect(toPng(buildScene())).rejects.toThrow("PNG export is supported only in the browser/studio");
+  });
+
+  it("rasterises a static SVG even when the caller asks for motion", async () => {
+    // Just enough of a canvas to reach the rasteriser; what is checked is the SVG handed to it.
+    let rasterised: Blob | undefined;
+    const createUrl = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => {
+      rasterised = b as Blob;
+      return "blob:test";
+    });
+    const revokeUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+        async decode() {}
+      },
+    );
+    vi.stubGlobal(
+      "OffscreenCanvas",
+      class {
+        getContext = () => ({ drawImage() {} });
+        convertToBlob = async () => new Blob([]);
+      },
+    );
+    try {
+      await toPng(flowing(...FLOW_IDS), { motion: true });
+      const svg = await rasterised!.text();
+      expect(svg).toContain('class="af-path"');
+      expect(svg).not.toContain("af-flow");
+    } finally {
+      vi.unstubAllGlobals();
+      createUrl.mockRestore();
+      revokeUrl.mockRestore();
+    }
   });
 });

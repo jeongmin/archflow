@@ -46,7 +46,7 @@ async function main(argv: string[]): Promise<number> {
     const pngOut = arg("--png");
     if (svgOut) writeFileSync(svgOut, r.svg!, "utf8");
     if (htmlOut) writeFileSync(htmlOut, r.html!, "utf8");
-    if (pngOut) writeFileSync(pngOut, await svgToPng(r.svg!));
+    if (pngOut) writeFileSync(pngOut, await svgToPng(r.pngInputSvg!));
     if (!svgOut && !htmlOut && !pngOut) process.stdout.write(r.svg! + "\n");
     process.stderr.write(`export ok — nodes ${r.scene.nodes.length}, edges ${r.scene.edges.length}\n`);
     return 0;

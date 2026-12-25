@@ -92,6 +92,7 @@ function edge(from: NodeId, to: NodeId, points: Vec2[], over: Partial<SceneEdge>
     mergedCount: 1,
     sources: [id],
     waypoints: [],
+    flows: false,
     dimmed: false,
     hidden: false,
     highlighted: false,

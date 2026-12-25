@@ -162,7 +162,7 @@ ELK subgraph projection rule: **edges between descendants** of different direct 
 | `fromSide` / `toSide` | `"auto" \| "top" \| "right" \| "bottom" \| "left"` | | `"auto"` | Attachment side hint. auto = floating intersection |
 | `waypoints` | `Vec2[]` | | `[]` | Manual waypoints. **Canvas absolute positions** (note below) |
 | `routing` | `"orthogonal" \| "straight" \| "bezier"` | | the kind's `routing` | Per-edge override |
-| `style` | `{color?, dash?, width?, arrowStart?, arrowEnd?}` | | `{}` | Partial override on top of the kind |
+| `style` | `{color?, dash?, width?, arrowStart?, arrowEnd?, animated?}` | | `{}` | Partial override on top of the kind. `animated` resolves as: the edge's own `style.animated` if present (`true` or `false`), else the kind's `animated`, else `false` |
 | `meta` | object (free) | | `{}` | Extension slot |
 
 > [!note] **waypoints coordinate system: why absolute positions were chosen**: parent-relative is ambiguous about "which parent?" (the two ends belong to different containers). Absolute positions can be invalidated when auto layout is re-run, but waypoints are a finishing feature used on "diagrams whose manual positions are already settled", so the trade-off is accepted. If auto layout moves an endpoint of an edge with waypoints, W308 warns and the waypoints are ignored.
@@ -193,14 +193,14 @@ Grammar (EBNF approximation): `edge = id ws arrow ws id [ws ":" ws kind] {ws "#"
 | `arrowStart` | `"none" \| "arrow" \| "triangle" \| "diamond" \| "vpn"` | | `"none"` | Start marker |
 | `arrowEnd` | 〃 | | `"arrow"` | End marker |
 | `routing` | `"orthogonal" \| "straight" \| "bezier"` | | `defaults.edge.routing` | Default routing |
-| `animated` | boolean | | `false` | Flowing dash animation |
+| `animated` | boolean | | `false` | Dots travel along the edge, from → to. The line keeps its colour, width and dash. Output rules: [[06-export]] §4 |
 
 There is one built-in kind, `default` (gray solid arrow). The prototype's 7 kinds (proxy/auth/data/…) become **user kinds defined by the document** (see the §11.2 example), which meets the "kinds are user-definable" requirement.
 
 ### 4.4 Container endpoint rules (normative)
 
 1. `from`/`to` allow any node (leaf or container). A container endpoint attaches floating to the box border, making the prototype's group-as-endpoint pattern a first-class citizen.
-2. **Lift**: if the actual endpoint is not visible (ancestor collapsed, view hide), the visual endpoint is lifted to the nearest **visible ancestor**.
+2. **Lift**: if the actual endpoint is not visible (ancestor collapsed, manual hide), the visual endpoint is lifted to the nearest **visible ancestor**.
 3. **Merge (dedupe)**: edges that end up with the same `(visible from, visible to, kind)` after lifting are rendered as 1 + a `×N` badge. The original edges are kept as data (restored when switching views).
 4. If `visible from == visible to` (a self-loop) after lifting, the edge is hidden.
 5. Ancestor↔descendant edges (e.g. container → its own child) are allowed but warned with W306 (usually a modeling mistake).
@@ -221,6 +221,7 @@ There is one built-in kind, `default` (gray solid arrow). The prototype's 7 kind
 | `focus` | `"normal" \| "highlight"` | | `"normal"` | Whether to emphasize focused elements (thicker edges + node ring). **The canonical name per R19** |
 | ~~`highlight`~~ | `boolean` | | — | **deprecated**: use `focus: "highlight"`. Still read, but W305. Basis: backlog #83 |
 | `dimOpacity` | number 0–1 | | `theme.dimOpacity` (0.15) | Dim strength |
+| `flow` | boolean | | `false` | While this view is selected, every focused edge flows, one with `style: {animated: false}` included. Dimmed edges never flow. The implicit `all` view has no `flow` |
 | `collapse` | `IdRef[]` | | `[]` | Containers to collapse in this view (W307 if a leaf is given) |
 | `expand` | `IdRef[]` | | `[]` | Expands, in this view, nodes whose default is `collapsed: true` |
 | `notes` | string | | — | View description |
@@ -245,7 +246,9 @@ N_f  = N_sel ∪ endpoints(E_f)
 N_f  ∪= ancestors(N_f)                                            # ancestor containers always stay visible (not included in dim targets)
 ```
 
-With `others: hide`: non-focused nodes are hidden → hiding a container hides all its descendants → an edge with either end hidden is hidden if it is still not visible after applying the §4.4 lifting rules.
+With `others: hide`: non-focused nodes are hidden → hiding a container hides all its descendants → edges outside `E_f` are not drawn.
+
+**`others` decides what is drawn, never where.** Edge geometry is computed as if `others` were `dim`: nodes hidden by the view stay routing obstacles, edges hidden by the view are still routed and take part in bundling, and they are removed only afterwards. Routing under `hide` is therefore the same as under `dim`, for the view's own `others` and for the session toggle alike. A merge group (§4.4) that keeps only some of its edges keeps the group's geometry and counts only the drawn ones in `×N`. Collapse and manual hide change which node an edge attaches to, so their routes can differ.
 
 ---
 

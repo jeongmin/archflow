@@ -9,7 +9,7 @@
  */
 import type { Scene, SceneNode, SceneEdge, Vec2, ArrowMarker, ThemeDef } from "@archflow/core";
 // core owns the header band height: it **must equal** what layout reserved (#40).
-import { HEADER_LINE_H, SUBLABEL_EXTRA_H, headerHeight, edgeLabelAnchor, edgeLabelRect } from "@archflow/core";
+import { EDGE_FLOW, HEADER_LINE_H, SUBLABEL_EXTRA_H, headerHeight, edgeLabelAnchor, edgeLabelRect } from "@archflow/core";
 import { getIconDataUri } from "@archflow/icons";
 import {
   DEFAULT_PADDING,
@@ -34,7 +34,23 @@ export interface SvgOptions {
    * woff2 subset binaries needs font assets and is Phase 2 (R40).
    */
   fontEmbed?: boolean;
+  /**
+   * Draws the flow overlay (moving dots) on edges that flow. Default false: only the SVG and HTML
+   * file outputs opt in, so a raster or print path that forgets the option stays correct.
+   */
+  motion?: boolean;
 }
+
+/**
+ * One rule set covers every flowing edge because they share one period. The overlay carries
+ * `opacity="0"` and only the keyframes raise it, so anything that does not run the animation (print,
+ * reduced motion, a viewer without CSS animation) shows the plain line.
+ */
+const FLOW_CSS = [
+  `@keyframes ${EDGE_FLOW.name}{from{stroke-dashoffset:${EDGE_FLOW.gap};opacity:1}to{stroke-dashoffset:0;opacity:1}}`,
+  `.${EDGE_FLOW.name}{animation:${EDGE_FLOW.name} ${EDGE_FLOW.duration} linear infinite}`,
+  `@media print,(prefers-reduced-motion:reduce){.${EDGE_FLOW.name}{animation:none}}`,
+].join("\n");
 
 /** Renders a Scene to a self-contained SVG string */
 export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
@@ -53,14 +69,15 @@ export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
     .map((n) => renderNode(n, theme))
     .join("");
 
-  const edgeSvg = scene.edges
-    .filter((e) => !e.hidden)
-    .map((e) => renderEdge(e, theme))
-    .join("");
+  const motion = opts.motion ?? false;
+  const drawnEdges = scene.edges.filter((e) => !e.hidden);
+  const edgeSvg = drawnEdges.map((e) => renderEdge(e, theme, motion)).join("");
 
   const fontStyle = opts.fontEmbed
     ? `<style>text{font-family:${escText(theme.font)};}</style>`
     : "";
+  // Only when something drawn flows: otherwise the output must not differ from a static one.
+  const flowStyle = motion && drawnEdges.some((e) => e.flows) ? `<style>${FLOW_CSS}</style>` : "";
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" ` +
@@ -68,6 +85,7 @@ export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
     `width="${Math.round(vbW)}" height="${Math.round(vbH)}" ` +
     `font-family="${escAttr(theme.font)}" font-size="${num(theme.fontSize)}">` +
     fontStyle +
+    flowStyle +
     `<rect class="af-bg" x="${num(vbX)}" y="${num(vbY)}" ` +
     `width="${num(vbW)}" height="${num(vbH)}" fill="${escAttr(theme.background)}"/>` +
     `<g class="af-viewport">` +
@@ -314,7 +332,7 @@ function badge(
 
 // ── Edges ────────────────────────────────────────────────────────
 
-function renderEdge(e: SceneEdge, theme: Required<ThemeDef>): string {
+function renderEdge(e: SceneEdge, theme: Required<ThemeDef>, motion: boolean): string {
   const st = e.style;
   const op = e.dimmed ? theme.dimOpacity : 1;
   const width = st.width + (e.highlighted ? 1.5 : 0);
@@ -328,6 +346,16 @@ function renderEdge(e: SceneEdge, theme: Required<ThemeDef>): string {
       (e.highlighted ? ` stroke-linecap="round"` : "") +
       `/>`,
   );
+
+  // Right after the line, so that arrowheads and labels stay on top of the dots. A zero-length dash
+  // with a round cap is a dot whose diameter is the stroke width.
+  if (motion && e.flows) {
+    parts.push(
+      `<path class="${EDGE_FLOW.name}" d="${escAttr(e.svgPath)}" fill="none" ` +
+        `stroke="${escAttr(st.color)}" opacity="0" stroke-width="${num(width + EDGE_FLOW.grow)}" ` +
+        `stroke-linecap="round" stroke-dasharray="0 ${EDGE_FLOW.gap}"/>`,
+    );
+  }
 
   const pts = e.points;
   const n = pts.length;

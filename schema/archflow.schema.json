@@ -510,6 +510,9 @@
             },
             "arrowEnd": {
               "$ref": "#/$defs/arrowMarker"
+            },
+            "animated": {
+              "type": "boolean"
             }
           }
         },
@@ -720,6 +723,9 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "flow": {
+          "type": "boolean"
         },
         "collapse": {
           "type": "array",

@@ -131,7 +131,7 @@ root          version* · nodes* · meta · defaults · kinds · variants · ico
 node          id* · label · sublabel · variant · icon · endpoint · tags · href · notes
               position · size · z · header · layout · children · collapsed · style · badges · meta
 edge          from* · to* · id · kind · tags · label · fromSide · toSide · waypoints · routing · style · meta
-view          id* · label · default · match · others · focus · highlight · dimOpacity · collapse · expand · notes
+view          id* · label · default · match · others · focus · highlight · dimOpacity · flow · collapse · expand · notes
 layout        mode(free|row|column|grid) · gap · padding · align · justify · cols
 ```
 

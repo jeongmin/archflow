@@ -86,5 +86,25 @@ export const BUILTIN_VARIANTS: Record<string, VariantDef> = {
   external: { strokeDash: "dashed" },
 };
 
+const FLOW_GAP = 30;
+const FLOW_SPEED = 32;
+
+/**
+ * The flow overlay of an edge: dots travelling from `from` to `to`. The exporter writes these into the
+ * SVG and the studio stylesheet repeats them as literals, so they are defined once, here.
+ */
+export const EDGE_FLOW = {
+  /** Distance between dot centres in scene units, which is also the length of one animation period */
+  gap: FLOW_GAP,
+  /** Dot diameter = drawn line width + grow */
+  grow: 3,
+  /** Scene units per second, so the on-screen speed scales with zoom */
+  speed: FLOW_SPEED,
+  /** One period as a CSS time */
+  duration: `${(FLOW_GAP / FLOW_SPEED).toFixed(3)}s`,
+  /** Class of the overlay path, and the name of its @keyframes */
+  name: "af-flow",
+} as const;
+
 /** [R15] Default size of an auto-sized leaf / a collapsed card */
 export const DEFAULT_NODE_SIZE = { w: 160, h: 84 } as const;

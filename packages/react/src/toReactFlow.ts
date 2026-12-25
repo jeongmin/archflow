@@ -64,6 +64,8 @@ export interface ArchEdgeData extends Record<string, unknown> {
   mergedCount: number;
   dimmed: boolean;
   highlighted: boolean;
+  /** Whether the flow overlay is drawn. Settled by the compiler, which knows the active view. */
+  flows: boolean;
   /** [R23] Manual waypoints routing consumed: the source of the waypoint handle UI when selected. */
   waypoints: readonly Vec2[];
 }
@@ -136,6 +138,7 @@ export function toReactFlow(scene: Scene): ToReactFlowResult {
       mergedCount: e.mergedCount,
       dimmed: e.dimmed,
       highlighted: e.highlighted,
+      flows: e.flows,
       waypoints: e.waypoints,
     },
   }));

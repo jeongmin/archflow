@@ -4,7 +4,7 @@ tags:
   - category/roadmap
   - meta/handover
 created: 2026-07-30
-updated: 2026-12-20
+updated: 2026-12-25
 status: active
 project: archflow
 type: roadmap
@@ -101,6 +101,12 @@ There is a precedent of running the same cycle once, so the cost is known (#83: 
 > [!note] Code checked 2026-11-30
 > The field name is unchanged (`packages/core/src/schema.ts:215`). Only the line numbers of the export usages noted above have shifted: they are now at `packages/export/src/svg.ts:119` (highlight ring) and `:310` (badge).
 
+## Implemented, browser checks pending
+
+### #89 Edge flow animation
+
+`kinds.*.animated`, the per-edge `style.animated` override and `views[].flow` draw travelling dots in the studio, SVG and standalone HTML, and `others: hide` now routes as `dim` does ([[edge-flow-animation]]). Implemented on 2026-12-25 and covered by automated tests. **The manual checks in the spec's "Manual Verification" have not been run**: run them in a real browser before closing this item. Its two numbers, O1 (cost with 200 animated edges) and O2 (final speed and gap), are open as well.
+
 ## On hold: resume condition set
 
 There is nothing now. The resume condition of #43 (hard-coded LF in io insertion paths), "the first consumer that patches the disk directly", arose with MCP `diagram_patch`, and it was closed on 2026-12-06. Instead of wrapping io, it was resolved at the **consumer boundary (MCP)** with `readEolInfo` → LF processing → `restoreEol`. The grounds and measurements are in item #43 of [[backlog-done]].
@@ -144,6 +150,8 @@ Among what closed items left as "not done", these are either not big enough to n
 - Reversing edge direction is byte exact on a round trip in documents that only align `:` (the fixture notation), but in documents that also align the arrow column, when an id that fills the column moves to the source position, reversing again loses the arrow column, because one line alone does not tell whether it was aligned. Studio undo reverts to the source before the edit, so there is no loss on the user-facing surface (#85, the `reverseEdgeString` comment).
 - The palette's `@` jump does not expand collapsed containers: it selects that container (2026-12-20). If revealing is wanted, expanding changes the session collapse, so it has to be decided separately.
 - The palette rebuilds and re-ranks the whole command list every time it opens (every time App renders). With a few dozen commands this is no problem now, but if a large list such as the icon catalog is loaded as commands, reduce it then.
+- There is no inspector control for an edge's `style.animated` and no view editor control for a view's `flow`: both are written in YAML or the source panel (#89). The view control belongs with the "UI for creating and editing views" row above.
+- Unknown keys inside an edge's `style` pass validation without a diagnostic (measured 2026-12-25: `style: {bogus: 1}` passes `archflow validate`). Older than #89.
 - #11 mutant leftover (c): the anchor/tag clause of the demotion block is a spot to revisit now that #9 is closed. It is not a defect.
 
 ## Things to check before starting

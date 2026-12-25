@@ -63,6 +63,7 @@ export function makeEdge(over: Partial<SceneEdge> & { id: string; from: string; 
     mergedCount: 1,
     sources: [over.id],
     waypoints: [],
+    flows: false,
     dimmed: false,
     hidden: false,
     highlighted: false,

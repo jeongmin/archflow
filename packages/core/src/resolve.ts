@@ -148,6 +148,7 @@ export function resolve(doc: ArchDoc): ResolvedModel {
       if (e.style.width != null) style.width = e.style.width;
       if (e.style.arrowStart != null) style.arrowStart = e.style.arrowStart;
       if (e.style.arrowEnd != null) style.arrowEnd = e.style.arrowEnd;
+      if (e.style.animated != null) style.animated = e.style.animated;
     }
     if (e.routing) style.routing = e.routing;
     const re: ResolvedEdge = {

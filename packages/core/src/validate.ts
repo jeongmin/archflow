@@ -336,7 +336,7 @@ function semanticChecks(
      * reports that. Warning without ignoring would make the message false, and ignoring without warning
      * leads to *"why are my waypoints not working"* (the symptom ADR 0002 recorded).
      *
-     * Cases that become invalid through a lift (collapse, view hide) are **not diagnosed here**: that
+     * Cases that become invalid through a lift (collapse, manual hide) are **not diagnosed here**: that
      * results from session and view state, not from the document, so it does not fit a document warning
      * that shows on every open (the scene ignores them in that case too).
      */

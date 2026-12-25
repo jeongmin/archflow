@@ -1683,7 +1683,7 @@ export function App() {
 
   const exportSvg = useCallback(() => {
     if (!snapshot.scene) return;
-    downloadText(`${snapshot.fileName.replace(/\.arch\.ya?ml$/, "")}.svg`, toSvg(snapshot.scene), "image/svg+xml");
+    downloadText(`${snapshot.fileName.replace(/\.arch\.ya?ml$/, "")}.svg`, toSvg(snapshot.scene, { motion: true }), "image/svg+xml");
   }, [snapshot.scene, snapshot.fileName]);
 
   const exportHtml = useCallback(() => {
@@ -1691,6 +1691,7 @@ export function App() {
     const html = toStandaloneHtml(snapshot.scene, {
       title: snapshot.fileName,
       sourceYaml: snapshot.source,
+      motion: true,
     });
     downloadText(`${snapshot.fileName.replace(/\.arch\.ya?ml$/, "")}.html`, html, "text/html");
   }, [snapshot.scene, snapshot.fileName, snapshot.source]);

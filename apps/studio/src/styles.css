@@ -129,6 +129,28 @@ button:disabled {
   animation: af-shake 0.32s ease-in-out;
 }
 
+/* Flow dots on animated edges. The numbers repeat `EDGE_FLOW` in core (`flowCss.test.ts` pins them).
+   The path carries `opacity="0"` and only the running keyframes raise it, so turning the animation off
+   also hides the dots. */
+@keyframes af-flow {
+  from {
+    stroke-dashoffset: 30;
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+.af-flow {
+  animation: af-flow 0.938s linear infinite;
+}
+@media print, (prefers-reduced-motion: reduce) {
+  .af-flow {
+    animation: none;
+  }
+}
+
 /* Outline rows (§1.3 tab B): hover background + actions that appear only on hover. Cannot be expressed
    inline. Actions are hidden with `visibility` (with `display: none` the row width jumps when they
    appear). They must be reachable by keyboard too, so `focus-within` is checked as well. */

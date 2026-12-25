@@ -1344,3 +1344,22 @@ describe("#76 deleting an inexpressible field still downgrades: the condition in
     expect(out).not.toContain('"a -> b');
   });
 });
+
+describe("an edge with `style.animated` keeps the object notation", () => {
+  // EdgeString has no syntax for `style`, so demoting such an edge would drop the override.
+  const source = MAP_EDGE.replace("kind: auth,", "kind: auth, style: {animated: false},");
+
+  it("starts from a map that carries the override", () => {
+    expect(source).toContain("style: {animated: false}");
+  });
+
+  it.each([
+    ["kind", "data"],
+    ["label", undefined],
+  ] as const)("edge.set %s leaves it a map with `animated` intact", (field, value) => {
+    const out = applyOpsToSource(source, [{ op: "edge.set", id: "a->b~0", field, value }]);
+    expect(out).toContain("style: {animated: false}");
+    expect(out).not.toContain('"a -> b');
+    expect(reparseValid(out).edges![0]).toMatchObject({ from: "a", to: "b", style: { animated: false } });
+  });
+});

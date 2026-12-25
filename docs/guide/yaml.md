@@ -1,7 +1,7 @@
 ---
 tags: [project/archflow, category/guide, type/reference]
 created: 2026-08-06
-updated: 2026-08-06
+updated: 2026-12-25
 status: active
 type: guide
 summary: archflow `.arch.yaml` syntax reference, organized around examples per field. For people writing files, not a spec (01-schema).
@@ -169,6 +169,16 @@ edges:
 When you give a string edge one of these values in the editor, **only that edge** is promoted to an
 object, and it goes back to a string once you remove the value.
 
+`style` overrides the line style of one edge on top of its kind: `color`, `dash`, `width`, `arrowStart`,
+`arrowEnd` and `animated` ([§4](#4-line-styles-kinds)). The string form has no syntax for it, so write
+the object form:
+
+```yaml
+edges:
+  - {from: user, to: api, kind: auth, style: {animated: false}}  # the kind flows, this edge does not
+  - {from: api, to: db, kind: data, style: {animated: true}}     # this one flows
+```
+
 > [!note] `waypoints` are valid **only when both end nodes have a position**. An auto-placed node
 > drifts away from the waypoints every time it is laid out again, so they are ignored and `W308` is
 > raised. When you create waypoints in the editor, it also pins the positions they need.
@@ -198,10 +208,27 @@ kinds:
 | `width` | Line width |
 | `arrowStart` / `arrowEnd` | Arrowhead shape |
 | `routing` | Default routing for this kind |
-| `animated` | Flow animation |
+| `animated` | `true`: dots travel along the line, from `from` to `to` (below). Default `false` |
 
 The only built-in kind is `default`; the document defines the rest. Using an undeclared kind gives
 `E203`.
+
+### Flowing edges
+
+An edge flows when dots travel along it. The line under them keeps its colour, width and dash, and the
+dots always run from `from` to `to`, also on `<->` and `--` edges. Three things turn it on:
+
+- `animated: true` on the kind: every edge of that kind
+- `style: {animated: true}` on one edge; `false` switches the kind's flow off for that edge
+- `flow: true` on a view ([§6](#6-views-several-perspectives-on-one-diagram)): the selected view's
+  edges, including one with `animated: false`
+
+| Where | Dots |
+|---|---|
+| Studio canvas, exported SVG and standalone HTML | Move |
+| PNG, print, "reduce motion" turned on, a viewer that does not animate SVG | None: the plain line |
+
+An edge that a view dims does not flow.
 
 ---
 
@@ -238,6 +265,7 @@ views:
     match: {tags: [bedrock]}
     focus: highlight  # normal | highlight
     others: dim       # dim (default) | hide
+    flow: true        # the selected edges flow while this view is open
   - id: overview
     label: Overview
     match: {}                   # everything in focus
@@ -247,8 +275,9 @@ views:
 | Field | Meaning |
 |---|---|
 | `match` | What to select: `kinds` · `tags` · `nodes` · `variants`, `mode: any` (default)\|`all` |
-| `others` | `dim` (faded, default) or `hide` (hidden) for whatever is not selected |
+| `others` | `dim` (faded, default) or `hide` (hidden) for whatever is not selected. Switching between them never moves a line |
 | `focus` | `highlight` emphasizes the selection |
+| `flow` | `true` makes every selected edge flow while this view is open ([Flowing edges](#flowing-edges)). With an empty `match`, every edge |
 | `collapse` / `expand` | Containers to collapse or expand in this view only |
 | `default: true` | Open the document in this view (only one, `E208`) |
 
