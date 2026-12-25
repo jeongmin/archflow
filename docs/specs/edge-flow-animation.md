@@ -178,7 +178,7 @@ Who passes what:
 | Call site | `motion` |
 |---|---|
 | Studio "SVG" and "HTML" buttons (`apps/studio/src/App.tsx`) | `true` |
-| CLI `export --svg`, `export --html`, and SVG to stdout (`packages/cli/src/render.ts`) | `true` |
+| CLI `export --svg`, `export --html`, and SVG to stdout (`packages/cli/src/render.ts`) | `true`; `false` with `--no-motion` (added after Step 6) |
 | `toPng` in `packages/export/src/png.ts` (browser canvas) | `false` |
 | CLI `export --png`, `check --png`, MCP `diagram_render` (resvg via `svgToPng`) | `false` |
 

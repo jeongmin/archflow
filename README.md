@@ -30,6 +30,7 @@ edges:
 | **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, and label overlaps as diagnostic codes (W401–W408), each with a hint. It can also render a PNG, so the agent can look at the result and revise. |
 | **Your layout stays yours** | Drag a box in the editor and only that box moves; its neighbors are pinned in place. The MCP editing tools reject any edit that changes or invents coordinates. |
 | **One document, many views** | Define `views` such as "Payment path" or "Async processing" to highlight one part of the diagram and dim the rest. |
+| **Lines that show direction** | Mark a line type `animated: true`, or a view `flow: true`, and dots travel along those lines in the editor, the SVG and the HTML. PNG, print and "reduce motion" keep the plain line. |
 | **Plain text, easy to review** | Review changes with git diff. Edits made in the editor preserve your comments and key order. |
 | **Export anywhere** | Export to SVG, PNG, or a standalone HTML viewer with pan and zoom. The HTML is a single file that makes no external requests. |
 
@@ -95,7 +96,7 @@ Link `bin/archflow` into a directory on your PATH to run it from anywhere. Insid
 ln -s "$PWD/bin/archflow" ~/.local/bin/archflow
 
 archflow check  my.arch.yaml --json --png out.png              # validate, lay out, diagnose, render PNG
-archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work)
+archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work; --no-motion for stills)
 archflow fmt    my.arch.yaml --write                           # format, keeping comments
 archflow validate my.arch.yaml                                 # check the document without laying it out
 ```
@@ -123,7 +124,7 @@ edges:
   - "api -> db : | query"
 ```
 
-Use `children` to put boxes in a group, `kinds` to define line types (color, dash, width), and `variants` to define box styles. Set the flow direction and spacing with, for example, `defaults.layout: {direction: DOWN, nodeSpacing: 48}`. The full syntax, with examples, is in [`docs/guide/yaml.md`](docs/guide/yaml.md).
+Use `children` to put boxes in a group, `kinds` to define line types (color, dash, width, flow animation), and `variants` to define box styles. Set the flow direction and spacing with, for example, `defaults.layout: {direction: DOWN, nodeSpacing: 48}`. The full syntax, with examples, is in [`docs/guide/yaml.md`](docs/guide/yaml.md).
 
 ## In the editor
 

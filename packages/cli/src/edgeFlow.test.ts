@@ -224,4 +224,19 @@ describe("S4: raster paths get the static SVG", () => {
     expect(rasterised[0]).not.toContain("af-flow");
     expect(flowPaths((await cli("export", animated)).stdout)).toBe(6);
   });
+
+  it("export --no-motion writes the SVG, HTML and stdout without dots, the same SVG as without animated", async () => {
+    const svg = join(dir, "still.svg");
+    const html = join(dir, "still.html");
+    const plainSvg = join(dir, "plain.svg");
+    expect((await cli("export", animated, "--no-motion", "--svg", svg, "--html", html)).code).toBe(0);
+    expect((await cli("export", plain, "--svg", plainSvg)).code).toBe(0);
+    expect(readFileSync(svg, "utf8")).toBe(readFileSync(plainSvg, "utf8"));
+    expect(readFileSync(html, "utf8")).not.toContain("af-flow");
+    // The flag takes no value: the file after it is still the input.
+    const out = await cli("export", "--no-motion", animated);
+    expect(out.code).toBe(0);
+    expect(out.stdout).toContain("<svg");
+    expect(out.stdout).not.toContain("af-flow");
+  });
 });

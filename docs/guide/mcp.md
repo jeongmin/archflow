@@ -97,6 +97,9 @@ Save, then restart Claude Desktop.
 > `diagram_render` returns the PNG as `image` content. The scale (2x by default) is reduced so that the long side does not exceed 2400px.
 > If your client does not support image content, pass `image: false` to get the diagnostics only.
 
+> [!note] The picture is a still
+> Edges that flow (`animated` on a kind, `style: {animated: true}` on an edge, `flow: true` on a view; see [yaml.md §4](yaml.md#flowing-edges)) are drawn as their plain line in the PNG. An agent cannot see the dots, so it checks those keys in the source: `diagram_read` with `format: "yaml"`, because the outline lists views by name only and marks an edge that has a style as `{style}` without its content. The keys are written like any other: `edge.set` with field `style`, `view.upsert` with `flow`, or `diagram_write`.
+
 ---
 
 ## 3. When the coordinate guard rejects a write

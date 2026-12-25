@@ -30,7 +30,7 @@ export const INSTRUCTIONS = `Authoring tools for archflow diagrams (*.arch.yaml)
 Editing loop (always follow it):
 1. Read the structure with diagram_read (the default outline is the cheapest).
 2. Edit. Use diagram_write (the full YAML) for new diagrams and large structural changes, and diagram_patch (a list of ops) when references need cleaning up, such as deleting, moving, or renaming a node.
-3. After every edit, check the picture (PNG) and the diagnostics with diagram_render. Repeat 2 and 3 until there are 0 errors and every remaining W4xx (label overflow, lines through boxes, crossings, label overlaps, and so on) is justified.
+3. After every edit, check the picture (PNG) and the diagnostics with diagram_render. Repeat 2 and 3 until there are 0 errors and every remaining W4xx (label overflow, lines through boxes, crossings, label overlaps, and so on) is justified. The PNG is a still: an edge that flows (animated on its kind, style.animated on the edge, flow on the selected view) is drawn as its plain line, so read the YAML to check those.
 
 Hard rule: never invent coordinates (the server rejects them mechanically).
 - Do not write or compute new position or size values. Without coordinates, nodes are laid out automatically.

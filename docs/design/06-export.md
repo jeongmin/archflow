@@ -247,7 +247,7 @@ Converting text to outlines (paths) is **not recommended**: no search or editing
 | Call site | `motion` |
 |---|---|
 | Studio SVG and HTML export | `true` |
-| CLI `export --svg`, `export --html`, SVG to stdout | `true` |
+| CLI `export --svg`, `export --html`, SVG to stdout | `true`; `false` with `--no-motion` |
 | `toPng` (browser canvas) | `false`, whatever the caller passes |
 | CLI `export --png`, `check --png`, MCP `diagram_render` | `false` |
 

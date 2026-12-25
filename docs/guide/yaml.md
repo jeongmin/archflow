@@ -228,6 +228,9 @@ dots always run from `from` to `to`, also on `<->` and `--` edges. Three things 
 | Studio canvas, exported SVG and standalone HTML | Move |
 | PNG, print, "reduce motion" turned on, a viewer that does not animate SVG | None: the plain line |
 
+`archflow export --no-motion` writes the SVG and HTML without the dots, for a slide or a document that
+should not move.
+
 An edge that a view dims does not flow.
 
 ---

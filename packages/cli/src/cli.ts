@@ -34,9 +34,10 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === "export") {
     const file = fileArg();
-    if (!file) { process.stderr.write(usage("archflow export <file> [--svg out.svg] [--html out.html] [--png out.png] [--view id]")); return 2; }
+    if (!file) { process.stderr.write(usage("archflow export <file> [--svg out.svg] [--html out.html] [--png out.png] [--view id] [--no-motion]")); return 2; }
     const src = readFileSync(file, "utf8");
-    const r = await render(src, { view: arg("--view") ?? null, sourceYaml: true });
+    // --no-motion: the SVG and HTML are written without the flow dots (the PNG never has them).
+    const r = await render(src, { view: arg("--view") ?? null, sourceYaml: true, motion: !rest.includes("--no-motion") });
     if (!r.scene) {
       process.stderr.write(formatDiagnosticsText(r.diagnostics) + "\n");
       return 1;

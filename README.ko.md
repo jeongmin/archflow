@@ -30,6 +30,7 @@ edges:
 | **AI가 그리고, 스스로 고칩니다** | `archflow check`가 라벨 넘침·상자 관통·선 교차·라벨 겹침 같은 결함을 진단 코드(W401~W408)로 알려 주고, 고칠 방법(hint)과 렌더링된 PNG를 함께 줍니다. AI는 그 결과를 보고 다시 고칩니다 |
 | **사람이 잡은 자리는 지켜집니다** | 에디터에서 상자를 끌면 그 상자만 움직이고 주변은 그대로 고정됩니다. AI 편집 도구(MCP)는 이렇게 정해진 좌표를 바꾸거나 새로 만드는 편집을 거부합니다 |
 | **한 문서, 여러 관점** | `views`로 "결제 경로", "비동기 처리"처럼 관점을 정의하면, 같은 그림에서 해당 부분만 강조하고 나머지는 흐리게 보여 줍니다 |
+| **선으로 방향을 보여 줍니다** | 선 종류에 `animated: true`를, 또는 뷰에 `flow: true`를 적으면 에디터와 SVG, HTML에서 점이 그 선을 따라 움직입니다. PNG와 인쇄물, "동작 줄이기"를 켠 화면에서는 원래 선만 보입니다 |
 | **텍스트라서 관리가 쉽습니다** | git diff로 변경을 리뷰할 수 있고, 에디터에서 편집해도 주석과 키 순서가 바이트 단위로 보존됩니다 |
 | **어디든 내보냅니다** | SVG, PNG, 그리고 팬·줌이 들어간 단독 HTML 뷰어로 내보냅니다. HTML은 외부 요청 없이 파일 하나로 열립니다 |
 
@@ -91,7 +92,7 @@ npm run dev
 ln -s "$PWD/bin/archflow" ~/.local/bin/archflow
 
 archflow check  my.arch.yaml --json --png out.png              # 검증 + 자동 배치 + 진단 + PNG
-archflow export my.arch.yaml --svg out.svg --html out.html     # 내보내기 (--png, --view 도 가능)
+archflow export my.arch.yaml --svg out.svg --html out.html     # 내보내기 (--png, --view 도 가능, 정지 화면은 --no-motion)
 archflow fmt    my.arch.yaml --write                           # 주석을 보존하며 정리
 archflow validate my.arch.yaml                                 # 배치 없이 문법만 검사
 ```
@@ -115,7 +116,7 @@ edges:
   - "api -> db : | 조회"
 ```
 
-`children`으로 상자를 그룹에 넣고, `kinds`로 선 종류(색, 점선, 굵기)를, `variants`로 상자 스타일을 정의합니다. 흐름 방향과 간격은 `defaults.layout: {direction: DOWN, nodeSpacing: 48}`처럼 조절합니다. 전체 문법은 [`docs/guide/yaml.md`](docs/guide/yaml.md)에 예시와 함께 정리되어 있습니다.
+`children`으로 상자를 그룹에 넣고, `kinds`로 선 종류(색, 점선, 굵기, 흐름 애니메이션)를, `variants`로 상자 스타일을 정의합니다. 흐름 방향과 간격은 `defaults.layout: {direction: DOWN, nodeSpacing: 48}`처럼 조절합니다. 전체 문법은 [`docs/guide/yaml.md`](docs/guide/yaml.md)에 예시와 함께 정리되어 있습니다.
 
 ## 에디터에서 할 수 있는 것
 
