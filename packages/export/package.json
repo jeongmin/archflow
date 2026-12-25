@@ -1,0 +1,13 @@
+{
+  "name": "@archflow/export",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "archflow export — Scene→SVG 문자열·standalone HTML(자기완결)·PNG. 번들 예산 준수",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@archflow/core": "*",
+    "@archflow/icons": "*"
+  },
+  "scripts": { "test": "vitest run" }
+}

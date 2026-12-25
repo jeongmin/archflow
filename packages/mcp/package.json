@@ -1,0 +1,24 @@
+{
+  "name": "@archflow/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "archflow MCP 서버 — diagram_read / diagram_render / diagram_write / diagram_patch (AI 피드백 루프)",
+  "bin": {
+    "archflow-mcp": "./src/server.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@archflow/cli": "*",
+    "@archflow/core": "*",
+    "@archflow/io": "*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "yaml": "^2.9.0",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "test": "vitest run"
+  }
+}

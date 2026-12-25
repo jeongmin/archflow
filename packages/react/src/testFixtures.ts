@@ -1,0 +1,80 @@
+/**
+ * 테스트 전용 Scene 픽스처 빌더 — @archflow/scene 의 compile() 을 거치지 않고 SceneNode/
+ * SceneEdge 를 직접 손으로 구성해 toReactFlow 등 순수 함수를 독립적으로 테스트한다.
+ * (파일명에 .test. 가 없어 vitest 가 스위트로 수집하지 않음 — 헬퍼 전용.)
+ */
+import type { Scene, SceneNode, SceneEdge, KindDef, Rect } from "@archflow/core";
+
+export function makeStyle(over: Partial<SceneNode["style"]> = {}): SceneNode["style"] {
+  return {
+    fill: "#ffffff",
+    stroke: "#333333",
+    strokeWidth: 1,
+    strokeDash: "solid",
+    radius: 6,
+    textColor: "#111111",
+    subColor: "#666666",
+    headerFill: "#eeeeee",
+    opacity: 1,
+    shadow: false,
+    icon: "",
+    defaultSize: { w: 160, h: 84 },
+    ...over,
+  };
+}
+
+export function makeNode(over: Partial<SceneNode> & { id: string }): SceneNode {
+  return {
+    parentId: null,
+    rect: { x: 0, y: 0, w: 100, h: 60 },
+    isContainer: false,
+    collapsed: false,
+    style: makeStyle(),
+    label: over.id,
+    dimmed: false,
+    hidden: false,
+    highlighted: false,
+    ...over,
+  };
+}
+
+export const KIND_STYLE: Required<KindDef> = {
+  label: "default",
+  color: "#334455",
+  dash: "solid",
+  width: 1.5,
+  arrowStart: "none",
+  arrowEnd: "arrow",
+  routing: "orthogonal",
+  animated: false,
+};
+
+export function makeEdge(over: Partial<SceneEdge> & { id: string; from: string; to: string }): SceneEdge {
+  return {
+    kind: "default",
+    style: KIND_STYLE,
+    points: [
+      { x: 0, y: 0 },
+      { x: 10, y: 10 },
+    ],
+    svgPath: "M0 0 L10 10",
+    sourceSide: "right",
+    targetSide: "left",
+    mergedCount: 1,
+    sources: [over.id],
+    waypoints: [],
+    dimmed: false,
+    hidden: false,
+    highlighted: false,
+    ...over,
+  };
+}
+
+export function makeScene(nodes: SceneNode[], edges: SceneEdge[] = [], bounds?: Rect): Scene {
+  return {
+    nodes,
+    edges,
+    bounds: bounds ?? { x: 0, y: 0, w: 400, h: 400 },
+    revision: 0,
+  };
+}

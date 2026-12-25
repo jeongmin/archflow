@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../schema/archflow.schema.json
+# 최소 예시 — 좌표 없이 노드 8개 + 엣지. ELK 자동배치 (01-schema §11.1)
+version: 1
+meta: {title: 웹 서비스 개요}
+
+kinds:
+  http:  {color: "#2563eb"}
+  data:  {color: "#059669"}
+  async: {color: "#d97706", dash: dashed}
+
+nodes:
+  - {id: user,   label: 사용자, variant: external}
+  - {id: cdn,    label: CDN}
+  - {id: lb,     label: Load Balancer}
+  - {id: web,    label: Web App}
+  - {id: api,    label: API Server}
+  - {id: worker, label: Worker}
+  - {id: db,     label: PostgreSQL}
+  - {id: cache,  label: Redis}
+
+edges:
+  - "user -> cdn  : http"
+  - "cdn -> lb    : http"
+  - "lb -> web    : http"
+  - "web -> api   : http"
+  - "api -> db    : data"
+  - "api -> cache : data"
+  - "api -> worker : async | 작업 큐"
+  - "worker -> db : data"

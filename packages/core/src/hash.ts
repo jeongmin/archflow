@@ -1,0 +1,36 @@
+/** 결정적 해시 — docHash 캐시 키용. 암호학적 강도 불요, 안정성만 필요(브라우저 안전). */
+
+/** 키 정렬 canonical JSON (undefined 제거). 동일 의미 → 동일 문자열. */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(sortValue(value));
+}
+
+function sortValue(v: unknown): unknown {
+  if (v === null || typeof v !== "object") return v;
+  if (Array.isArray(v)) return v.map(sortValue);
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(v as Record<string, unknown>).sort()) {
+    const val = (v as Record<string, unknown>)[k];
+    if (val !== undefined) out[k] = sortValue(val);
+  }
+  return out;
+}
+
+/** cyrb53 — 53bit 해시, 문자열 반환. */
+export function cyrb53(str: string, seed = 0): string {
+  let h1 = 0xdeadbeef ^ seed;
+  let h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const n = 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  return n.toString(36);
+}
+
+export function hashValue(value: unknown): string {
+  return cyrb53(canonicalJson(value));
+}

@@ -1,0 +1,166 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/*
+  body 의 세 값만 **폴백을 함께** 적는다. 모듈 스크립트는 defer 라 CSS 가 먼저 적용되고, 그 순간
+  `--af-*` 는 아직 없다 — 폴백이 없으면 서체가 브라우저 기본(세리프)으로 한 프레임 번쩍인다.
+
+  값을 두 번 적는 것은 드리프트의 씨앗이므로 `cssVars.test.ts` 가 이 리터럴이 토큰과 같은지
+  강제한다(`schema.sync.test.ts` 가 core SCHEMA ↔ 루트 JSON 을 강제하는 것과 같은 장치다).
+  나머지 규칙은 폴백이 없다 — 첫 페인트에 안 보이는 자리이고, 그때는 이미 변수가 있다.
+*/
+body {
+  font-family: var(
+    --af-font-ui,
+    Inter,
+    Pretendard,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Malgun Gothic",
+    "Apple SD Gothic Neo",
+    sans-serif
+  );
+  color: var(--af-ink-strong, #0f172a);
+  background: var(--af-surface-canvas, #f7f8fa);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 상태바의 "파일 감시 중" 점멸 점(03-ux §1.6). 인라인 스타일로는 keyframes 를 만들 수 없다. */
+@keyframes af-watch-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.af-watch-dot {
+  animation: af-watch-pulse 1.6s ease-in-out infinite;
+}
+
+/* 연결 도구(§8.1) — 커서 십자. RF 가 pane/노드에 자기 커서(grab 등)를 넣으므로 덮어써야 한다. */
+.af-connect,
+.af-connect .react-flow__pane,
+.af-connect .react-flow__node {
+  cursor: crosshair;
+}
+
+/* 핸드 툴(Space, §9.1 카메라) — 캔버스 **어디서나** 손 커서.
+   RF 의 커서 규칙은 노드/엣지의 `selectable`(=pointer)과 `draggable`(=grab)을 따로 본다. Space 중
+   우리는 `nodesDraggable` 만 끄므로 `selectable` 이 남아 **컴포넌트 위에서 손가락 커서**가 그대로
+   보였다(사용자 보고). 엣지도 `.react-flow__edge.selectable` 로 같은 증상이다. 팬은 pane 이 아니라
+   조상인 `.react-flow__renderer` 의 d3-zoom 이 처리하므로 여기 나열된 것 전부가 팬 표면이다.
+   `.dragging`(= RF 의 `paneDragging`)일 때 grabbing 으로 바꾼다 — 노드·엣지는 pane 의 자손이다.
+   Controls·MiniMap·정렬 툴바 같은 **UI 크롬은 일부러 제외**한다(자기 커서를 지킨다 — Figma 도 그렇고,
+   그쪽은 팬 표면이 아니라 `nopan` 이다). */
+.af-pan,
+.af-pan .react-flow__pane,
+.af-pan .react-flow__node,
+.af-pan .react-flow__edge,
+.af-pan .react-flow__handle {
+  cursor: grab;
+}
+.af-pan .react-flow__pane.dragging,
+.af-pan .react-flow__pane.dragging .react-flow__node,
+.af-pan .react-flow__pane.dragging .react-flow__edge,
+.af-pan .react-flow__pane.dragging .react-flow__handle {
+  cursor: grabbing;
+}
+
+/* 포트 점(§8.1 · #49) — 노드 호버 시 페이드인. 바깥이 히트 영역이고 안쪽 span 이 보이는 점이다. */
+@keyframes af-port-in {
+  from {
+    opacity: 0;
+  }
+}
+.af-port {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: top left;
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+  animation: af-port-in 0.12s ease-out;
+}
+.af-port > span {
+  box-sizing: border-box;
+  border-width: 1.5px;
+  border-style: solid;
+  border-radius: 50%;
+  transition: scale 0.1s ease-out;
+}
+.af-port:hover > span {
+  scale: 1.35;
+}
+
+/* 거부 흔들림(§8.1 "흔들림 애니메이션"). 오버레이 프레임을 흔든다 — 노드 DOM 은 RF 소관이다. */
+@keyframes af-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  20%,
+  60% {
+    translate: -5px 0;
+  }
+  40%,
+  80% {
+    translate: 5px 0;
+  }
+}
+.af-shake {
+  animation: af-shake 0.32s ease-in-out;
+}
+
+/* 아웃라인 행(§1.3 탭B) — hover 배경 + 호버 시에만 나타나는 액션. 인라인으로 표현 불가.
+   액션은 `visibility` 로 감춘다(`display: none` 이면 나타날 때 행 폭이 흔들린다). 키보드로도
+   닿아야 하므로 `focus-within` 을 함께 본다. */
+.af-outline-row:hover {
+  background: var(--af-surface-raised);
+}
+.af-outline-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  visibility: hidden;
+}
+.af-outline-row:hover .af-outline-actions,
+.af-outline-row:focus-within .af-outline-actions,
+.af-outline-actions-pinned {
+  visibility: visible;
+}
+
+/* 팔레트 타일(§1.3) — hover/focus 는 인라인 스타일로 표현할 수 없다. */
+.af-palette-tile {
+  border: 1px solid var(--af-line-hairline);
+  background: var(--af-surface-panel);
+}
+.af-palette-tile:hover,
+.af-palette-tile:focus-visible {
+  border-color: var(--af-accent-base);
+  background: var(--af-surface-raised);
+}
+
+/* 캔버스 노드 포커스 링(#78 로빙 tabindex). RF 의 노드 포커스를 우리가 대체했으므로(#61 이
+   `nodesFocusable` 를 껐다) 링도 우리가 그린다 — 없으면 `Tab` 이 무엇을 옮겼는지 화면에 안 보인다.
+   `:focus-visible` 이라 마우스 클릭으로는 나타나지 않는다(선택 링이 이미 그 역할을 한다). */
+.react-flow__node:focus-visible {
+  outline: 2px solid var(--af-accent-base);
+  outline-offset: 3px;
+  border-radius: 4px;
+}

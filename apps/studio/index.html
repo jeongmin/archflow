@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>archflow studio</title>
+    <!--
+      **웹폰트를 일부러 싣지 않는다.** 04-architecture §배포 가 "내부망 아무 정적 서버/파일공유에
+      폴더 복사로 배포" 를 규정했고 리포에 외부 URL 이 0건이다 — CDN 링크는 그 환경에서 조용히
+      실패해서, 지금 고치려는 "요청한 서체가 안 오고 말없이 폴백" 문제를 그대로 재발시킨다.
+      번들에 넣는 방법도 있지만 UI 가 한국어라 한글 커버리지가 필요하고(Inter 에는 한글이 없다),
+      그것까지 담으면 폴더 복사 배포에 메가바이트가 붙는다.
+
+      대신 **스택을 한글까지 명시**한다([[tokens]] `FONT`). Inter·Pretendard 가 로컬에 있으면 쓰고,
+      없으면 OS 의 좋은 UI 서체로 간다(Windows → Segoe UI + 맑은 고딕, macOS → SF + 애플 SD 산돌고딕).
+      export SVG 도 같은 스택을 쓴다 — 그전에는 화면과 산출물의 서체가 서로 달랐다.
+    -->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,35 @@
+%% 질문: 사용자의 주문은 어디를 거쳐 거래소에 닿고, 체결 결과는 어떻게 돌아오는가
+flowchart LR
+  subgraph clients[클라이언트]
+    android[Android 앱]
+    desktop[데스크톱 앱]
+  end
+  subgraph server[주문 서버 · Ktor]
+    gateway[API 게이트웨이]
+    order[주문 서비스]
+    risk[리스크 검사]
+    sync[포지션 동기화]
+  end
+  subgraph data[데이터]
+    pg[(PostgreSQL)]
+    redis[(Redis 캐시)]
+  end
+  subgraph ext[외부 서비스]
+    auth[Firebase Auth]
+    rest[Bybit REST]
+    ws[Bybit WebSocket]
+    tg[Telegram 알림]
+  end
+  android <-->|주문 요청 · 화면 갱신| gateway
+  desktop <-->|주문 요청 · 화면 갱신| gateway
+  gateway -->|토큰 검증| auth
+  gateway -->|주문 전달| order
+  order -->|한도 확인| risk
+  risk -->|잔고 조회| redis
+  order -->|시장가 주문| rest
+  order -->|주문 기록| pg
+  ws -.->|체결 알림| sync
+  sync -.->|포지션 갱신| redis
+  sync -.->|체결 기록| pg
+  sync -.->|체결 메시지| tg
+  sync -.->|실시간 푸시| gateway

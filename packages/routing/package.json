@@ -1,0 +1,13 @@
+{
+  "name": "@archflow/routing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "archflow 엣지 라우팅 — floating 직교(중심선-테두리 교점) + @xyflow/system path 패리티(R29)",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@archflow/core": "*",
+    "@xyflow/system": "^0.0.79"
+  },
+  "scripts": { "test": "vitest run" }
+}

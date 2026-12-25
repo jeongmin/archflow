@@ -1,0 +1,66 @@
+# 이 그림이 답하는 질문: 사용자의 주문은 어디를 거쳐 거래소에 닿고, 체결 결과는 어떻게 돌아오는가
+version: 1
+meta:
+  title: 주문 경로와 체결 흐름
+  updated: 2026-12-20
+
+defaults:
+  layout: {direction: RIGHT}
+
+icons:
+  autoById: false
+
+kinds:
+  req: {label: 요청, color: "#2563eb", width: 2}
+  evt: {label: 이벤트, color: "#64748b", dash: dashed}
+
+nodes:
+  - id: flow
+    label: 주문 흐름
+    variant: band
+    layout: {mode: row, gap: 64}
+    children:
+      - id: clients
+        label: 클라이언트
+        variant: container
+        children:
+          - {id: android, label: Android 앱}
+          - {id: desktop, label: 데스크톱 앱}
+      - id: server
+        label: 주문 서버
+        sublabel: Ktor
+        variant: container
+        children:
+          - {id: gateway, label: API 게이트웨이}
+          - {id: order, label: 주문 서비스}
+          - {id: risk, label: 리스크 검사}
+          - {id: sync, label: 포지션 동기화}
+      - id: data
+        label: 데이터
+        variant: container
+        children:
+          - {id: pg, label: PostgreSQL}
+          - {id: redis, label: Redis 캐시}
+      - id: ext
+        label: 외부 서비스
+        variant: container
+        children:
+          - {id: auth, label: Firebase Auth, variant: external}
+          - {id: rest, label: Bybit REST, variant: external}
+          - {id: ws, label: Bybit WebSocket, variant: external}
+          - {id: tg, label: Telegram 알림, variant: external}
+
+edges:
+  - "android <-> gateway : req | 주문 요청 · 화면 갱신"
+  - "desktop <-> gateway : req | 주문 요청 · 화면 갱신"
+  - "gateway -> auth : req | 토큰 검증"
+  - "gateway -> order : req | 주문 전달"
+  - "order -> risk : req | 한도 확인"
+  - "risk -> redis : req | 잔고 조회"
+  - "order -> rest : req | 시장가 주문"
+  - "order -> pg : req | 주문 기록"
+  - "ws -> sync : evt | 체결 알림"
+  - "sync -> redis : evt | 포지션 갱신"
+  - "sync -> pg : evt | 체결 기록"
+  - "sync -> tg : evt | 체결 메시지"
+  - "sync -> gateway : evt | 실시간 푸시"

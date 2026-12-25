@@ -1,0 +1,167 @@
+# Archflow
+
+[English](README.md) | 한국어
+
+**배치는 draw.io처럼, 관리는 코드처럼.**
+
+Archflow는 YAML 파일 하나로 구조도와 흐름도를 그리는 다이어그램 도구입니다. 상자와 화살표의 관계만 적으면 엔진이 자리를 잡아 주고, AI 에이전트가 그린 그림은 `archflow check`가 교차·겹침을 찾아 고칠 방법까지 알려 줍니다. 사람이 에디터에서 손으로 잡은 배치는 AI가 고치지 못하게 막혀 있어서, 사람과 AI가 같은 파일을 번갈아 고쳐도 서로의 작업이 지워지지 않습니다.
+
+![온라인 쇼핑몰 주문 흐름: 고객 요청이 API 게이트웨이와 주문 서비스를 거쳐 결제, 데이터 저장, 비동기 알림으로 이어진다](docs/assets/readme/shop.png)
+
+위 그림의 원문은 [`examples/shop.arch.yaml`](examples/shop.arch.yaml)이고, 좌표가 한 줄도 없습니다. 선 부분만 보면 이렇습니다.
+
+```yaml
+edges:
+  - "web -> gateway : req | 주문 요청"
+  - "gateway -> order : req | 주문 생성"
+  - "order -> pay : req | 결제 요청"
+  - "pay -> pg : req | 카드 승인"
+  - "order -> db : data | 주문 저장"
+  - "order -> queue : event | 주문 완료 이벤트"
+  - "queue -> worker : event | 구독"
+  - "worker -> mail : req | 확인 메일"
+```
+
+## 장점
+
+| | Archflow에서는 |
+|---|---|
+| **좌표를 쓰지 않습니다** | 관계만 적으면 ELK 엔진이 배치합니다. 그룹 안의 상자도 그룹 밖과 이어진 선을 보고 자리를 정하므로, 그룹을 넘나드는 선이 덜 엉킵니다 |
+| **AI가 그리고, 스스로 고칩니다** | `archflow check`가 라벨 넘침·상자 관통·선 교차·라벨 겹침 같은 결함을 진단 코드(W401~W408)로 알려 주고, 고칠 방법(hint)과 렌더링된 PNG를 함께 줍니다. AI는 그 결과를 보고 다시 고칩니다 |
+| **사람이 잡은 자리는 지켜집니다** | 에디터에서 상자를 끌면 그 상자만 움직이고 주변은 그대로 고정됩니다. AI 편집 도구(MCP)는 이렇게 정해진 좌표를 바꾸거나 새로 만드는 편집을 거부합니다 |
+| **한 문서, 여러 관점** | `views`로 "결제 경로", "비동기 처리"처럼 관점을 정의하면, 같은 그림에서 해당 부분만 강조하고 나머지는 흐리게 보여 줍니다 |
+| **텍스트라서 관리가 쉽습니다** | git diff로 변경을 리뷰할 수 있고, 에디터에서 편집해도 주석과 키 순서가 바이트 단위로 보존됩니다 |
+| **어디든 내보냅니다** | SVG, PNG, 그리고 팬·줌이 들어간 단독 HTML 뷰어로 내보냅니다. HTML은 외부 요청 없이 파일 하나로 열립니다 |
+
+## AI가 그리고, check가 고친다
+
+위의 대표 그림도 처음부터 그렇게 나온 것이 아닙니다. 첫 원고에서는 알림 워커를 주문 백엔드 안에 두었는데, 이벤트 큐에서 워커로 가는 선이 다시 왼쪽으로 돌아오면서 선이 엉켰습니다.
+
+![첫 원고: 알림 워커가 백엔드 안에 있어 선이 서로 교차한다](docs/assets/readme/shop-first-draft.png)
+
+`check`는 이 상태를 이렇게 알려 줍니다.
+
+```text
+$ archflow check shop.arch.yaml --png shop.png
+W403  W edges  엣지 교차 7곳: order -> cache × order -> pay, pay -> pg × order -> db, pay -> pg × order -> queue, pay -> pg × queue -> worker, order -> db × order -> queue
+      ↳ 교차하는 엣지의 끝점 노드를 같은 컨테이너로 묶으세요(최상위 노드 순서만 바꾸면 레이어가 그대로라 대개 효과가 없습니다)
+
+0 error, 1 warning
+```
+
+hint대로 이벤트 큐와 알림 워커를 "비동기 처리"로, 결제 서비스와 결제대행사를 "결제"로 묶자 교차가 0곳이 되었고, 맨 위의 그림이 나왔습니다. 좌표는 한 번도 쓰지 않았습니다.
+
+`--json`을 붙이면 같은 진단이 JSON으로 나오고, `--png`를 붙이면 그림도 함께 저장되므로 AI 에이전트는 진단과 그림을 함께 보고 다음 수정을 정합니다. Claude 같은 MCP 클라이언트에서는 `diagram_render` 도구가 같은 일을 합니다.
+
+## 같은 문서, 다른 관점
+
+`views`에 관점을 정의해 두면 에디터의 뷰 칩이나 `--view` 옵션으로 전환합니다. 아래는 같은 문서를 "결제 경로" 뷰로 렌더링한 결과입니다.
+
+```yaml
+views:
+  - id: payment
+    label: 결제 경로
+    match: {nodes: [web, app, gateway, order, pay, pg]}
+    focus: highlight
+```
+
+![결제 경로 뷰: 고객에서 결제대행사까지의 경로만 강조되고 나머지는 흐려진다](docs/assets/readme/shop-view-payment.png)
+
+뷰는 보는 방법만 바꾸고 파일은 바꾸지 않습니다. 컨테이너를 접은 조감도(`collapse`)도 같은 방식으로 만듭니다.
+
+## 시작하기
+
+Node.js 20 이상이 필요합니다. 에디터는 로컬 파일을 직접 열고 저장하기 위해 Chromium 계열 브라우저(Chrome, Edge)에서 동작합니다.
+
+```bash
+git clone https://github.com/jeongmin/archflow.git
+cd archflow
+npm install
+```
+
+**에디터.** 아래 명령으로 띄운 뒤, 터미널에 뜨는 주소(기본 `http://localhost:5173`)를 Chrome이나 Edge 창에서 엽니다. 상단의 `파일 열기`로 내 `.arch.yaml`을 열고 `Mod+S`로 저장합니다.
+
+```bash
+npm run dev
+```
+
+**CLI.** `bin/archflow`를 PATH에 링크하면 어디서나 `archflow`로 실행합니다. 저장소 안에서는 `npm run cli --`로도 같은 명령을 씁니다.
+
+```bash
+ln -s "$PWD/bin/archflow" ~/.local/bin/archflow
+
+archflow check  my.arch.yaml --json --png out.png              # 검증 + 자동 배치 + 진단 + PNG
+archflow export my.arch.yaml --svg out.svg --html out.html     # 내보내기 (--png, --view 도 가능)
+archflow fmt    my.arch.yaml --write                           # 주석을 보존하며 정리
+archflow validate my.arch.yaml                                 # 배치 없이 문법만 검사
+```
+
+**AI 에이전트(MCP).** Claude Code에서는 아래 한 줄로 등록합니다. 읽기(`diagram_read`), 진단과 PNG(`diagram_render`), 전문 쓰기(`diagram_write`), 부분 편집(`diagram_patch`) 네 도구가 생깁니다. Claude 데스크톱 등록과 도구별 동작은 [`docs/guide/mcp.md`](docs/guide/mcp.md)에 있습니다.
+
+```bash
+claude mcp add --scope user archflow -- "$PWD/bin/archflow-mcp"
+```
+
+## 가장 작은 문서
+
+```yaml
+version: 1
+nodes:
+  - {id: user, label: 사용자, variant: external}
+  - {id: api,  label: API 서버}
+  - {id: db,   label: PostgreSQL, icon: aws/rds}
+edges:
+  - "user -> api : | 요청"
+  - "api -> db : | 조회"
+```
+
+`children`으로 상자를 그룹에 넣고, `kinds`로 선 종류(색, 점선, 굵기)를, `variants`로 상자 스타일을 정의합니다. 흐름 방향과 간격은 `defaults.layout: {direction: DOWN, nodeSpacing: 48}`처럼 조절합니다. 전체 문법은 [`docs/guide/yaml.md`](docs/guide/yaml.md)에 예시와 함께 정리되어 있습니다.
+
+## 에디터에서 할 수 있는 것
+
+- 상자를 끌면 그 상자만 움직이고, 처음 끌 때 주변 상자의 자리가 함께 고정됩니다. `Mod+Z` 한 번이면 고정까지 전부 되돌아가고, 인스펙터의 `자동배치로`를 누르면 엔진 배치로 돌아갑니다.
+- 상자 가장자리의 점을 끌어 선을 만들고, 정렬·분산·간격 맞추기와 행·열·격자 배치 전환을 툴바에서 합니다.
+- 소스 패널(`Mod+\`)에서 YAML 원문을 고치면 캔버스에 바로 반영되고, 캔버스에서 고르면 해당 줄이 강조됩니다.
+- AI가 같은 파일을 고치면 에디터가 다시 읽습니다. 저장하지 않은 내 편집과 충돌하면 디스크 쪽, 내 쪽, 또는 "구조는 파일 쪽·좌표는 내 쪽" 가운데 고릅니다.
+
+제스처와 단축키 전체는 [`docs/guide/editing.md`](docs/guide/editing.md)에 있습니다.
+
+## check가 찾는 결함
+
+| 코드 | 결함 |
+|---|---|
+| `W401` | 라벨이 상자보다 넓어 글자가 압축됩니다 |
+| `W402` | 선이 다른 상자를 관통합니다 |
+| `W403` | 선끼리 교차합니다 |
+| `W404` | 선 라벨이 상자나 다른 라벨과 겹칩니다 |
+| `W405` | 선에 라벨이 없습니다 |
+| `W406` | 리프 상자가 12개를 넘어 한 그림에 너무 많습니다 |
+| `W407` | 관계없는 두 상자가 겹칩니다(손으로 잡은 좌표 때문) |
+| `W408` | 행·열 순서 때문에 선이 사이에 낀 그룹을 돌아가며 교차합니다 |
+
+진단마다 고칠 방법(hint)과 문서 안의 위치(path)가 붙습니다. 문법 오류(`E`)와 그 밖의 경고 목록은 [`AGENTS.md`](AGENTS.md)에 있습니다.
+
+## 문서
+
+| 읽는 사람 | 문서 |
+|---|---|
+| YAML을 직접 쓰는 사람 | [`docs/guide/yaml.md`](docs/guide/yaml.md) |
+| 에디터를 쓰는 사람 | [`docs/guide/editing.md`](docs/guide/editing.md) |
+| AI 에이전트·스크립트 | [`AGENTS.md`](AGENTS.md)(편집 계약), [`docs/guide/mcp.md`](docs/guide/mcp.md), [`schema/archflow.schema.json`](schema/archflow.schema.json) |
+| 구현에 참여하는 사람 | [`docs/design/00-DESIGN.md`](docs/design/00-DESIGN.md), [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) |
+
+## 개발
+
+npm workspaces 모노레포입니다. 엔진(`packages/core`, `io`, `layout`, `routing`, `scene`, `export`)은 브라우저 없이 검증하고, 에디터는 `apps/studio`, CLI와 MCP 서버는 `packages/cli`, `packages/mcp`에 있습니다.
+
+```bash
+npm run verify          # 타입 검사 + 단위 테스트 + 계약 검사
+npm run verify:build    # 에디터 빌드
+npm run eval:corpus     # 실제 다이어그램 모음의 진단 수를 기준선과 비교
+```
+
+레이아웃 엔진을 바꿀 때는 `npm run eval:corpus`로 교차·겹침 수가 늘지 않았는지 확인합니다.
+
+## 라이선스
+
+[MIT](LICENSE). 함께 들어 있는 AWS 아키텍처 아이콘과 브랜드 로고는 각 출처의 조건을 따릅니다([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).

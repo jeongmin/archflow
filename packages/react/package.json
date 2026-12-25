@@ -1,0 +1,20 @@
+{
+  "name": "@archflow/react",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "archflow React Flow 어댑터 — Scene→RF 노드/엣지(절대좌표·parentId 미사용), 컨테이너 히트 모델, reparent op",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@archflow/core": "*",
+    "@archflow/scene": "*",
+    "@archflow/routing": "*",
+    "@archflow/icons": "*"
+  },
+  "peerDependencies": {
+    "@xyflow/react": "^12",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "scripts": { "test": "vitest run" }
+}

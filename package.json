@@ -1,0 +1,45 @@
+{
+  "name": "archflow",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "archflow — 배치는 draw.io처럼, 관리는 코드처럼. 인터랙티브 아키텍처 다이어그램 에디터.",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "spikes/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace @archflow/studio",
+    "build:studio": "npm run build --workspace @archflow/studio",
+    "preview:studio": "npm run preview --workspace @archflow/studio",
+    "cli": "tsx packages/cli/src/cli.ts",
+    "eval:corpus": "tsx tooling/eval-corpus.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/studio/tsconfig.json",
+    "test": "vitest run",
+    "verify:static": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/studio/tsconfig.json",
+    "verify:unit": "vitest run",
+    "verify:contract": "node tooling/verify-contract.mjs",
+    "verify:build": "npm run --workspace @archflow/studio build",
+    "verify:perf": "npm --workspace @archflow/spike-elk run bench",
+    "verify:e2e": "node tooling/verify-e2e.mjs",
+    "verify:goal": "node tooling/verify-goal.mjs",
+    "verify": "npm run verify:static && npm run verify:unit && npm run verify:contract"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "fast-check": "^3.23.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "yaml": "^2.6.1"
+  }
+}

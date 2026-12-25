@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../schema/archflow.schema.json
+# Question this diagram answers: how does a customer order reach payment and the confirmation email?
+version: 1
+meta:
+  title: Online store order flow
+
+icons:
+  autoById: false
+
+kinds:
+  req:   {label: Request, color: "#2563eb", width: 2}
+  data:  {label: Data, color: "#059669"}
+  event: {label: Event, color: "#7c3aed", dash: dashed}
+
+nodes:
+  - id: clients
+    label: Customers
+    children:
+      - {id: web, label: Web browser}
+      - {id: app, label: Mobile app}
+
+  - id: backend
+    label: Order backend
+    sublabel: Kubernetes
+    children:
+      - {id: gateway, label: API gateway, icon: aws/apigw}
+      - {id: order, label: Order service}
+
+  - id: payment
+    label: Billing
+    children:
+      - {id: pay, label: Payment service}
+      - {id: pg, label: Payment processor, sublabel: Card approval, variant: external}
+
+  - id: data
+    label: Data
+    children:
+      - {id: cache, label: Redis, sublabel: Stock cache}
+      - {id: db, label: PostgreSQL, sublabel: Orders · payments, icon: aws/rds}
+
+  - id: async
+    label: Async processing
+    children:
+      - {id: queue, label: Event queue}
+      - {id: worker, label: Notification worker, icon: aws/lambda}
+
+  - {id: mail, label: Email provider, variant: external}
+
+edges:
+  - "web -> gateway : req | Place order"
+  - "app -> gateway : req | Place order"
+  - "gateway -> order : req | Create"
+  - "order -> cache : data | Check stock"
+  - "order -> pay : req | Charge"
+  - "pay -> pg : req | Authorize"
+  - "order -> db : data | Save order"
+  - "order -> queue : event | Order placed"
+  - "queue -> worker : event | Consume"
+  - "worker -> mail : req | Confirmation"
+
+views:
+  - id: payment
+    label: Payment path
+    match: {nodes: [web, app, gateway, order, pay, pg]}
+    focus: highlight
+  - id: async
+    label: Async processing
+    match: {kinds: [event]}
+    focus: highlight

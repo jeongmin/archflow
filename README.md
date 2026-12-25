@@ -1,0 +1,182 @@
+# Archflow
+
+English | [한국어](README.ko.md)
+
+**Lay it out like draw.io. Maintain it like code.**
+
+Archflow draws architecture and flow diagrams from a single YAML file. You describe the boxes and how they connect, and the engine places them. When an AI agent draws the diagram, `archflow check` finds crossings and overlaps and tells the agent how to fix them. Positions you set by hand in the editor are protected from AI edits, so you and an agent can take turns on the same file without undoing each other's work.
+
+![Online store order flow: customer requests pass through the API gateway and order service, then on to billing, data storage, and async notifications](docs/assets/readme/shop.en.png)
+
+The source is [`examples/shop.en.arch.yaml`](examples/shop.en.arch.yaml), and it contains no coordinates. These are most of its edges:
+
+```yaml
+edges:
+  - "web -> gateway : req | Place order"
+  - "gateway -> order : req | Create"
+  - "order -> pay : req | Charge"
+  - "pay -> pg : req | Authorize"
+  - "order -> db : data | Save order"
+  - "order -> queue : event | Order placed"
+  - "queue -> worker : event | Consume"
+  - "worker -> mail : req | Confirmation"
+```
+
+> [!NOTE]
+> The editor UI, diagnostic messages, and most of the linked docs are currently in Korean. Diagnostic codes, YAML keys, and CLI options are in English.
+
+## Why Archflow
+
+| | |
+|---|---|
+| **No coordinates to write** | Describe the relationships and the ELK engine does the layout. Boxes inside a group are placed with their connections outside the group in mind, so lines between groups tangle less. |
+| **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, and label overlaps as diagnostic codes (W401–W408), each with a hint. It can also render a PNG, so the agent can look at the result and revise. |
+| **Your layout stays yours** | Drag a box in the editor and only that box moves; its neighbors are pinned in place. The MCP editing tools reject any edit that changes or invents coordinates. |
+| **One document, many views** | Define `views` such as "Payment path" or "Async processing" to highlight one part of the diagram and dim the rest. |
+| **Plain text, easy to review** | Review changes with git diff. Edits made in the editor preserve your comments and key order. |
+| **Export anywhere** | Export to SVG, PNG, or a standalone HTML viewer with pan and zoom. The HTML is a single file that makes no external requests. |
+
+## AI draws, `check` corrects
+
+The diagram above did not come out that way on the first try. The first draft put the notification worker inside the order backend, so the line from the event queue had to double back to the left and tangled with the others.
+
+![First draft: the notification worker sits inside the backend, and lines cross each other](docs/assets/readme/shop-first-draft.en.png)
+
+This is what `check` reports for that draft:
+
+```text
+$ archflow check shop.arch.yaml --png shop.png
+W403  W edges  엣지 교차 7곳: order -> cache × order -> pay, pay -> pg × order -> db, pay -> pg × order -> queue, pay -> pg × queue -> worker, order -> db × order -> queue
+      ↳ 교차하는 엣지의 끝점 노드를 같은 컨테이너로 묶으세요(최상위 노드 순서만 바꾸면 레이어가 그대로라 대개 효과가 없습니다)
+
+0 error, 1 warning
+```
+
+In English: there are seven edge crossings, and the hint is to put the endpoints of the crossing edges in the same container, because reordering top-level nodes usually has no effect.
+
+Following the hint, we grouped the event queue with the notification worker, and the payment service with the payment processor. That brought the crossings down to zero and produced the diagram at the top, still without writing a single coordinate.
+
+Add `--json` to get the same diagnostics as JSON, and `--png` to save the rendered image, so an agent can use both to decide its next edit. In MCP clients such as Claude, the `diagram_render` tool does the same thing.
+
+## One document, different views
+
+Once a view is defined, switch to it from the view chips in the editor or with the `--view` option. This is the same document rendered with the "Payment path" view:
+
+```yaml
+views:
+  - id: payment
+    label: Payment path
+    match: {nodes: [web, app, gateway, order, pay, pg]}
+    focus: highlight
+```
+
+![Payment path view: only the path from the customer to the payment processor is highlighted, and the rest is dimmed](docs/assets/readme/shop-view-payment.en.png)
+
+Views change what you see, not the diagram's structure. You can build an overview with collapsed containers (`collapse`) the same way.
+
+## Getting started
+
+You need Node.js 20 or later. The editor opens and saves local files directly, which requires a Chromium-based browser such as Chrome or Edge.
+
+```bash
+git clone https://github.com/jeongmin/archflow.git
+cd archflow
+npm install
+```
+
+### Editor
+
+Start the dev server, then open the address shown in the terminal (`http://localhost:5173` by default) in Chrome or Edge. Click `파일 열기` (Open file) in the top bar to open an `.arch.yaml` file, and press `Mod+S` to save. `Mod` is Cmd on macOS and Ctrl elsewhere.
+
+```bash
+npm run dev
+```
+
+### CLI
+
+Link `bin/archflow` into a directory on your PATH to run it from anywhere. Inside the repository, `npm run cli --` runs the same commands.
+
+```bash
+ln -s "$PWD/bin/archflow" ~/.local/bin/archflow
+
+archflow check  my.arch.yaml --json --png out.png              # validate, lay out, diagnose, render PNG
+archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work)
+archflow fmt    my.arch.yaml --write                           # format, keeping comments
+archflow validate my.arch.yaml                                 # check the document without laying it out
+```
+
+### AI agents (MCP)
+
+Register the server with Claude Code:
+
+```bash
+claude mcp add --scope user archflow -- "$PWD/bin/archflow-mcp"
+```
+
+This adds four tools: `diagram_read`, `diagram_render` (diagnostics and PNG), `diagram_write` (whole document), and `diagram_patch` (partial edits). See [`docs/guide/mcp.md`](docs/guide/mcp.md) for Claude Desktop setup and details on each tool.
+
+## The smallest useful document
+
+```yaml
+version: 1
+nodes:
+  - {id: user, label: User, variant: external}
+  - {id: api,  label: API server}
+  - {id: db,   label: PostgreSQL, icon: aws/rds}
+edges:
+  - "user -> api : | request"
+  - "api -> db : | query"
+```
+
+Use `children` to put boxes in a group, `kinds` to define line types (color, dash, width), and `variants` to define box styles. Set the flow direction and spacing with, for example, `defaults.layout: {direction: DOWN, nodeSpacing: 48}`. The full syntax, with examples, is in [`docs/guide/yaml.md`](docs/guide/yaml.md).
+
+## In the editor
+
+- **Move:** drag a box and only that box moves. The first drag also pins its neighbors. A single `Mod+Z` undoes both, and `자동배치로` (Back to auto layout) in the inspector returns to the engine's layout.
+- **Connect and arrange:** drag from a dot on a box's edge to draw a line. The toolbar has align, distribute, and spacing tools, and switches between row, column, and grid layouts.
+- **Edit the source:** open the source panel with `Mod+\`. Changes to the YAML appear on the canvas, and selecting something on the canvas highlights its lines.
+- **Work alongside an agent:** when an agent changes the file, the editor reloads it. If that conflicts with your unsaved edits, you can keep the version on disk, keep yours, or take the structure from disk and the positions from yours.
+
+All gestures and shortcuts are in [`docs/guide/editing.md`](docs/guide/editing.md).
+
+## What `check` finds
+
+| Code | Problem |
+|---|---|
+| `W401` | A label is wider than its box, so the text is squeezed |
+| `W402` | A line runs through another box |
+| `W403` | Lines cross |
+| `W404` | A line's label overlaps a box or another label |
+| `W405` | A line has no label |
+| `W406` | The diagram has more than 12 leaf boxes |
+| `W407` | Two unrelated boxes overlap because of manually set positions |
+| `W408` | A fixed row or column order forces lines around the groups in between, causing crossings |
+
+Each diagnostic comes with a hint and a path to the relevant part of the document. Errors (`E`) and the remaining warnings are listed in [`AGENTS.md`](AGENTS.md).
+
+## Documentation
+
+These documents are in Korean.
+
+| If you are | Read |
+|---|---|
+| Writing YAML by hand | [`docs/guide/yaml.md`](docs/guide/yaml.md) |
+| Using the editor | [`docs/guide/editing.md`](docs/guide/editing.md) |
+| Building an agent or script | [`AGENTS.md`](AGENTS.md) (editing contract), [`docs/guide/mcp.md`](docs/guide/mcp.md), [`schema/archflow.schema.json`](schema/archflow.schema.json) |
+| Working on Archflow itself | [`docs/design/00-DESIGN.md`](docs/design/00-DESIGN.md), [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md) |
+
+## Development
+
+Archflow is an npm workspaces monorepo. The engine (`core`, `io`, `layout`, `routing`, `scene`, and `export` under `packages/`) is tested without a browser. The editor is in `apps/studio`, the CLI in `packages/cli`, and the MCP server in `packages/mcp`.
+
+```bash
+npm run verify          # type check, unit tests, contract checks
+npm run verify:build    # build the editor
+npm run eval:corpus     # compare diagnostic counts for the example diagrams against the baseline
+```
+
+If you change the layout engine, run `npm run eval:corpus` to make sure crossings and overlaps have not increased.
+
+## License
+
+[MIT](LICENSE). The bundled AWS architecture icons and brand logos are covered by their own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

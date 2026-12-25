@@ -1,0 +1,43 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`diagram_read > outline 스냅숏 — fixtures/platform.arch.yaml 1`] = `
+"# platform.arch.yaml — "AI 서비스 운영망 (예시)"
+nodes (18):
+user  "사용자"  [external]  (수동 배치)
+vpn  "VPN"  [external]  (수동 배치)
+cloud  "AWS 운영망"  [band]
+  app-server  "앱 서버 (EC2)"  [ec2]
+    nginx  "nginx"  (수동 배치)
+    svcs  "서비스 (SSO 세션 인증 연동)"  [band]
+      shop  "shop web"  [service]
+      blog  [service]
+      wiki  [service]
+      chat  [service]
+    sso  "sso"  [service]
+  crm-server  "crm-1 (EC2)"  [ec2]
+    crm  "crm"  [service]
+  rds  "PostgreSQL"  [aws]
+  llm-path  "Bedrock LLM 경로 (AWS 관리형)"  [band]
+    apigw  "API Gateway"  [aws]
+    lambda  "Lambda"  [aws]
+    bedrock  "Bedrock"  [aws]
+edges (14):
+"user -> vpn          : access"
+"vpn -> sso           : access"
+"sso -> svcs          : access"
+"nginx -> svcs        : proxy"
+"nginx -> sso         : proxy"
+"nginx -> crm         : proxy"
+"svcs -> sso          : auth"
+"crm -> sso           : auth"
+"svcs -> rds          : data"
+"crm -> rds           : data"
+"svcs -> apigw        : call #bedrock"
+"crm -> apigw         : call #bedrock"
+"apigw -> lambda      : call #bedrock"
+"lambda -> bedrock    : call #bedrock"
+kinds: proxy, auth, data, call, access
+variants: ec2, service, aws
+views: auth-view (default), bedrock-view, overview
+"
+`;

@@ -1,0 +1,26 @@
+{
+  "name": "@archflow/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "archflow CLI — validate / fmt / export (에이전트 자가수정·CI 게이트)",
+  "bin": {
+    "archflow": "./src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@archflow/core": "*",
+    "@archflow/export": "*",
+    "@archflow/io": "*",
+    "@archflow/layout": "*",
+    "@archflow/routing": "*",
+    "@archflow/scene": "*",
+    "@resvg/resvg-js": "^2.6.2",
+    "yaml": "^2.9.0"
+  },
+  "scripts": {
+    "test": "vitest run"
+  }
+}

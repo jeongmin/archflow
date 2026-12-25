@@ -1,0 +1,42 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+dist-ssr/
+build/
+out/
+*.tsbuildinfo
+
+# test / coverage
+coverage/
+.vitest/
+
+# logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# env / local
+*.local
+.env
+.env.*
+
+# Claude Code — 프로젝트 설정(launch.json 등)은 공유하고 개인 override 만 제외한다.
+# `*.local` 은 이것을 잡지 못한다(`.local.json` 으로 끝난다) — 여기 없으면 이 파일이
+# 새 클론에서 추적 후보로 뜬다.
+.claude/settings.local.json
+
+# editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

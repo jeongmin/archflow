@@ -1,0 +1,16 @@
+{
+  "name": "@archflow/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "archflow 계약 타입·검증·모델·패치 (순수 TS, DOM/React 무의존)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1"
+  },
+  "scripts": {
+    "test": "vitest run"
+  }
+}
