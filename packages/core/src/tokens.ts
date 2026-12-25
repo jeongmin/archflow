@@ -1,57 +1,61 @@
 /**
- * 앱 크롬 디자인 토큰 — **문서 테마와 다른 층이다.**
+ * App chrome design tokens: **a different layer from the document theme.**
  *
- * ## 두 층을 가르는 선
+ * ## The line between the two layers
  *
- * 이 리포에는 시각 상수가 원래 두 종류 있었는데 한쪽만 정본이 있었다.
+ * This repo originally had two kinds of visual constants, and only one had a source of truth.
  *
- * | 층 | 소유자 | 사용자가 바꿀 수 있나 | 어디에 나오나 |
+ * | Layer | Owner | Can the user change it | Where it shows |
  * |---|---|:---:|---|
- * | **문서 테마** | `DEFAULT_THEME`·`BUILTIN_VARIANTS`([[constants]]) | ✅ YAML `theme:` | 다이어그램 내용 — 캔버스·export 양쪽 |
- * | **앱 크롬**(이 파일) | 앱 | ❌ | 툴바·패널·인스펙터·상태바·오버레이 |
+ * | **Document theme** | `DEFAULT_THEME`·`BUILTIN_VARIANTS` ([[constants]]) | ✅ YAML `theme:` | Diagram content: both canvas and export |
+ * | **App chrome** (this file) | The app | ❌ | Toolbar, panels, inspector, status bar, overlays |
  *
- * 섞으면 안 된다: 사용자가 `theme.background` 를 바꿨다고 툴바 색이 따라 바뀌면 안 된다.
- * 반대로 크롬 토큰이 export SVG 에 새어 들어가도 안 된다(export 에는 툴바가 없다).
+ * They must not be mixed: the toolbar color must not change because the user changed
+ * `theme.background`. Conversely, chrome tokens must not leak into export SVG (an export has no
+ * toolbar).
  *
- * ## 왜 core 인가
+ * ## Why core
  *
- * 크롬 토큰을 쓰는 곳이 `apps/studio`(대부분)와 `packages/react`(선택 링·리사이즈 핸들)다. 앱은
- * 패키지가 의존할 수 없으므로 공유 자리가 필요하고, core 는 **이미 시각 상수를 소유한다**
- * (`DEFAULT_THEME`·`BUILTIN_VARIANTS`). 04-architecture 가 core 를 "순수 TS, DOM 금지" 로 규정한
- * 것과도 어긋나지 않는다 — 이 파일은 문자열 상수뿐이고 DOM 을 모른다.
+ * Chrome tokens are used by `apps/studio` (mostly) and `packages/react` (selection ring, resize
+ * handles). A package cannot depend on the app, so a shared place is needed, and core **already owns
+ * visual constants** (`DEFAULT_THEME`·`BUILTIN_VARIANTS`). This does not contradict 04-architecture,
+ * which defines core as "pure TS, no DOM": this file is only string constants and knows nothing of
+ * the DOM.
  *
- * ## 값이 아니라 **역할**로 이름 짓는다
+ * ## Names follow the **role**, not the value
  *
- * 마이그레이션 전 실측: studio 에 하드코딩 hex **176개, 서로 다른 값 26개**. 대부분은 Tailwind
- * slate 램프를 손으로 쓴 것이라 값 자체는 나쁘지 않았다. 문제는 **같은 뜻에 두 값**이 붙은 자리다:
+ * Measured before the migration: **176 hardcoded hex values, 26 distinct**, in studio. Most were the
+ * Tailwind slate ramp typed by hand, so the values themselves were fine. The problem was where
+ * **one meaning had two values**:
  *
- * - 강조 배경: `#eff6ff`(blue-50, 드롭 대상)와 `#eef2ff`(indigo-50, 활성 토글)
- * - 주의 램프: amber(`#fef3c7`/`#f59e0b`)와 orange(`#fff7ed`/`#f97316`) — 둘 다 "주의" 다
- * - 주의 테두리: 거기에 `#fcd34d` 가 셋째
+ * - Accent background: `#eff6ff` (blue-50, drop target) and `#eef2ff` (indigo-50, active toggle)
+ * - Caution ramp: amber (`#fef3c7`/`#f59e0b`) and orange (`#fff7ed`/`#f97316`), both "caution"
+ * - Caution border: `#fcd34d` as a third on top
  *
- * 역할 이름을 쓰면 그런 편차가 생길 자리가 없어진다. `surface.raised` 는 하나뿐이다.
+ * With role names there is no room for such drift. There is only one `surface.raised`.
  *
- * ## 두 벌로 내보낸다 — 리터럴과 `var()`
+ * ## Exported twice: literals and `var()`
  *
- * | 내보내는 것 | 값 | 쓰는 곳 |
+ * | Export | Value | Used by |
  * |---|---|---|
- * | `LIGHT` · `DARK` | 리터럴 hex | export SVG(CSS 변수를 해석 못 한다) · CSS 변수 생성 |
- * | `SURFACE`·`INK`·`LINE`·`ACCENT`·`STATE`·`FONT` | `var(--af-…)` 문자열 | **DOM 크롬 전부** |
+ * | `LIGHT` · `DARK` | literal hex | export SVG (cannot resolve CSS variables) · CSS variable generation |
+ * | `SURFACE`·`INK`·`LINE`·`ACCENT`·`STATE`·`FONT` | `var(--af-…)` strings | **all DOM chrome** |
  *
- * DOM 쪽이 `var()` 를 쓰는 것이 핵심이다. 리터럴을 직접 import 하면 그 값이 컴포넌트에 **굳어서**
- * 테마를 바꿀 수 없다 — 처음 마이그레이션이 그렇게 됐다가 다크 테마를 붙이는 순간 176곳이 라이트에
- * 고정돼 있는 것을 발견했다. 지금은 `:root` 의 변수를 갈아 끼우면 끝난다.
+ * The key is that the DOM side uses `var()`. Importing literals directly **freezes** the value into
+ * the component so the theme cannot change: the first migration ended up that way, and the moment a
+ * dark theme was added, 176 places turned out to be stuck on light. Now swapping the variables on
+ * `:root` is all it takes.
  *
- * `RADIUS` 만 숫자로 남는다 — `borderRadius: 6` 처럼 숫자를 요구하는 자리가 있어 `var()` 문자열로는
- * 못 쓴다. 테마가 모서리를 바꾸지도 않는다.
+ * Only `RADIUS` stays numeric: some places require a number, as in `borderRadius: 6`, so a `var()`
+ * string cannot be used. Themes do not change corners either.
  */
 
-/** 크롬 토큰의 모양. 라이트·다크가 같은 구조를 갖도록 강제한다. */
+/** Shape of the chrome tokens. Forces light and dark to have the same structure. */
 export interface ChromeTokens {
   surface: { canvas: string; panel: string; raised: string; sunken: string; overlay: string };
   ink: { strong: string; body: string; muted: string; faint: string; inverse: string };
   line: { hairline: string; border: string; onAccent: string };
-  /** 위계 — 색이 아니라 **깊이**다. 실측: 그림자 8개 값이 3개 위계를 표현하고 있었다. */
+  /** Hierarchy expressed as **depth**, not color. Measured: 8 shadow values expressed 3 levels. */
   elevation: { low: string; mid: string; high: string };
   accent: { base: string; soft: string; wash: string; edge: string };
   state: {
@@ -63,39 +67,40 @@ export interface ChromeTokens {
 }
 
 
-/** 모서리 — 컨트롤과 패널이 같은 어휘를 쓰게. 테마가 바꾸지 않으므로 숫자 그대로다. */
+/** Corners: controls and panels share one vocabulary. Themes do not change them, so plain numbers. */
 export const RADIUS = { sm: 3, md: 6, lg: 8 } as const;
 
 /**
- * 라이트 램프 — **리터럴**. CSS 변수의 생성 입력이고 export SVG 가 직접 쓴다.
+ * Light ramp: **literals**. The input for generating CSS variables, and used directly by export SVG.
  *
- * 마이그레이션 전 실측: studio 에 하드코딩 hex **176개, 서로 다른 값 26개**. 대부분 Tailwind slate
- * 램프를 손으로 쓴 것이라 값 자체는 나쁘지 않았다. 문제는 **같은 뜻에 두 값**이 붙은 자리였고,
- * 역할 이름으로 접으면서 아래 9건이 사라졌다:
+ * Measured before the migration: **176 hardcoded hex values, 26 distinct**, in studio. Most were the
+ * Tailwind slate ramp typed by hand, so the values themselves were fine. The problem was where
+ * **one meaning had two values**, and folding them into role names removed these 9:
  *
- * - 강조 배경: `#eff6ff`(blue-50) · `#eef2ff`(indigo-50) → `accent.soft`
- * - 주의 램프: amber(`#fef3c7`/`#f59e0b`) · orange(`#fff7ed`/`#f97316`) · `#fcd34d` → `state.warn`
- * - 주의 글자: `#92400e` · `#9a3412` → `state.warn.text`
- * - 중간 글자: `#334155` · `#475569` → `ink.body`/`ink.muted`
- * - 초록: `#15803d` · `#16a34a` → `state.ok.text`
- * - 위험 글자: `#b91c1c` · `#991b1b` → `state.danger.text`
+ * - Accent background: `#eff6ff` (blue-50) · `#eef2ff` (indigo-50) → `accent.soft`
+ * - Caution ramp: amber (`#fef3c7`/`#f59e0b`) · orange (`#fff7ed`/`#f97316`) · `#fcd34d` → `state.warn`
+ * - Caution text: `#92400e` · `#9a3412` → `state.warn.text`
+ * - Medium text: `#334155` · `#475569` → `ink.body`/`ink.muted`
+ * - Green: `#15803d` · `#16a34a` → `state.ok.text`
+ * - Danger text: `#b91c1c` · `#991b1b` → `state.danger.text`
  */
 export const LIGHT: ChromeTokens = {
   surface: {
-    /** 캔버스 바닥. 03-ux §10 이 못 박은 값이다. */
+    /** Canvas floor. The value fixed by 03-ux §10. */
     canvas: "#f7f8fa",
-    /** 패널·카드·입력칸. */
+    /** Panels, cards, input fields. */
     panel: "#ffffff",
-    /** 호버·미묘한 들어올림. */
+    /** Hover, subtle lift. */
     raised: "#f8fafc",
-    /** 가라앉은 면 — 단축키 칩·비활성 트랙. */
+    /** Sunken surface: shortcut chips, disabled tracks. */
     sunken: "#f1f5f9",
     /**
-     * 캔버스 **위에 뜨는** 반투명 패널 — 브레드크럼 알약, 모드 안내 칩.
+     * Translucent panel **floating over** the canvas: breadcrumb pill, mode hint chip.
      *
-     * 반투명이라야 아래 다이어그램이 비쳐서 오버레이가 "떠 있다" 고 읽힌다. 불투명하게 하면 그
-     * 자리의 노드가 사라진 것처럼 보인다. 다크에서는 흰색이 아니라 **패널색**을 흐린다 — 그전에는
-     * `rgba(255,255,255,0.92)` 가 하드코딩돼 있어 다크에서 흰 알약이 됐을 자리다.
+     * It has to be translucent for the diagram below to show through, so the overlay reads as "floating".
+     * Opaque, the nodes there would look gone. In dark mode it is the **panel color** that is made
+     * translucent, not white: before, `rgba(255,255,255,0.92)` was hardcoded there, which would have
+     * given a white pill in dark mode.
      */
     overlay: "rgba(255, 255, 255, 0.92)",
   },
@@ -103,44 +108,46 @@ export const LIGHT: ChromeTokens = {
     strong: "#0f172a",
     body: "#334155",
     /**
-     * 캡션·읽기 전용 보조 설명.
+     * Captions and read-only helper text.
      *
-     * slate-500(`#64748b`)이었는데 흰 패널에서는 4.76 으로 AA 를 넘고 **약간 회색인 캔버스에서는
-     * 4.478** 로 간신히 미달이었다(실측 — 대비 테스트가 잡았다). 표면이 둘이면 둘 다에서 통과해야
-     * 한다. 한 단 진하게 내려 패널 5.10 · 캔버스 4.80 이 됐고 `body`(10.35)보다는 여전히 옅다.
+     * It was slate-500 (`#64748b`), which passed AA at 4.76 on the white panel but **barely failed at
+     * 4.478 on the slightly gray canvas** (measured; the contrast test caught it). With two surfaces it
+     * must pass on both. One step darker gives 5.10 on the panel and 4.80 on the canvas, still lighter
+     * than `body` (10.35).
      */
     muted: "#616f85",
     /**
-     * 힌트·플레이스홀더.
+     * Hints and placeholders.
      *
-     * slate-400(`#94a3b8`)이었는데 흰 패널 대비 **2.56** 으로 UI 하한(3.0)에도 못 미쳤다(실측).
-     * 힌트도 사람이 읽는 글자다. 패널 3.71 · 캔버스 3.49 로 올리면서 `muted`(4.76)보다는 여전히
-     * 옅게 남겨 위계를 지켰다 — 그 창이 좁아서 값을 손으로 찾았다.
+     * It was slate-400 (`#94a3b8`), whose contrast on the white panel was **2.56**, below even the UI
+     * floor (3.0) (measured). Hints are text people read too. It was raised to 3.71 on the panel and
+     * 3.49 on the canvas while staying lighter than `muted` (4.76) to keep the hierarchy. The window was
+     * narrow, so the value was found by hand.
      */
     faint: "#788697",
     inverse: "#ffffff",
   },
   line: {
-    /** 섹션 구분 — 있는 줄 모르게. */
+    /** Section divider: barely noticeable. */
     hairline: "#e2e8f0",
-    /** 컨트롤 테두리 — 만질 수 있는 것의 윤곽. */
+    /** Control border: the outline of something you can touch. */
     border: "#cbd5e1",
-    /** 강조로 채운 면 위의 실선 — 활성 팔레트 타일 테두리처럼. */
+    /** Solid line on an accent-filled surface, such as the border of an active palette tile. */
     onAccent: "rgba(255, 255, 255, 0.5)",
   },
   elevation: {
-    /** 쉬고 있는 카드 — 있는 줄 모르게. */
+    /** Resting card: barely noticeable. */
     low: "0 1px 2px rgba(15, 23, 42, 0.06)",
-    /** 들어올린 것 — 팔레트 타일 드래그, 툴바 버튼 호버. */
+    /** Lifted: dragging a palette tile, hovering a toolbar button. */
     mid: "0 2px 8px rgba(15, 23, 42, 0.12)",
-    /** 떠 있는 것 — 드롭다운·메뉴. */
+    /** Floating: dropdowns, menus. */
     high: "0 4px 12px rgba(15, 23, 42, 0.16)",
   },
   accent: {
-    /** 03-ux §10 "뷰 칩 활성색" · §3.2 선택 링과 같은 값. */
+    /** Same value as the "active view chip color" of 03-ux §10 and the selection ring of §3.2. */
     base: "#2563eb",
     soft: "#eff6ff",
-    /** 선택된 행 배경 — `base` 의 8%. 반투명이라 아래 표면이 비친다. */
+    /** Selected row background: 8% of `base`. Translucent, so the surface below shows through. */
     wash: "rgba(37, 99, 235, 0.08)",
     edge: "#c7d2fe",
   },
@@ -151,44 +158,45 @@ export const LIGHT: ChromeTokens = {
   },
   font: {
     /**
-     * 세 곳이 세 답을 내고 있었다: 앱 CSS 는 `Inter, Pretendard`(둘 다 없어서 조용히 폴백), export
-     * SVG 는 `"Segoe UI", system-ui`, 스펙(§10 목업 지시서)은 Inter/Pretendard. 화면과 산출물의
-     * 서체가 실제로 달랐다.
+     * Three places gave three answers: app CSS said `Inter, Pretendard` (neither present, so it silently
+     * fell back), export SVG said `"Segoe UI", system-ui`, and the spec (§10 mockup instructions) said
+     * Inter/Pretendard. The screen and the output really did use different typefaces.
      *
-     * **웹폰트는 싣지 않는다.** 04-architecture 가 "내부망 폴더 복사 배포" 를 규정했고 CDN 은 그
-     * 환경에서 조용히 실패한다 — 고치려는 문제를 재발시킨다. 번들링은 한글 커버리지 때문에
-     * 메가바이트가 붙는다(Inter 에는 한글이 없다).
+     * **No web fonts are shipped.** 04-architecture mandates "deployment by copying a folder on an
+     * internal network", and a CDN fails silently there, recreating the problem being fixed. Bundling
+     * adds megabytes because of Hangul coverage (Inter has no Hangul).
      *
-     * 그래서 **스택을 한글까지 명시**한다. 로컬에 Inter·Pretendard 가 있으면 쓰고, 없으면 OS 의 UI
-     * 서체로 간다. 한글 폴백을 브라우저 기본에 맡기지 않는 것이 요점이다 — UI 문구가 한국어라 그
-     * 자리가 본문이다.
+     * So the **stack is spelled out down to Hangul**. Inter and Pretendard are used if installed locally,
+     * otherwise the OS UI typeface. The point is not leaving the Hangul fallback to the browser default:
+     * the UI text is Korean, so that slot is the body text.
      */
     ui: 'Inter, Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif',
-    /** id·좌표·엣지 문자열처럼 **글자 폭이 의미를 갖는** 자리용. */
+    /** For places where **character width matters**, such as ids, coordinates and edge strings. */
     mono: 'ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, Consolas, monospace',
   },
 };
 
 /**
- * 다크 램프 — §1.2 설정 기어가 약속한 `테마(라이트/다크/시스템)` 의 절반.
+ * Dark ramp: half of the `Theme (light/dark/system)` promised by the settings gear of §1.2.
  *
- * ## 반전이 아니다
+ * ## Not an inversion
  *
- * 라이트 값을 뒤집으면 안 된다. 어두운 배경에서는 같은 대비비가 더 세게 보이고, 흰 배경의 검정
- * 글자를 그대로 뒤집은 순수 흰 글자는 눈이 부신다.
+ * The light values must not be inverted. On a dark background the same contrast ratio reads stronger,
+ * and pure white text, the straight inversion of black text on white, is glaring.
  *
- * - 표면이 순수 검정이 아니다 — 바닥이 `#000` 이면 카드가 떠 보이지 않아 위계를 색으로만 만들어야
- *   한다. slate-950~900 대역에서 네 단을 잡았다.
- * - 글자 최상단은 `#e8eef6` 로 흰색보다 한 단 낮춘다.
- * - 강조를 **한 단 밝게** 올린다(`#2563eb` → `#60a5fa`). 어두운 배경에서 blue-600 은 가라앉아 링이
- *   안 보인다.
- * - 상태 램프는 `bg`/`text` 의 관계가 뒤집힌다 — 배경은 채도를 죽여 어둡게, 글자는 밝게.
+ * - The surface is not pure black: with a `#000` floor, cards do not look raised and hierarchy would
+ *   have to come from color alone. Four steps were chosen in the slate-950–900 band.
+ * - The brightest text is `#e8eef6`, one step below white.
+ * - The accent goes **one step brighter** (`#2563eb` → `#60a5fa`). On a dark background blue-600
+ *   sinks and the ring is invisible.
+ * - In the state ramps the `bg`/`text` relationship flips: backgrounds are desaturated and dark, text
+ *   is bright.
  *
- * ## 문서 테마는 건드리지 않는다
+ * ## The document theme is not touched
  *
- * `DEFAULT_THEME`(다이어그램 내용)은 라이트 그대로다. 다이어그램은 사용자가 export 해서 문서·발표에
- * 넣는 산출물이고 그 배경색은 문서가 정한다(YAML `theme:`). 앱 크롬만 어두워진다 — Figma·draw.io 도
- * 캔버스 콘텐츠를 앱 테마에 따라 바꾸지 않는다.
+ * `DEFAULT_THEME` (diagram content) stays light. A diagram is an output the user exports into
+ * documents and presentations, and the document decides its background (YAML `theme:`). Only the app
+ * chrome turns dark: Figma and draw.io do not change canvas content with the app theme either.
  */
 export const DARK: ChromeTokens = {
   surface: {
@@ -198,12 +206,12 @@ export const DARK: ChromeTokens = {
     sunken: "#0e1626",
     overlay: "rgba(17, 26, 43, 0.92)",
   },
-  // `faint` 는 라이트와 같은 이유로 올렸다(패널 3.56 → 4.58). 다크는 여유가 있어 AA 까지 갔다.
+  // `faint` was raised for the same reason as in light (panel 3.56 → 4.58). Dark had room to reach AA.
   ink: { strong: "#e8eef6", body: "#c3cedd", muted: "#8b9bb0", faint: "#75849b", inverse: "#0b1120" },
   line: { hairline: "#1e2b3f", border: "#33415a", onAccent: "rgba(11, 17, 32, 0.45)" },
   /**
-   * 다크의 그림자는 **더 세다.** 어두운 바닥에서 12% 검정은 안 보인다 — 위계가 사라지면 패널이
-   * 캔버스에 붙어 보인다(다크 램프를 순수 검정으로 잡지 않은 것과 같은 이유다).
+   * Shadows are **stronger** in dark mode. 12% black is invisible on a dark floor, and without the
+   * hierarchy panels look glued to the canvas (the same reason the dark ramp is not pure black).
    */
   elevation: {
     low: "0 1px 2px rgba(0, 0, 0, 0.35)",
@@ -219,24 +227,26 @@ export const DARK: ChromeTokens = {
   font: LIGHT.font,
 };
 
-/** 앱 테마 이름 — `system` 은 OS 설정을 따른다(§1.2 설정 기어). */
+/** App theme name: `system` follows the OS setting (§1.2 settings gear). */
 export type ThemeName = "light" | "dark" | "system";
 
-/** 이름 → 리터럴 램프. `system` 은 호출자가 `prefers-color-scheme` 을 풀어서 넘긴다. */
+/** Name → literal ramp. For `system` the caller resolves `prefers-color-scheme` first. */
 export function chromeFor(name: Exclude<ThemeName, "system">): ChromeTokens {
   return name === "dark" ? DARK : LIGHT;
 }
 
 /**
- * 같은 구조를 `var(--af-…)` 문자열로 — **DOM 크롬이 쓰는 것**.
+ * The same structure as `var(--af-…)` strings: **what DOM chrome uses**.
  *
- * 이름을 라이트 램프에서 기계적으로 만든다. 손으로 적으면 토큰을 추가할 때 한쪽만 늘어난다.
+ * Names are derived mechanically from the light ramp. Written by hand, adding a token would grow only
+ * one side.
  */
 /**
- * 카멜케이스 키 → 케밥 CSS 변수 이름. `onAccent` → `on-accent`.
+ * camelCase key → kebab CSS variable name. `onAccent` → `on-accent`.
  *
- * 생성(여기)과 주입([[cssVars]])이 **같은 함수를 써야 한다** — 한쪽만 케밥이면 컴포넌트가 참조하는
- * 이름과 `:root` 에 심긴 이름이 어긋나 색이 통째로 사라진다(가드 테스트가 이 실수를 잡았다).
+ * Generation (here) and injection ([[cssVars]]) **must use the same function**: if only one side is
+ * kebab, the name components refer to and the name planted on `:root` differ and the color disappears
+ * altogether (the guard test caught this mistake).
  */
 export function cssVarName(prefix: string, key: string): string {
   return `${prefix}-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
@@ -256,20 +266,20 @@ function varsLike(shape: ChromeTokens, prefix = "--af"): ChromeTokens {
 
 const V = varsLike(LIGHT);
 
-/** 앱 표면 — 아래에서 위로. 값은 `var()` 라 테마 스왑이 `:root` 에서 끝난다. */
+/** App surfaces, bottom to top. Values are `var()`, so a theme swap ends at `:root`. */
 export const SURFACE = V.surface;
-/** 글자 — 진한 것부터. */
+/** Text, darkest first. */
 export const INK = V.ink;
-/** 경계 — 굵기가 아니라 **세기**로 가른다. */
+/** Borders, told apart by **strength**, not width. */
 export const LINE = V.line;
-/** 강조 — 선택·활성·포커스. */
+/** Accent: selection, active, focus. */
 export const ACCENT = V.accent;
-/** 상태 — 위험·주의·정상. 각 램프가 `bg`/`line`/`text` 를 갖춰 배너·칩·인라인 경고가 같은 어휘를 쓴다. */
+/** State: danger, warn, ok. Each has `bg`/`line`/`text`, one vocabulary for banners, chips, inline. */
 export const STATE = V.state;
-/** 위계 — 색이 아니라 깊이. `boxShadow` 에 그대로 넣는다. */
+/** Hierarchy as depth, not color. Goes straight into `boxShadow`. */
 export const ELEVATION = V.elevation;
-/** 서체. */
+/** Typefaces. */
 export const FONT = V.font;
 
-/** 크롬 토큰 전체(리터럴) — CSS 변수 생성과 가드 테스트가 이것을 순회한다. */
+/** All chrome tokens (literals): CSS variable generation and the guard test iterate over this. */
 export const CHROME = LIGHT;

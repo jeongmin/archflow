@@ -1,4 +1,4 @@
-/** 진단 포매터 (R34, 01-schema §8.2) — 사람+에이전트 겸용 텍스트 / --json. */
+/** Diagnostic formatter (R34, 01-schema §8.2): text for people and agents / --json. */
 import type { Diagnostic } from "@archflow/core";
 
 function ptr(path: (string | number)[]): string {
@@ -27,7 +27,7 @@ export function formatDiagnosticsJson(diags: Diagnostic[]): string {
   return JSON.stringify(diags, null, 2);
 }
 
-/** R34: 에러 있으면 1, (strict 이고) 경고 있으면 2, 아니면 0. */
+/** R34: 1 if there are errors, 2 if there are warnings (with strict), 0 otherwise. */
 export function exitCodeFor(diags: Diagnostic[], strict = false): 0 | 1 | 2 {
   if (diags.some((d) => d.severity === "error")) return 1;
   if (strict && diags.some((d) => d.severity === "warning")) return 2;

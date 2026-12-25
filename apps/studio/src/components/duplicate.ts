@@ -1,23 +1,25 @@
 /**
- * 복제 — 03-ux §9.1 `Mod+D` · R25 `Alt+드래그`.
+ * Duplication: 03-ux §9.1 `Mod+D`, R25 `Alt+drag`.
  *
- * ## 원본 `def` 를 복사한다 — 해석된 모델이 아니다
+ * ## Copies the original `def`, not the resolved model
  *
- * `ResolvedNode.def` 는 **파일에 적힌 그대로**다(실측: `nginx` 의 def 에는 `variant` 가 없고
- * `magazine` 에는 `label` 이 없다 — 둘 다 상속으로 채워지는 값이다). 해석된 쪽을 쓰면 기본값과
- * `extends` 결과가 전부 파일에 박혀 P5(기본값을 쓰지 않는다)를 어긴다. `def.children` 도 원본
- * 서브트리라 **깊은 복사 한 번으로 자손까지** 온다.
+ * `ResolvedNode.def` is **exactly what is written in the file** (measured: the def of `nginx` has no
+ * `variant` and that of `magazine` has no `label`; both are values filled in by inheritance). Using
+ * the resolved side would write all defaults and `extends` results into the file, violating P5 (do
+ * not write defaults). `def.children` is also the original subtree, so **one deep copy brings all
+ * descendants**.
  *
- * ## 엣지는 복제하지 않는다
+ * ## Edges are not duplicated
  *
- * 사본의 엣지를 어디로 이을지가 모호하다 — 원본의 상대로? 사본끼리? draw.io·Figma 도 노드 하나
- * 복제로 연결선을 만들지 않는다. 선택에 엣지가 섞여 있으면 **조용히 건너뛴다**(거부가 아니다 —
- * 노드도 함께 골랐을 때 아무 일도 안 하면 그게 더 놀랍다).
+ * It is ambiguous where the copy's edges should connect: to the original's counterparts, or between
+ * copies? draw.io and Figma also do not create connectors when duplicating a single node. Edges in the
+ * selection are **silently skipped** (not rejected: doing nothing when nodes were selected too would
+ * be more surprising).
  *
- * ## 자손이 함께 선택되면 조상만 복제한다
+ * ## Only the ancestor is duplicated when a descendant is selected too
  *
- * 서브트리가 통째로 복사되므로, 자손을 또 복제하면 같은 것이 두 번 생긴다. `planDeletion` 이
- * 같은 이유로 같은 정리를 한다.
+ * The whole subtree is copied, so duplicating the descendant again would create the same thing twice.
+ * `planDeletion` does the same cleanup for the same reason.
  */
 import { plural } from "@archflow/core";
 import type { DocPatchOp, NodeDef, NodeId, ResolvedModel, Scene, Vec2 } from "@archflow/core";
@@ -25,30 +27,32 @@ import { uniqueNodeId } from "./nodeCreation.js";
 import type { SelectionTarget } from "../selectionVisibility.js";
 
 /**
- * 사본을 원본에서 얼마나 비껴 놓을지(flow px).
+ * How far the copy is offset from the original (flow px).
  *
- * 정확히 겹치면 사본이 생겼는지 화면으로 알 수 없다. 8의 배수인 이유는 §4.1 그리드 스냅이 8px 라
- * 사본도 격자 위에 남기 위해서다(그 스냅이 구현되면 어긋나지 않는다).
+ * If they overlapped exactly, you could not tell on screen that a copy was made. It is a multiple of
+ * 8 so that the copy stays on the grid of the 8px snap in §4.1 (no misalignment once that snap is
+ * implemented).
  */
 export const DUPLICATE_OFFSET = 16;
 
 export interface DuplicatePlan {
   ops: readonly DocPatchOp[];
-  /** 새로 만들어진 최상위 사본들 — 호출자가 선택을 여기로 옮긴다. */
+  /** The newly created top-level copies: the caller moves the selection to these. */
   ids: readonly NodeId[];
-  /** 건너뛴 엣지 수 — 알림 문구에 쓴다. */
+  /** The number of skipped edges, used in the notice text. */
   skippedEdges: number;
   /**
-   * 사본이 들어간 레벨 — bake·겹침 예보의 단위다(형제끼리만 잰다).
+   * The level the copies went into: the unit for bake and overlap prediction (only siblings are
+   * measured).
    *
-   * **호출자가 사본 id 로 이것을 구할 수 없다** — 그 노드는 아직 문서에 없어서 `model.nodes.get`
-   * 이 `undefined` 를 준다. 처음 배선이 정확히 그 함정에 빠져 레벨이 늘 루트(`null`)가 됐다.
-   * 여럿이면 첫 사본 기준이다.
+   * **The caller cannot derive this from a copy's id**: that node is not in the document yet, so
+   * `model.nodes.get` returns `undefined`. The first wiring fell into exactly that trap and the level
+   * was always the root (`null`). With several copies, the first one decides.
    */
   level: NodeId | null;
 }
 
-/** 선택 중 **다른 선택 항목의 자손인** 노드를 걷어낸다. */
+/** Removes nodes that are **descendants of another selected item**. */
 function topmost(model: ResolvedModel, ids: readonly NodeId[]): NodeId[] {
   const set = new Set(ids);
   return ids.filter((id) => {
@@ -60,16 +64,18 @@ function topmost(model: ResolvedModel, ids: readonly NodeId[]): NodeId[] {
 }
 
 /**
- * `def` 를 깊은 복사하면서 **모든 id 를 새로 딴다**. `taken` 은 누적된다.
+ * Deep-copies `def` while **assigning every id anew**. `taken` accumulates.
  *
- * > mutant 스윕에서 `taken.add(id)` 가 살아남았다. 따져 보니 **현재 호출 패턴에서는** 관측되지
- * > 않는다: `taken` 이 문서 전체 id 로 씨딩되고 복제 대상은 반드시 그 안에 있으므로 결과가 항상
- * > 접미사 형태(`a-2`)가 되고, 서로 다른 base 의 접미사는 겹치지 않는다.
+ * > `taken.add(id)` survived the mutant sweep. On inspection it is not observable **with the current
+ * > call pattern**: `taken` is seeded with all ids of the document and the duplication targets are
+ * > always among them, so results always take the suffixed form (`a-2`), and suffixes of different
+ * > bases never collide.
  * >
- * > 그래도 **지우지 않았다.** 이 함수가 옳은 이유가 국소 논리가 아니라 *호출자가 넓게 씨딩한다* 는
- * > 전제에 걸려 있다 — 나중에 "형제 id 만" 으로 좁히면 즉시 깨진다(실측: `{a}` 로 씨딩하고 `a` 와
- * > `a-2` 를 함께 복제하면 둘 다 `a-2` 가 되어 E202). 누적은 이 누적자의 존재 이유 자체다.
- * > (앞서 지운 죽은 가드들은 국소 논리만으로 도달 불가였다 — 범주가 다르다.)
+ * > Still, it **was not removed**. This function is correct not by local logic but because it relies
+ * > on the premise that *the caller seeds broadly*. Narrowing that later to "sibling ids only" would
+ * > break it at once (measured: seeding with `{a}` and duplicating `a` and `a-2` together turns both
+ * > into `a-2`, hence E202). Accumulating is the very reason this accumulator exists.
+ * > (The dead guards removed earlier were unreachable by local logic alone: a different category.)
  */
 function cloneDef(def: Readonly<NodeDef>, taken: Set<NodeId>): NodeDef {
   const id = uniqueNodeId(def.id, taken);
@@ -84,9 +90,9 @@ export function planDuplicate(args: {
   model: ResolvedModel | null;
   scene: Scene | null;
   targets: readonly SelectionTarget[];
-  /** 사본을 놓을 절대 좌표. `Alt+드래그` 가 드롭 지점을 준다. 생략하면 원본 + 오프셋. */
+  /** Absolute position for the copy. `Alt+drag` provides the drop point. Default: original + offset. */
   at?: Vec2 | null;
-  /** 사본이 들어갈 부모. 생략하면 원본과 같은 부모. */
+  /** The parent the copy goes into. Defaults to the original's parent. */
   parentId?: NodeId | null;
   toRelativeIn(parentId: NodeId | null, absolute: Vec2): Vec2;
 }): DuplicatePlan {
@@ -114,21 +120,22 @@ export function planDuplicate(args: {
     }
     const node = cloneDef(src.def, taken);
     /**
-     * **auto 부모에는 좌표를 쓰지 않는다**(#42 · W303). 자리를 정하는 것은 `index` 이고, 사본은
-     * 원본 **바로 뒤**가 자연스럽다 — 붙여 만든 것이 목록 끝으로 튀면 어디 갔는지 찾아야 한다.
+     * **No position is written under an auto parent** (#42, W303). `index` decides the place, and **right
+     * after** the original is the natural spot: if something you just made jumped to the end of the list,
+     * you would have to hunt for it.
      */
     const auto = parentId === null ? false : isAutoLayout(model, parentId);
     if (auto) {
       /**
-       * **물려온 `position` 을 지운다.** 복제는 `def` 를 그대로 복사하므로 원본이 free 부모에서
-       * 좌표를 갖고 있었으면 그것이 사본에 따라온다 — auto 부모에서는 무시되는 죽은 필드(W303)다.
-       * 이 갈래가 좌표를 *더하지* 않는 것만으로는 부족하다는 것을 테스트가 잡았다(`user` 를
-       * `svcs` 로 복제하면 `position: [40, 470]` 이 남았다).
+       * **Removes the carried-over `position`.** Duplication copies `def` as is, so if the original had a
+       * position under a free parent, it follows into the copy, where under an auto parent it is an ignored
+       * dead field (W303). A test showed that merely not *adding* a position on this branch is not enough
+       * (duplicating `user` into `svcs` left `position: [40, 470]`).
        *
-       * `size` 는 지우지 않는다 — row/column 은 자식 크기를 존중한다. W303 은 좌표만 가리킨다.
+       * `size` is not removed: row/column respects child sizes. W303 refers only to positions.
        */
       delete node.position;
-      // 부모가 바뀌면(드래그 복제) 원본의 형제 순서가 의미 없으므로 끝에 붙인다.
+      // If the parent changes (drag-duplication), the original sibling order is moot, so append at the end.
       const same = parentId === src.parentId;
       const idx = same ? src.orderIndex + 1 : undefined;
       ops.push(idx === undefined ? { op: "node.add", parentId, node } : { op: "node.add", parentId, node, index: idx });
@@ -142,7 +149,7 @@ export function planDuplicate(args: {
   return { ops, ids, skippedEdges, level };
 }
 
-/** 원본 rect + 오프셋(절대). 씬에 없으면 `null` — 좌표 없이 만들고 ELK 에 맡긴다. */
+/** Original rect + offset (absolute). `null` if not in the scene: create without one, leave it to ELK. */
 function offsetOf(scene: Scene | null, id: NodeId): Vec2 | null {
   const r = scene?.nodes.find((n) => n.id === id)?.rect;
   return r === undefined ? null : { x: r.x + DUPLICATE_OFFSET, y: r.y + DUPLICATE_OFFSET };
@@ -153,7 +160,7 @@ function isAutoLayout(model: ResolvedModel, parentId: NodeId): boolean {
   return mode === "row" || mode === "column" || mode === "grid";
 }
 
-/** 사후 배너 문구. 아무 일도 없었으면 `null`. */
+/** The text of the after-the-fact banner. `null` if nothing happened. */
 export function describeDuplicate(plan: DuplicatePlan): string | null {
   if (plan.ids.length === 0) {
     return plan.skippedEdges > 0 ? "Edges cannot be duplicated; select a node" : null;

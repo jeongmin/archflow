@@ -1,16 +1,17 @@
 /**
- * 인스펙터 공용 셸 — 패널 프레임·헤더·행 레이블·세그먼트 버튼 스타일.
- * 노드/엣지 인스펙터가 같은 자리(우측 도킹 컬럼)를 점유하며 같은 형태를 공유한다.
+ * The shared inspector shell: panel frame, header, row label, segmented button style.
+ * The node and edge inspectors occupy the same spot (the right docked column) and share the same shape.
  *
- * 컬럼 자체(폭 304px·접힘·경계선)는 App 이 소유한다 — 여기서는 그 안을 채우는 프레임만 그린다.
- * 캔버스 위 **오버레이가 아니다**: 오버레이는 그 아래 노드의 리사이즈 핸들·엣지를 가려서 오른쪽 끝
- * 노드는 선택하는 순간 자기 핸들을 못 쓰게 됐다(실측). §1.1 이 요구하는 배치가 원래 도킹 컬럼이다.
+ * The column itself (width 304px, collapsing, border) is owned by App: only the frame filling it is drawn
+ * here. It is **not an overlay** on the canvas: an overlay covered the resize handles and edges of nodes
+ * beneath, so a node at the far right could not use its own handles the moment it was selected
+ * (measured). The layout §1.1 asks for is a docked column to begin with.
  */
 import type { CSSProperties, ReactNode } from "react";
 import { ACCENT, INK, LINE, STATE, SURFACE } from "@archflow/core";
 
 const panel: CSSProperties = {
-  // 컬럼을 꽉 채우고 넘치면 이 안에서만 스크롤한다 — 섹션이 늘어나도 캔버스 높이에 영향이 없다.
+  // Fills the column and scrolls only inside on overflow: more sections do not affect the canvas height.
   height: "100%",
   overflowY: "auto",
   boxSizing: "border-box",
@@ -19,21 +20,23 @@ const panel: CSSProperties = {
   color: INK.strong,
 };
 
-/** 섹션·필드 위 캡션. */
+/** Caption above a section or field. */
 export const rowLabel: CSSProperties = { color: INK.muted, margin: "8px 0 4px" };
 
-/** 보조 텍스트(읽기 전용 값·안내). */
+/** Secondary text (read-only values, hints). */
 export const muted: CSSProperties = { color: INK.muted };
 
-/** 세그먼트 버튼 한 칸. */
+/** One cell of a segmented button. */
 /**
- * 세그먼트 버튼 한 칸.
+ * One cell of a segmented button.
  *
- * **인스펙터 밖에서도 쓴다** — 상태바의 테마 전환이 같은 어휘를 쓴다(`compact`). 세그먼트는 이
- * 앱에서 "배타 선택" 을 뜻하는 모양이므로, 자리마다 다시 그리면 같은 뜻이 두 모양이 된다.
+ * **Also used outside the inspector**: the theme switch in the status bar uses the same vocabulary
+ * (`compact`). In this app the segmented shape means "exclusive choice", so redrawing it in each place
+ * would give one meaning two shapes.
  *
- * `active` 일 때 글자색이 `SURFACE.panel` 인 것에 주의 — `INK.inverse` 가 아니다. 강조 위 글자는
- * 패널색과 같아야 라이트·다크에서 모두 대비가 맞는다(다크의 `ink.inverse` 는 캔버스색이다).
+ * Note that the text colour is `SURFACE.panel` when `active`, not `INK.inverse`. Text on the accent must
+ * equal the panel colour to have contrast in both light and dark (dark's `ink.inverse` is the canvas
+ * colour).
  */
 export const seg = (active: boolean, compact = false): CSSProperties => ({
   flex: compact ? "0 0 auto" : 1,
@@ -48,7 +51,7 @@ export const seg = (active: boolean, compact = false): CSSProperties => ({
   cursor: "pointer",
 });
 
-/** 세그먼트 그룹에서 i 번째 칸의 모서리·겹침 보정. */
+/** Corner and overlap correction for the i-th cell of a segmented group. */
 export function segRadius(i: number, n: number): CSSProperties {
   return {
     borderTopLeftRadius: i === 0 ? 6 : 0,
@@ -59,7 +62,7 @@ export function segRadius(i: number, n: number): CSSProperties {
   };
 }
 
-/** 한 줄 텍스트 입력. */
+/** Single-line text input. */
 export const textInput: CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
@@ -71,7 +74,7 @@ export const textInput: CSSProperties = {
   background: SURFACE.panel,
 };
 
-/** 한 줄 보조 버튼(세그먼트 아님) — 목록 옆의 단발 동작. */
+/** Single-line secondary button (not segmented): a one-off action beside a list. */
 export const chipButton: CSSProperties = {
   ...seg(false),
   flex: "none",
@@ -79,7 +82,7 @@ export const chipButton: CSSProperties = {
   borderRadius: 6,
 };
 
-/** 파괴적 액션(#54 삭제) — `chipButton` 과 같은 골격에 색만 위험 쪽으로. */
+/** Destructive action (#54 delete): the same skeleton as `chipButton`, with only the colour in danger. */
 export const dangerButton: CSSProperties = {
   ...chipButton,
   color: STATE.danger.text,
@@ -91,14 +94,14 @@ export const dangerButton: CSSProperties = {
 export interface SegmentOption<T extends string> {
   value: T;
   label: string;
-  /** 호버 툴팁 — 값이 문서에 어떻게 기록되는지 설명하는 자리. */
+  /** Hover tooltip: the place to explain how the value is recorded in the document. */
   title?: string;
   /**
-   * **이 칸만** 고를 수 없다 — 그룹 전체를 끄는 `disabled` 와 다르다.
+   * **Only this cell** cannot be picked: different from `disabled`, which turns off the whole group.
    *
-   * 나머지 칸이 멀쩡한데 그룹을 끄면 "아무것도 못 고른다" 로 보인다(실브라우저 실측: 앵커
-   * 범위 토글에서 언제나 가능한 `이 자리만` 까지 회색이 됐다). 선택지가 **줄어든** 것과
-   * 컨트롤이 **죽은** 것은 다른 상태다.
+   * Turning off the group when the other cells are fine looks like "nothing can be picked" (measured in a
+   * real browser: in the anchor scope toggle, even the always possible `This place only` went grey). Fewer
+   * choices and a **dead** control are different states.
    */
   disabled?: boolean;
 }
@@ -106,19 +109,20 @@ export interface SegmentOption<T extends string> {
 export interface SegmentGroupProps<T extends string> {
   options: readonly SegmentOption<T>[];
   /**
-   * 활성 칸. 세그먼트 그룹이 나타내는 값 집합은 **닫혀 있고 기본값이 있으므로** 항상 한 칸이
-   * 활성이다 — `undefined` 를 허용하면 "아무 칸도 안 눌린" 잘못된 렌더를 타입이 막지 못한다.
-   * 문서에 필드가 없는 상태는 기본값 칸(`auto`/`자동`)으로 표현된다.
+   * The active cell. The value set a segmented group shows is **closed and has a default**, so one cell is
+   * always active: allowing `undefined` would let the types not block a wrong render with "no cell pressed".
+   * A document without the field is shown as the default cell (`auto`/`Auto`).
    */
   active: T;
-  /** 현재 상태에서 이 값을 바꾸는 것이 무의미할 때 — 이유는 호출부가 옆에 표기한다. */
+  /** When changing this value is meaningless in the current state: the call site shows the reason beside. */
   disabled?: boolean;
   onPick(value: T): void;
 }
 
 /**
- * 붙은 버튼 한 줄로 닫힌 값 집합을 고르게 한다 — 자유 입력을 주지 않는 것이 인스펙터의 검증
- * 전략이라(`dispatch` 경로에 `validate` 가 없다) 이 패턴이 두 인스펙터에 반복된다.
+ * Picks from a closed value set with a row of joined buttons: giving no free input is the inspector's
+ * validation strategy (there is no `validate` on the `dispatch` path), so this pattern repeats in both
+ * inspectors.
  */
 export function SegmentGroup<T extends string>({ options, active, disabled, onPick }: SegmentGroupProps<T>) {
   return (
@@ -128,7 +132,7 @@ export function SegmentGroup<T extends string>({ options, active, disabled, onPi
         return (
           <button
             key={o.value}
-            // 공용 컴포넌트라 앞으로 어디에 놓일지 모른다 — `<form>` 안이면 기본 type 이 submit 이다.
+            // A shared component may be placed anywhere later: inside a `<form>` the default type is submit.
             type="button"
             title={o.title}
             disabled={off}
@@ -150,22 +154,23 @@ export function SegmentGroup<T extends string>({ options, active, disabled, onPi
 export interface CommitInputProps {
   value: string;
   placeholder?: string;
-  /** 숫자 입력이면 `type="number"` + min/step 을 붙인다. */
+  /** For numeric input, adds `type="number"` plus min/step. */
   numeric?: { min: number; step: number };
-  /** `<datalist>` id — 자유 입력에 제안 목록을 붙인다(값 집합을 닫지는 않는다). */
+  /** `<datalist>` id: attaches suggestions to free input (without closing the value set). */
   listId?: string;
   onInput(value: string): void;
-  /** blur 또는 Enter. */
+  /** blur or Enter. */
   onCommit(): void;
-  /** Esc — draft 폐기. 뒤따르는 onBlur 의 커밋이 no-op 이 되어야 한다. */
+  /** Esc: discard the draft. The commit of the following onBlur must be a no-op. */
   onDiscard(): void;
 }
 
 /**
- * blur|Enter 커밋 · Esc 폐기 규약을 지키는 한 줄 입력(03-ux §1.5).
+ * A single-line input that follows the blur|Enter commit, Esc discard convention (03-ux §1.5).
  *
- * Enter·Esc 가 `blur()` 를 부르는 것이 규약의 핵심이다 — 포커스를 남겨 두면 다음 blur 가 이미
- * 커밋된 값을 다시 커밋한다. 재진입 방어는 draft 쪽에 있다([[inspectorDraft]]).
+ * Having Enter and Esc call `blur()` is the core of the convention: with focus left in place, the next
+ * blur would commit an already committed value again. Re-entry protection is on the draft side
+ * ([[inspectorDraft]]).
  */
 export function CommitInput({ value, placeholder, numeric, listId, onInput, onCommit, onDiscard }: CommitInputProps) {
   return (
@@ -177,13 +182,13 @@ export function CommitInput({ value, placeholder, numeric, listId, onInput, onCo
       min={numeric?.min}
       step={numeric?.step}
       list={listId}
-      // 포커스된 number 입력 위에서 휠을 굴리면 브라우저가 값을 증감시킨다 — 인스펙터는 스크롤
-      // 컨테이너가 아니라 사용자가 휠에 아무 기대도 하지 않는데, 그 값이 다음 blur 에 커밋된다.
+      // Turning the wheel over a focused number input makes the browser step the value. The inspector is not
+      // a scroll container and the user expects nothing from the wheel, yet the value commits on next blur.
       onWheel={numeric ? (e) => e.currentTarget.blur() : undefined}
       onChange={(e) => onInput(e.target.value)}
       onBlur={onCommit}
       onKeyDown={(e) => {
-        // 한글·일본어 등 IME 조합 중의 Enter 는 "조합 확정" 이지 커밋이 아니다.
+        // Enter during IME composition (Korean, Japanese etc.) means "confirm composition", not commit.
         if (e.nativeEvent.isComposing) return;
         if (e.key === "Enter") {
           e.preventDefault();
@@ -200,20 +205,21 @@ export function CommitInput({ value, placeholder, numeric, listId, onInput, onCo
 }
 
 export interface InspectorPanelProps {
-  /** 헤더 제목 (선택 대상 식별). */
+  /** Header title (identifies the selection). */
   title: ReactNode;
-  /** 제목 우측 보조 표기(예: 병합 개수). */
+  /** Secondary mark right of the title (e.g. merge count). */
   badge?: ReactNode;
-  /** 제목 아래 한 줄 설명. */
+  /** One-line description under the title. */
   subtitle?: ReactNode;
-  /** 선택 해제 — 컬럼은 그대로 두고 내용만 비운다(컬럼 접기는 툴바·Mod+Alt+B 소관). */
+  /** Deselect: keeps the column and empties it (collapsing is the job of the toolbar and Mod+Alt+B). */
   onDeselect(): void;
   /**
-   * 삭제(#54). 노드·엣지 인스펙터가 같은 자리를 쓰도록 셸이 소유한다.
+   * Delete (#54). Owned by the shell so the node and edge inspectors use the same spot.
    *
-   * `label` 이 연쇄를 **누르기 전에** 알린다(예: `삭제 (엣지 5개 함께)`) — 이 앱에는 모달·다이얼로그
-   * 프리미티브가 하나도 없고(§4.2 의 경고 모달은 스펙에만 있다) 삭제 하나를 위해 그것을 새로 만드는
-   * 것보다, 결과를 라벨에 드러내고 사후 배너로 요약하는 편이 이 리포의 기존 결에 맞다.
+   * `label` announces the cascade **before the click** (e.g. `Delete (also 5 edges)`): this app has no
+   * modal or dialog primitive at all (the warning modal of §4.2 exists only in the spec), and rather than
+   * building one for a single delete, showing the result in the label and summarising it in a banner
+   * afterwards fits the grain of this repo better.
    */
   onDelete?: () => void;
   deleteLabel?: string;
@@ -238,8 +244,8 @@ export function InspectorPanel({
           {title}
         </strong>
         {badge}
-        {/* 도킹 컬럼에서 ✕ 는 **선택 해제**다 — 컬럼을 닫는 것과 구분해야 한다(컬럼은 접이식이고
-            툴바 버튼·Mod+Alt+B 로 접는다). 빈 캔버스 클릭과 같은 동작. */}
+        {/* In the docked column, ✕ means **deselect**, to be distinguished from closing the column (the column
+            collapses, via the toolbar button or Mod+Alt+B). Same as clicking the empty canvas. */}
         <button
           type="button"
           onClick={onDeselect}

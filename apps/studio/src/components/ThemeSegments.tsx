@@ -3,7 +3,7 @@ import type { ThemeName } from "@archflow/core";
 import { effectiveTheme, getTheme, setTheme, subscribeTheme } from "../theme.js";
 import { seg, segRadius } from "./inspectorShell.js";
 
-/** §1.2 테마 항목. 라벨은 짧은 우리말로 — 툴바의 `흐리게`·`접기/펼치기` 와 같은 결이다. */
+/** §1.2 theme items. Labels are short words, in the same style as the toolbar's `Dim` and `Collapse/expand`. */
 const THEME_SEGMENTS: readonly { name: ThemeName; label: string; hint: string }[] = [
   { name: "light", label: "Light", hint: "Light theme" },
   { name: "dark", label: "Dark", hint: "Dark theme" },
@@ -11,16 +11,17 @@ const THEME_SEGMENTS: readonly { name: ThemeName; label: string; hint: string }[
 ];
 
 /**
- * 테마 전환(§1.2) — 상태바와 설정 기어가 함께 쓴다.
+ * Theme switch (§1.2), shared by the status bar and the settings gear.
  *
- * **기어가 생긴 뒤에도 상태바에 남긴다.** 처음에는 드롭다운이었는데 켜고 끄는 데 두 번 클릭이 걸린다는
- * 사용자 지적으로 세그먼트가 됐다. 기어 안으로만 옮기면 그 두 번이 돌아온다.
+ * **It stays in the status bar even with the gear.** It started as a dropdown, then became a segment
+ * control after user feedback that toggling took two clicks. Moving it into the gear only would
+ * bring those two clicks back.
  *
- * 두 칸(`밝게`/`어둡게`)으로 줄이면 클릭은 같지만 §1.2 가 요구하는 `시스템` 을 잃는다 — OS 를
- * 따르는 것이 기본값이라 그 자리를 없앨 수 없다.
+ * Cutting it to two cells (`light mode`/`dark mode`) keeps the clicks the same but loses `System`,
+ * which §1.2 requires: following the OS is the default, so that slot cannot be removed.
  *
- * `aria-pressed` 로 현재 상태를 읽어 준다. 세그먼트는 시각적으로만 활성을 표시하므로 스크린리더가
- * 색을 못 본다.
+ * `aria-pressed` reads out the current state. The segment only shows the active item visually, and a
+ * screen reader cannot see the color.
  */
 export function ThemeSegments() {
   const name = useSyncExternalStore(subscribeTheme, getTheme);

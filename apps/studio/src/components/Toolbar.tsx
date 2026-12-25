@@ -9,11 +9,11 @@ export interface ToolbarProps {
   selectedNodeId: string | null;
   onSelectView(id: string | null): void;
   /**
-   * 뷰 삭제(#54) — **활성 칩에만** ✕ 를 띄운다.
+   * Delete view (#54): ✕ appears **only on the active chip**.
    *
-   * §5.1 은 칩 우클릭 메뉴(`편집`/`복제`/`삭제`)를 정의하지만 이 앱에는 컨텍스트 메뉴 프리미티브가
-   * 없다. 소스 패널의 ✕ 와 같은 결로 **보이는 어포던스** 하나만 둔다 — 칩마다 ✕ 를 달면 툴바가
-   * 시끄러워지고, 지우려면 먼저 그 뷰를 보는 것이 자연스럽다.
+   * §5.1 defines a chip context menu (`Edit`/`Duplicate`/`Delete`), but this app has no context menu
+   * primitive. Like the ✕ in the source panel, it keeps a single **visible affordance**: an ✕ on
+   * every chip would make the toolbar noisy, and looking at a view before deleting it is natural.
    */
   onDeleteView(id: string): void;
   onToggleOthers(): void;
@@ -35,9 +35,10 @@ const btn: CSSProperties = {
   padding: "4px 10px",
   fontSize: 13,
   cursor: "pointer",
-  // 툴바는 `overflowX: auto` 로 **가로 스크롤**하도록 설계됐는데, 이 두 줄이 없으면 대신 버튼이
-  // 압축되며 글자가 줄바꿈된다 — 그러면 버튼 높이가 헤더(48px)를 넘고 이웃과 겹쳐서 **클릭이
-  // 엉뚱한 버튼에 들어간다**(스펙 최소폭 1280 미만에서 실측: 인증 칩이 y=-5·h=58 로 숨김 버튼에 가림).
+  // The toolbar is designed to **scroll horizontally** with `overflowX: auto`, but without these two
+  // lines the buttons get squeezed and their text wraps instead. A button then grows taller than the
+  // header (48px) and overlaps its neighbor, so **clicks land on the wrong button** (measured below
+  // the spec minimum width of 1280: the auth chip at y=-5, h=58 was covered by the hide button).
   whiteSpace: "nowrap",
   flex: "0 0 auto",
 };
@@ -92,8 +93,9 @@ export function Toolbar(props: ToolbarProps) {
 
       <span style={{ width: 1, height: 24, background: LINE.hairline }} />
 
-      {/* 자체 스크롤을 두지 않는다 — 헤더가 이미 가로 스크롤이라, 중첩되면 이 컨테이너가 자기
-          자식을 클립해서 밖으로 밀린 칩이 **클릭 불가**가 된다(실측). 스크롤러는 하나여야 한다. */}
+      {/* No scroller of its own: the header already scrolls horizontally, and nesting would make this
+          container clip its own children, leaving pushed-out chips **unclickable** (measured). There must
+          be a single scroller. */}
       <div style={{ display: "flex", gap: 6, flex: "0 0 auto" }}>
         <button style={chip(snapshot.viewState.activeViewId === null)} onClick={() => props.onSelectView(null)}>
           All
@@ -150,9 +152,9 @@ export function Toolbar(props: ToolbarProps) {
         HTML
       </button>
 
-      {/* 패널 토글은 uiStore 를 **직접** 읽고 쓴다(04 §3.1) — App 을 거쳐 prop 6개로 내려보내면
-          커맨드 팔레트(§6)가 같은 묶음을 또 요구한다. 컬럼은 접히면 0px 라(§1.1 — 아이콘 스트립
-          없음) 복원 경로가 여기뿐이므로 세 버튼이 다 필요하다. */}
+      {/* Panel toggles read and write uiStore **directly** (04 §3.1). Passing 6 props down through App
+          would make the command palette (§6) ask for the same bundle again. A collapsed column is 0px
+          (§1.1, no icon strip), so this is the only way to restore it, hence all three buttons are needed. */}
       <PanelButton open={panels.source} name="source" label="Source" title="Source panel (Mod+\\)" />
       <PanelButton open={panels.palette} name="palette" label="Palette" title="Collapse or expand the palette (Mod+B)" />
       <PanelButton open={panels.inspector} name="inspector" label="Inspector" title="Collapse or expand the inspector (Mod+Alt+B)" />
@@ -162,9 +164,9 @@ export function Toolbar(props: ToolbarProps) {
 }
 
 /**
- * 구독은 Toolbar 가 **한 번** 한다 — 버튼마다 구독해도 격리 이득이 0이다(셋 다 `PanelState`
- * 전체를 읽으므로 어느 패널이 바뀌어도 셋 다 리렌더되고, Toolbar 는 `snapshot` prop 때문에
- * 어차피 매 스냅샷마다 리렌더된다).
+ * The Toolbar subscribes **once**. Subscribing per button gains no isolation (all three read the
+ * whole `PanelState`, so changing any panel rerenders all three, and the Toolbar rerenders on every
+ * snapshot anyway because of the `snapshot` prop).
  */
 function PanelButton({ open, name, label, title }: { open: boolean; name: PanelName; label: string; title: string }) {
   return (

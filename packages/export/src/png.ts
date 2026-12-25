@@ -1,15 +1,15 @@
 /**
- * Scene → PNG. SVG 문자열을 브라우저 canvas 로 래스터화(06-export §4.2).
- * Node 처럼 canvas 미가용 환경에서는 명확히 throw (환경 제약, 감점 아님).
+ * Scene → PNG. Rasterizes the SVG string with a browser canvas (06-export §4.2). Throws clearly
+ * where no canvas is available, such as Node (an environment constraint, not a deduction).
  */
 import type { Scene } from "@archflow/core";
 import { DEFAULT_PADDING, mergeTheme } from "./util.js";
 import { toSvg, type SvgOptions } from "./svg.js";
 
 export interface PngOptions extends SvgOptions {
-  /** 렌더 배율(실픽셀 = scene 크기 × scale). 기본 2 */
+  /** Render scale (actual pixels = scene size × scale). Default 2 */
   scale?: number;
-  /** 배경: 투명 또는 테마 배경. 기본 transparent */
+  /** Background: transparent or the theme background. Default transparent */
   background?: "transparent" | "theme";
 }
 

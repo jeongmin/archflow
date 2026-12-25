@@ -1,22 +1,26 @@
 /**
- * `diagram_patch` 의 op 전개 (spec ai-feedback-loop §6 "`diagram_patch` 의 op 전개").
+ * Op expansion for `diagram_patch` (spec ai-feedback-loop §6, "`diagram_patch` op expansion").
  *
- * AI 가 보낸 `DocPatchOp` 열을 io 에 넘기기 전에 세 가지를 한다.
+ * Three things happen to the `DocPatchOp` list sent by the AI before it goes to io.
  *
- * 1. **좌표 쓰기 거부** — `node.set`·`node.add`·`node.wrap` 이 `position`/`size` 를 쓰려 하면 가드
- *    이전에 거부한다(AGENTS.md §1). 가드도 같은 것을 잡지만, op 단계에서 거부하면 어느 op 가 잘못인지
- *    정확히 말할 수 있다.
- * 2. **부모가 바뀌는 op 뒤 position 제거** — `node.move`(그리고 같은 성질의 `node.wrap`·`node.unwrap`)
- *    가 노드의 부모를 바꾸면 그 노드의 `position` 을 지우는 `node.set` 을 뒤에 붙인다. position 은 부모
- *    기준 상대값이라 부모가 바뀌면 다른 자리를 뜻한다(AGENTS.md §3 "계층 변경").
- * 3. **`node.remove` cascade(항상)** — 그 노드와 모든 자손을 참조하는 엣지마다 `edge.remove` 를 앞에,
- *    뷰의 `match.nodes`·`collapse`·`expand` 에서 그 id 들을 뺀 `view.upsert` 를 뒤에 붙인다(#54 결정:
- *    cascade 를 안 하면 결과가 항상 E201/E205 로 거부되므로 플래그를 둘 의미가 없다).
+ * 1. **Position writes are rejected**: if `node.set`, `node.add` or `node.wrap` tries to write
+ *    `position`/`size`, it is rejected before the guard (AGENTS.md §1). The guard catches the same
+ *    thing, but rejecting at the op stage says exactly which op is wrong.
+ * 2. **position is removed after ops that change the parent**: when `node.move` (and `node.wrap`
+ *    and `node.unwrap`, which behave the same way) changes a node's parent, a `node.set` that
+ *    removes that node's `position` is appended. position is relative to the parent, so under a new
+ *    parent it means a different place (AGENTS.md §3, "hierarchy changes").
+ * 3. **`node.remove` cascades (always)**: for every edge referencing the node or any descendant, an
+ *    `edge.remove` is added before it, and a `view.upsert` that drops those ids from the view's
+ *    `match.nodes`, `collapse` and `expand` is added after it (decision #54: without the cascade
+ *    the result is always rejected with E201/E205, so a flag would be pointless).
  *
- * 전개는 **op 마다 그 시점의 문서 상태**에 대해 한다. 앞 op 가 노드를 옮기거나 엣지를 지웠으면 뒤 op 의
- * cascade 가 그것을 알아야 하기 때문이다. 그래서 각 op 의 전개 결과를 io 로 임시 적용해 다음 상태를
- * 얻는다. 문자열 조작은 하지 않는다 — 텍스트 적용은 전부 io 몫이다. 정책은 스튜디오의 삭제
- * 플래너(`apps/studio/src/components/deletion.ts`)와 같다(내림차순 엣지 · 정확 일치만 · 글롭 보존).
+ * Expansion happens **for each op against the document state at that point**, because if an earlier
+ * op moved a node or removed an edge, the cascade of a later op has to know. So each op's expansion
+ * is applied temporarily through io to get the next state. No string manipulation: applying text is
+ * entirely io's job. The policy matches the studio's delete planner
+ * (`apps/studio/src/components/deletion.ts`): edges in descending order, exact matches only, globs
+ * preserved.
  */
 import { parse } from "yaml";
 import type { DocPatchOp, NodeDef, ViewDef } from "@archflow/core";
@@ -26,9 +30,9 @@ import { edgeRefs, isObj, type EdgeRef } from "./edges.js";
 export type ExpandResult =
   | {
       ok: true;
-      /** io 에 넘길 전개된 op 열(cascade·position 제거 포함). */
+      /** The expanded op list to pass to io (including cascade and position removal). */
       ops: DocPatchOp[];
-      /** 이 배치의 `node.rename` 합성 결과(옛 id → 최종 id). 좌표 가드가 노드를 맞출 때 쓴다. */
+      /** Composed `node.rename` results of this batch (old id → final id). Used by the guard. */
       renames: Map<string, string>;
     }
   | { ok: false; errors: string[] };
@@ -55,7 +59,7 @@ export function expandOps(source: string, ops: readonly DocPatchOp[]): ExpandRes
   return { ok: true, ops: out, renames };
 }
 
-/** 이 op 가 좌표를 쓰는가 — 쓰면 사유 목록. */
+/** Whether this op writes positions; if so, the list of reasons. */
 function coordinateWrites(op: DocPatchOp): string[] {
   switch (op.op) {
     case "node.set":
@@ -71,7 +75,7 @@ function coordinateWrites(op: DocPatchOp): string[] {
   }
 }
 
-/** 노드 정의(자식 포함)에 있는 좌표 필드의 경로들(`api.position`). */
+/** Paths of position fields in a node definition, children included (`api.position`). */
 function coordsInTree(node: NodeDef | undefined): string[] {
   if (node === null || typeof node !== "object") return [];
   const raw = node as unknown as Record<string, unknown>;
@@ -81,7 +85,7 @@ function coordsInTree(node: NodeDef | undefined): string[] {
 }
 
 function recordRename(renames: Map<string, string>, from: string, to: string): void {
-  // a→b 뒤 b→c 는 a→c 로 접는다(가드는 원본 id 로 옛 노드를 찾는다).
+  // a→b followed by b→c folds into a→c (the guard finds the old node by the original id).
   for (const [orig, cur] of renames) {
     if (cur === from) {
       renames.set(orig, to);
@@ -91,7 +95,7 @@ function recordRename(renames: Map<string, string>, from: string, to: string): v
   renames.set(from, to);
 }
 
-// ── 문서 상태 읽기 ───────────────────────────────────────────────────
+// ── Reading document state ───────────────────────────────────────────
 
 interface TreeNode {
   parentId: string | null;
@@ -144,7 +148,7 @@ function subtree(tree: Map<string, TreeNode>, id: string): Set<string> {
   return out;
 }
 
-// ── op 하나 전개 ─────────────────────────────────────────────────────
+// ── Expanding one op ─────────────────────────────────────────────────
 
 const clearPosition = (id: string): DocPatchOp => ({ op: "node.set", id, field: "position", value: undefined });
 
@@ -155,7 +159,7 @@ function expandOne(source: string, op: DocPatchOp): DocPatchOp[] {
   const state = readState(source);
   switch (op.op) {
     case "node.remove": {
-      // 없는 노드는 그대로 넘긴다 — io 가 "노드 없음" 으로 거부하고 그 문장이 AI 에게 간다.
+      // A missing node is passed through: io rejects it with "node not found" and the AI gets that text.
       if (!state.tree.has(op.id)) return [op];
       const doomed = subtree(state.tree, op.id);
       return [...edgeRemovals(state.edges, doomed), op, ...viewRewrites(state.views, doomed)];
@@ -166,12 +170,12 @@ function expandOne(source: string, op: DocPatchOp): DocPatchOp[] {
       return parentChanged && cur.hasPosition ? [op, clearPosition(op.id)] : [op];
     }
     case "node.wrap": {
-      // 묶인 노드는 새 컨테이너가 부모가 된다 — node.move 와 같은 이유로 position 을 뗀다.
+      // Grouped nodes get the new container as parent: drop position for the same reason as node.move.
       const positioned = op.ids.filter((id) => state.tree.get(id)?.hasPosition === true);
       return [op, ...positioned.map(clearPosition)];
     }
     case "node.unwrap": {
-      // 자식은 조부모로 승격된다 — 역시 부모가 바뀐다.
+      // Children are promoted to the grandparent, so their parent changes too.
       const kids = state.tree.get(op.id)?.childIds ?? [];
       const positioned = kids.filter((id) => state.tree.get(id)?.hasPosition === true);
       return [op, ...positioned.map(clearPosition)];
@@ -180,8 +184,9 @@ function expandOne(source: string, op: DocPatchOp): DocPatchOp[] {
 }
 
 /**
- * 삭제 서브트리를 가리키는 엣지를 **문서 인덱스 내림차순**으로 지운다. 파생 id 의 서수 `~n` 은 op 마다
- * 다시 세므로 오름차순으로 지우면 앞의 것을 지운 순간 뒤의 서수가 당겨져 엉뚱한 엣지가 지워진다.
+ * Deletes edges pointing into the deleted subtree in **descending document index order**. The
+ * ordinal `~n` of a derived id is recounted on every op, so deleting in ascending order would shift
+ * later ordinals down as soon as an earlier one is removed, deleting the wrong edge.
  */
 function edgeRemovals(edges: readonly EdgeRef[], doomed: ReadonlySet<string>): DocPatchOp[] {
   return edges
@@ -191,9 +196,10 @@ function edgeRemovals(edges: readonly EdgeRef[], doomed: ReadonlySet<string>): D
 }
 
 /**
- * 뷰의 `collapse`·`expand`·`match.nodes` 에서 지워지는 id 를 **정확 일치로만** 뺀다. 글롭(`svc-*`)은
- * id 패턴에 `*` 가 없어 doomed 에 들 수 없으므로 자동으로 살아남는다 — 사람이 적은 선택자를 삭제가
- * 다시 쓰지 않는다. 빈 배열이 되면 필드를 지운다("기본값 = 필드 삭제" 관례).
+ * Removes deleted ids from a view's `collapse`, `expand` and `match.nodes` **by exact match only**.
+ * Globs (`svc-*`) survive automatically, because an id pattern has no `*` and so cannot be among
+ * the doomed: deletion never rewrites selectors a person wrote. An array that becomes empty has its
+ * field removed (the "default value = delete the field" convention).
  */
 function viewRewrites(views: readonly Record<string, unknown>[], doomed: ReadonlySet<string>): DocPatchOp[] {
   const ops: DocPatchOp[] = [];

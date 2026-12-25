@@ -1,5 +1,6 @@
 /**
- * 순수 정규화 헬퍼 — 단축표기 전개. DOM/React 무의존. WP0 단위테스트 대상.
+ * Pure normalization helpers: expand shorthand notations. No DOM or React dependency. Covered by the
+ * WP0 unit tests.
  */
 import type { Dash, Padding, Vec2, EdgeId, NodeId } from "./types.js";
 import { ID_RE } from "./constants.js";
@@ -8,39 +9,43 @@ export function isValidId(id: string): boolean {
   return ID_RE.test(id);
 }
 
-/** [R26] 엣지 id 파생: `${from}->${to}~${n}` */
+/** [R26] Edge id derivation: `${from}->${to}~${n}` */
 /**
- * 부모의 레이아웃이 자식 `position` 을 **무시하는가**(= 자동 배치인가).
+ * Whether the parent's layout **ignores** a child's `position` (that is, whether it is auto layout).
  *
- * W303("row 레이아웃 자식의 position 은 무시됩니다")이 가리키는 그 판정이고, 같은 술어를 네 곳이
- * 필요로 했다: 진단(validate), 리사이즈 커밋(studio Canvas), 인스펙터 배치 표시, 팔레트 생성.
- * 네 곳이 **두 가지 표기**로 갈려 있었다 — 열거(`=== "row" || "column" || "grid"`)와 여집합
- * (`!== "free"`). 문서 포맷 계약이라 여기 둔다.
+ * This is the test behind W303 ("position is ignored on children of a row layout"), and four places
+ * needed the same predicate: diagnostics (validate), resize commit (studio Canvas), the inspector's
+ * placement display and palette creation. The four were split across **two notations**: enumeration
+ * (`=== "row" || "column" || "grid"`) and complement (`!== "free"`). It is a document format
+ * contract, so it lives here.
  *
- * 여집합이 맞는 표기다: 엔진이 `mode === "free" ? placeFree : placeManual` 로 갈라서
- * (`packages/layout` ) **"free 가 아니면 자동 배치"** 가 실제 규칙이다. 열거 쪽은 오타 mode
- * (`"rows"`)를 "자동 아님" 으로 봐서, 엔진은 좌표를 무시하는데 진단은 침묵했다.
+ * The complement is the right notation: the engine branches with
+ * `mode === "free" ? placeFree : placeManual` (`packages/layout` ), so the real rule is
+ * **"anything but free is auto layout"**. The enumeration treated a mistyped mode (`"rows"`) as
+ * "not auto", so the engine ignored positions while diagnostics stayed silent.
  *
- * `mode` 를 `string` 으로 받는 이유: `validate` 는 **검증 전** 원시 값을 들고 이 판정을 한다.
+ * Why `mode` is taken as a `string`: `validate` makes this test on raw values **before validation**.
  */
 export function ignoresChildPosition(mode: string | undefined): boolean {
   return mode !== undefined && mode !== "free";
 }
 
 /**
- * 이 노드의 자리를 **레이아웃이 정하나**(자동) 아니면 문서가 정하나(고정)? (백로그 #65 · W308)
+ * Is this node's place **decided by layout** (auto) or by the document (pinned)? (backlog #65 · W308)
  *
- * 자동인 경우 둘:
- * 1. 부모가 auto 배치다(`row`/`column`/`grid`) — 자식 `position` 은 아예 무시된다(W303).
- * 2. `position` 이 없다 — free 부모라도 ELK 가 놓는다(`placeFree`).
+ * It is auto in two cases:
+ * 1. The parent uses auto layout (`row`/`column`/`grid`): a child `position` is ignored (W303).
+ * 2. There is no `position`: ELK places it even under a free parent (`placeFree`).
  *
- * **왜 이 술어가 core 에 있어야 하나**: 같은 판정을 두 층이 쓴다. `validate` 는 W308 경고를 내고
- * `scene` 은 그 엣지의 waypoints 를 **실제로 무시한다**(01-schema §450 의 `"waypoints 무시됨"`).
- * 두 벌이면 경고와 동작이 갈리고, 그때 경고 문구가 거짓이 된다 — 그것이 이 항목을 시작한 상태였다
- * (스펙은 둘을 짝으로 정의했는데 구현은 둘 다 없었고, ADR 0002 는 무시가 **되고 있다**고 적어 뒀다).
+ * **Why this predicate must live in core**: two layers make the same decision. `validate` raises
+ * the W308 warning, and `scene` **actually ignores** that edge's waypoints (the
+ * `"waypoints ignored"` of 01-schema §450). With two copies the warning and the behavior drift
+ * apart and the warning text becomes false, which is the state this item started from (the spec
+ * defined the two as a pair, the implementation had neither, and ADR 0002 recorded that the ignoring
+ * **was happening**).
  *
- * `mode` 를 `string` 으로 받는 이유는 `ignoresChildPosition` 과 같다 — `validate` 는 검증 전 원시
- * 값으로 이 판정을 한다.
+ * `mode` is taken as a `string` for the same reason as in `ignoresChildPosition`: `validate` makes
+ * this decision on raw values before validation.
  */
 export function isLayoutPlaced(hasOwnPosition: boolean, parentLayoutMode: string | undefined): boolean {
   return ignoresChildPosition(parentLayoutMode) || !hasOwnPosition;
@@ -50,7 +55,7 @@ export function deriveEdgeId(from: NodeId, to: NodeId, n: number): EdgeId {
   return `${from}->${to}~${n}`;
 }
 
-/** named → SVG dasharray. solid→"", dashed→"6 5", dotted→"2 4". 그 외 원문 유지 */
+/** named → SVG dasharray. solid→"", dashed→"6 5", dotted→"2 4". Anything else is kept as is */
 export function normalizeDash(dash: Dash | undefined): string {
   switch (dash) {
     case undefined:
@@ -71,13 +76,14 @@ export function normalizeTags(v: string | string[] | undefined): string[] {
   return Array.isArray(v) ? v.slice() : [v];
 }
 
-/** Padding(number|{t,r,b,l}|부분) → 4방향 확정 */
+/** Padding (number|{t,r,b,l}|partial) → all 4 sides resolved */
 /**
- * 문서 표기 padding → 내부 `{t,r,b,l}`.
+ * Document notation padding → internal `{t,r,b,l}`.
  *
- * 문서 키는 `top/right/bottom/left`(01-schema §2 + 스키마 `$defs.padding`), 내부 계산은 `{t,r,b,l}`
- * (02-boxmodel content-box). **부분 지정된 방향은 `fallback` 으로 채운다** — 스펙이 "부분 지정 가능"
- * 이라 명시한다. `fallback` 자체가 객체일 수 있어(문서 `defaults.layout.padding`) 재귀로 접는다.
+ * The document keys are `top/right/bottom/left` (01-schema §2 + schema `$defs.padding`), internal
+ * calculations use `{t,r,b,l}` (02-boxmodel content-box). **Unspecified sides are filled from
+ * `fallback`**: the spec states that "partial values are allowed". `fallback` can itself be an
+ * object (the document's `defaults.layout.padding`), so it is folded recursively.
  */
 export function normalizePadding(
   p: Padding | undefined,
@@ -92,7 +98,7 @@ export function normalizePadding(
   return { t: p.top ?? fb.t, r: p.right ?? fb.r, b: p.bottom ?? fb.b, l: p.left ?? fb.l };
 }
 
-/** Vec2 튜플/객체 → 객체 */
+/** Vec2 tuple/object → object */
 export function normalizeVec2(v: Vec2 | [number, number] | undefined): Vec2 | undefined {
   if (v == null) return undefined;
   return Array.isArray(v) ? { x: v[0], y: v[1] } : v;
@@ -106,7 +112,7 @@ export function normalizeSize(
   return Array.isArray(v) ? { w: v[0], h: v[1] } : v;
 }
 
-/** Levenshtein 거리 (did-you-mean 용) */
+/** Levenshtein distance (for did-you-mean) */
 export function levenshtein(a: string, b: string): number {
   const m = a.length, n = b.length;
   if (m === 0) return n;
@@ -124,7 +130,7 @@ export function levenshtein(a: string, b: string): number {
   return prev[n]!;
 }
 
-/** 후보 중 거리 ≤ maxDist 인 것을 가까운 순으로 (E102/E201 제안) */
+/** Candidates within distance maxDist, nearest first (suggestions for E102/E201) */
 export function suggest(target: string, candidates: string[], maxDist = 2): string[] {
   return candidates
     .map((c) => ({ c, d: levenshtein(target, c) }))

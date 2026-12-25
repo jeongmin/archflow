@@ -1,12 +1,14 @@
 /**
- * 정렬·분산 버튼 묶음 — 03-ux §4.2 의 툴바와 §1.5 의 인스펙터 그리드가 **같은 컴포넌트**다
- * (§1.5:181 이 *"정렬 버튼 그리드(4.2와 동일 아이콘)"* 라고 적었다).
+ * Align and distribute button set: the toolbar of 03-ux §4.2 and the inspector grid of §1.5 are
+ * **the same component** (§1.5:181 says *"align button grid (same icons as 4.2)"*).
  *
- * 활성 판정을 여기서 다시 하지 않는다 — [[alignment]] 의 `alignScope` 하나가 툴바 활성·거부 문구·
- * 실제 커밋 가드를 **전부** 담당한다. 두 벌이 되면 "눌리는데 아무 일도 안 일어나는" 버튼이 생긴다.
+ * Availability is not decided again here: the single `alignScope` in [[alignment]] covers toolbar
+ * enabling, the rejection message and the actual commit guard **all together**. With two copies you
+ * get buttons that press but do nothing.
  *
- * 아이콘은 문자다. 이 리포에 아이콘 세트가 없고(팔레트도 이모지·문자로 버틴다) 8개를 위해 SVG
- * 자산을 들이는 것보다 낫다 — 툴팁이 이름과 단축키를 말한다.
+ * Icons are characters. This repo has no icon set (the palette also gets by with emoji and
+ * characters), and that beats adding SVG assets for 8 buttons; the tooltip names them and their
+ * shortcuts.
  */
 import type { CSSProperties } from "react";
 import { INK, LINE, STATE, SURFACE } from "@archflow/core";
@@ -21,7 +23,7 @@ interface Item {
   key: string;
 }
 
-/** §4.2 의 배치 순서 그대로 — `[좌][수평중앙][우] | [상][수직중앙][하] | [수평분산][수직분산]`. */
+/** Exactly the §4.2 order: `[left][h-center][right] | [top][v-center][bottom] | [h-dist][v-dist]`. */
 const ITEMS: readonly (Item | "gap")[] = [
   { op: "left", glyph: "⇤", name: "Align left", key: "Alt+A" },
   { op: "hcenter", glyph: "↔", name: "Align horizontal centers", key: "Alt+H" },
@@ -36,9 +38,10 @@ const ITEMS: readonly (Item | "gap")[] = [
 ];
 
 /**
- * `warns` = 이 방향이 겹침을 만든다(#64). **막지 않는다** — 겹침은 정렬의 정상 결과이고 의도한
- * 경우도 있다. 테두리 색만 바꿔 눈에 걸리게 하고 이유는 툴팁이 말한다(비활성 회색과 구별되게
- * 글자색은 그대로 둔다 — 호박색 테두리는 "가능하지만 주의" 로 읽힌다).
+ * `warns` = this direction creates overlaps (#64). **It is not blocked**: overlap is a normal result
+ * of alignment and is sometimes intended. Only the border color changes to catch the eye, and the
+ * tooltip gives the reason (the text color stays, to distinguish it from the disabled gray: an amber
+ * border reads as "possible, but careful").
  */
 const btn = (enabled: boolean, warns = false): CSSProperties => ({
   width: 26,
@@ -70,12 +73,13 @@ export function AlignGrid({ model, scene, targets, onAlign }: AlignGridProps) {
         const scope = alignScope({ model, scene, targets, op: item.op });
         const enabled = scope.ok;
         /**
-         * **누르기 전 겹침 예보**(#64). 정렬은 한 축만 맞추므로 다른 축이 그대로면 요소가 한 줄로
-         * 쌓이는데, 그 결과가 버튼마다 극단적으로 갈린다 — 실측(minimal 8개): `좌측 정렬` 21/28쌍
-         * 겹침, `상단 정렬` 1/28. 예보가 없으면 사용자는 누른 뒤 undo 로 배우게 된다.
+         * **Overlap forecast before the press** (#64). Alignment matches only one axis, so if the other stays
+         * as is, elements pile up in a line, and the result differs drastically per button. Measured (8
+         * minimal nodes): `left align` overlaps 21/28 pairs, `top align` 1/28. Without a forecast the user
+         * learns by undoing after pressing.
          *
-         * 비활성 버튼에는 계산하지 않는다 — `forecastOverlap` 이 같은 `alignScope` 로 거부를 걸러
-         * 0 을 주지만, 툴팁은 거부 문구를 보여 주는 것이 우선이라 굳이 부르지 않는다.
+         * Not computed for disabled buttons: `forecastOverlap` filters rejections through the same
+         * `alignScope` and gives 0 anyway, but showing the rejection message comes first, so it is not called.
          */
         const warn = enabled ? describeForecast(forecastOverlap({ model, scene, targets, op: item.op })) : null;
         return (
@@ -83,8 +87,9 @@ export function AlignGrid({ model, scene, targets, onAlign }: AlignGridProps) {
             key={item.op}
             type="button"
             disabled={!enabled}
-            // 비활성 이유를 **툴팁이 말한다** — 이 앱에는 모달이 없고, 왜 못 누르는지 모르는 회색
-            // 버튼이 가장 나쁜 상태다(#56 에서 같은 교훈을 얻었다). 겹침 예보도 같은 자리에 붙인다.
+            // **The tooltip says** why it is disabled: this app has no modals, and a gray button that does not
+            // say why it cannot be pressed is the worst state (same lesson as #56). The overlap forecast goes in
+            // the same place.
             title={
               enabled
                 ? warn === null

@@ -1,256 +1,256 @@
-# 재귀 박스 모델 — 적대적 설계 리뷰 및 개선안
+# Recursive box model — adversarial design review and improvements
 
-> 리뷰 기준: 현재 프로토타입(`Services/archflow/src/App.tsx`, `data.ts`, `FloatingEdge.tsx`)과 React Flow v12 실제 동작. 각 항목은 **공격 시나리오 → 판정 → 해결책** 순서.
+> Review basis: the current prototype (`Services/archflow/src/App.tsx`, `data.ts`, `FloatingEdge.tsx`) and the actual behavior of React Flow v12. Each item goes **attack scenario → verdict → solution**.
 
-## 총평
+## Overall assessment
 
-제안 모델의 방향(노드=재귀 박스, 엣지 분리, free/auto 레이아웃 혼합)은 맞다. 그러나 현재 명세는 **"RF의 parentId+extent가 알아서 해주겠지"라는 가정**에 기대고 있고, 이 가정은 8개 항목 중 6개에서 깨진다. 핵심 처방은 하나로 수렴한다:
+The direction of the proposed model (node = recursive box, edges separate, mix of free/auto layout) is right. But the current specification leans on the **assumption that "RF's parentId+extent will take care of it"**, and that assumption breaks in 6 of 8 items. The key prescription converges on one:
 
-**지오메트리를 React Flow에 맡기지 말고, `compile(doc, viewState) → 절대좌표 rect + 렌더엣지` 순수 함수 파이프라인이 소유하라.** RF는 렌더러+드래그 입력장치로 강등한다. 이것이 auto-size 사이클(§2), 교점 계산(§3), 측정 타이밍(§7), 헤더 규약(§8)을 동시에 해결하고, 헤드리스 export/테스트를 가능하게 하며, 레이어 분리(병렬 에이전트 작업)의 자연스러운 경계가 된다.
+**Do not hand geometry to React Flow; let a pure function pipeline, `compile(doc, viewState) → absolute position rects + render edges`, own it.** Demote RF to renderer + drag input device. This solves the auto-size cycle (§2), intersection calculation (§3), measurement timing (§7) and header convention (§8) at once, enables headless export and testing, and becomes a natural boundary for layer separation (parallel agent work).
 
 ```
-doc(YAML 트리) ──▶ ① sizing (post-order, 순수)          # 리프 프리셋/명시 크기 → 컨테이너 auto 크기
-                ──▶ ② positioning (pre-order, 순수)      # row/grid 배치, free 상대→절대 변환, ELK 초기배치
-                ──▶ ③ visibility (collapse/hide/view)    # 유효 가시성 맵
-                ──▶ ④ edge projection (승격+병합)         # doc엣지 → 렌더엣지(count 배지)
-                ──▶ ⑤ rf-adapter                          # RF 노드배열 정렬/zIndex/dragHandle, 이벤트→커맨드 역변환
+doc(YAML tree) ──▶ ① sizing (post-order, pure)             # leaf preset/explicit size → container auto size
+                ──▶ ② positioning (pre-order, pure)        # row/grid placement, free relative→absolute conversion, ELK initial placement
+                ──▶ ③ visibility (collapse/hide/view)      # effective visibility map
+                ──▶ ④ edge projection (lift + merge)       # doc edges → render edges (count badge)
+                ──▶ ⑤ rf-adapter                           # RF node array sorting/zIndex/dragHandle, events→commands back-conversion
 ```
 
 ---
 
-## 1. 중첩 드래그와 reparenting — `extent:'parent'`는 함정이다
+## 1. Nested drag and reparenting — `extent:'parent'` is a trap
 
-### 공격 시나리오
-- **S1-A (탈출 불가 데드락)**: `extent:'parent'`는 하드 클램프다. 자식을 컨테이너 밖으로 꺼내는 제스처가 **존재하지 않게 된다**. draw.io 사용자는 "끌어서 빼기"를 당연히 기대한다.
-- **S1-B (auto-size와의 피드백)**: extent는 부모의 *현재* 크기에 클램프한다. 부모가 auto-size라면 "자식이 경계에 닿음 → 클램프 → 부모 크기 재계산 → 클램프 경계 변경 → 자식 위치 점프". 드래그 중 프레임마다 진동한다.
-- **S1-C (`expandParent`도 답이 아님)**: 자식을 좌/상으로 초과 드래그하면 RF가 부모 origin을 이동시키고 나머지 자식의 상대좌표가 전부 바뀐다 → YAML diff 폭발. 게다가 **커지기만 하고 줄어들지 않는다**.
-- **S1-D (드롭 대상 모호)**: 컨테이너가 겹쳐 있을 때(§2에서 겹침을 허용하므로 반드시 발생) 어느 부모로 들어가는가? 자기 자손 컨테이너에 스스로를 드롭하면 사이클이다.
-- **S1-E (드래그 중 reparent)**: RF는 드래그 도중 `parentId` 변경을 지원하지 않는다(좌표계가 바뀌어 노드가 점프).
+### Attack scenarios
+- **S1-A (inescapable deadlock)**: `extent:'parent'` is a hard clamp. The gesture for taking a child out of its container **ceases to exist**. draw.io users naturally expect "drag to pull out".
+- **S1-B (feedback with auto-size)**: extent clamps to the parent's *current* size. If the parent is auto-size: "child touches the border → clamp → parent size recalculated → clamp border changes → child position jumps". It oscillates every frame during a drag.
+- **S1-C (`expandParent` is no answer either)**: dragging a child past the left/top makes RF move the parent origin and change the relative positions of all other children → YAML diff explosion. Moreover **it only grows and never shrinks**.
+- **S1-D (ambiguous drop target)**: when containers overlap (bound to happen since §2 allows overlap), which parent does it enter? Dropping a node into its own descendant container is a cycle.
+- **S1-E (reparent during drag)**: RF does not support changing `parentId` mid-drag (the coordinate system changes and the node jumps).
 
-### 해결책
-**extent/expandParent를 쓰지 않는다. "자유 드래그 + 드롭 시점 reparent" 규칙으로 통일한다.**
+### Solution
+**Do not use extent/expandParent. Unify on the rule "free drag + reparent at drop time".**
 
-| 규칙 | 내용 |
+| Rule | Content |
 |---|---|
-| 드래그 중 | 부모 유지, 클램프 없음(경계 초과 허용). 커서 아래 드롭 후보 컨테이너를 실시간 하이라이트(테두리 glow) |
-| 드롭 판정 | 드래그된 노드의 **중심점**을 포함하는 가장 깊은(deepest) 컨테이너의 content-box. 후보 탐색에서 **자기 자신의 서브트리는 제외**(사이클 원천 차단) |
-| 캔버스 드롭 | 어떤 후보도 없으면 `parentId=null`(최상위), position=절대좌표 |
-| 부모 고정 | **`Mod` 홀드** 드래그 = reparent 억제(현재 부모 유지, 초과분은 부모 auto-size가 흡수). 같은 키가 스마트 가이드 스냅도 끈다 — R25 재배정 |
-| auto 컨테이너로 드롭 | 위치가 아닌 **삽입 인덱스**로 해석(§6) |
-| reparent 수학 | `newRel = childAbs − newParentAbs − contentOffset(newParent)`. 부모 변경 + 좌표 변환 + RF 배열 재정렬(부모 선행)을 **1개 원자 커맨드**로 커밋 |
+| While dragging | Keep the parent, no clamp (crossing borders allowed). Highlight the drop candidate container under the cursor in real time (border glow) |
+| Drop decision | The content box of the deepest container containing the **center point** of the dragged node. **Exclude its own subtree** from the candidate search (cycles blocked at the source) |
+| Drop on canvas | If there is no candidate, `parentId=null` (top level), position=absolute |
+| Fixing the parent | Drag while **holding `Mod`** = suppress reparent (keep the current parent; the parent's auto-size absorbs the excess). The same key also turns off smart guide snap: R25 reassignment |
+| Drop into an auto container | Interpreted as an **insertion index**, not a position (§6) |
+| Reparent math | `newRel = childAbs − newParentAbs − contentOffset(newParent)`. Commit parent change + coordinate conversion + RF array reordering (parent first) as **1 atomic command** |
 
-중심점 판정(면적 50% 겹침 대비)을 택한 근거: 예측 가능성. 커서가 아니라 노드 중심 기준이라 "박스가 어디 들어갈지"가 시각적으로 자명하다.
-
----
-
-## 2. auto-size 사이클과 겹침 해소 — "자동으로 밀지 마라"
-
-### 공격 시나리오
-- **S2-A (연쇄 밀어내기 = 레이아웃 솔버 지옥)**: 자식이 커져 부모가 커지고 형제 컨테이너 B와 겹친다. B를 밀면 B가 C와 겹치고… 전역 constraint solver가 되어버린다. 게다가 "내가 안 만진 박스가 움직였다"는 최악의 UX + AI가 YAML 한 줄 고쳤는데 좌표 수십 개가 바뀌는 diff 재앙.
-- **S2-B (음수 좌표 정규화 폭풍)**: free 컨테이너에서 자식을 좌상단 밖으로 끌면 부모 origin이 이동해야 하고, 모든 형제의 상대좌표가 재작성된다.
-- **S2-C (DOM 측정 의존)**: auto 크기가 렌더된 텍스트 크기(ResizeObserver)에 의존하면 헤드리스 export(CLI로 SVG 뽑기)와 단위 테스트가 불가능해진다. 현 프로토타입이 이미 React 19 + RF12 측정 이슈로 StrictMode를 제거한 상태 — 같은 부류의 버그가 계속 나온다.
-- **S2-D (재진입 루프)**: 부모 크기 변경 → 조부모 auto-layout 재실행 → 부모 크기 변경 → …
-
-### 해결책
-1. **사이징을 post-order 1-pass 순수 함수로 못 박는다.** 리프 크기 = `size` 명시값 또는 variant 프리셋(레이블 길이에 따른 결정적 폭 계산 — 폰트 메트릭 테이블 기반, DOM 측정 금지). 컨테이너 크기 = `f(자식 레이아웃 결과) + padding + headerH`. 크기는 위로만 흐르고 위치는 아래로만 흐르므로 **사이클이 구조적으로 불가능**하다(S2-C, S2-D 해결).
-2. **겹침은 자동 해소하지 않는다.** 정책 사다리:
-   - 기본: 겹침 허용 + **lint 경고**(이슈 패널: "컨테이너 A ↔ B 겹침").
-   - 명시적 명령 `해소(resolve overlaps)`: 해당 레벨만 최소 변위 축 방향 분리 또는 ELK 재배치 1회 실행(undo 가능한 단일 커맨드).
-   - 자동 배치를 원하는 컨테이너-of-컨테이너는 `row/column`을 쓰게 유도 — auto 모드는 구조상 겹침이 없다.
-3. **음수 좌표 정규화는 드롭 시점 원자 트랜잭션**: 자식이 content-box 좌상단 밖에 놓이면 부모 position을 delta만큼 이동 + 전 자식 re-base를 **한 커맨드/한 undo 단위**로. diff 비용은 감수하되 명시적·원자적으로.
+Why the center point test was chosen (over 50% area overlap): predictability. It is based on the node center, not the cursor, so "where the box will go in" is visually obvious.
 
 ---
 
-## 3. 컨테이너 = 엣지 엔드포인트 — 현재 교점 수식은 겹치면 깨진다
+## 2. auto-size cycles and overlap resolution — "do not push automatically"
 
-### 공격 시나리오
-- **S3-A (수식 붕괴)**: `FloatingEdge.tsx`의 다이아몬드 정규화 교점은 **두 사각형이 분리(disjoint)돼 있다는 가정**이다. 한 박스가 다른 박스를 포함하거나(자식→조상 엣지) 겹치면 중심 연결선이 상대 박스 내부에서 시작해 교점이 반대편 테두리에 찍히거나 `d≈0`으로 NaN 경로가 나온다. 현 데이터의 `auth_portal → svcs`(둘 다 ec2 내부, bbox 근접)가 이미 위험 지대다.
-- **S3-B (collapse 시 엣지 증발/중복)**: `a/b/c → x` 엣지에서 `a`를 접으면? 아무 규칙이 없으면 엣지가 사라진다. 규칙이 "컨테이너로 승격"이면 `a/b/c→x`, `a/d→x` 두 엣지가 `a→x` 둘로 겹쳐 그려진다.
-- **S3-C (doc 오염)**: 승격을 doc 엣지 재작성으로 구현하면 접었다 펴는 순간 원본 YAML이 파괴된다.
+### Attack scenarios
+- **S2-A (cascading push = layout solver hell)**: a child grows, the parent grows and overlaps sibling container B. Push B and B overlaps C… it turns into a global constraint solver. On top of that, the worst UX, "a box I did not touch moved", + a diff disaster where AI fixes one YAML line and dozens of positions change.
+- **S2-B (negative position normalization storm)**: dragging a child past the top left of a free container requires the parent origin to move, rewriting every sibling's relative position.
+- **S2-C (dependence on DOM measurement)**: if auto size depends on rendered text size (ResizeObserver), headless export (SVG from the CLI) and unit tests become impossible. The current prototype has already removed StrictMode because of React 19 + RF12 measurement issues: bugs of the same class keep appearing.
+- **S2-D (reentrant loop)**: parent size change → grandparent auto-layout re-run → parent size change → …
 
-### 해결책
-1. **모델 엣지와 렌더 엣지 분리 — 프로젝션은 순수 함수**:
+### Solution
+1. **Fix sizing as a post-order, 1-pass pure function.** Leaf size = explicit `size` or the variant preset (deterministic width from label length: based on a font metrics table, no DOM measurement). Container size = `f(child layout result) + padding + headerH`. Since size flows only upward and position only downward, **a cycle is structurally impossible** (solves S2-C and S2-D).
+2. **Overlap is not resolved automatically.** Policy ladder:
+   - Default: overlap allowed + **lint warning** (issue panel: "containers A ↔ B overlap").
+   - Explicit command `resolve overlaps`: separate only that level along the minimum displacement axis, or run ELK re-placement once (a single undoable command).
+   - Steer containers-of-containers that want automatic placement to `row/column`: auto modes cannot overlap by construction.
+3. **Negative position normalization is an atomic transaction at drop time**: if a child is placed past the top left of the content box, move the parent position by the delta + re-base all children as **one command/one undo unit**. Accept the diff cost, but explicitly and atomically.
+
+---
+
+## 3. Containers as edge endpoints — the current intersection formula breaks on overlap
+
+### Attack scenarios
+- **S3-A (formula collapse)**: the diamond-normalization intersection in `FloatingEdge.tsx` **assumes the two rectangles are disjoint**. If one box contains the other (child→ancestor edge) or they overlap, the center line starts inside the other box, so the intersection lands on the opposite border or `d≈0` produces a NaN path. `auth_portal → svcs` in the current data (both inside ec2, bbox close) is already a danger zone.
+- **S3-B (edges vanish/duplicate on collapse)**: with `a/b/c → x` edges, what happens when `a` is collapsed? With no rule, the edges disappear. If the rule is "lift to the container", the two edges `a/b/c→x` and `a/d→x` are drawn on top of each other as two `a→x`.
+- **S3-C (doc contamination)**: implementing lifting by rewriting doc edges destroys the original YAML the moment you collapse and expand.
+
+### Solution
+1. **Separate model edges from render edges: projection is a pure function**:
    ```
-   rep(n) = n이 가시(visible)이면 n, 아니면 가장 가까운 가시 조상
+   rep(n) = n if n is visible, else the nearest visible ancestor
    projectEdges(docEdges, visMap):
      for e in docEdges:
        s, t = rep(e.from), rep(e.to)
-       if s == t: skip              # 내부 흐름 — 접힌 카드에 "내부 흐름 N" 툴팁 옵션
+       if s == t: skip              # internal flow: option for an "internal flows N" tooltip on the collapsed card
        else: bucket[(s, t, e.kind)] += e
      return bucket.map → RenderEdge{ from:s, to:t, kind, count, sources:[docEdgeRef...] }
    ```
-   병합 키 = `(repFrom, repTo, kind)` — **방향 유지**(a→x와 x→a는 병합 안 함), kind가 다르면 병합 안 함. `count>1`이면 엣지 라벨에 `×N` 배지, 클릭 시 원본 doc 엣지 목록 팝오버. doc은 절대 수정하지 않는다(S3-C 해결).
-2. **조상↔자손 간 doc 엣지는 lint error로 금지.** 시맨틱하게도 모호하다("컨테이너가 자기 자식을 호출"은 자식→자식으로 쓰는 게 맞다). 이 한 줄로 S3-A의 포함 케이스가 소거된다.
-3. **교점 계산 교체**: 다이아몬드 트릭 대신 앵커점→앵커점 선분을 각 rect에 **Liang–Barsky 클리핑**. 겹치는 형제 케이스(중심 선분이 테두리를 안 지나는 경우)는 폴백으로 "두 rect 테두리의 최근접점 쌍" 사용. 입력 rect는 RF `measured`가 아닌 **컴파일된 절대 rect**(§7) — 측정 지연 프레임에 엣지가 (0,0)으로 그려지는 현 이슈 부류도 함께 사라진다.
+   Merge key = `(repFrom, repTo, kind)`: **direction is kept** (a→x and x→a are not merged), and different kinds are not merged. If `count>1`, show an `×N` badge on the edge label, and clicking it opens a popover listing the original doc edges. doc is never modified (solves S3-C).
+2. **Doc edges between ancestor and descendant are forbidden as a lint error.** They are semantically ambiguous too ("a container calls its own child" is properly written child→child). This one line eliminates the containment case of S3-A.
+3. **Replace the intersection calculation**: instead of the diamond trick, **Liang–Barsky clip** the anchor→anchor segment against each rect. For overlapping siblings (when the center segment does not cross a border), fall back to "the closest pair of points on the two rect borders". The input rects are **compiled absolute rects** (§7), not RF `measured`: the current class of issue where edges are drawn at (0,0) on measurement-lag frames disappears too.
 
 ---
 
-## 4. collapse/expand — 상태는 doc이 아니라 view/session에
+## 4. collapse/expand — state belongs to view/session, not doc
 
-### 공격 시나리오
-- **S4-A (접은 크기)**: 펼친 bbox를 유지하면 접는 의미가 없고, 리프 크기로 줄이면 free 부모 안에 큰 구멍이 남는다. 형제를 자동으로 당겨오면? → §2의 "안 만진 박스가 움직임" 문제 재발, 그리고 다시 펼칠 때 자리가 없어 겹침.
-- **S4-B (상태 저장 위치)**: `collapsed`를 YAML에 저장하면 UI에서 접었다 펼 때마다 git diff가 생기고, AI가 파일 감시 리로드로 보는 소스가 사용자 UI 조작으로 계속 흔들린다.
-- **S4-C (중첩 collapse)**: `a` 접기 → `a/b` 접기 → `a` 펼치기. `a/b`의 접힘이 유지되는가?
+### Attack scenarios
+- **S4-A (collapsed size)**: keeping the expanded bbox makes collapsing pointless, and shrinking to leaf size leaves a big hole inside a free parent. What if siblings are pulled in automatically? → The §2 "untouched box moved" problem recurs, and there is no room when expanding again, so they overlap.
+- **S4-B (where state is stored)**: storing `collapsed` in YAML produces a git diff every time the UI collapses and expands, and the source an AI sees through file watch reload keeps shifting from the user's UI actions.
+- **S4-C (nested collapse)**: collapse `a` → collapse `a/b` → expand `a`. Does `a/b` stay collapsed?
 
-### 해결책
-| 결정 | 내용 | 근거 |
+### Solution
+| Decision | Content | Rationale |
 |---|---|---|
-| 접힌 표현 | **리프 카드 크기 프리셋**으로 축소(variant 스타일 + 아이콘 + 레이블 + `+N` 배지, N=자손 리프 수). 앵커는 **top-left 고정**(좌표 모델과 일치, 펼칠 때 원위치 복원) | 결정적 크기 → 사이징 패스에 그대로 편입 |
-| free 부모 영향 | 형제 이동 없음. 빈 공간 허용. 펼칠 때 겹치면 §2 정책(lint + 명시적 해소) | 예측 가능성, YAML 불변 |
-| auto 부모 영향 | row/grid는 자연 reflow — 이게 auto 컨테이너의 셀링 포인트 | |
-| 상태 저장 3층 | ① doc: 구조·좌표·스타일 (collapsed 없음) ② doc의 `views:` 섹션: 큐레이션된 뷰가 collapse/hide/focus 집합을 가질 수 있음(AI가 뷰를 저작하는 대상) ③ session(localStorage 또는 `.arch.local.yaml`, gitignore): 임시 인터랙티브 collapse·뷰포트 | S4-B 해결. "뷰로 저장"은 명시적 버튼으로만 doc 승격 |
-| 중첩 | `collapsedIds: Set<string>` — 조상 접힘은 자손을 *숨길* 뿐 자손의 자체 플래그를 지우지 않음 | S4-C 해결 |
+| Collapsed representation | Shrink to the **leaf card size preset** (variant style + icon + label + `+N` badge, N=number of descendant leaves). Anchor **fixed at top-left** (consistent with the coordinate model, restored to the original place on expand) | Deterministic size → fits straight into the sizing pass |
+| Effect on a free parent | No sibling movement. Empty space allowed. If expanding overlaps, §2 policy (lint + explicit resolve) | Predictability, YAML unchanged |
+| Effect on an auto parent | row/grid reflows naturally: this is the selling point of auto containers | |
+| 3 layers of state storage | ① doc: structure, positions, styles (no collapsed) ② the doc's `views:` section: curated views can hold collapse/hide/focus sets (what AI authors when making views) ③ session (localStorage or `.arch.local.yaml`, gitignored): temporary interactive collapse and viewport | Solves S4-B. "Save to view" is promoted to doc only via an explicit button |
+| Nesting | `collapsedIds: Set<string>`: an ancestor being collapsed only *hides* descendants and does not clear their own flags | Solves S4-C |
 
-가시성은 `visible(n) = 모든 조상이 ¬collapsed ∧ ¬hidden ∧ 뷰 필터 통과`로 ③단계에서 일괄 계산 → §3 프로젝션의 입력.
-
----
-
-## 5. z-order와 히트테스트 — "컨테이너 몸통은 클릭을 먹지 마라"
-
-### 공격 시나리오
-- **S5-A**: 큰 컨테이너가 위 z에 있으면 아래 작은 컨테이너/캔버스를 클릭·마퀴선택할 수 없다. 현 프로토타입은 그룹을 `selectable:false`로 도망갔지만, 새 모델에선 컨테이너도 선택·드래그 대상이다.
-- **S5-B**: 컨테이너 몸통 전체가 드래그 핸들이면 컨테이너 내부에서 마퀴 선택이 불가능하고, 자식 사이 빈 공간 클릭이 항상 컨테이너 선택이 된다.
-- **S5-C**: RF의 `elevateNodesOnSelect`가 선택된 리프를 무관한 컨테이너 위로 끌어올려 시각적 소속감이 깨진다. 더블클릭은 RF 기본 줌과 충돌.
-
-### 해결책
-1. **zIndex 계층 공식(어댑터에서 부여)**: 컨테이너 `depth×10`, 리프 `depth×10+5`, 선택된 서브트리 `+1000`. RF 배열은 부모 선행 topological 정렬(§7)과 조합.
-2. **컨테이너 히트 모델**: 드래그/선택 핸들 = **헤더 밴드 + 테두리 링(8px)** 만. RF `dragHandle` 셀렉터(`.grp-header`)로 구현. content 영역 배경은 `pointer-events:none` → 클릭이 자식 또는 캔버스로 통과(마퀴 선택 가능, S5-B 해결). 클릭 우선순위: 리프 > 가장 깊은 컨테이너의 헤더/테두리 > 캔버스.
-3. **더블클릭**: 헤더 더블클릭 = collapse 토글(최빈 작업), `zoomOnDoubleClick=false`. 몸통 더블클릭은 예약(Phase 2 포커스 모드).
-4. **탈출구**: `Alt+클릭` = 커서 아래 겹친 후보 순환 선택, `Esc` = 선택을 부모로 승격. 인스펙터에 breadcrumb(region > ec2 > svcs > lingo) 표시.
+Visibility is computed in one go at step ③ as `visible(n) = all ancestors ¬collapsed ∧ ¬hidden ∧ passes the view filter` → input to the §3 projection.
 
 ---
 
-## 6. row/grid 안 드래그 = reorder, free↔row 전환
+## 5. z-order and hit testing — "a container body must not eat clicks"
 
-### 공격 시나리오
-- **S6-A**: auto 컨테이너 자식의 position은 파생값인데 드래그가 position을 쓰면 다음 컴파일에 튕겨 되돌아간다(고무줄 노드).
-- **S6-B**: 드래그 중 형제를 라이브 reflow하면 300노드에서 프레임 드랍 + 인덱스 판정이 자기 자신의 reflow에 영향받는 진동.
-- **S6-C**: free→row 전환 시 기존 좌표의 순서 해석이 모호. row→free 전환 시 자식들이 position이 없어 (0,0)에 뭉친다.
+### Attack scenarios
+- **S5-A**: if a large container is at a higher z, the smaller containers/canvas below cannot be clicked or marquee-selected. The current prototype dodged by making groups `selectable:false`, but in the new model containers are also targets for selection and drag.
+- **S5-B**: if the whole container body is a drag handle, marquee selection inside a container is impossible and clicking empty space between children always selects the container.
+- **S5-C**: RF's `elevateNodesOnSelect` pulls the selected leaf above unrelated containers, breaking the visual sense of membership. Double-click conflicts with RF's default zoom.
 
-### 해결책
-1. **스키마 불변식**: auto 컨테이너의 자식은 YAML에 `position`을 가질 수 **없다**(JSON Schema로 거부). 순서 = `children[]` 배열 인덱스 그 자체. AI가 "관계만 기계적으로 정의"하는 시나리오와 정확히 부합한다.
-2. **드래그 = 삽입 인디케이터 방식**(라이브 reflow 금지): 드래그 중 노드는 커서를 따라가고, 주축 방향 형제 중점 비교로 삽입 인덱스를 계산해 **삽입선(placeholder line)** 만 표시. 드롭 시 `children.splice` 1 커맨드 → 컴파일이 재배치. 결정적이고 싸다(S6-B 해결).
-3. **모드 전환(양방향 모두 undo 가능한 원자 커맨드)**:
-   - free→row/column/grid: 현재 좌표를 읽기 순서로 정렬해 `children[]` 순서 확정(row: x→y, column: y→x, grid: y-major) 후 position 필드 **삭제**. 직전 free 좌표는 session에만 스냅샷(되돌리기 편의, doc은 깨끗하게).
-   - row→free: 컴파일러가 계산해 둔 현재 위치를 각 자식 `position`으로 **실체화(materialize)**. 시각적 점프 0.
-4. **컨테이너 간 드래그 통일 규칙**: 드롭 대상 컨테이너의 `layout.mode`가 해석을 결정 — free면 위치 드롭(§1), auto면 인덱스 드롭.
+### Solution
+1. **zIndex layer formula (assigned by the adapter)**: container `depth×10`, leaf `depth×10+5`, selected subtree `+1000`. Combined with parent-first topological sorting of the RF array (§7).
+2. **Container hit model**: the drag/select handle is **only the header band + border ring (8px)**. Implemented with RF's `dragHandle` selector (`.grp-header`). The content area background is `pointer-events:none` → clicks pass through to children or the canvas (marquee selection possible, solves S5-B). Click priority: leaf > header/border of the deepest container > canvas.
+3. **Double-click**: header double-click = collapse toggle (the most frequent action), `zoomOnDoubleClick=false`. Body double-click is reserved (Phase 2 focus mode).
+4. **Escape hatch**: `Alt+click` = cycle selection through overlapping candidates under the cursor, `Esc` = promote selection to parent. Show a breadcrumb in the inspector (region > ec2 > svcs > lingo).
 
 ---
 
-## 7. React Flow parentId 매핑의 함정 목록
+## 6. Drag inside row/grid = reorder, free↔row conversion
 
-### 공격 시나리오 → 대응 (표로 정리)
+### Attack scenarios
+- **S6-A**: the position of an auto container child is a derived value, so if a drag writes position it bounces back on the next compile (rubber band node).
+- **S6-B**: live reflow of siblings during a drag drops frames at 300 nodes + oscillation because index detection is affected by its own reflow.
+- **S6-C**: on free→row conversion, how to read an order from existing positions is ambiguous. On row→free conversion, the children have no position and pile up at (0,0).
 
-| # | 함정 | 증상 | 대응 |
+### Solution
+1. **Schema invariant**: children of auto containers **cannot** have `position` in YAML (rejected by JSON Schema). Order = the index in the `children[]` array itself. This matches exactly the scenario where AI "mechanically defines only relationships".
+2. **Drag = insertion indicator approach** (no live reflow): during a drag the node follows the cursor, the insertion index is computed by comparing sibling midpoints along the main axis, and only an **insertion line (placeholder line)** is shown. On drop, 1 `children.splice` command → compile re-places. Deterministic and cheap (solves S6-B).
+3. **Mode conversion (an atomic, undoable command in both directions)**:
+   - free→row/column/grid: sort the current positions into reading order to fix the `children[]` order (row: x→y, column: y→x, grid: y-major), then **delete** the position fields. The previous free positions are snapshotted only in the session (for convenient reverting; doc stays clean).
+   - row→free: **materialize** the current location computed by the compiler as each child's `position`. 0 visual jump.
+4. **Unified rule for dragging between containers**: the `layout.mode` of the drop target decides the interpretation: free is a position drop (§1), auto is an index drop.
+
+---
+
+## 7. List of React Flow parentId mapping traps
+
+### Attack scenarios → countermeasures (as a table)
+
+| # | Trap | Symptom | Countermeasure |
 |---|---|---|---|
-| F1 | **배열 순서 제약**: 부모 노드가 자식보다 배열에서 앞서야 함 | reparent/undo 후 순서 깨지면 RF 에러·오렌더 | 어댑터가 매 커밋마다 topological 정렬(안정 정렬, 같은 depth는 doc 순서 유지) |
-| F2 | **좌표계**: RF 자식 position은 부모 border-box 좌상단 기준. 우리 모델은 content-box 기준(§8) | 헤더/패딩만큼 자식이 어긋남 | 변환은 어댑터 한 곳에서만: `rfPos = docPos + contentOffset(parent)` |
-| F3 | **measured 지연**: 크기 변경이 ResizeObserver 경유 다음 프레임 반영 → floating 엣지 1프레임 지터, React 19 + RF12 측정 버그(이미 StrictMode 제거로 우회 중) | 엣지가 (0,0)에서 뻗거나 접점 튐 | **엣지 계산에 `useInternalNode.measured`를 쓰지 않는다.** 컴파일된 절대 rect를 zustand 지오메트리 스토어로 공급, 커스텀 엣지는 그걸 구독. `updateNodeInternals` 핵 삭제 가능 |
-| F4 | **컨테이너 크기 갱신 타이밍**: 자식 드래그 → 부모 auto 크기 갱신을 드래그 프레임마다 하면 doc 쓰기 폭풍 | 성능·undo 오염 | 드래그 중에는 렌더 전용 임시 bbox만 갱신(스토어), **doc 커밋은 dragStop 1회** |
-| F5 | **`expandParent`/`extent` 의존** | §1 참조 | 사용 금지, 드롭 시점 reparent |
-| F6 | **z-index 기본 동작**(선택 승격 등) | §5 참조 | 어댑터가 zIndex 전면 소유 |
-| F7 | **성능 300+**: 전 노드 객체 재생성 시 전면 리렌더 | 팬/드래그 버벅임 | 노드/엣지 객체 참조 안정성 유지(`applyNodeChanges` 패턴), 커스텀 노드 `React.memo`, `nodeTypes/edgeTypes` 모듈 상수, 뷰 필터는 `hidden/className` 토글만. CSS blur/shadow 남용 금지. collapse는 노드 제거가 아닌 `hidden`(identity·undo 보존) |
-| F8 | **핸들 의존**: 현재 hidden Handle + ConnectionMode.Loose 조합 | 측정 의존 재유입 | floating 엣지가 지오메트리 스토어를 쓰므로 Handle 자체가 불필요 — 제거 |
+| F1 | **Array order constraint**: parent nodes must precede children in the array | If order breaks after reparent/undo, RF errors and misrenders | The adapter sorts topologically on every commit (stable sort, same depth keeps doc order) |
+| F2 | **Coordinate system**: an RF child position is relative to the parent border-box top left. Our model is relative to the content box (§8) | Children are offset by header/padding | Convert in one place only, the adapter: `rfPos = docPos + contentOffset(parent)` |
+| F3 | **measured lag**: size changes apply on the next frame via ResizeObserver → 1-frame jitter of floating edges, React 19 + RF12 measurement bug (already worked around by removing StrictMode) | Edges stretch from (0,0) or contact points jump | **Do not use `useInternalNode.measured` for edge calculation.** Supply compiled absolute rects through a zustand geometry store, and custom edges subscribe to it. The `updateNodeInternals` hack can be deleted |
+| F4 | **Container size update timing**: child drag → updating the parent auto size on every drag frame is a doc write storm | Performance and undo pollution | During a drag, update only a render-only temporary bbox (store); **commit to doc once at dragStop** |
+| F5 | **Dependence on `expandParent`/`extent`** | See §1 | Forbidden; reparent at drop time |
+| F6 | **z-index default behavior** (elevate on select etc.) | See §5 | The adapter owns zIndex entirely |
+| F7 | **Performance at 300+**: recreating all node objects re-renders everything | Stuttering pan/drag | Keep node/edge object references stable (the `applyNodeChanges` pattern), `React.memo` on custom nodes, `nodeTypes/edgeTypes` as module constants, view filters only toggle `hidden/className`. No overuse of CSS blur/shadow. collapse uses `hidden`, not node removal (preserves identity and undo) |
+| F8 | **Handle dependency**: currently a hidden Handle + ConnectionMode.Loose combination | Measurement dependency creeps back in | Floating edges use the geometry store, so Handle itself is unnecessary: remove it |
 
-**핵심 처방**: RF 특이사항 전부를 `rf-adapter` 모듈 하나에 격리한다(`toRFNodes(compiled)`, `fromRFChange(change) → Command`). 코어 모델·레이아웃·프로젝션은 RF를 import하지 않는다 → 순수 함수 단위 테스트 + 에이전트 병렬 작업 경계.
+**Key prescription**: isolate all RF quirks in a single `rf-adapter` module (`toRFNodes(compiled)`, `fromRFChange(change) → Command`). The core model, layout and projection do not import RF → pure function unit tests + a boundary for parallel agent work.
 
 ---
 
-## 8. 헤더/레이블 겹침 방지 — "규약이 아니라 좌표계로 해결"
+## 8. Preventing header/label overlap — "solve it with the coordinate system, not a convention"
 
-### 공격 시나리오
-- **S8-A**: 자식이 `y:0`에 놓이면 헤더와 겹침. "자식을 헤더 아래 두세요"는 규약일 뿐 AI가 YAML을 생성할 때 지켜지지 않는다.
-- **S8-B**: 긴 레이블이 auto 폭보다 길어 넘치거나, 반대로 레이블이 컨테이너 폭을 조용히 4배로 늘린다.
-- **S8-C**: 헤더를 밖에 다는(`outside`) 스타일이면 export 시 bbox 계산에서 레이블이 잘린다(현 `.glabel` 스타일이 이 부류).
+### Attack scenarios
+- **S8-A**: a child placed at `y:0` overlaps the header. "Put children below the header" is only a convention, and is not followed when AI generates YAML.
+- **S8-B**: a long label overflows past the auto width, or conversely the label silently makes the container 4 times wider.
+- **S8-C**: with a style that puts the header outside (`outside`), the label gets cut off in the bbox calculation at export (the current `.glabel` style is this kind).
 
-### 해결책
-**박스 해부학(anatomy)을 좌표계에 내장한다:**
+### Solution
+**Build the box anatomy into the coordinate system:**
 ```
 border-box
- ├─ header band   : headerH = 0(없음) | 1줄 28px(+sublabel 시 가산) — header 설정에서 결정적으로 계산
+ ├─ header band   : headerH = 0 (none) | 1 line 28px (+ extra with sublabel): computed deterministically from header settings
  └─ content-box   : border-box − padding − headerH
 ```
-- **자식 position은 항상 content-box 기준** → 헤더와 자식의 겹침이 **좌표계상 불가능**(S8-A는 규약이 아니라 구조로 소거). 헤더가 2줄로 늘면 contentOffset만 커지고 자식 상대좌표는 불변 — YAML diff 0.
-- auto 폭: `w = max(childrenBBox.w + padX×2, headerMinW(label), minSize.w)`, 단 `maxAutoWidth`(기본 480) 초과분은 레이블 ellipsis + hover 툴팁(S8-B).
-- `header.place: inside | border | outside`. `border`(AWS 스타일 절반 걸침)는 headerH/2만 예약, `outside`는 content 오프셋 0이지만 **export 경계 = border-box ∪ outside 레이블 rect**로 계산해야 함(S8-C — export 모듈 명세에 명기). **기본값은 `inside`** 권장(경계 계산 단순).
+- **Child position is always relative to the content box** → overlap of header and children is **impossible in the coordinate system** (S8-A is eliminated by structure, not convention). If the header grows to 2 lines, only contentOffset grows and child relative positions are unchanged: 0 YAML diff.
+- auto width: `w = max(childrenBBox.w + padX×2, headerMinW(label), minSize.w)`, with the excess over `maxAutoWidth` (default 480) handled by label ellipsis + hover tooltip (S8-B).
+- `header.place: inside | border | outside`. `border` (AWS style, straddling half) reserves only headerH/2; `outside` has 0 content offset, but the **export boundary must be computed as border-box ∪ outside label rect** (S8-C: stated in the export module spec). **Default `inside`** is recommended (simple boundary calculation).
 
 ---
 
-## 결론 A — 개선된 최종 박스 모델 명세
+## Conclusion A — improved final box model specification
 
-> [!warning] 이 스케치는 **계약이 아니다** — 아래 여러 항목이 이후 결정으로 폐기·변경됐다.
-> `sizeMode` · `minSize` · `maxAutoWidth` 는 최종 스키마에 존재하지 않고, `header.place` 의 `border` 는 R14 가 폐기했으며(`inside | outside` 만), `type` 은 `variant` 로 흡수됐다. 계약의 정본은 **[[01-schema]] + [[00-DESIGN]] 의 R 결정표**이고, 코드상으로는 `packages/core/src/types.ts` 가 이긴다(그 파일 헤더가 그렇게 못 박아 두었다).
+> [!warning] This sketch is **not a contract**: several items below were later dropped or changed.
+> `sizeMode` · `minSize` · `maxAutoWidth` do not exist in the final schema, `border` of `header.place` was dropped by R14 (only `inside | outside`), and `type` was absorbed into `variant`. The canonical contract is **[[01-schema]] + the R decision table of [[00-DESIGN]]**, and in code `packages/core/src/types.ts` wins (its file header pins that down).
 >
-> 이 절에서 여전히 유효한 것은 **박스 모델의 계산 구조**다 — post-order 1-pass 사이징, content-box 정의(§아래), 크기는 위로·위치는 아래로 흐른다는 불변식.
+> What remains valid in this section is the **computation structure of the box model**: post-order 1-pass sizing, the content-box definition (§ below), and the invariant that size flows upward and position downward.
 
 ```yaml
-# ── Node (재귀) ──
-id: string                 # 전역 유일, ^[a-z0-9][a-z0-9_-]*$
-type?: string              # 시맨틱 힌트 (ec2, rds, service …) → icon/variant 기본값 유도
-variant?: string           # 스타일 프리셋 키
+# ── Node (recursive) ──
+id: string                 # globally unique, ^[a-z0-9][a-z0-9_-]*$
+type?: string              # semantic hint (ec2, rds, service …) → derives icon/variant defaults
+variant?: string           # style preset key
 label?: string
 sublabel?: string
 icon?: string
 badges?: string[]
 endpoint?: string
 header?: { place: inside|border|outside = inside, align: start|center = start }
-size?: { w: number, h: number }   # 리프: 선택(없으면 프리셋+레이블 폭 계산). 컨테이너: sizeMode=fixed 일 때만 허용
-sizeMode?: auto|fixed = auto      # 컨테이너 전용
+size?: { w: number, h: number }   # leaf: optional (else preset + label width). Container: only when sizeMode=fixed
+sizeMode?: auto|fixed = auto      # containers only
 minSize?: { w, h }
 maxAutoWidth?: number = 480
-layout?:                          # 있으면 컨테이너 규칙 적용 (children 있고 layout 없으면 free 기본)
+layout?:                          # if present, container rules apply (children without layout default to free)
   mode: free|row|column|grid = free
   gap?: number = 16
-  padding?: number|{top,right,bottom,left} = 20   # ← 문서 표기. 내부 계산은 {t,r,b,l}
-  align?: start|center|end        # 교차축
+  padding?: number|{top,right,bottom,left} = 20   # ← document notation. Internal calculation uses {t,r,b,l}
+  align?: start|center|end        # cross axis
   justify?: start|center|end|space-between
-  cols?: number                   # grid 전용
+  cols?: number                   # grid only
 children?: Node[]
-position?: { x, y }        # 부모 content-box 상대. 부모가 auto 모드면 스키마 위반(금지).
-                           # free 부모인데 없으면 → ELK layered 초기 배치가 채운 뒤 materialize
+position?: { x, y }        # relative to parent content box. Schema violation (forbidden) if the parent is in auto mode.
+                           # if absent with a free parent → materialized after ELK layered initial placement fills it
 
-# ── Edge (노드와 분리, 최상위 배열) ──
-id?: string                # 없으면 (from,to,kind,순번) 파생
-from: string               # 노드 id (경로 아님 — id 전역 유일이므로)
+# ── Edge (separate from nodes, top-level array) ──
+id?: string                # derived from (from,to,kind,sequence number) if absent
+from: string               # node id (not a path: ids are globally unique)
 to: string
-kind: string               # KIND 레지스트리 키 (색/대시/화살표)
-tag?: string[]             # 뷰 필터용
+kind: string               # KIND registry key (color/dash/arrows)
+tag?: string[]             # for view filters
 label?: string
 dir?: forward|both = forward
 
-# ── View (doc 내 큐레이션 — AI 저작 대상) ──
+# ── View (curation inside doc: authored by AI) ──
 views:
   - id, label
     filter?: { kinds?: [], tags?: [], nodes?: [] }
     collapsed?: [nodeId]
     hidden?: [nodeId]
-    focus?: [nodeId]       # 나머지 dim
+    focus?: [nodeId]       # dim the rest
 
-# ── Session (별도 .arch.local.yaml / localStorage — gitignore) ──
+# ── Session (separate .arch.local.yaml / localStorage: gitignored) ──
 collapsedIds, hiddenIds, viewport, lastFreeLayoutSnapshots
 ```
 
-제안 모델 대비 변경점 요약: ① `position`을 auto 컨테이너에서 스키마 금지 ② `sizeMode` 분리(size 필드 오버로딩 제거) ③ header band를 좌표계에 편입 ④ collapse 필드를 노드에서 제거하고 view/session으로 이동 ⑤ `dir` 추가(병합 규칙 명확화) ⑥ `maxAutoWidth`·`minSize`로 auto 크기 폭주 방지.
+Summary of changes against the proposed model: ① `position` forbidden by schema in auto containers ② `sizeMode` split out (removes overloading of the size field) ③ header band built into the coordinate system ④ collapse field removed from nodes and moved to view/session ⑤ `dir` added (clarifies merge rules) ⑥ `maxAutoWidth`·`minSize` prevent runaway auto size.
 
-## 결론 B — 구현 불변식 (invariants)
+## Conclusion B — implementation invariants
 
-| # | 불변식 | 지키는 곳 |
+| # | Invariant | Where it is upheld |
 |---|---|---|
-| I1 | 노드는 트리: 부모 ≤1, 사이클 금지, id 전역 유일 | JSON Schema + reparent 커맨드 |
-| I2 | auto 컨테이너의 자식은 `position` 없음; free 컨테이너의 가시 자식은 컴파일 후 항상 position 보유(ELK가 채움) | Schema + 컴파일러 |
-| I3 | 자식 좌표는 부모 **content-box** 기준이며 free에서 항상 ≥ 0; 음수 발생 시 re-base는 원자 트랜잭션 1개 | 커맨드 계층 |
-| I4 | 사이징 = post-order 1-pass 순수 함수. **DOM/ResizeObserver 측정에 의존 금지** | layout 모듈 |
-| I5 | `compile(doc, viewState)`는 결정론적·멱등 — 같은 입력이면 바이트 단위 같은 지오메트리 | layout 모듈 테스트 |
-| I6 | 렌더 지오메트리(절대 rect)는 컴파일 산출물. RF `measured`를 엣지·히트테스트에 사용 금지 | rf-adapter, FloatingEdge |
-| I7 | collapse/뷰/포커스는 doc 엣지·노드를 절대 수정하지 않음 — 렌더 프로젝션만 변경 | projection 모듈 |
-| I8 | 렌더 엣지 병합 키 = `(repFrom, repTo, kind)`, 방향 보존; `repFrom == repTo`는 렌더 제외; `count`·`sources` 보존 | projection 모듈 |
-| I9 | 조상↔자손 간 doc 엣지 금지 (lint error) | validator |
-| I10 | RF nodes 배열은 항상 부모 선행 topological 순서; reparent/undo 직후 재정렬 | rf-adapter |
-| I11 | 자동 겹침 해소 없음 — 겹침은 lint 경고, 해소는 명시적 명령(undo 1단위)으로만 | 커맨드 계층 |
-| I12 | 인터랙티브 collapse는 session에 기록; doc 승격은 "뷰로 저장" 명시 액션으로만 | 상태 계층 |
-| I13 | 드래그 중 doc 쓰기 금지 — dragStop에서 커맨드 1개 커밋(라이브 표시는 스토어 임시값) | rf-adapter |
-| I14 | 모든 doc 변경은 Command(undoable) 경유; YAML 직렬화는 키 순서·포맷 안정(diff 최소화, 주석 보존 — `yaml` CST 라운드트립) | io 모듈 |
-| I15 | 헤더 밴드는 content-box에서 제외 — 헤더/자식 겹침은 좌표계상 불가능; `outside` 헤더는 export 경계에 포함 | layout + export |
-| I16 | 커널 모듈(model/layout/projection/validator)은 React·RF를 import하지 않는다 — 헤드리스 테스트·CLI export 가능 | 패키지 경계 |
+| I1 | Nodes form a tree: parent ≤1, no cycles, ids globally unique | JSON Schema + reparent command |
+| I2 | Children of auto containers have no `position`; visible children of free containers always have a position after compile (filled by ELK) | Schema + compiler |
+| I3 | Child positions are relative to the parent **content box** and always ≥ 0 in free; when a negative occurs, re-base is 1 atomic transaction | Command layer |
+| I4 | Sizing = post-order 1-pass pure function. **No dependence on DOM/ResizeObserver measurement** | layout module |
+| I5 | `compile(doc, viewState)` is deterministic and idempotent: same input gives byte-identical geometry | layout module tests |
+| I6 | Render geometry (absolute rects) is compile output. RF `measured` must not be used for edges or hit testing | rf-adapter, FloatingEdge |
+| I7 | collapse/view/focus never modify doc edges or nodes: only the render projection changes | projection module |
+| I8 | Render edge merge key = `(repFrom, repTo, kind)`, direction preserved; `repFrom == repTo` is excluded from rendering; `count`·`sources` preserved | projection module |
+| I9 | Doc edges between ancestor and descendant forbidden (lint error) | validator |
+| I10 | The RF nodes array is always in parent-first topological order; re-sorted right after reparent/undo | rf-adapter |
+| I11 | No automatic overlap resolution: overlap is a lint warning, resolution only by explicit command (1 undo unit) | Command layer |
+| I12 | Interactive collapse is recorded in the session; promotion to doc only via the explicit "Save to view" action | State layer |
+| I13 | No doc writes during a drag: commit 1 command at dragStop (live display uses temporary store values) | rf-adapter |
+| I14 | Every doc change goes through a Command (undoable); YAML serialization is stable in key order and format (minimal diff, comments preserved: `yaml` CST round trip) | io module |
+| I15 | The header band is excluded from the content box: header/child overlap is impossible in the coordinate system; `outside` headers are included in the export boundary | layout + export |
+| I16 | Kernel modules (model/layout/projection/validator) do not import React or RF: headless tests and CLI export are possible | Package boundaries |
 
-이 불변식 I1–I16과 파이프라인 5단계 경계가 곧 병렬 작업 분할선이다: `model+schema`(I1–I3), `layout`(I4–I6, I15), `projection`(I7–I9), `rf-adapter`(I10, I13, F1–F8), `commands+io`(I11–I14)를 서로 다른 에이전트가 순수 함수 계약만 맞추면 충돌 없이 구현할 수 있다.
+These invariants I1–I16 and the boundaries of the 5 pipeline stages are the split lines for parallel work: different agents can implement `model+schema` (I1–I3), `layout` (I4–I6, I15), `projection` (I7–I9), `rf-adapter` (I10, I13, F1–F8) and `commands+io` (I11–I14) without conflicts as long as they match the pure function contracts.

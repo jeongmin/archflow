@@ -22,9 +22,6 @@ edges:
   - "worker -> mail : req | Confirmation"
 ```
 
-> [!NOTE]
-> The guides and design docs linked below, and the comments in the source code, are currently in Korean.
-
 ## Why Archflow
 
 | | |
@@ -153,8 +150,6 @@ All gestures and shortcuts are in [`docs/guide/editing.md`](docs/guide/editing.m
 Each diagnostic comes with a hint and a path to the relevant part of the document. Errors (`E`) and the remaining warnings are listed in [`AGENTS.md`](AGENTS.md).
 
 ## Documentation
-
-These documents are in Korean.
 
 | If you are | Read |
 |---|---|

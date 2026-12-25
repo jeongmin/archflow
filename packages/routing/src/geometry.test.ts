@@ -18,7 +18,7 @@ describe("rectCenter", () => {
 
 describe("borderIntersection", () => {
   it("horizontal layout → right border midpoint", () => {
-    // a left of b, vertically aligned → 교점은 a 의 오른쪽 변 중앙
+    // a left of b, vertically aligned → the intersection is the middle of a's right side
     const p = borderIntersection(R(0, 0, 100, 50), R(200, 0, 100, 50));
     expect(p).toEqual({ x: 100, y: 25 });
   });

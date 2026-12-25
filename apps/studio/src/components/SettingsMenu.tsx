@@ -1,8 +1,8 @@
 /**
- * 설정 기어 — 03-ux §1.2. 테마 · 그리드 스냅 · 자동 저장 · 카메라 동기화 · 단축키 보기.
+ * Settings gear: 03-ux §1.2. Theme, grid snap, autosave, camera sync, view shortcuts.
  *
- * 값은 [[settings]]·[[theme]] 스토어가 갖고 여기는 그것을 그리기만 한다. 상태바의 스냅 토글·테마
- * 세그먼트가 같은 스토어를 보므로 두 자리가 갈리지 않는다.
+ * The values live in the [[settings]] and [[theme]] stores; this only draws them. The status bar's snap
+ * toggle and theme segments read the same stores, so the two places cannot diverge.
  */
 import { useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { ACCENT, ELEVATION, INK, LINE, RADIUS, SURFACE } from "@archflow/core";
@@ -70,10 +70,11 @@ export function SettingsMenu({ buttonStyle, onShowShortcuts }: { buttonStyle: CS
     <span
       ref={box}
       style={{
-        // 툴바는 좁으면 가로로 스크롤된다. 맨 끝의 기어가 밀려나면 있는 줄도 모르므로 오른쪽에 붙여 둔다.
-        // `sticky` 는 쌓임 맥락을 만든다 — z 를 여기에 줘야 아래로 열린 메뉴가 캔버스 배너 위에 뜬다.
+        // The toolbar scrolls horizontally when narrow. The gear at the far end would be pushed out unnoticed,
+        // so it is stuck to the right. `sticky` creates a stacking context: z must be set here so that the menu
+        // opening downward floats above the canvas banner.
         position: "sticky",
-        // 툴바의 오른쪽 여백(12px)까지 덮는다 — 안 덮으면 그 틈으로 밑의 버튼이 비친다.
+        // Covers the toolbar's right padding (12px) too, or the button below shows through the gap.
         right: -12,
         margin: "0 -12px 0 0",
         padding: "0 12px 0 0",
@@ -98,7 +99,7 @@ export function SettingsMenu({ buttonStyle, onShowShortcuts }: { buttonStyle: CS
           role="dialog"
           aria-label="Settings"
           style={{
-            // `fixed` 여야 한다 — 툴바가 `overflow-x: auto` 라 `absolute` 로 두면 48px 안에서 잘린다.
+            // Must be `fixed`: the toolbar is `overflow-x: auto`, so `absolute` would be clipped within 48px.
             position: "fixed",
             ...at,
             width: 300,

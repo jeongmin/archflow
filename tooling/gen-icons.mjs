@@ -1,6 +1,7 @@
-// gen-icons — packages/icons/assets/**.{svg,png} → src/registry.generated.ts (인라인 SVG + data URI).
-// PNG 는 바이트를 그대로 data URI 로만 싣는다(AWS 아이콘은 CC BY-ND 라 고치지 않는다).
-// 브라우저 안전(코어처럼 fs 무의존)하도록 아이콘을 모듈로 인라인. 실행: node tooling/gen-icons.mjs
+// gen-icons: packages/icons/assets/**.{svg,png} → src/registry.generated.ts (inline SVG + data URI).
+// PNGs are carried only as their bytes in a data URI (AWS icons are CC BY-ND, so they are not altered).
+// Icons are inlined as a module to stay browser safe (no fs dependency, like core).
+// Run: node tooling/gen-icons.mjs
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, sep } from "node:path";

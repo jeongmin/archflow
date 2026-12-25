@@ -6,12 +6,13 @@ body,
 }
 
 /*
-  body 의 세 값만 **폴백을 함께** 적는다. 모듈 스크립트는 defer 라 CSS 가 먼저 적용되고, 그 순간
-  `--af-*` 는 아직 없다 — 폴백이 없으면 서체가 브라우저 기본(세리프)으로 한 프레임 번쩍인다.
+  Only three values of body write a **fallback alongside**. Module scripts are deferred, so CSS applies
+  first, and at that moment `--af-*` does not exist yet: without a fallback the font flashes the browser
+  default (serif) for one frame.
 
-  값을 두 번 적는 것은 드리프트의 씨앗이므로 `cssVars.test.ts` 가 이 리터럴이 토큰과 같은지
-  강제한다(`schema.sync.test.ts` 가 core SCHEMA ↔ 루트 JSON 을 강제하는 것과 같은 장치다).
-  나머지 규칙은 폴백이 없다 — 첫 페인트에 안 보이는 자리이고, 그때는 이미 변수가 있다.
+  Writing a value twice seeds drift, so `cssVars.test.ts` enforces that this literal equals the token
+  (the same device as `schema.sync.test.ts` enforcing core SCHEMA ↔ root JSON). The other rules have no
+  fallback: they are not visible at first paint, and by then the variables exist.
 */
 body {
   font-family: var(
@@ -34,7 +35,7 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* 상태바의 "파일 감시 중" 점멸 점(03-ux §1.6). 인라인 스타일로는 keyframes 를 만들 수 없다. */
+/* The blinking "Watching file" dot in the status bar (03-ux §1.6). Inline styles cannot make keyframes. */
 @keyframes af-watch-pulse {
   0%,
   100% {
@@ -48,21 +49,22 @@ button:disabled {
   animation: af-watch-pulse 1.6s ease-in-out infinite;
 }
 
-/* 연결 도구(§8.1) — 커서 십자. RF 가 pane/노드에 자기 커서(grab 등)를 넣으므로 덮어써야 한다. */
+/* Connect tool (§8.1): crosshair cursor. RF puts its own cursors (grab etc.) on pane/nodes, so override. */
 .af-connect,
 .af-connect .react-flow__pane,
 .af-connect .react-flow__node {
   cursor: crosshair;
 }
 
-/* 핸드 툴(Space, §9.1 카메라) — 캔버스 **어디서나** 손 커서.
-   RF 의 커서 규칙은 노드/엣지의 `selectable`(=pointer)과 `draggable`(=grab)을 따로 본다. Space 중
-   우리는 `nodesDraggable` 만 끄므로 `selectable` 이 남아 **컴포넌트 위에서 손가락 커서**가 그대로
-   보였다(사용자 보고). 엣지도 `.react-flow__edge.selectable` 로 같은 증상이다. 팬은 pane 이 아니라
-   조상인 `.react-flow__renderer` 의 d3-zoom 이 처리하므로 여기 나열된 것 전부가 팬 표면이다.
-   `.dragging`(= RF 의 `paneDragging`)일 때 grabbing 으로 바꾼다 — 노드·엣지는 pane 의 자손이다.
-   Controls·MiniMap·정렬 툴바 같은 **UI 크롬은 일부러 제외**한다(자기 커서를 지킨다 — Figma 도 그렇고,
-   그쪽은 팬 표면이 아니라 `nopan` 이다). */
+/* Hand tool (Space, §9.1 camera): the hand cursor **everywhere** on the canvas.
+   RF's cursor rules look separately at `selectable` (= pointer) and `draggable` (= grab) on nodes/edges.
+   During Space we turn off only `nodesDraggable`, so `selectable` remained and the **pointing finger
+   cursor over components** still showed (user report). Edges had the same symptom with
+   `.react-flow__edge.selectable`. Panning is handled not by the pane but by d3-zoom on its ancestor
+   `.react-flow__renderer`, so everything listed here is pan surface. When `.dragging` (= RF's
+   `paneDragging`), switch to grabbing: nodes and edges are descendants of the pane.
+   **UI chrome** such as Controls, MiniMap and the align toolbar is **deliberately excluded** (it keeps
+   its own cursor, as in Figma; it is not pan surface but `nopan`). */
 .af-pan,
 .af-pan .react-flow__pane,
 .af-pan .react-flow__node,
@@ -77,7 +79,7 @@ button:disabled {
   cursor: grabbing;
 }
 
-/* 포트 점(§8.1 · #49) — 노드 호버 시 페이드인. 바깥이 히트 영역이고 안쪽 span 이 보이는 점이다. */
+/* Port dot (§8.1, #49): fades in on node hover. The outer element is the hit area, the inner span the visible dot. */
 @keyframes af-port-in {
   from {
     opacity: 0;
@@ -108,7 +110,7 @@ button:disabled {
   scale: 1.35;
 }
 
-/* 거부 흔들림(§8.1 "흔들림 애니메이션"). 오버레이 프레임을 흔든다 — 노드 DOM 은 RF 소관이다. */
+/* Refusal shake (§8.1 "shake animation"). Shakes the overlay frame: the node DOM belongs to RF. */
 @keyframes af-shake {
   0%,
   100% {
@@ -127,9 +129,9 @@ button:disabled {
   animation: af-shake 0.32s ease-in-out;
 }
 
-/* 아웃라인 행(§1.3 탭B) — hover 배경 + 호버 시에만 나타나는 액션. 인라인으로 표현 불가.
-   액션은 `visibility` 로 감춘다(`display: none` 이면 나타날 때 행 폭이 흔들린다). 키보드로도
-   닿아야 하므로 `focus-within` 을 함께 본다. */
+/* Outline rows (§1.3 tab B): hover background + actions that appear only on hover. Cannot be expressed
+   inline. Actions are hidden with `visibility` (with `display: none` the row width jumps when they
+   appear). They must be reachable by keyboard too, so `focus-within` is checked as well. */
 .af-outline-row:hover {
   background: var(--af-surface-raised);
 }
@@ -145,7 +147,7 @@ button:disabled {
   visibility: visible;
 }
 
-/* 팔레트 타일(§1.3) — hover/focus 는 인라인 스타일로 표현할 수 없다. */
+/* Palette tiles (§1.3): hover/focus cannot be expressed with inline styles. */
 .af-palette-tile {
   border: 1px solid var(--af-line-hairline);
   background: var(--af-surface-panel);
@@ -156,9 +158,9 @@ button:disabled {
   background: var(--af-surface-raised);
 }
 
-/* 캔버스 노드 포커스 링(#78 로빙 tabindex). RF 의 노드 포커스를 우리가 대체했으므로(#61 이
-   `nodesFocusable` 를 껐다) 링도 우리가 그린다 — 없으면 `Tab` 이 무엇을 옮겼는지 화면에 안 보인다.
-   `:focus-visible` 이라 마우스 클릭으로는 나타나지 않는다(선택 링이 이미 그 역할을 한다). */
+/* Canvas node focus ring (#78 roving tabindex). We replaced RF's node focus (#61 turned off
+   `nodesFocusable`), so we draw the ring too: without it you cannot see on screen what `Tab` moved.
+   It is `:focus-visible`, so a mouse click does not show it (the selection ring already does that). */
 .react-flow__node:focus-visible {
   outline: 2px solid var(--af-accent-base);
   outline-offset: 3px;

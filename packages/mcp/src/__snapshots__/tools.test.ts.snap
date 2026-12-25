@@ -1,14 +1,14 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`diagram_read > outline 스냅숏 — fixtures/platform.arch.yaml 1`] = `
-"# platform.arch.yaml — "AI 서비스 운영망 (예시)"
+exports[`diagram_read > outline snapshot: fixtures/platform.arch.yaml 1`] = `
+"# platform.arch.yaml — "AI service platform (example)"
 nodes (18):
-user  "사용자"  [external]  (placed by hand)
+user  "User"  [external]  (placed by hand)
 vpn  "VPN"  [external]  (placed by hand)
-cloud  "AWS 운영망"  [band]
-  app-server  "앱 서버 (EC2)"  [ec2]
+cloud  "AWS production"  [band]
+  app-server  "App server (EC2)"  [ec2]
     nginx  "nginx"  (placed by hand)
-    svcs  "서비스 (SSO 세션 인증 연동)"  [band]
+    svcs  "Services (SSO session auth)"  [band]
       shop  "shop web"  [service]
       blog  [service]
       wiki  [service]
@@ -17,7 +17,7 @@ cloud  "AWS 운영망"  [band]
   crm-server  "crm-1 (EC2)"  [ec2]
     crm  "crm"  [service]
   rds  "PostgreSQL"  [aws]
-  llm-path  "Bedrock LLM 경로 (AWS 관리형)"  [band]
+  llm-path  "Bedrock LLM path (AWS managed)"  [band]
     apigw  "API Gateway"  [aws]
     lambda  "Lambda"  [aws]
     bedrock  "Bedrock"  [aws]

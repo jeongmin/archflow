@@ -1,17 +1,18 @@
 /**
- * **patch undo 는 편집 직전 바이트로 되돌린다** — 백로그 #74.
+ * **patch undo returns to the bytes from just before the edit**: backlog #74.
  *
- * 역연산 op 은 값만 담고 표기·인용·키 자리를 모른다. 실측한 손실 셋을 여기서 직접 고정한다
- * (기존 테스트 여섯 곳은 그 손실을 `not.toBe` 로 고정하고 있었고 #74 로 뒤집혔다):
+ * Inverse ops carry only values and do not know notation, quoting or key position. The three measured
+ * losses are pinned directly here (six existing tests had locked that loss in with `not.toBe`, and #74
+ * flipped them):
  *
- * | 실측 | 예전 손실 |
+ * | Measured | Old loss |
  * |---|---|
- * | `position: [280, 20]` 삭제→undo | `{x: 280, y: 20}` (컬렉션 표기) |
- * | `sublabel: 리버스 프록시` 삭제→undo | `"리버스 프록시"` (plain → 인용) |
- * | `layout` 삭제→undo | 원래 자리가 아니라 §10.2 정준 자리 |
+ * | delete → undo `position: [280, 20]` | `{x: 280, y: 20}` (collection notation) |
+ * | delete → undo `sublabel: Reverse proxy` | `"Reverse proxy"` (plain → quoted) |
+ * | delete → undo `layout` | not the original place but the §10.2 canonical place |
  *
- * 셋 다 의미는 같고 진단 0건이라 **골든이 침묵했다** — 그래서 `source` 를 직접 비교하는 이 파일이
- * 유일한 오라클이다.
+ * All three have the same meaning and 0 diagnostics, so **the goldens were silent**: this file, which
+ * compares `source` directly, is the only oracle.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -31,7 +32,7 @@ async function loaded(src = FIXTURE): Promise<EditorStore> {
   return store;
 }
 
-/** 편집 → undo 왕복이 바이트 동일한가. 편집이 실제로 소스를 바꿨는지도 함께 확인한다. */
+/** Is the edit → undo round trip byte-identical? Also checks that the edit actually changed the source. */
 async function roundTrip(store: EditorStore, ops: DocPatchOp[]): Promise<{ same: boolean; changed: boolean }> {
   const before = store.getState().source;
   const applied = await store.dispatch(ops);
@@ -41,8 +42,8 @@ async function roundTrip(store: EditorStore, ops: DocPatchOp[]): Promise<{ same:
   return { same: store.getState().source === before, changed };
 }
 
-describe("#74 손실 셋이 전부 닫혔다", () => {
-  it("컬렉션 표기 — `position: [280, 20]` 을 지웠다 되돌리면 단축 표기가 살아 있다", async () => {
+describe("all three #74 losses are closed", () => {
+  it("collection notation: deleting and undoing `position: [280, 20]` keeps the short notation", async () => {
     const s = await loaded();
     expect(s.getState().source).toContain("position: [280, 20]");
     const r = await roundTrip(s, [{ op: "node.set", id: "nginx", field: "position", value: undefined }]);
@@ -52,18 +53,18 @@ describe("#74 손실 셋이 전부 닫혔다", () => {
     expect(s.getState().source).not.toContain("{x: 280, y: 20}");
   });
 
-  it("스칼라 인용 — plain 으로 적힌 한글 값이 되돌아올 때 인용되지 않는다", async () => {
+  it("scalar quoting: a Korean value written plain is not quoted when it comes back", async () => {
     const s = await loaded();
-    expect(s.getState().source).toContain("sublabel: 리버스 프록시");
+    expect(s.getState().source).toContain("sublabel: Reverse proxy");
     const r = await roundTrip(s, [{ op: "node.set", id: "nginx", field: "sublabel", value: undefined }]);
     expect(r.changed).toBe(true);
     expect(r.same).toBe(true);
-    expect(s.getState().source).not.toContain('"리버스 프록시"');
+    expect(s.getState().source).not.toContain('"Reverse proxy"');
   });
 
-  it("키 자리 — `layout` 이 §10.2 정준 자리가 아니라 **원래 자리**로 돌아온다", async () => {
+  it("key position: `layout` returns to its **original place**, not the §10.2 canonical one", async () => {
     const s = await loaded();
-    // 픽스처는 `layout` 을 `tags` **앞**에 손으로 적었다(정준 순서는 그 반대다).
+    // The fixture hand-writes `layout` **before** `tags` (canonical order is the opposite).
     const before = s.getState().source;
     const layoutAt = before.indexOf("layout: {mode: row");
     const tagsAt = before.indexOf("tags: [svc]");
@@ -76,7 +77,7 @@ describe("#74 손실 셋이 전부 닫혔다", () => {
     expect(after.indexOf("layout: {mode: row")).toBeLessThan(after.indexOf("tags: [svc]"));
   });
 
-  it("`tags` 삭제도 같다", async () => {
+  it("deleting `tags` behaves the same", async () => {
     const s = await loaded();
     const r = await roundTrip(s, [{ op: "node.set", id: "svcs", field: "tags", value: undefined }]);
     expect(r.changed).toBe(true);
@@ -84,8 +85,8 @@ describe("#74 손실 셋이 전부 닫혔다", () => {
   });
 });
 
-describe("#74 op 배열 하나 = undo 하나 (R35) — 바이트까지", () => {
-  it("여러 필드를 한 배열로 지우고 한 번 되돌리면 원문이다", async () => {
+describe("#74 one op array = one undo (R35), down to the bytes", () => {
+  it("deleting several fields in one array and undoing once gives the original text", async () => {
     const s = await loaded();
     const r = await roundTrip(s, [
       { op: "node.set", id: "nginx", field: "position", value: undefined },
@@ -96,7 +97,7 @@ describe("#74 op 배열 하나 = undo 하나 (R35) — 바이트까지", () => {
     expect(r.same).toBe(true);
   });
 
-  it("노드 서브트리를 지웠다 되돌려도 원문이다", async () => {
+  it("deleting and undoing a node subtree also gives the original text", async () => {
     const s = await loaded();
     const r = await roundTrip(s, [
       { op: "edge.remove", id: "sso->svcs~0" },
@@ -111,8 +112,8 @@ describe("#74 op 배열 하나 = undo 하나 (R35) — 바이트까지", () => {
   });
 });
 
-describe("#74 undo/redo 왕복이 안정적이다", () => {
-  it("undo → redo → undo 가 두 바이트열 사이를 왕복한다", async () => {
+describe("#74 undo/redo round trips are stable", () => {
+  it("undo → redo → undo alternates between the two byte strings", async () => {
     const s = await loaded();
     const before = s.getState().source;
     await s.dispatch([{ op: "node.set", id: "nginx", field: "position", value: undefined }]);
@@ -122,12 +123,12 @@ describe("#74 undo/redo 왕복이 안정적이다", () => {
     await s.undo();
     expect(s.getState().source).toBe(before);
     await s.redo();
-    expect(s.getState().source).toBe(edited); // 같은 텍스트에 같은 op → 같은 결과
+    expect(s.getState().source).toBe(edited); // same op on the same text → same result
     await s.undo();
     expect(s.getState().source).toBe(before);
   });
 
-  it("여러 단계를 연속으로 되돌리면 각 단계의 바이트가 나온다", async () => {
+  it("undoing several steps in a row yields each step's bytes", async () => {
     const s = await loaded();
     const s0 = s.getState().source;
     await s.dispatch([{ op: "node.set", id: "nginx", field: "label", value: "A" }]);
@@ -142,7 +143,7 @@ describe("#74 undo/redo 왕복이 안정적이다", () => {
     expect(s.getState().source).toBe(s0);
   });
 
-  it("dirty 가 함께 되돌아온다 — 되돌린 뒤에는 저장 상태다", async () => {
+  it("dirty comes back too: after undoing, the state is saved", async () => {
     const s = await loaded();
     expect(s.getState().dirty).toBe(false);
     await s.dispatch([{ op: "node.set", id: "nginx", field: "label", value: "A" }]);
@@ -152,11 +153,11 @@ describe("#74 undo/redo 왕복이 안정적이다", () => {
   });
 });
 
-describe("#74 가 덤으로 닫은 것 — 앵커가 되살아난다", () => {
+describe("what #74 also closed: anchors come back", () => {
   /**
-   * ADR 0006: 앵커된 값을 편집하면 io 가 별칭 자리를 **리터럴로 전개**한다(그것이 기본 정책이다).
-   * 역연산 op 은 값만 아므로 그 전개를 되돌릴 수 없었다 — `*v` 가 리터럴로 굳은 채 남는다.
-   * 소스 스냅샷은 텍스트를 되돌리므로 **별칭 표기까지** 살아난다.
+   * ADR 0006: editing an anchored value makes io **expand the alias sites into literals** (the default
+   * policy). Inverse ops know only values, so they could not revert that expansion: `*v` stayed frozen as
+   * a literal. A source snapshot reverts the text, so **even the alias notation** comes back.
    */
   const ANCHORED = [
     "version: 1",
@@ -166,13 +167,13 @@ describe("#74 가 덤으로 닫은 것 — 앵커가 되살아난다", () => {
     "",
   ].join("\n");
 
-  it("전개된 별칭이 undo 로 `*sz` 로 돌아온다", async () => {
+  it("an expanded alias returns to `*sz` on undo", async () => {
     const s = await loaded(ANCHORED);
     const before = s.getState().source;
     expect(before).toContain("*sz");
 
     await s.dispatch([{ op: "node.set", id: "a", field: "size", value: { w: 300, h: 100 } }]);
-    // 전개가 일어났다 — `b` 의 `*sz` 가 리터럴로 굳었다(또는 앵커가 사라졌다).
+    // expansion happened: `b`'s `*sz` froze into a literal (or the anchor disappeared).
     expect(s.getState().source).not.toBe(before);
 
     await s.undo();
@@ -180,18 +181,18 @@ describe("#74 가 덤으로 닫은 것 — 앵커가 되살아난다", () => {
     expect(s.getState().source).toContain("*sz");
   });
 
-  it("undo 가 앵커 공유 끊김을 **다시 알리지 않는다**", async () => {
+  it("undo **does not report** the anchor sharing break **again**", async () => {
     const s = await loaded(ANCHORED);
     await s.dispatch([{ op: "node.set", id: "a", field: "size", value: { w: 300, h: 100 } }]);
     const seqAfterEdit = s.getState().sharingBreak?.seq ?? 0;
     await s.undo();
-    // 되돌리기는 공유를 끊는 편집이 아니다 — 같은 사건을 두 번 알리면 배너가 거짓말을 한다.
+    // Undo is not an edit that breaks sharing: reporting the same event twice would make the banner lie.
     expect(s.getState().sharingBreak?.seq ?? 0).toBe(seqAfterEdit);
   });
 });
 
-describe("#74 의미도 함께 복원된다 — 바이트만 맞추는 것이 아니다", () => {
-  it("doc 해시가 편집 전과 같다", async () => {
+describe("#74 meaning is restored as well, not just the bytes", () => {
+  it("the doc hash equals the one before the edit", async () => {
     const s = await loaded();
     const before = hashValue(s.getState().doc);
     await s.dispatch([{ op: "node.set", id: "svcs", field: "layout", value: undefined }]);
@@ -200,7 +201,7 @@ describe("#74 의미도 함께 복원된다 — 바이트만 맞추는 것이 �
     expect(hashValue(s.getState().doc)).toBe(before);
   });
 
-  it("되돌린 뒤 진단이 0건이다 — 텍스트에서 doc 을 다시 유도하므로 어긋날 수 없다", async () => {
+  it("0 diagnostics after undo: doc is rederived from text, so they cannot diverge", async () => {
     const s = await loaded();
     await s.dispatch([{ op: "node.set", id: "nginx", field: "position", value: undefined }]);
     await s.undo();

@@ -1,6 +1,6 @@
 /**
- * MemoryFilePort — 인메모리 FilePort (E2E fake · 유닛 테스트 주입용).
- * 결정적 mtime(단조 증가 카운터)로 Date.now 무의존.
+ * MemoryFilePort: in-memory FilePort (E2E fake, for injection into unit tests).
+ * Independent of Date.now, with a deterministic mtime (monotonically increasing counter).
  */
 import type { FilePort, FileReadResult, FileVersion } from "./fileport.js";
 import { byteLength, hashContent } from "./fileport.js";
@@ -31,7 +31,7 @@ export class MemoryFilePort implements FilePort {
     return this.version(opts?.withHash ?? false);
   }
 
-  /** 테스트 편의: 외부(에이전트) 변경 시뮬레이션 — mtime 을 전진시킨다. */
+  /** Test convenience: simulates an outside (agent) change by advancing mtime. */
   externalWrite(content: string): void {
     this.content = content;
     this.mtime = ++this.clock;

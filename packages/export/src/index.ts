@@ -1,5 +1,6 @@
 /**
- * @archflow/export 공개 API — Scene → SVG/standalone HTML/PNG (렌더러 무의존, 순수 문자열 생성).
+ * Public API of @archflow/export: Scene → SVG/standalone HTML/PNG (renderer-independent, pure string
+ * generation).
  */
 export { toSvg } from "./svg.js";
 export type { SvgOptions } from "./svg.js";

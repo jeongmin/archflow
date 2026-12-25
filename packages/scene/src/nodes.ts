@@ -1,6 +1,6 @@
 /**
- * SceneNode 확정 — rects(layout) + effectiveStyle(model) + label/sublabel/endpoint/icon/header,
- * collapsed 축소(R15), 뷰 플래그(dimmed/hidden/highlighted). 부모 선행 topological 순서.
+ * Finalizing SceneNode: rects(layout) + effectiveStyle(model) + label/sublabel/endpoint/icon/header,
+ * collapsed reduction (R15), view flags (dimmed/hidden/highlighted). Parent-first topological order.
  */
 import type {
   ResolvedModel,
@@ -22,7 +22,7 @@ const HEADER_DEFAULT: Required<HeaderDef> = { show: true, place: "inside", align
 
 export interface CompiledNodes {
   nodes: SceneNode[];
-  /** 최종 씬 rect(collapsed 축소 반영) — 엣지 라우팅에서 재사용. */
+  /** Final scene rects (collapsed reduction applied), reused by edge routing. */
   rectOf: Map<NodeId, Rect>;
 }
 
@@ -34,10 +34,10 @@ export function compileNodes(
   const nodes: SceneNode[] = [];
   const rectOf = new Map<NodeId, Rect>();
 
-  // model.nodes 는 DFS(부모 선행) 순서 = topological [I10]
+  // model.nodes is in DFS (parent-first) order = topological [I10]
   for (const rn of model.nodes.values()) {
     const layoutRect = layout.rects.get(rn.id);
-    if (!layoutRect) continue; // 좌표 없는 노드(문서 접힘 자손 등)는 렌더 불가 → 생략
+    if (!layoutRect) continue; // Nodes without a position (descendants collapsed in the document etc.) cannot be rendered → omitted
 
     const collapsed = flags.collapsed.has(rn.id);
     const rect: Rect = collapsed
@@ -66,11 +66,11 @@ export function compileNodes(
     if (rn.childIds.length > 0) node.childCount = rn.childIds.length;
     if (rn.def.sublabel != null) node.sublabel = rn.def.sublabel;
     if (rn.def.endpoint != null) node.endpoint = rn.def.endpoint;
-    // effectiveStyle.icon 은 core.resolve 가 alias/autoById 를 적용해 확정한 팩 키다.
+    // effectiveStyle.icon is the pack key core.resolve settled by applying alias/autoById.
     const icon = rn.effectiveStyle.icon || undefined;
     if (icon) node.icon = icon;
 
-    // 헤더는 펼쳐진 컨테이너에만(collapsed 는 리프 카드로 축소되어 헤더 없음).
+    // Headers only on expanded containers (collapsed ones shrink to a leaf card without a header).
     if (rn.isContainer && !collapsed) {
       const h = rn.def.header;
       node.header = {

@@ -1,6 +1,6 @@
 /**
- * @archflow/react 공개 API — Scene→RF 어댑터(WP6). 순수 로직(toReactFlow/reparentOp/
- * moveSubtreeDelta/hitModel)과 얇은 렌더 래퍼(components/*)를 함께 재수출한다.
+ * @archflow/react public API: the Scene→RF adapter (WP6). Re-exports both the pure logic
+ * (toReactFlow/reparentOp/moveSubtreeDelta/hitModel) and the thin render wrappers (components/*).
  */
 export {
   toReactFlow,

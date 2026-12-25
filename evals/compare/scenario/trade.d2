@@ -1,38 +1,38 @@
-# 질문: 사용자의 주문은 어디를 거쳐 거래소에 닿고, 체결 결과는 어떻게 돌아오는가
+# Question: how does an order reach the exchange, and how does the fill come back?
 direction: right
-clients: 클라이언트 {
-  android: Android 앱
-  desktop: 데스크톱 앱
+clients: Clients {
+  android: Android app
+  desktop: Desktop app
 }
-server: 주문 서버 · Ktor {
-  gateway: API 게이트웨이
-  order: 주문 서비스
-  risk: 리스크 검사
-  sync: 포지션 동기화
+server: Order server · Ktor {
+  gateway: API gateway
+  order: Order service
+  risk: Risk check
+  sync: Position sync
 }
-data: 데이터 {
+data: Data {
   pg: PostgreSQL {shape: cylinder}
-  redis: Redis 캐시 {shape: cylinder}
+  redis: Redis cache {shape: cylinder}
 }
-ext: 외부 서비스 {
+ext: External services {
   auth: Firebase Auth
   rest: Bybit REST
   ws: Bybit WebSocket
-  tg: Telegram 알림
+  tg: Telegram alerts
 }
 classes: {
   evt: {style: {stroke-dash: 4; stroke: "#64748b"}}
 }
-clients.android <-> server.gateway: 주문 요청 · 화면 갱신
-clients.desktop <-> server.gateway: 주문 요청 · 화면 갱신
-server.gateway -> ext.auth: 토큰 검증
-server.gateway -> server.order: 주문 전달
-server.order -> server.risk: 한도 확인
-server.risk -> data.redis: 잔고 조회
-server.order -> ext.rest: 시장가 주문
-server.order -> data.pg: 주문 기록
-ext.ws -> server.sync: 체결 알림 {class: evt}
-server.sync -> data.redis: 포지션 갱신 {class: evt}
-server.sync -> data.pg: 체결 기록 {class: evt}
-server.sync -> ext.tg: 체결 메시지 {class: evt}
-server.sync -> server.gateway: 실시간 푸시 {class: evt}
+clients.android <-> server.gateway: Place order · refresh
+clients.desktop <-> server.gateway: Place order · refresh
+server.gateway -> ext.auth: Verify token
+server.gateway -> server.order: Forward
+server.order -> server.risk: Check limits
+server.risk -> data.redis: Read balance
+server.order -> ext.rest: Market order
+server.order -> data.pg: Record
+ext.ws -> server.sync: Fill event {class: evt}
+server.sync -> data.redis: Update {class: evt}
+server.sync -> data.pg: Log fill {class: evt}
+server.sync -> ext.tg: Fill message {class: evt}
+server.sync -> server.gateway: Live push {class: evt}

@@ -1,48 +1,54 @@
 /**
- * 들어오는 엣지 합치기(fan-in bundling) — 같은 목적지로 들어오는 같은 종류의 선들 가운데 출발 상자가
- * 목적지의 **같은 쪽**에 모여 있는 것들을 상자 바로 앞 **합류점** 하나로 모아 한 줄기로 들여보낸다.
+ * Bundling incoming edges (fan-in bundling): among lines of the same kind coming into the same
+ * destination, those whose start boxes gather on the **same side** of it are collected into one
+ * **junction** right in front of the box and sent in on one trunk.
  *
- * 진입 변은 처음 그린 경로가 아니라 출발 상자의 위치로 고른다 — 처음 경로는 상자 중심을 향해
- * 붙으므로 바로 옆에 있는 두 출발 상자가 아래 변과 오른쪽 변으로 갈라져 들어가곤 한다.
+ * The entry side is chosen from where the start boxes are, not from the first drawn path: the first
+ * path attaches toward the box center, so two start boxes right next to each other often split into
+ * the bottom side and the right side.
  *
- * 선마다 따로 라우팅하면 한 상자에 화살표가 여러 개 꽂히고 평행선이 늘어선다. 합친 선은 각자
- * `출발 → … → 합류점 J → 진입점 T` 로 다시 그리는데, `J → T` 구간(줄기)은 모든 선이 **같은 좌표**라
- * 겹쳐 한 줄·화살촉 하나로 보인다. 그래서 Scene IR 은 바뀌지 않는다 — 엣지는 여전히 하나씩이고
- * (스튜디오 선택·호버가 그대로 동작한다) 렌더러도 손댈 것이 없다.
+ * Routing each line separately sticks several arrows into one box and lines up parallel lines. A
+ * bundled line is redrawn individually as `start → … → junction J → entry point T`, and the `J → T`
+ * segment (trunk) has the **same coordinates** for every line, so they overlap and look like one
+ * line with one arrowhead. So the Scene IR does not change: each edge is still its own (studio
+ * selection and hover work as is) and renderers need no changes.
  *
- * 묶지 않는 경우(보수적으로 — 합친 그림이 더 나빠지면 안 된다):
- * - 종류·스타일·dim/강조 상태가 다른 선(줄기의 색·점선이 무엇을 뜻하는지 흐려진다)
- * - orthogonal 이 아닌 선, 수동 경유점이 있는 선(사용자가 정한 모양이다)
- * - 출발 상자가 합류점보다 바깥에 있지 않은 선(줄기를 거슬러 돌아 들어와야 한다)
- * - 다시 그린 경로가 다른 상자를 관통하는 선(회피 라우팅이 피해 둔 것을 되돌리지 않는다)
- * - 다시 그린 경로가 다른 선이나 출발 상자 테두리와 한 직선 위에서 겹치는 선(어느 선이 어디로 가는지
- *   알아볼 수 없다 — 출발 변 가운데는 대개 다른 화살표가 꽂히는 자리다)
- * 이렇게 걸러 남은 선이 둘 이상일 때만 묶는다. 묶은 결과가 다른 선과 **더 많이 교차**하면 그 묶음은
- * 버린다 — 줄기를 세우려고 갈래가 돌아가다 이웃 선을 건너는 경우가 있다(W403 이 느는 것을 막는다).
+ * Cases that are not bundled (conservative: the bundled picture must not get worse):
+ * - Lines differing in kind, style or dim/highlight state (what the trunk's color and dashes mean
+ *   becomes unclear)
+ * - Lines that are not orthogonal, or have manual waypoints (the user chose that shape)
+ * - Lines whose start box is not farther out than the junction (they would have to double back
+ *   against the trunk to enter)
+ * - Lines whose redrawn path runs through another box (does not undo what avoidance routing avoided)
+ * - Lines whose redrawn path overlaps another line or the start box border on one straight line (you
+ *   cannot tell which line goes where; the middle of a start side is usually where another arrow is)
+ * Lines are bundled only when two or more remain after this filtering. If the bundled result
+ * **crosses other lines more**, the bundle is discarded: a branch detouring to set up the trunk can
+ * cross neighboring lines (this stops W403 from growing).
  */
 import type { Rect, RouteFn, RouteOutput, Side, SideHint, Vec2 } from "@archflow/core";
 import { countCrossings, pathsOverlap, rectOutline, segmentEntersRect } from "./geometry.js";
 
-/** 합류점과 상자 변 사이 거리의 상·하한(px). 실제 값은 가장 가까운 출발 상자까지 간격의 절반. */
+/** Min and max junction-to-box-side distance (px). Actual: half the gap to the nearest start box. */
 export const BUNDLE_JUNCTION_MIN = 12;
 export const BUNDLE_JUNCTION_MAX = 32;
 /**
- * 다시 그린 갈래가 남의 상자와 띄워야 하는 거리(px). 테두리에 붙어 흐르는 선은 관통이 아니어도
- * 테두리와 겹쳐 보여 합치기 전보다 지저분하다.
+ * How far (px) a redrawn branch must stay from other boxes. A line flowing along a border is not a
+ * run-through, but it looks merged with the border and messier than before bundling.
  */
 const CLEAR_MARGIN = 6;
 
 export interface BundleCandidate {
-  /** `bundleFanIn` 에 넘긴 `paths` 에서 이 선의 인덱스. */
+  /** Index of this line in the `paths` passed to `bundleFanIn`. */
   edge: number;
-  /** 묶을 수 있는 선끼리 같은 값 — 호출자가 목적지·종류·스타일·상태로 만든다. */
+  /** Same value for bundleable lines: built by the caller from destination, kind, style and state. */
   groupKey: string;
   source: Rect;
   target: Rect;
   sourceSideHint: SideHint;
-  /** 엣지마다 따로 그린 경로. 진입 변이 같은 출발 상자가 동률일 때 이 경로의 진입 변을 따른다. */
+  /** Path drawn per edge. On a tie between start boxes, the entry side follows this path's side. */
   route: RouteOutput;
-  /** 이 선이 피해야 하는 상자(양 끝과 그 조상·자손은 호출자가 이미 뺐다). */
+  /** Boxes this line must avoid (the caller has removed both ends and their ancestors/descendants). */
   obstacles: readonly Rect[];
 }
 
@@ -54,9 +60,10 @@ const OUTWARD: Record<Side, Vec2> = {
 };
 
 /**
- * @param paths 씬의 **모든** 엣지 경로(후보가 아닌 선 포함) — 교차 가드가 본다. 받아들인 묶음은 이
- *   배열에도 반영해 다음 묶음이 바뀐 그림을 기준으로 판단하게 한다.
- * @returns 엣지 인덱스(`BundleCandidate.edge`) → 합친 경로. 묶이지 않은 선은 들어 있지 않다.
+ * @param paths the paths of **all** edges of the scene (non-candidates included), seen by the
+ *   crossing guard. Accepted bundles are written into this array too, so the next bundle judges
+ *   against the changed picture.
+ * @returns edge index (`BundleCandidate.edge`) → bundled path. Unbundled lines are not included.
  */
 export function bundleFanIn(
   cands: readonly BundleCandidate[],
@@ -72,7 +79,7 @@ export function bundleFanIn(
   });
 
   for (const idx of groups.values()) {
-    // 한 목적지에 여러 쪽에서 선이 몰리면 쪽마다 따로 묶는다 — 가장 많이 모인 쪽부터.
+    // If lines crowd one destination from several sides, bundle each side separately, busiest first.
     let rest = idx;
     while (rest.length >= 2) {
       const pick = pickSide(rest, cands);
@@ -92,7 +99,7 @@ export function bundleFanIn(
   return out;
 }
 
-/** 묶음이 바꾸는 선들과 나머지 선의 교차 수가 묶기 전보다 늘어나는가. */
+/** Whether crossings between the bundle's changed lines and the rest increase over before. */
 function addsCrossings(
   bundled: ReadonlyMap<number, RouteOutput>,
   cands: readonly BundleCandidate[],
@@ -115,9 +122,9 @@ function addsCrossings(
 const SIDES: readonly Side[] = ["top", "bottom", "left", "right"];
 
 /**
- * 출발 상자가 가장 많이 모인 쪽. 출발 상자가 그 쪽으로 합류점 최소 거리의 두 배 넘게 떨어져 있어야
- * 그 사이에 합류점을 둘 수 있다. 동률이면 처음 경로가 그 변으로 들어가던 선이 많은 쪽, 그래도
- * 같으면 SIDES 순서(결정성).
+ * The side where the most start boxes gather. A start box must be more than twice the minimum
+ * junction distance away on that side for a junction to fit in between. On a tie, the side that more
+ * lines entered in their first paths; still tied, SIDES order (determinism).
  */
 function pickSide(idx: readonly number[], cands: readonly BundleCandidate[]): { side: Side; members: number[] } | null {
   let best: { side: Side; members: number[]; already: number } | null = null;
@@ -133,7 +140,7 @@ function pickSide(idx: readonly number[], cands: readonly BundleCandidate[]): { 
   return best === null ? null : { side: best.side, members: best.members };
 }
 
-/** 한 쪽의 선들을 합류점으로 다시 그린다. 둘 이상 성공해야 결과를 낸다. */
+/** Redraws one side's lines through a junction. Returns a result only if two or more succeed. */
 function bundleSide(
   side: Side,
   members: readonly number[],
@@ -143,8 +150,9 @@ function bundleSide(
 ): Map<number, RouteOutput> {
   const target = cands[members[0]!]!.target;
   const t = sideMidpoint(target, side);
-  // 합류점은 진입점 앞의 빈 칸 가운데 — 가장 가까운 출발 상자와, 줄기가 지나는 직선 위의 남의 상자
-  // 가운데 가까운 쪽까지 거리의 절반이다. 출발 상자만 보면 그 사이에 낀 컨테이너 테두리에 붙는다.
+  // The junction is in the middle of the free space before the entry point: half the distance to the
+  // nearer of the closest start box and another box on the trunk's straight line. Looking only at the
+  // start boxes would stick it to the border of a container in between.
   const blockers = members.flatMap((i) => cands[i]!.obstacles.filter((o) => onRay(o, t, side)));
   const minGap = Math.min(
     ...members.map((i) => gapBeyond(cands[i]!.source, target, side)),
@@ -160,9 +168,10 @@ function bundleSide(
   const rerouted = new Map<number, RouteOutput>();
   for (const i of members) {
     const c = cands[i]!;
-    // 출발 변은 사용자가 정했으면 그것만, 아니면 합류점을 마주 보는 변 · 합류점 쪽 옆 변 · 자동을 모두
-    // 그려 보고 앞 순서를 쓰되, 뒤 순서가 꺾임을 둘 이상 줄이면 그것을 쓴다. 마주 보는 변은 바로 앞에
-    // 이웃 상자가 있으면(세로로 쌓인 상자) 나가자마자 여러 번 꺾인다.
+    // Start side: if the user chose one, only that. Otherwise draw the side facing the junction, the
+    // other side toward the junction and auto, and use the earlier one, unless a later one cuts two or
+    // more bends. The facing side bends several times right after leaving when a neighbor box is right
+    // in front (vertically stacked boxes).
     const hints: SideHint[] =
       c.sourceSideHint === "auto" ? [FACING[side], sideToward(c.source, j, side), "auto"] : [c.sourceSideHint];
     for (const hint of hints) {
@@ -175,20 +184,21 @@ function bundleSide(
   return rerouted.size >= 2 ? rerouted : new Map();
 }
 
-/** 출발 상자가 목적지의 `side` 쪽에 있을 때 합류점을 마주 보는 출발 변. */
+/** The start side facing the junction when the start box is on the `side` of the destination. */
 const FACING: Record<Side, Side> = { top: "bottom", bottom: "top", left: "right", right: "left" };
 
-/** 목적지 변과 수직인 두 옆 변 가운데 합류점 `j` 쪽 변. */
+/** Of the two sides perpendicular to the destination side, the one toward junction `j`. */
 function sideToward(src: Rect, j: Vec2, side: Side): Side {
   if (side === "top" || side === "bottom") return j.x >= src.x + src.w / 2 ? "right" : "left";
   return j.y >= src.y + src.h / 2 ? "bottom" : "top";
 }
 
 /**
- * 출발 → 합류점 J → 진입점 T 로 다시 그린다. 갈래(출발 → J)는 J 를 크기 0 인 목적지로 보고 라우터에
- * 맡긴다 — 그래야 처음 경로처럼 남의 상자를 돌아가는 회피 경로를 얻는다(목적지 상자도 장애물에
- * 넣는다). J 에는 목적지 변 쪽에서 들어오게 해서 마지막 구간이 줄기(J → T)와 한 직선이 되게 한다.
- * 줄기가 어긋나거나, 다른 상자를 관통하거나, 다른 선(`others`)·출발 상자 테두리와 겹치면 null.
+ * Redraws as start → junction J → entry point T. The branch (start → J) is left to the router with J
+ * as a size-0 destination, which yields an avoidance path around other boxes like the first path
+ * (the destination box is added to the obstacles too). It enters J from the destination side so the
+ * last segment is in line with the trunk (J → T). Returns null if the trunk is off, runs through
+ * another box, or overlaps another line (`others`) or the start box border.
  */
 function rerouteThroughJunction(
   c: BundleCandidate,
@@ -212,7 +222,7 @@ function rerouteThroughJunction(
   const end = bp[bp.length - 1];
   const prev = bp[bp.length - 2];
   if (!end || !prev || !same(end, j)) return null;
-  // 마지막 구간이 줄기와 같은 직선이어야 J 에서 꺾이지 않고 겹친다.
+  // The last segment must be on the same line as the trunk to overlap without bending at J.
   const vertical = side === "top" || side === "bottom";
   if (vertical ? prev.x !== j.x : prev.y !== j.y) return null;
   const pts = [...bp, t];
@@ -224,7 +234,7 @@ function rerouteThroughJunction(
     sourceSide: branch.sourceSide,
     targetSide: side,
   };
-  // 라벨은 갈래 위에 둔다 — 줄기 위에 두면 같은 줄기를 타는 라벨끼리 겹친다.
+  // The label goes on the branch: on the trunk, labels of lines sharing it would overlap.
   if (branch.labelAnchor) routed.labelAnchor = branch.labelAnchor;
   return routed;
 }
@@ -233,7 +243,7 @@ function same(a: Vec2, b: Vec2): boolean {
   return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6;
 }
 
-/** 목적지 변에서 바깥쪽으로 출발 상자의 가까운 변까지 거리. 음수면 출발 상자가 변 안쪽(뒤)에 있다. */
+/** Outward distance from the destination side to the start box's near side. Negative: behind it. */
 function gapBeyond(src: Rect, tgt: Rect, side: Side): number {
   switch (side) {
     case "top":
@@ -260,7 +270,7 @@ function sideMidpoint(r: Rect, side: Side): Vec2 {
   }
 }
 
-/** 진입점 `t` 에서 `side` 바깥으로 뻗는 직선(줄기가 놓이는 선)이 상자를 지나는가. */
+/** Whether the line going out from `t` toward `side` (where the trunk lies) passes through a box. */
 function onRay(o: Rect, t: Vec2, side: Side): boolean {
   return side === "top" || side === "bottom" ? o.x < t.x && t.x < o.x + o.w : o.y < t.y && t.y < o.y + o.h;
 }

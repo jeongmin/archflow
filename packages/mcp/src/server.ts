@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * archflow MCP 서버 stdio 진입점 — spec ai-feedback-loop §6.
+ * stdio entry point of the archflow MCP server: spec ai-feedback-loop §6.
  *
- * 파일이 정본이므로 스튜디오와 통신하지 않는다. 스튜디오는 파일 감시로 변경을 받는다.
- * 실행: `npx tsx packages/mcp/src/server.ts` (전역 명령은 `bin/archflow-mcp`).
- * stdout 은 JSON-RPC 전용이다 — 로그는 stderr 로만 쓴다.
+ * The file is the source of truth, so it does not talk to the studio. The studio picks up changes by
+ * watching files.
+ * Run: `npx tsx packages/mcp/src/server.ts` (the global command is `bin/archflow-mcp`).
+ * stdout is reserved for JSON-RPC: logs go to stderr only.
  */
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createServer } from "./mcp.js";

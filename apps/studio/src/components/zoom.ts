@@ -1,38 +1,42 @@
 /**
- * 휠 줌 — 03-ux §9.1 카메라 행 *"휠 / Mod+휠 → 줌 / **정밀 줌**"*.
+ * Wheel zoom: 03-ux §9.1 camera row *"wheel / Mod+wheel → zoom / **precise zoom**"*.
  *
- * ## 왜 직접 받는가
+ * ## Why we handle it ourselves
  *
- * RF v12 에는 **줌 속도 prop 이 없다** — d3-zoom 의 기본 `wheelDelta` 를 그대로 쓴다. 실측:
+ * RF v12 has **no zoom speed prop**: it uses d3-zoom's default `wheelDelta` as is. Measured:
  *
- * | 입력 | 배율/틱(deltaY 100) |
+ * | Input | Factor per tick (deltaY 100) |
  * |---|---|
- * | 휠 | **×1.149**(15%) — 사용자 지적: *"감도가 너무 쎄서 원하는 정도로 확대 축소가 어렵다"* |
- * | `Mod`+휠 | ×1.149 — **일반 휠과 똑같다.** §9.1 의 "정밀 줌" 이 미구현이었다 |
- * | 트랙패드 핀치 | ×1.516(52%) — d3 의 `wheelDelta` 가 `ctrlKey` 에 **10배**를 곱한다 |
+ * | wheel | **×1.149** (15%). User feedback: *"sensitivity is too strong to zoom to the level I want"* |
+ * | `Mod`+wheel | ×1.149, **the same as a plain wheel**. The "precise zoom" of §9.1 was unimplemented |
+ * | trackpad pinch | ×1.516 (52%): d3's `wheelDelta` multiplies `ctrlKey` by **10** |
  *
- * 속도를 바꿀 손잡이가 없으므로 `zoomOnScroll` 을 끄고 휠을 우리가 받는다.
+ * There is no knob to change the speed, so `zoomOnScroll` is turned off and we take the wheel.
  *
- * ## 지수 곡선을 쓴다
+ * ## Exponential curve
  *
- * `factor = exp(-deltaY × k)`. 곱셈이라 **어느 배율에서든 같은 비율**로 움직이고(선형 가감산은
- * 100% 에서 10%p 와 20% 에서 10%p 가 전혀 다른 느낌이다), **대칭**이다 — 확대했다 같은 양을 축소하면
- * 정확히 제자리다(`exp(a)·exp(−a) = 1`). d3 기본값은 그 왕복이 1.0007 로 미세하게 어긋났다.
+ * `factor = exp(-deltaY × k)`. Being multiplicative, it moves by the **same ratio at any zoom level**
+ * (linear add/subtract makes 10%p at 100% and 10%p at 20% feel completely different), and it is
+ * **symmetric**: zooming in and out by the same amount lands exactly where it started
+ * (`exp(a)·exp(−a) = 1`). With the d3 default that round trip was slightly off at 1.0007.
  *
- * ## 커서 아래 지점을 붙잡는다
+ * ## Holds the point under the cursor
  *
- * 줌은 화면 중심이 아니라 **포인터**를 기준으로 해야 한다 — 보고 있는 것을 향해 들어가야 한다.
- * `anchoredViewport` 가 그 보정을 한다: 확대 전후로 커서 아래의 flow 좌표가 같게 translate 를 고친다.
+ * Zoom has to be anchored at the **pointer**, not the screen center: you move toward what you are
+ * looking at. `anchoredViewport` does the correction: it adjusts translate so the flow position under
+ * the cursor is the same before and after.
  */
 import type { Vec2 } from "@archflow/core";
 
 /**
- * 입력 종류별 감도(`k`). deltaY 100 당 배율이 `exp(100k)` 다.
+ * Sensitivity (`k`) per input type. The factor per deltaY 100 is `exp(100k)`.
  *
- * - `normal` 5% — 기존 15% 의 1/3. 한 틱이 눈에 보이되 두세 틱으로 원하는 배율에 닿는다.
- * - `precise` 1.5% — `Mod` 홀드. 마감 작업에서 한 단씩 미는 용도다.
- * - `pinch` 10% — 트랙패드 두 손가락. 제스처가 연속이라 틱당 값은 작아야 하고, 손가락 이동량에
- *   비례하는 느낌은 브라우저가 주는 deltaY 크기가 이미 담고 있다.
+ * - `normal` 5%: 1/3 of the earlier 15%. One tick is visible, and two or three ticks reach the zoom
+ *   you want.
+ * - `precise` 1.5%: while holding `Mod`. For nudging one step at a time during finishing work.
+ * - `pinch` 10%: two fingers on a trackpad. The gesture is continuous, so the per-tick value must be
+ *   small, and the deltaY size from the browser already carries the sense of being proportional to
+ *   finger travel.
  */
 export const ZOOM_K = {
   normal: Math.log(1.05) / 100,
@@ -43,19 +47,19 @@ export const ZOOM_K = {
 export type ZoomMode = keyof typeof ZOOM_K;
 
 /**
- * 이 휠 이벤트가 어느 모드인가.
+ * Which mode this wheel event is in.
  *
- * **`Mod` 와 트랙패드 핀치가 Windows 에서 겹친다** — 둘 다 `ctrlKey` 다(macOS 는 Mod 가 `metaKey` 라
- * 갈린다). 겹칠 때는 `precise` 를 택한다: 사용자가 의도적으로 누른 수식키가 우연한 제스처보다
- * 우선이고, 핀치가 정밀해지는 것은 나빠지는 방향이 아니다.
+ * **`Mod` and trackpad pinch collide on Windows**: both are `ctrlKey` (on macOS Mod is `metaKey`, so
+ * they are distinct). On a collision, choose `precise`: a modifier the user pressed deliberately
+ * outranks an accidental gesture, and a pinch becoming more precise is not a change for the worse.
  */
 export function zoomModeOf(e: { ctrlKey: boolean; metaKey: boolean }): ZoomMode {
-  if (e.metaKey) return "precise"; // macOS 의 Mod
-  if (e.ctrlKey) return "precise"; // Windows 의 Mod — 핀치와 겹치지만 위 주석 참조
+  if (e.metaKey) return "precise"; // Mod on macOS
+  if (e.ctrlKey) return "precise"; // Mod on Windows: overlaps pinch, see the comment above
   return "normal";
 }
 
-/** 휠 한 번의 배율. `deltaY < 0` 이 확대다(위로 굴리면 가까워진다). */
+/** Factor for one wheel event. `deltaY < 0` zooms in (scrolling up gets closer). */
 export function zoomFactor(deltaY: number, mode: ZoomMode = "normal"): number {
   return Math.exp(-deltaY * ZOOM_K[mode]);
 }
@@ -67,13 +71,13 @@ export interface Viewport {
 }
 
 /**
- * 새 배율을 적용하되 **포인터 아래 지점을 제자리에 붙잡는** 뷰포트.
+ * The viewport that applies the new zoom while **holding the point under the pointer in place**.
  *
- * `pointer` 는 캔버스 컨테이너 기준 화면 좌표다(컨테이너 좌상단이 원점). 커서 아래 flow 좌표
- * `f = (p − t) / z` 가 확대 뒤에도 같아야 하므로 `t' = p − f·z'` 다.
+ * `pointer` is in screen coordinates relative to the canvas container (origin at its top left). The
+ * flow position under the cursor, `f = (p − t) / z`, must be the same after zooming, so `t' = p − f·z'`.
  *
- * `min`·`max` 로 먼저 배율을 자른 **뒤에** 보정한다 — 자르기 전 배율로 translate 를 계산하면
- * 한계에 닿았을 때 화면이 옆으로 밀린다.
+ * The zoom is clamped with `min`/`max` **first, then** corrected: computing translate with the
+ * unclamped zoom pushes the screen sideways at the limit.
  */
 export function anchoredViewport(
   vp: Viewport,
@@ -83,7 +87,7 @@ export function anchoredViewport(
   max: number,
 ): Viewport {
   const zoom = Math.min(max, Math.max(min, vp.zoom * factor));
-  if (zoom === vp.zoom) return vp; // 한계에 붙어 있으면 아무것도 안 한다(팬이 새지 않게)
+  if (zoom === vp.zoom) return vp; // Do nothing when stuck at a limit (so the pan does not leak)
   const fx = (pointer.x - vp.x) / vp.zoom;
   const fy = (pointer.y - vp.y) / vp.zoom;
   return { x: pointer.x - fx * zoom, y: pointer.y - fy * zoom, zoom };

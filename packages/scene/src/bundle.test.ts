@@ -20,8 +20,9 @@ function sideMid(r: Rect, side: Side): Vec2 {
 }
 
 /**
- * 시험용 직교 라우터 — 출발 상자가 목적지 위에 있는 배치만 다룬다. 출발 변(자동이면 아래)에서 내려와
- * 가운데 높이에서 꺾고, 목적지 변(자동이면 위)으로 세로로 들어간다. 라벨 앵커는 가운데 가로 구간의 중점.
+ * A test orthogonal router: handles only placements where the start box is above the destination. It
+ * goes down from the start side (bottom if auto), bends at the middle height and enters the target
+ * side (top if auto) vertically. The label anchor is the midpoint of the middle horizontal segment.
  */
 const zRouter: RouteFn = (input) => {
   const ss: Side = input.sourceSideHint === "auto" ? "bottom" : input.sourceSideHint;
@@ -57,52 +58,52 @@ function cand(edge: number, source: Rect, extra: Partial<BundleCandidate> = {}):
   };
 }
 
-/** 후보들의 처음 경로(합치기 전 그림). */
+/** Initial paths of the candidates (the picture before bundling). */
 const pathsOf = (cs: readonly BundleCandidate[]): Vec2[][] => cs.map((c) => [...c.route.points]);
 
-describe("bundleFanIn — 들어오는 선 합치기", () => {
-  it("같은 쪽에서 들어오는 두 선을 합류점 하나로 모아 같은 줄기로 들여보낸다", () => {
+describe("bundleFanIn: bundling incoming lines", () => {
+  it("gathers two lines coming from the same side at one junction and sends them in on one trunk", () => {
     const cs = [cand(0, A), cand(1, B)];
     const out = bundleFanIn(cs, zRouter, pathsOf(cs));
     expect(out.size).toBe(2);
     const t = { x: 150, y: 200 };
     const j = { x: 150, y: 200 - BUNDLE_JUNCTION_MAX };
     for (const r of out.values()) {
-      // 줄기(J → T)는 두 선이 같은 좌표라 한 줄로 겹친다.
+      // The trunk (J → T) has the same coordinates for both lines, so they overlap as one line.
       expect(r.points.slice(-2)).toEqual([j, t]);
       expect(r.targetSide).toBe("top");
     }
   });
 
-  it("라벨 앵커는 줄기가 아니라 갈래(출발 → 합류점) 위에 둔다", () => {
+  it("the label anchor goes on the branch (start → junction), not on the trunk", () => {
     const cs = [cand(0, A), cand(1, B)];
     const out = bundleFanIn(cs, zRouter, pathsOf(cs));
-    // 갈래의 가운데 가로 구간 높이 = (출발 아래 변 40 + 합류점 168) / 2
+    // Height of the branch's middle horizontal segment = (start bottom side 40 + junction 168) / 2
     for (const r of out.values()) expect(r.labelAnchor?.y).toBe((40 + 168) / 2);
   });
 
-  it("묶음 키가 다르거나 선이 하나뿐이면 합치지 않는다", () => {
+  it("does not bundle when the bundle keys differ or there is only one line", () => {
     const diff = [cand(0, A), cand(1, B, { groupKey: "other" })];
     expect(bundleFanIn(diff, zRouter, pathsOf(diff)).size).toBe(0);
     const one = [cand(0, A)];
     expect(bundleFanIn(one, zRouter, pathsOf(one)).size).toBe(0);
   });
 
-  it("갈래가 남의 상자를 지나면 그 선은 빠지고, 남은 선이 하나면 묶지 않는다", () => {
-    // B 의 갈래는 x=250 에서 내려온다 — 그 자리에 상자를 둔다.
+  it("a line whose branch crosses another box drops out, and a single remaining line is not bundled", () => {
+    // B's branch comes down at x=250: put a box there.
     const cs = [cand(0, A), cand(1, B, { obstacles: [R(230, 60, 40, 20)] })];
     expect(bundleFanIn(cs, zRouter, pathsOf(cs)).size).toBe(0);
   });
 
-  it("갈래가 다른 선과 한 직선 위에서 겹치면 그 선은 빠진다", () => {
+  it("a line whose branch overlaps another line on the same straight line drops out", () => {
     const cs = [cand(0, A), cand(1, B)];
-    // A 의 갈래가 내려오는 x=50 위를 흐르는 제3의 선.
+    // A third line running over x=50, where A's branch comes down.
     const paths = [...pathsOf(cs), [{ x: 50, y: 50 }, { x: 50, y: 90 }]];
     expect(bundleFanIn(cs, zRouter, paths).size).toBe(0);
   });
 
-  it("합친 그림이 다른 선과 더 많이 교차하면 묶음을 버린다", () => {
-    // 처음 경로는 y=80 을 지나지 않게 둔다 — 합친 갈래만 y=80 의 가로선을 건넌다.
+  it("discards the bundle if the bundled picture crosses other lines more", () => {
+    // The initial paths do not pass y=80: only the bundled branch crosses the horizontal line at y=80.
     const cs = [cand(0, A), cand(1, B)];
     const before = [
       [{ x: -10, y: 20 }, { x: -20, y: 20 }],
@@ -110,12 +111,13 @@ describe("bundleFanIn — 들어오는 선 합치기", () => {
     ];
     const crossing = [{ x: -30, y: 80 }, { x: 330, y: 80 }];
     expect(bundleFanIn(cs, zRouter, [...before, crossing]).size).toBe(0);
-    // 그 선이 없으면 묶인다(가드가 아니라 다른 이유로 막힌 것이 아님을 확인).
+    // Without that line they are bundled (confirms it was not blocked for a reason other than the guard).
     expect(bundleFanIn(cs, zRouter, before).size).toBe(2);
   });
 
-  it("마주 보는 변이 여러 번 꺾이면 덜 꺾이는 옆 변으로 나간다", () => {
-    // 아랫변에서 나가면 계단이 생기는(점 6개) 라우터 — 옆 변은 곧장 간다(점 3개).
+  it("leaves by a less bent side when the facing sides bend several times", () => {
+    // A router that makes a staircase from the bottom side (6 points): the other side goes straight
+    // (3 points).
     const stairs: RouteFn = (input) => {
       const j = { x: input.target.x, y: input.target.y };
       const ss: Side = input.sourceSideHint === "auto" ? "bottom" : input.sourceSideHint;
@@ -132,7 +134,7 @@ describe("bundleFanIn — 들어오는 선 합치기", () => {
     expect(out.get(1)!.sourceSide).toBe("left");
   });
 
-  it("받아들인 묶음은 paths 에 반영한다", () => {
+  it("applies accepted bundles to paths", () => {
     const cs = [cand(0, A), cand(1, B)];
     const paths = pathsOf(cs);
     const out = bundleFanIn(cs, zRouter, paths);
@@ -141,7 +143,7 @@ describe("bundleFanIn — 들어오는 선 합치기", () => {
   });
 });
 
-describe("compile — 합치기 배선", () => {
+describe("compile: bundling wiring", () => {
   const layout: LayoutResult = {
     rects: new Map([
       ["a", A],
@@ -158,8 +160,8 @@ describe("compile — 합치기 배선", () => {
     edges,
     ...extra,
   });
-  // 시험 라우터는 원래도 두 선을 진입점 바로 위(y=120)에서 세로로 들여보낸다 — 합치면 꺾임점이
-  // 합류점(y = 200 - BUNDLE_JUNCTION_MAX)으로 바뀐다.
+  // The test router already brings the two lines in vertically from just above the entry point
+  // (y=120): bundling moves the bend to the junction (y = 200 - BUNDLE_JUNCTION_MAX).
   const J = { x: 150, y: 200 - BUNDLE_JUNCTION_MAX };
   const bundled = (doc: ArchDoc) =>
     compile(resolve(doc), layout, view, { router: zRouter }).edges.map((e) => {
@@ -167,15 +169,15 @@ describe("compile — 합치기 배선", () => {
       return p.x === J.x && p.y === J.y;
     });
 
-  it("기본으로 켜져 있다", () => {
+  it("is on by default", () => {
     expect(bundled(docOf())).toEqual([true, true]);
   });
 
-  it("defaults.edge.bundle: false 면 합치지 않는다", () => {
+  it("does not bundle with defaults.edge.bundle: false", () => {
     expect(bundled(docOf({ defaults: { edge: { bundle: false } } }))).toEqual([false, false]);
   });
 
-  it("종류가 다른 선은 합치지 않는다", () => {
+  it("does not bundle lines of different kinds", () => {
     const doc = docOf({ kinds: { call: {}, data: { color: "#16a34a" } } }, [
       { from: "a", to: "t", kind: "call" },
       { from: "b", to: "t", kind: "data" },

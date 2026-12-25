@@ -1,30 +1,30 @@
 /**
- * 저장 안 된 작업의 브라우저 표면(§7.2) — 탭 제목 문구.
+ * Browser surface of unsaved work (§7.2): the tab title text.
  *
- * `beforeunload` 가드 자체는 이 리포에 DOM 테스트 환경이 없어(vitest `environment: "node"`) 유닛으로
- * 덮지 못한다 — 실브라우저로 확인하고 그 결과를 IMPLEMENTATION_STATUS 에 적는다. 문구는 순수하므로
- * 여기서 고정한다.
+ * The `beforeunload` guard itself cannot be unit tested because this repo has no DOM test environment
+ * (vitest `environment: "node"`): check it in a real browser and record the result in
+ * IMPLEMENTATION_STATUS. The text is pure, so it is pinned here.
  */
 import { describe, expect, it } from "vitest";
 import { documentTitle } from "./unsaved.js";
 
 describe("documentTitle", () => {
-  it("깨끗하면 파일명 + 앱 이름", () => {
+  it("file name + app name when clean", () => {
     expect(documentTitle("platform.arch.yaml", false)).toBe("platform.arch.yaml — archflow");
   });
 
-  it("dirty 면 맨 앞에 점 — 탭이 좁아도 가장 늦게 잘리는 자리다", () => {
+  it("a dot at the very front when dirty: the last spot to be cut off even in a narrow tab", () => {
     expect(documentTitle("platform.arch.yaml", true)).toBe("● platform.arch.yaml — archflow");
   });
 
-  it("파일명이 비면 부스러기를 만들지 않는다", () => {
+  it("leaves no debris when the file name is empty", () => {
     expect(documentTitle("", false)).toBe("archflow");
     expect(documentTitle("", true)).toBe("● archflow");
-    expect(documentTitle("   ", true)).toBe("● archflow"); // 공백뿐인 이름도 빈 것으로 본다
+    expect(documentTitle("   ", true)).toBe("● archflow"); // a whitespace-only name counts as empty
   });
 
-  it("파일명이 그대로 들어간다 — 확장자를 벗기지 않는다", () => {
-    // 상단바가 같은 이름을 그대로 보여 주므로 두 자리가 갈리면 안 된다.
+  it("the file name goes in as is, with the extension kept", () => {
+    // The top bar shows the same name as is, so the two places must not diverge.
     expect(documentTitle("a.arch.yml", true)).toContain("a.arch.yml");
   });
 });

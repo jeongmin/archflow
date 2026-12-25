@@ -1,23 +1,25 @@
 /**
- * 인스펙터 도킹 컬럼 — 캔버스 **오른쪽에 나란한** 고정 폭 영역(03-ux §1.1, w=304px, 접이식).
+ * The docked inspector column: a fixed-width area **beside** the canvas on the right (03-ux §1.1,
+ * w=304px, collapsible).
  *
- * 캔버스 위 플로팅 오버레이가 아니다. 오버레이는 그 아래 노드의 리사이즈 핸들·엣지를 가려서
- * 오른쪽 끝 노드가 선택되는 순간 자기 핸들을 못 쓰게 됐다(실측으로 확인) — §1.1 이 처음부터
- * 나란한 컬럼으로 그린 이유다.
+ * It is not a floating overlay on the canvas. An overlay covered the resize handles and edges of nodes
+ * beneath it, so a node at the far right could not use its own handles the moment it was selected
+ * (confirmed by measurement): that is why §1.1 drew it as a side column from the start.
  *
- * 선택이 없어도 **컬럼을 유지한다**. 선택 여부로 컬럼을 넣고 빼면 캔버스 폭이 매 선택마다 바뀌어
- * 다이어그램이 좌우로 흔들린다 — 선택은 보기를 옮기는 조작이 아니다.
+ * **The column stays** even with no selection. Adding and removing it by selection would change the
+ * canvas width on every selection and shake the diagram left and right: selecting is not an action that
+ * moves the view.
  */
 import type { ReactNode } from "react";
 import { INK, LINE, SURFACE } from "@archflow/core";
 
-/** §1.1 이 규정한 폭. */
+/** The width specified by §1.1. */
 export const INSPECTOR_WIDTH = 304;
 
 export interface InspectorDockProps {
-  /** 선택된 대상의 인스펙터. 선택이 없으면 `null` — 그때는 안내를 대신 보여준다. */
+  /** The inspector for the selection. `null` if nothing is selected: a hint is shown instead. */
   children: ReactNode;
-  /** 접힘 상태에서는 컬럼을 아예 렌더하지 않는다(§1.1: "0px, 아이콘 스트립 없음"). */
+  /** When collapsed, the column is not rendered at all (§1.1: "0px, no icon strip"). */
   open: boolean;
 }
 
@@ -31,7 +33,7 @@ export function InspectorDock({ children, open }: InspectorDockProps) {
         minHeight: 0,
         borderLeft: `1px solid ${LINE.border}`,
         background: SURFACE.panel,
-        // 스크롤은 안쪽 패널이 담당한다 — 여기서 겹치면 헤더가 같이 밀린다.
+        // Scrolling belongs to the inner panel: doubling it here would push the header along too.
         overflow: "hidden",
       }}
     >

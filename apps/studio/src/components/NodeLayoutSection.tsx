@@ -1,16 +1,18 @@
 /**
- * 노드 인스펙터 `레이아웃` 섹션 — 컨테이너 전용(03-ux §1.5).
+ * The `Layout` section of the node inspector: containers only (03-ux §1.5).
  *
- * `node.set field:"layout"` 은 **최상위 키를 통째 교체**한다 — 컨트롤마다 자기 키만 보내면 형제
- * 키가 사라지므로(실측: `{mode:"row"}` 가 gap·padding 을 날린다) 전부 `mergeInto` 로 기존 객체와
- * 병합해서 넘긴다.
+ * `node.set field:"layout"` **replaces the whole top-level key**. If each control sent only its own
+ * key, sibling keys would vanish (measured: `{mode:"row"}` wipes gap and padding), so everything is
+ * merged into the existing object with `mergeInto` before it is passed on.
  *
- * 노출하지 않는 것과 그 이유:
- * - `justify`: 엔진이 읽는다(#22). 단 **`size` 가 고정일 때만 의미**가 있어(남는 공간이 있어야 나눌
- *   수 있다) auto 크기에서는 "무시됨" 을 함께 표기한다 — 안 먹는 값을 조용히 받지 않는다.
- * - `align`: grid 에서는 무시되므로 row/column 일 때만 보여준다.
- * - `padding` 의 방향별 객체: 숫자 하나만 노출한다. 부분 지정 객체를 UI 로 만들 이유가 없고,
- *   문서가 이미 객체로 적어 둔 경우는 건드리지 않고 표기만 한다(덮어쓰면 방향값이 사라진다).
+ * What is not exposed, and why:
+ * - `justify`: the engine reads it (#22). But it **only means something when `size` is fixed** (there
+ *   must be leftover space to distribute), so under auto size it is also marked "ignored": a value
+ *   that has no effect is not accepted silently.
+ * - `align`: ignored in grid, so shown only for row/column.
+ * - Per-side object form of `padding`: only a single number is exposed. There is no reason to build a
+ *   partial object in the UI, and if the document already wrote an object it is only shown, not
+ *   touched (overwriting would lose the side values).
  */
 import type { LayoutDef, LayoutMode, NodeDef, NodeField } from "@archflow/core";
 import { CommitInput, SegmentGroup, chipButton, muted, rowLabel, type SegmentOption } from "./inspectorShell.js";
@@ -42,7 +44,7 @@ const ALIGNS: readonly SegmentOption<Align>[] = [
 
 type NumField = "gap" | "padding" | "cols";
 
-/** gap 의 표시값. 객체 표기(`{x,y}`)는 숫자 입력으로 표현할 수 없어 비워 두고 아래에 표기한다. */
+/** Displayed gap. An object form (`{x,y}`) cannot be a number input: left blank and noted below. */
 function scalarOf(v: number | object | undefined): string {
   return typeof v === "number" ? String(v) : "";
 }
@@ -58,23 +60,25 @@ const ORIGIN_LABEL: Record<"view" | "session", string> = { view: "view", session
 export interface NodeLayoutSectionProps {
   def: NodeDef;
   /**
-   * mode 전환을 **플래너에 넘긴다**(#63 · §4.3). **필수다.**
+   * Hands the mode switch **to the planner** (#63, §4.3). **Required.**
    *
-   * 왜 이 섹션이 직접 op 을 만들지 않는가: mode 전환은 `layout` 한 필드가 아니라 **네 가지를 함께**
-   * 해야 한다(자식 순서 재정렬 · gap 추정 · 죽은 좌표 삭제 · 역변환 시 좌표 동결). 그 정책이
-   * [[layoutMode]] 에 있고 툴바 드롭다운(§4.2)도 같은 것을 쓴다 — 두 벌이 되면 진입점마다 결과가
-   * 달라진다(`alignScope` 를 `AlignGrid` 가 다시 판정하지 않는 것과 같은 이유).
+   * Why this section does not build the op itself: a mode switch is not one `layout` field but **four
+   * things together** (reorder children, estimate gap, remove dead positions, freeze positions on the
+   * reverse conversion). That policy is in [[layoutMode]] and the toolbar dropdown (§4.2) uses the same
+   * one: two copies would give different results per entry point (the same reason `AlignGrid` does not
+   * re-decide `alignScope`).
    *
-   * 옵셔널로 두고 옛 경로를 폴백으로 남겼다가 지웠다 — 그 경로는 **실측으로 틀린 동작**이라
-   * (자식 좌표를 안 지우고, 역변환에서 `layout` 을 통째로 지워 자식을 옮긴다) 남겨 두면 이 prop 을
-   * 잊은 호출자가 조용히 그 결함을 얻는다.
+   * It was once optional with the old path left as a fallback, then removed. That path **measured as
+   * wrong behavior** (it did not remove child positions, and on the reverse conversion it deleted all of
+   * `layout` and moved children), so keeping it would silently give that defect to any caller that
+   * forgot this prop.
    */
   onPickMode: (next: LayoutMode) => void;
-  /** 지금 화면에 접혀 있는가(문서·뷰·세션을 합친 실효값). */
+  /** Whether it is collapsed on screen now (effective value of document, view and session combined). */
   collapsed: boolean;
-  /** 그 실효값이 어느 층에서 왔는가 — 문서 값과 다를 때 사용자에게 알려준다. */
+  /** Which layer the effective value came from: told to the user when it differs from the document. */
   collapseOrigin: "doc" | "view" | "session";
-  /** 세션 오버라이드 버리기 — 문서 편집의 부수효과가 아니라 명시적 액션이다. */
+  /** Discard the session override: an explicit action, not a side effect of editing the document. */
   onClearSessionCollapse(): void;
   setField: FieldCommitter<NodeField>;
 }
@@ -92,7 +96,7 @@ export function NodeLayoutSection({
   const mode: LayoutMode = layout?.mode ?? "free";
   const manual = mode === "row" || mode === "column" || mode === "grid";
 
-  /** 병합 후 커밋 — 값이 구조적으로 같으면 planCommit 이 걸러낸다. */
+  /** Commit after merging: planCommit filters out structurally equal values. */
   const patch = (p: Partial<LayoutDef>) =>
     setField("layout", planCommit(asWritten<LayoutDef>, layout, mergeInto(layout, p)));
 
@@ -100,9 +104,9 @@ export function NodeLayoutSection({
     const raw = take(field);
     if (raw === undefined) return;
     const n = Number(raw);
-    // 무효 입력은 버린다 — 다음 렌더에 문서 값으로 되돌아온다(Esc 와 같은 결말).
+    // Invalid input is dropped: the next render restores the document value (same outcome as Esc).
     if (!Number.isFinite(n) || n < 0) return;
-    // cols 는 정수 ≥ 1 (스키마). 소수·0 은 E104 를 만들어 다음 로드에서 캔버스를 죽인다.
+    // cols is an integer ≥ 1 (schema). Decimals and 0 create E104 and kill the canvas on the next load.
     if (field === "cols" && !Number.isInteger(n)) return;
     if (field === "cols" && n < 1) return;
     patch({ [field]: n } as Partial<LayoutDef>);
@@ -154,7 +158,7 @@ as an object; entering a number replaces those values
             </>
           ) : (
             <>
-              {/* grid 는 align 을 무시한다(01-schema §3.3) — 안 먹는 컨트롤을 그리지 않는다. */}
+              {/* grid ignores align (01-schema §3.3): do not draw a control that has no effect. */}
               <div style={rowLabel}>Cross-axis alignment (align)</div>
               <SegmentGroup
                 options={ALIGNS}
@@ -162,9 +166,9 @@ as an object; entering a number replaces those values
                 onPick={(v) => patch({ align: v === "start" ? undefined : v })}
               />
               {/*
-                주축 분배(#22). grid 는 대상이 아니다 — `align` 과 같은 경계다(엔진이 row/column 에만
-                적용한다). auto 크기면 남는 공간이 정의상 0이라 값이 있어도 아무 일이 없으므로,
-                좌표의 "자동배치 — 무시됨" 표기와 같은 방식으로 그 사실을 적는다.
+                Main axis distribution (#22). grid is not covered: the same boundary as `align` (the engine applies
+                it only to row/column). With auto size the leftover space is 0 by definition, so a value does
+                nothing; that fact is written out the same way as the "auto layout: ignored" note on positions.
               */}
               <div style={rowLabel}>Main-axis distribution (justify)</div>
               <SegmentGroup
@@ -188,13 +192,13 @@ as an object; entering a number replaces those values
         </div>
       )}
 
-      {/* 접기 — **문서 기본값**을 편집한다(§1.5). 캔버스 툴바의 접기는 세션 상태이고 문서를
-          건드리지 않는다(§10.1) — 같은 이름의 다른 기능이다. */}
+      {/* Collapse: edits the **document default** (§1.5). The canvas toolbar collapse is session state and
+          does not touch the document (§10.1): a different feature with the same name. */}
       <div style={rowLabel}>Collapse (default)</div>
       <SegmentGroup
         options={COLLAPSE_CHOICES}
         active={def.collapsed === true ? "closed" : "open"}
-        // `false` 는 필드 삭제로 접는다 — 사람이 손으로 쓴 `collapsed: false` 를 지우지 않기 위해.
+        // `false` folds into field deletion, so a hand-written `collapsed: false` is not removed.
         onPick={(c) => setField("collapsed", planCommit(falseAsAbsent, def.collapsed, c === "closed"))}
       />
       {collapseOrigin !== "doc" && (
@@ -202,7 +206,7 @@ as an object; entering a number replaces those values
           <span style={{ flex: 1 }}>
             Now {collapsed ? "Collapsed" : "Expanded"} ← {ORIGIN_LABEL[collapseOrigin]}
           </span>
-          {/* 세션 값만 사용자가 버릴 수 있다 — 뷰 값은 뷰 편집의 소관이다. */}
+          {/* Only the session value can be discarded by the user; the view value belongs to view editing. */}
           {collapseOrigin === "session" && (
             <button type="button" style={chipButton} onClick={onClearSessionCollapse} title="Discard the session override">
               Clear session value

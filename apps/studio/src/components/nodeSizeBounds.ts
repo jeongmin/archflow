@@ -1,24 +1,27 @@
 /**
- * 노드 크기의 하한 — 인스펙터 입력과 리사이즈 핸들이 **같은 값**을 쓰게 하는 단일 출처.
+ * Lower bound of node size: the single source that makes inspector input and resize handles use **the
+ * same value**.
  *
- * size 에는 진단이 하나도 없다(스키마의 w·h 에 minimum 이 없다) — `{w:0}`·음수가 그대로 rect 로
- * 나가므로 하한은 UI 에만 있다. 그래서 두 입력 경로가 갈라지면 한쪽으로 들어온 값이 다른 쪽의
- * 규칙을 우회한다. 순수 함수로 뽑아 테스트로 고정한다.
+ * size has no diagnostic at all (the schema w and h have no minimum): `{w:0}` or negatives go
+ * straight out as a rect, so the lower bound exists only in the UI. So if the two input paths
+ * diverge, a value entering through one bypasses the rules of the other. It is extracted as a pure
+ * function and pinned by tests.
  *
- * 컨테이너 하한이 **자식 bbox** 인 것은 R16 의 규정이다("리사이즈 하한 = 자식 bbox"). 넘침 자체는
- * 허용이지만(자동 clip 금지) UI 가 만들지는 않는다.
+ * The container lower bound being the **child bbox** is the R16 rule ("resize lower bound = child
+ * bbox"). Overflow itself is allowed (no automatic clip), but the UI does not create it.
  */
 import type { NodeId, SceneNode, Size } from "@archflow/core";
 
-/** 리프의 하한 — 렌더가 뭉개지지 않는 최소치. */
+/** Lower bound of a leaf: the minimum at which rendering does not get crushed. */
 export const MIN_SIDE = 8;
 
 /**
- * 직계 자식이 컨테이너 안에서 차지하는 크기. 자식이 없거나 접혀 있으면 `undefined`.
+ * The size the direct children take inside the container. `undefined` if no children or collapsed.
  *
- * scene rect 는 절대 좌표라 컨테이너 원점을 빼서 상대값으로 만든다. 접혔을 때 계산하지 않는 이유:
- * 자식은 `hidden` 플래그만 달고 scene 에 남아 rect 가 펼쳤을 때의 좌표를 가리키는데, 컨테이너 rect
- * 는 축소 카드로 바꿔치기돼(R15) 두 좌표계가 어긋난다.
+ * Scene rects are absolute, so the container origin is subtracted to get relative values. Why it is
+ * not computed when collapsed: children stay in the scene with only a `hidden` flag and their rects
+ * point at expanded positions, while the container rect is swapped for a shrunken card (R15), so the
+ * two coordinate systems do not match.
  */
 export function childBoundsOf(
   nodes: readonly SceneNode[] | undefined,
@@ -36,12 +39,12 @@ export function childBoundsOf(
   return w > 0 && h > 0 ? { w, h } : undefined;
 }
 
-/** 이 노드에 허용되는 최소 크기 — 컨테이너는 자식 bbox, 그 외는 `MIN_SIDE`. */
+/** Minimum size allowed for this node: the child bbox for a container, `MIN_SIDE` otherwise. */
 export function minSizeOf(childBounds: Size | undefined): Size {
   return childBounds ?? { w: MIN_SIDE, h: MIN_SIDE };
 }
 
-/** 하한을 **양축에** 적용한다 — 한 축만 검사하면 반대 축이 검증 없이 통과한다. */
+/** Applies the lower bound to **both axes**: checking one axis lets the other pass unchecked. */
 export function clampSize(size: Size, min: Size): Size {
   return { w: Math.max(min.w, size.w), h: Math.max(min.h, size.h) };
 }

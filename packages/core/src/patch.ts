@@ -1,9 +1,9 @@
 /**
- * applyOps — 편집의 유일 통로 (R35). 각 op 의 inverse(undo) 를 함께 산출한다.
- * 순수: 입력 doc 을 복제해 변형하고 새 doc + inverse 를 반환(입력 불변).
+ * applyOps: the only path for edits (R35). Also produces the inverse (undo) of each op.
+ * Pure: mutates a copy of the input doc and returns the new doc + inverse (the input is unchanged).
  *
- * 불변식: applyOps(applyOps(doc,[op]).doc, applyOps(doc,[op]).inverse).doc ≡ doc
- * (구조 op 중 node.wrap 은 형제 연속(contiguous) 선택을 전제 — 아래 주석 참조).
+ * Invariant: applyOps(applyOps(doc,[op]).doc, applyOps(doc,[op]).inverse).doc ≡ doc
+ * (among structural ops, node.wrap assumes a contiguous sibling selection; see the comment below).
  */
 import type { ArchDoc, DocPatchOp, EdgeDef, NodeDef, PatchOutcome, ViewDef } from "./types.js";
 import { deriveEdgeId } from "./normalize.js";
@@ -11,24 +11,28 @@ import { deriveEdgeId } from "./normalize.js";
 class PatchError extends Error {}
 
 /**
- * 삽입 `index` 의 정의역 — **0 이상의 정수 또는 생략**(생략 = 끝에 추가).
+ * The domain of the insertion `index`: **an integer of 0 or more, or omitted** (omitted = append).
  *
- * 03-ux §1.3 은 이 정의역을 **생산자 규율**로 적어 뒀다: *"반환값은 카운팅 산물이라 항상
- * `0…자식수` 정수다 … 음수에서는 갈리므로 그 정의역에 아예 들어가지 않는 것이 계약이다."*
- * 그래서 어느 층도 검증 의무를 지지 않았고, 규율이 깨지면 **조용히** 깨졌다(백로그 #11 실측):
+ * 03-ux §1.3 had written this domain down as **producer discipline**: *"the return value comes from
+ * counting, so it is always an integer in `0…childCount` … they diverge on negatives, so the
+ * contract is never to enter that domain at all."* So no layer had a duty to check, and when the
+ * discipline broke, it broke **silently** (measured in backlog #11):
  *
- * - **음수**: core 는 `splice(-1)` 의미로 뒤에서 세고, io 는 `index >= 0` 조건에서 떨어져 끝에
- *   붙인다 → 진단 0건으로 `doc`(캔버스·저장 해시)과 `source`(디스크 바이트)가 어긋난 채 커밋된다.
- *   두 표현을 대조하는 가드는 리포에 없다.
- * - **소수·NaN**: core 는 `splice` 가 잘라 조용히 받고, io 는 삽입점 계산에서 생 `TypeError` 를
- *   던진다(`SourcePatchError` 도 아니다).
+ * - **Negative**: core counts from the back with `splice(-1)` semantics, while io fails the
+ *   `index >= 0` condition and appends at the end → `doc` (canvas and save hash) and `source`
+ *   (bytes on disk) are committed out of step with 0 diagnostics. No guard in the repo compares the
+ *   two representations.
+ * - **Fraction or NaN**: core silently accepts it because `splice` truncates, while io throws a raw
+ *   `TypeError` while computing the insertion point (not even a `SourcePatchError`).
  *
- * 규율을 **강제**로 바꾼다 — 스펙이 금지하지 않고, 조용한 분기를 큰 소리로 만드는 쪽이 언제나
- * 낫다. clamp 가 아니라 거부인 이유: (1) `apps/studio/.../reparent.ts` 가 이미 같은 정의역을
- * 거부하는 판례를 갖고 있고(그 주석이 #11 을 인용한다), (2) clamp 를 고르면 음수가 "중간 삽입"
- * 경로로 새로 들어가 앵커(#9·#39)·주석 런(#38·#52) 표면을 건드린다 — 미결 결정을 끌어온다.
+ * The discipline is now **enforced**: the spec does not forbid it, and turning a silent divergence
+ * into a loud one is always better. Why reject instead of clamp: (1) `apps/studio/.../reparent.ts`
+ * already sets a precedent by rejecting the same domain (its comment cites #11), and (2) with clamp,
+ * negatives would newly enter the "insert in the middle" path and touch the anchor (#9·#39) and
+ * comment run (#38·#52) surfaces, dragging in open decisions.
  *
- * io 도 같은 술어를 쓴다(`applyOpsToSource`) — 두 해석기가 각자 규칙을 갖는 것이 결함의 원인이었다.
+ * io uses the same predicate (`applyOpsToSource`): the cause of the defect was that the two
+ * interpreters each had their own rules.
  */
 export function isValidInsertIndex(index: unknown): boolean {
   return index === undefined || (typeof index === "number" && Number.isInteger(index) && index >= 0);
@@ -50,17 +54,20 @@ export function applyOps(doc: ArchDoc, ops: DocPatchOp[]): PatchOutcome {
 }
 
 /**
- * `node.wrap` 역연산의 꼬리 — unwrap 이 자식들을 **한 덩어리로** 컨테이너 자리에 풀어 놓은 뒤, 원래
- * 형제 순서로 되돌리는 `node.move` 열(#68).
+ * Tail of the `node.wrap` inverse: the `node.move` list that restores the original sibling order
+ * after unwrap has released the children **as one block** where the container was (#68).
  *
- * unwrap 만으로는 부족하다. 비연속 형제 `[p,q,r,s]` 에서 p·r 을 감쌌다 풀면 `[p,r,q,s]` 가 되고,
- * ids 를 문서 순서와 다르게 준 경우(`[r,p]`)에도 순서가 뒤집힌다.
+ * Unwrap alone is not enough. Wrapping p and r in the non-contiguous siblings `[p,q,r,s]` and
+ * unwrapping gives `[p,r,q,s]`, and the order is also flipped when ids are given out of document
+ * order (`[r,p]`).
  *
- * 감쌌던 노드만 **원래 인덱스의 내림차순**으로 제자리(원래 인덱스)에 옮긴다. 덩어리는 원래 첫 자리
- * (`insertPos`)에 있으므로 아직 안 옮긴 노드는 언제나 지금 옮기는 노드의 목표 자리보다 앞에 있고,
- * 그래서 목표 뒤쪽은 매 단계 원본과 같아진다. 오름차순은 틀린다: `[X,a,b,Y,Z]` 에서 셋을 감쌌다 풀면
- * 덩어리 속 Z 가 Y 의 목표 앞에 남아 `[X,a,Y,b,Z]` 가 된다. 이동 수는 많아야 감싼 노드 수이고, 이미
- * 제자리인 노드는 건너뛴다(연속이고 ids 가 문서 순서면 빈 배열이다).
+ * Only the wrapped nodes are moved back to their original index, in **descending order of original
+ * index**. The block sits at the original first position (`insertPos`), so a node not yet moved is
+ * always ahead of the target of the node being moved, and therefore everything after the target
+ * matches the original at every step. Ascending order is wrong: wrapping three of `[X,a,b,Y,Z]` and
+ * unwrapping leaves Z inside the block ahead of Y's target, giving `[X,a,Y,b,Z]`. The number of
+ * moves is at most the number of wrapped nodes, and nodes already in place are skipped (the array is
+ * empty if they were contiguous and ids were in document order).
  */
 function restoreOrder(
   before: readonly string[],
@@ -84,7 +91,7 @@ function restoreOrder(
   return moves;
 }
 
-// ── 노드 트리 탐색 ────────────────────────────────
+// ── Node tree traversal ───────────────────────────
 interface NodeCtx { list: NodeDef[]; index: number; node: NodeDef; parentId: string | null }
 
 function findNode(doc: ArchDoc, id: string): NodeCtx | null {
@@ -110,7 +117,7 @@ function childListOf(doc: ArchDoc, parentId: string | null): NodeDef[] {
   return ctx.node.children;
 }
 
-// ── edge id 파생 맵 (R26) ─────────────────────────
+// ── Derived edge id map (R26) ─────────────────────
 function edgeIds(doc: ArchDoc): string[] {
   const counter = new Map<string, number>();
   return (doc.edges ?? []).map((e) => {
@@ -122,10 +129,12 @@ function edgeIds(doc: ArchDoc): string[] {
 }
 
 /**
- * 엣지 정의를 제자리에서 반전한다 — 두 번 부르면 원래대로 돌아오는 대합(involution)이어야 한다.
+ * Reverses an edge definition in place. It must be an involution: calling it twice gives back the
+ * original.
  *
- * `fromSide`/`toSide` 는 **존재 여부까지** 맞바꾼다. 값만 바꾸고 키를 남기면 `fromSide` 만 적힌
- * 엣지가 반전 뒤 `toSide: auto` 를 새로 얻어 문서가 불필요하게 커진다.
+ * `fromSide`/`toSide` are swapped **including whether they exist**. Swapping only values and leaving
+ * the keys would give an edge that has only `fromSide` a new `toSide: auto` after reversal, growing
+ * the document for no reason.
  */
 export function reverseEdgeDef(e: EdgeDef): void {
   [e.from, e.to] = [e.to, e.from];
@@ -137,7 +146,7 @@ export function reverseEdgeDef(e: EdgeDef): void {
   if (e.waypoints !== undefined) e.waypoints = [...e.waypoints].reverse();
 }
 
-// ── 단일 op 적용 → inverse[] ──────────────────────
+// ── Apply a single op → inverse[] ─────────────────
 function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
   switch (op.op) {
     case "node.add": {
@@ -183,9 +192,9 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
       return [{ op: "node.rename", id: op.newId, newId: op.id }];
     }
     case "node.wrap": {
-      // 전제: ids 는 같은 부모의 형제. 연속이 아니어도 되고, 컨테이너 안 순서는 **ids 순서**다.
+      // Assumes ids are siblings of one parent. They need not be contiguous; **ids order** is used inside.
       if (op.ids.length === 0) throw new PatchError("Nothing to wrap");
-      // 중복을 받으면 같은 노드가 두 번 복제돼 id 가 겹치는 문서가 된다.
+      // Accepting duplicates would copy the same node twice and give a document with colliding ids.
       if (new Set(op.ids).size !== op.ids.length) throw new PatchError("The ids to wrap contain duplicates");
       const ctxs = op.ids.map((id) => {
         const c = findNode(doc, id);
@@ -198,12 +207,12 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
       const list = ctxs[0]!.list;
       const before = list.map((n) => n.id);
       const insertPos = Math.min(...ctxs.map((c) => c.index));
-      // ids 순서대로 자식 수집 후 원본에서 제거
+      // collect the children in ids order and remove them from the original
       const idSet = new Set(op.ids);
       const children = op.ids.map((id) => structuredClone(list.find((n) => n.id === id)!));
       for (let i = list.length - 1; i >= 0; i--) if (idSet.has(list[i]!.id)) list.splice(i, 1);
       const container: NodeDef = { ...structuredClone(op.container), children };
-      // insertPos 앞에는 감싸지 않은 형제만 insertPos 개 있으므로 이 자리는 항상 유효하다.
+      // Only insertPos unwrapped siblings precede insertPos, so this position is always valid.
       list.splice(insertPos, 0, container);
       return [{ op: "node.unwrap", id: op.container.id }, ...restoreOrder(before, op.ids, insertPos, parentId)];
     }
@@ -214,7 +223,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
       const containerSansChildren: NodeDef = { ...structuredClone(ctx.node) };
       delete containerSansChildren.children;
       const childIds = children.map((c) => c.id);
-      // 컨테이너를 자식들로 치환(순서 유지)
+      // replace the container with its children (order preserved)
       ctx.list.splice(ctx.index, 1, ...children.map((c) => structuredClone(c)));
       return [{ op: "node.wrap", ids: childIds, container: containerSansChildren }];
     }
@@ -222,10 +231,10 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
       assertInsertIndex("edge.add", op.index);
       if (!doc.edges) doc.edges = [];
       const at = op.index ?? doc.edges.length;
-      // **삽입된 항목의 실효 위치**로 역연산을 만든다. `at` 을 그대로 쓰면 `splice` 가 클램프하는
-      // 정의역(`at > len`, 음수)에서 `ids[at]` 이 `undefined` 가 되고, 역연산이
-      // `{op:"edge.remove", id: undefined}` 가 되어 **undo 가 영구히 실패한다**(`엣지 없음:
-      // undefined`). studio 는 실패한 undo 엔트리를 스택에 되돌리므로 `Mod+Z` 가 계속 막힌다.
+      // Build the inverse from the **effective position of the inserted item**. Using `at` as is makes
+      // `ids[at]` `undefined` in the domain where `splice` clamps (`at > len`, negative), the inverse
+      // becomes `{op:"edge.remove", id: undefined}` and **undo fails permanently**
+      // (`No such edge: undefined`). The studio puts a failed undo entry back on the stack, so `Mod+Z` stays blocked.
       const added = structuredClone(op.edge);
       doc.edges.splice(at, 0, added);
       const pos = doc.edges.indexOf(added);
@@ -254,8 +263,8 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
       const idx = edgeIds(doc).indexOf(op.id);
       if (idx < 0) throw new PatchError(`No such edge: ${op.id}`);
       reverseEdgeDef(doc.edges![idx]!);
-      // 역연산은 **반전 뒤의 id** 에 다시 반전이다. 파생 id 는 `{to}->{from}~n` 으로 바뀌고 서수도
-      // 그 쌍 안에서 다시 매겨지므로(#54) 계산해서 얻는다. 명시 id 면 그대로다.
+      // The inverse reverses the **id after reversal** again. The derived id changes to `{to}->{from}~n`
+      // and the ordinal is reassigned within that pair (#54), so compute it. An explicit id stays.
       return [{ op: "edge.reverse", id: edgeIds(doc)[idx]! }];
     }
     case "view.upsert": {
@@ -279,7 +288,7 @@ function applyOne(doc: ArchDoc, op: DocPatchOp): DocPatchOp[] {
   }
 }
 
-/** 노드 id 변경 시 엣지·뷰 참조 일괄 rewrite (R35). */
+/** Rewrites all edge and view references when a node id changes (R35). */
 function rewriteRefs(doc: ArchDoc, from: string, to: string): void {
   for (const e of doc.edges ?? []) {
     if (e.from === from) e.from = to;

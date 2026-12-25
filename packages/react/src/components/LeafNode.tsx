@@ -1,6 +1,6 @@
 /**
- * LeafNode — RF 커스텀 리프 노드. 순수 렌더 래퍼(포맷팅/판정 로직 없음, 전부 Scene 이 확정).
- * jsdom 이 없어 렌더 자체는 단위테스트 대상이 아니다(설계 의도).
+ * LeafNode: the RF custom leaf node. A pure render wrapper (no formatting or decision logic; Scene
+ * settles everything). There is no jsdom, so rendering is not unit tested (by design).
  */
 import { memo } from "react";
 import { ACCENT } from "@archflow/core";
@@ -37,10 +37,10 @@ function LeafNodeImpl({ data, selected }: NodeProps<ArchNode>) {
         opacity,
         color: style.textColor,
         overflow: "hidden",
-        // 선택 링(03-ux §3.2) — outline 은 레이아웃에 영향이 없어 highlighted 의 boxShadow 와 겹쳐도
-        // 카드 크기가 흔들리지 않는다.
-        // 다중 선택은 **얇은 링**이다(§3.3) — 링 하나하나가 주장을 덜 하고 bbox 점선
-        // 프레임이 묶음을 말한다. 단일은 그대로 2px.
+        // Selection ring (03-ux §3.2): an outline does not affect layout, so the card size stays stable even
+        // when it overlaps the highlighted boxShadow.
+        // Multi-selection uses a **thin ring** (§3.3): each ring claims less and the dashed bbox frame
+        // says what the group is. Single selection stays 2px.
         outline: selected ? `${data.multi === true ? 1 : 2}px solid ${ACCENT.base}` : undefined,
         outlineOffset: 1,
       }}

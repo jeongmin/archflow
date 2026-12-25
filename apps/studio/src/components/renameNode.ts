@@ -1,26 +1,27 @@
 /**
- * 노드 id 바꾸기 — 03-ux §1.5 인스펙터 미구현 항목(`id 수정`).
+ * Renaming a node id: the unimplemented 03-ux §1.5 inspector item (`edit id`).
  *
- * **op 은 처음부터 있었다.** `core` 의 `node.rename` 과 io 의 참조 재작성(엣지 문자열·`from`/`to` ·
- * 뷰의 `collapse`/`expand`/`match.nodes`)이 갖춰져 있는데 **누르는 자리만 없었다** — 인스펙터의
- * `id: nginx` 는 정적 텍스트였다.
+ * **The op existed from the start.** `node.rename` in `core` and the reference rewrite in io (edge
+ * strings, `from`/`to`, `collapse`/`expand`/`match.nodes` in views) were in place; **only the place to
+ * press was missing**: `id: nginx` in the inspector was static text.
  *
- * ## 왜 플래너를 따로 두는가
+ * ## Why a separate planner
  *
- * `core` 는 충돌을 **던져서** 막는다(`PatchError: id 충돌`). 던지면 스토어가 op 전체를 취소하고
- * 사용자는 붉은 배너 하나를 본다 — 무엇을 고쳐야 하는지는 안 알려 준다. 이 리포의 관례대로
- * (`planDeletion`·`planReparent`·`planGroup`) **누르기 전에** 판정하고 사유를 문장으로 준다.
+ * `core` blocks collisions by **throwing** (`PatchError: The id already exists`). A throw makes the
+ * store cancel the whole op and the user sees one red banner, which does not say what to fix.
+ * Following this repo's convention (`planDeletion`, `planReparent`, `planGroup`), it decides **before
+ * pressing** and gives the reason as a sentence.
  *
- * 검사는 셋이고 순서가 곧 사용자에게 유용한 순서다:
- * 1. 안 바뀜 → 조용히 no-op(입력칸에서 blur 만 해도 커밋이 오므로 흔하다)
- * 2. R3 위반 → 패턴을 그대로 보여 준다. 이것을 통과 못 하면 저장해도 **E105** 가 뜬다
- * 3. 충돌 → 그 id 를 이미 누가 쓰는지 알려 준다
+ * There are three checks, in the order useful to the user:
+ * 1. Unchanged → quiet no-op (common, since a mere blur of the input commits)
+ * 2. R3 violation → show the pattern as is. Failing it means **E105** even after saving
+ * 3. Collision → say who already uses that id
  */
 import { ID_RE, type DocPatchOp, type NodeId, type ResolvedModel } from "@archflow/core";
 
 export interface RenamePlan {
   ok: true;
-  /** 안 바뀐 경우 빈 배열 — 호출자가 dispatch 해도 히스토리가 안 생긴다. */
+  /** Empty array if unchanged: even if the caller dispatches, no history is created. */
   ops: DocPatchOp[];
   from: NodeId;
   to: NodeId;
@@ -29,7 +30,7 @@ export interface RenamePlan {
 export interface RenameRefusal {
   ok: false;
   reason: "pattern" | "collision" | "missing";
-  /** 사용자에게 그대로 보여 줄 문장. */
+  /** The sentence to show the user as is. */
   message: string;
 }
 
@@ -39,7 +40,7 @@ export function planRename(args: {
   newId: string;
 }): RenamePlan | RenameRefusal {
   const { model, id } = args;
-  // 앞뒤 공백은 사용자가 의도한 값이 아니다 — 붙여넣기에서 흔하고, R3 를 확실히 어긴다.
+  // Surrounding whitespace is not what the user meant: common on paste, and it certainly violates R3.
   const to = args.newId.trim();
   if (model === null) return { ok: false, reason: "missing", message: "There is no document" };
   if (!model.nodes.has(id)) {
@@ -60,10 +61,10 @@ export function planRename(args: {
 }
 
 /**
- * 성공 문구 — 배너가 쓴다.
+ * Success message, used by the banner.
  *
- * **참조가 함께 고쳐진다는 사실을 말한다.** 그것이 이 편집에서 사용자가 가장 알고 싶은 것이다:
- * 엣지 문자열 안의 이름과 뷰의 노드 목록이 손대지 않아도 따라간다(io `renameNode`).
+ * **Says that references are updated too.** That is what the user most wants to know about this edit:
+ * names inside edge strings and node lists in views follow without being touched (io `renameNode`).
  */
 export function describeRename(plan: RenamePlan): string {
   if (plan.ops.length === 0) return "The id is unchanged";

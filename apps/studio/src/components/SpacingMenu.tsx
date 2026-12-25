@@ -1,19 +1,23 @@
 /**
- * `간격 ▾` 드롭다운 — 03-ux §4.2 툴바의 `[간격균등 ▾]` 칸(백로그 #62).
+ * `Spacing ▾` dropdown: the `[Even spacing ▾]` slot in the 03-ux §4.2 toolbar
+ * (backlog #62).
  *
- * 활성 판정을 여기서 다시 하지 않는다 — [[alignment]] 의 `spacingScope` 하나가 활성·거부 문구·
- * 실제 커밋 가드를 전부 담당한다(`AlignGrid`·`LayoutModeMenu` 와 같은 규칙).
+ * Enablement is not decided again here: the single `spacingScope` in [[alignment]] owns the enabled
+ * state, the refusal message and the actual commit guard (the same rule as `AlignGrid` and
+ * `LayoutModeMenu`).
  *
- * ## 왜 축마다 입력칸이 따로인가
+ * ## Why each axis has its own input
  *
- * §4.2 는 *"현재 평균 간격으로 균등화 + 드롭다운에서 간격 값 직접 입력"* 이다. 그 "현재 간격" 이
- * **축마다 다르다**(실측: `cloud` 네 자식은 H 20 · V 20 이지만 platform 루트 3개는 H 10 · V 48).
- * 입력칸을 하나만 두면 한쪽 축에는 틀린 기본값을 채우게 된다. 그래서 행을 둘로 나눠 각자
- * `suggestGap` 값을 담는다 — 그 자리에서 고쳐 쓸 수도 있다.
+ * §4.2 says *"even out to the current average spacing + type a spacing value in the dropdown"*.
+ * That "current spacing" **differs per axis** (measured: the four children of `cloud` are H 20 and
+ * V 20, but the 3 roots of platform are H 10 and V 48). With a single input, one axis would get
+ * the wrong default. So there are two rows, each holding its own `suggestGap` value, which can also
+ * be edited in place.
  *
- * 드롭다운 골격(바깥 클릭·Escape·캡처 단계 리스너)은 `LayoutModeMenu` 와 같다. 두 벌이지만
- * 공통화하지 않는다 — 한쪽은 항목 목록, 한쪽은 숫자 입력 폼이라 공유할 몸통이 열기·닫기뿐이고
- * 그것을 추상화하면 각자의 포커스 처리가 그 추상 밖으로 새어 나온다(입력칸은 Enter 커밋이 필요하다).
+ * The dropdown skeleton (outside click, Escape, capture-phase listener) is the same as
+ * `LayoutModeMenu`. There are two copies, but they are not shared: one is a list of items and the
+ * other a numeric input form, so the only common body is open and close, and abstracting that leaks
+ * each one's focus handling out of the abstraction (the inputs need Enter to commit).
  */
 import { useRef, useState, type CSSProperties } from "react";
 import { ACCENT, ELEVATION, INK, LINE, SURFACE } from "@archflow/core";
@@ -49,14 +53,14 @@ export interface SpacingMenuProps {
 
 export function SpacingMenu({ model, scene, targets, onApply }: SpacingMenuProps) {
   const [open, setOpen] = useState(false);
-  /** 사용자가 고친 값만 담는다 — 비어 있으면 `suggestGap` 이 보인다(인스펙터 draft 와 같은 관례). */
+  /** Holds only values the user edited. Empty shows `suggestGap` (same convention as inspector drafts). */
   const [draft, setDraft] = useState<Partial<Record<SpacingAxis, string>>>({});
   const root = useRef<HTMLDivElement>(null);
 
-  // 바깥 클릭 + `Esc` 체인 등록은 공용 훅이 갖는다(#77).
+  // Outside click and `Esc` chain registration belong to the shared hook (#77).
   useDismissable(open, root, () => setOpen(false));
 
-  // 선택이 바뀌면 draft 를 버린다 — 남으면 다른 선택에 남의 숫자가 채워져 보인다.
+  // Drop the drafts when the selection changes: otherwise another selection shows someone else's number.
   const key = targets.map((t) => `${t.kind}:${t.id}`).join(",");
   const lastKey = useRef(key);
   if (lastKey.current !== key) {
@@ -69,7 +73,7 @@ export function SpacingMenu({ model, scene, targets, onApply }: SpacingMenuProps
   function apply(axis: SpacingAxis): void {
     const raw = draft[axis];
     const n = raw === undefined || raw === "" ? suggestGap({ scene, targets, axis }) : Number(raw);
-    // 무효 입력은 버린다 — 다음 렌더에 제안값으로 돌아온다(`CommitInput` 의 Esc 와 같은 결말).
+    // Invalid input is discarded: the next render falls back to the suggestion (same as Esc in `CommitInput`).
     if (!Number.isFinite(n) || n < 0) return;
     setOpen(false);
     onApply(axis, n);
@@ -81,7 +85,7 @@ export function SpacingMenu({ model, scene, targets, onApply }: SpacingMenuProps
         type="button"
         data-testid="spacing-trigger"
         disabled={!scope.ok}
-        // 비활성 이유를 **툴팁이 말한다** — 이 앱에는 모달이 없다.
+        // The **tooltip says** why it is disabled: this app has no modals.
         title={scope.ok ? "Even spacing (§4.2): the first item stays and the rest move" : scope.message}
         style={trigger(open, scope.ok)}
         onClick={() => setOpen((v) => !v)}
@@ -111,10 +115,10 @@ export function SpacingMenu({ model, scene, targets, onApply }: SpacingMenuProps
                 type="number"
                 min={0}
                 step={4}
-                // 값이 비어 있으면 **제안값**을 보여 준다(§4.2 "현재 평균 간격") — 축마다 다르다.
+                // With an empty value, show the **suggestion** (§4.2 "current average spacing"); differs per axis.
                 value={draft[axis] ?? String(suggestGap({ scene, targets, axis }))}
                 style={{ width: 56, height: 22, fontSize: 11, padding: "0 4px", border: `1px solid ${LINE.border}`, borderRadius: 4 }}
-                // 포커스된 number 입력 위의 휠은 값을 증감시킨다 — `CommitInput` 과 같은 방어.
+                // A wheel over a focused number input changes the value: same defense as `CommitInput`.
                 onWheel={(e) => e.currentTarget.blur()}
                 onChange={(e) => setDraft((d) => ({ ...d, [axis]: e.target.value }))}
                 onKeyDown={(e) => {
@@ -125,11 +129,11 @@ export function SpacingMenu({ model, scene, targets, onApply }: SpacingMenuProps
                     return;
                   }
                   /**
-                   * **입력칸이 자기 `Esc` 를 소유한다**(#77). `Esc` 체인은 편집 표면에 양보하므로
-                   * (`yieldsToEditor`) 여기서 처리하지 않으면 숫자 칸에 포커스가 있는 동안 `Esc` 가
-                   * **아무 일도 하지 않는다** — 예전에는 메뉴 자신의 window 리스너가 받아 닫혔다.
-                   * draft 를 따로 되돌리지 않는 이유: 메뉴가 닫히면 선택이 바뀔 때 draft 가 버려지고,
-                   * 다시 열면 제안값이 보인다(그 관례가 이미 있다).
+                   * **The input owns its own `Esc`** (#77). The `Esc` chain yields to editing surfaces
+                   * (`yieldsToEditor`), so if it is not handled here, `Esc` **does nothing** while focus is in a
+                   * number field. Previously the menu's own window listener caught it and closed the menu.
+                   * The draft is not reverted separately: when the menu closes, the draft is dropped on the next
+                   * selection change, and reopening shows the suggestion (that convention already exists).
                    */
                   if (e.key === "Escape") {
                     e.preventDefault();

@@ -1,23 +1,24 @@
 /**
- * 엣지 라우팅 — RouteFn 계약 구현 (packages/core/src/route-contract.ts).
+ * Edge routing: implements the RouteFn contract (packages/core/src/route-contract.ts).
  *
- * 핵심 원칙(export §1.2 / R29): 렌더러는 계산하지 않는다. svgPath 는 전적으로
- * `@xyflow/system` 의 `getSmoothStepPath`/`getBezierPath`/`getStraightPath` 가 생성해
- * React Flow 어댑터와 **문자 그대로 동일한** path d 를 보장한다(export D2).
+ * Core principle (export §1.2 / R29): renderers do not calculate. svgPath is generated entirely by
+ * `getSmoothStepPath`/`getBezierPath`/`getStraightPath` of `@xyflow/system`, which guarantees a path
+ * d **literally identical** to the React Flow adapter's (export D2).
  *
- * 부착 결정:
- *  - sideHint = "auto"  → 두 사각형 중심선-테두리 교점에 부착(floating), 변은 교점에서 판정.
- *  - sideHint = 지정 변  → 해당 변 중앙에 고정 부착.
+ * Attachment decision:
+ *  - sideHint = "auto" → attaches at the intersection of the center line with the border of the two
+ *    rectangles (floating); the side is determined from the intersection.
+ *  - sideHint = a side → attached fixed at the middle of that side.
  */
 import { getSmoothStepPath, getBezierPath, getStraightPath, Position } from "@xyflow/system";
 import type { RouteFn, RouteInput, RouteOutput, Side, Vec2, Rect, SideHint } from "@archflow/core";
 import { borderIntersection, sideOfPoint, sideMidpoint } from "./geometry.js";
 import { AVOID_MARGIN, exitBlocked, leavesCleanly, orthogonalAvoidPath, pathClear, pathCost } from "./avoid.js";
 
-/** RF 와 동일한 모서리 라운딩. 프로토타입 FloatingEdge 와 일치(borderRadius: 14). */
+/** Same corner rounding as RF. Matches the prototype FloatingEdge (borderRadius: 14). */
 export const BORDER_RADIUS = 14;
 
-/** core Side → @xyflow Position. 두 열거의 문자값은 동일하나 타입 안전을 위해 명시 매핑. */
+/** core Side → @xyflow Position. Same string values, but mapped explicitly for type safety. */
 export const SIDE_TO_POSITION: Record<Side, Position> = {
   top: Position.Top,
   right: Position.Right,
@@ -32,7 +33,7 @@ interface Attachment {
   targetSide: Side;
 }
 
-/** 한쪽 엔드포인트의 부착점·부착변을 결정. auto 는 상대 사각형 중심을 향한 교점. */
+/** Decides one endpoint's attach point and side. auto: intersection toward the other rect's center. */
 function attachEndpoint(self: Rect, other: Rect, hint: SideHint): { point: Vec2; side: Side } {
   if (hint === "auto") {
     const point = borderIntersection(self, other);
@@ -41,7 +42,7 @@ function attachEndpoint(self: Rect, other: Rect, hint: SideHint): { point: Vec2;
   return { point: sideMidpoint(self, hint), side: hint };
 }
 
-/** 양 끝 부착 결정. auto 부착은 항상 상대 사각형의 **중심**을 기준으로 계산(RF 레시피와 동일). */
+/** Decides both attachments. auto is always computed from the other rect's **center** (RF recipe). */
 export function resolveAttachment(input: RouteInput): Attachment {
   const s = attachEndpoint(input.source, input.target, input.sourceSideHint);
   const t = attachEndpoint(input.target, input.source, input.targetSideHint);
@@ -54,10 +55,10 @@ export function resolveAttachment(input: RouteInput): Attachment {
 }
 
 /**
- * getSmoothStepPath 가 만든 라운딩 path 에서 직교 폴리라인 꺾은점을 복원한다.
- * path 구성: `M<시작>` + (꺾임마다 `L<접근>Q<모서리> <이탈>`) + `L<끝>`.
- * 실제 모서리는 각 Q 의 제어점이며, 접근/이탈점은 라운딩 보조점이라 생략한다.
- * → [시작, 모서리1, …, 끝] 형태의 깨끗한 직교 꺾은선을 반환.
+ * Recovers the orthogonal polyline bend points from the rounded path made by getSmoothStepPath.
+ * Path layout: `M<start>` + (per bend `L<approach>Q<corner> <departure>`) + `L<end>`.
+ * The actual corners are the control points of each Q; approach and departure points are rounding
+ * helpers and are omitted. → Returns a clean orthogonal polyline [start, corner1, …, end].
  */
 export function polylineFromStepPath(path: string): Vec2[] {
   const cmds = path.match(/[MLQ][^MLQ]*/g);
@@ -79,11 +80,11 @@ export function polylineFromStepPath(path: string): Vec2[] {
       const [x, y] = nums;
       if (x !== undefined && y !== undefined) push({ x, y });
     } else if (type === "Q") {
-      // Q cx cy ex ey — 제어점 (cx,cy) 가 직교 모서리
+      // Q cx cy ex ey: the control point (cx,cy) is the orthogonal corner
       const [cx, cy] = nums;
       if (cx !== undefined && cy !== undefined) push({ x: cx, y: cy });
     } else if (type === "L" && i === lastIndex) {
-      // 마지막 L 만 종점. 중간 L 은 라운딩 접근점이라 생략.
+      // Only the last L is the end point. Middle L's are rounding approach points and are skipped.
       const [x, y] = nums;
       if (x !== undefined && y !== undefined) push({ x, y });
     }
@@ -95,11 +96,12 @@ const OPPOSITE: Record<Side, Side> = { top: "bottom", bottom: "top", left: "righ
 const DEFAULT_OFFSET = 20;
 
 /**
- * 직교(orthogonal) 라우팅 — floating 부착 + getSmoothStepPath.
- * 폴리시(가까운 노드 지그재그 방지):
- *  1) 마주보는 변 + 수직축 정렬 → 곧은 직선(스무스스텝의 tight-gap 오버슈트 회피).
- *  2) 그 외 마주보는 전진 케이스 → offset 을 간격의 절반으로 clamp 해 역주행 방지.
- *  3) 나머지 → 기본 offset(RF getSmoothStepPath 와 동일 출력, R29).
+ * Orthogonal routing: floating attachment + getSmoothStepPath.
+ * Polish (avoids zigzags between close nodes):
+ *  1) facing sides + aligned on the perpendicular axis → a straight line (avoids smoothstep's
+ *     tight-gap overshoot).
+ *  2) other facing forward cases → clamp offset to half the gap to prevent backtracking.
+ *  3) everything else → default offset (same output as RF getSmoothStepPath, R29).
  */
 export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
   const { sourcePoint, targetPoint, sourceSide, targetSide } = resolveAttachment(input);
@@ -107,9 +109,10 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
   const facing = OPPOSITE[sourceSide] === targetSide;
   const perpAligned = horiz ? sourcePoint.y === targetPoint.y : sourcePoint.x === targetPoint.x;
 
-  // (1) 정면 정렬 → 곧은 직선. **조기 반환이 아니라 base 후보다** — 처음 회피를 붙일 때
-  // 마지막 반환부에만 검사를 달았더니 이 분기가 그 앞에서 빠져나가 직선이 장애물을 정통으로
-  // 관통했다(실측: internet→igw 가 두 변이 정렬돼 있어 sec-tools 를 그대로 뚫었다).
+  // (1) Head-on alignment → straight line. **A base candidate, not an early return**: when avoidance
+  // was first added, only the final return had the check, so this branch exited before it and the
+  // straight line ran right through an obstacle (measured: internet→igw had two aligned sides and
+  // pierced sec-tools).
   let straightBase: RouteOutput | null = null;
   if (facing && perpAligned) {
     const [svgPath, labelX, labelY] = getStraightPath({
@@ -121,7 +124,7 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
     straightBase = { points: [sourcePoint, targetPoint], svgPath, sourceSide, targetSide, labelAnchor: { x: labelX, y: labelY } };
   }
 
-  // (2) 마주보는 전진 케이스는 offset 을 간격 절반으로 제한(오버슈트 지그재그 방지)
+  // (2) Facing forward cases limit offset to half the gap (prevents overshoot zigzags)
   const gap = horiz ? Math.abs(targetPoint.x - sourcePoint.x) : Math.abs(targetPoint.y - sourcePoint.y);
   const offset = facing ? Math.max(0, Math.min(DEFAULT_OFFSET, gap / 2 - 1)) : DEFAULT_OFFSET;
 
@@ -149,12 +152,13 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
   }
 
   /**
-   * 장애물 회피([[avoid]]) — 세 겹의 보수성으로 기존 동작을 보존한다:
-   * 1) obstacles 미전달(생략/빈 배열) → 이 분기 자체가 없다. 기존과 **문자 그대로** 동일.
-   * 2) smoothstep 경로가 이미 깨끗하면 그대로 쓴다 — 두 점 직결이 가능한 자리에서는
-   *    기존 미학(짧은 offset 진출)이 회피 격자 경로보다 낫다.
-   * 3) 회피가 경로를 못 찾으면(포위 등) 관통하는 기존 경로로 폴백한다 — 선이 사라지는 것이
-   *    가장 나쁜 실패다(어디로든 이어져는 있어야 한다).
+   * Obstacle avoidance ([[avoid]]): preserves existing behavior with three layers of conservatism:
+   * 1) obstacles not passed (omitted/empty array) → this branch does not exist. **Literally**
+   *    identical to before.
+   * 2) If the smoothstep path is already clean, it is used as is: where a direct two-point connection
+   *    works, the existing look (short offset exit) beats the avoidance grid path.
+   * 3) If avoidance finds no path (enclosure etc.), fall back to the existing path that runs through:
+   *    a vanishing line is the worst failure (it must stay connected somehow).
    */
   const obstacles = input.obstacles ?? [];
   if (obstacles.length === 0 || pathClear(base.points, obstacles)) return base;
@@ -162,9 +166,10 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
   if (avoided === null) return base;
   return {
     points: avoided.points,
-    // 라운딩 반지름을 여백의 절반으로 제한한다 — 회피 경로는 장애물에서 [[AVOID_MARGIN]]
-    // (진출점이 붙은 이웃은 반감돼 그 절반)만큼만 떨어져 있는데, 기본 반지름(14)의 곡선은
-    // 현 중점이 꼭짓점에서 r·(1−√2/2)≈4px 안쪽이라 6px 통로에서 모서리를 스쳤다(실측).
+    // Limits the rounding radius to half the margin: an avoidance path is only [[AVOID_MARGIN]] away
+    // from obstacles (half that for a neighbor an exit point is attached to, which is halved), while a
+    // curve of the default radius (14) has its chord midpoint r·(1−√2/2)≈4px inside the vertex, which
+    // grazed corners in a 6px corridor (measured).
     svgPath: roundedOrthogonalPath(avoided.points, AVOID_MARGIN / 2),
     sourceSide: avoided.sourceSide,
     targetSide: avoided.targetSide,
@@ -181,14 +186,17 @@ interface AvoidRoute {
 }
 
 /**
- * 회피 경로. 먼저 양 끝 상자를 모른 채 찾고, 그 경로가 멀쩡하면 그대로 쓴다. 자기 상자의 테두리에 붙거나
- * 뚫으면([[leavesCleanly]]), 또는 남의 상자를 여전히 뚫으면(간격이 진출량보다 좁은 이웃은 탐색이
- * 포기한다) 양 끝 상자도 장애물로 넣어 다시 찾는다. 이때 auto 인 끝은 나머지 변도 시험해 가장 싼
- * 경로를 고른다 — 원래 변 바로 앞이 막힌 경우라 그 변을 고집하면 나가자마자 여러 번 꺾인다(실측:
- * 온보딩 문서 윗변 네 번 → 오른쪽 변 한 번).
+ * The avoidance path. First it searches without knowing the end boxes and uses that path if it is
+ * fine. If it sticks to or pierces the border of its own box ([[leavesCleanly]]), or still pierces
+ * another box (the search gives up neighbors closer than the exit distance), it searches again with
+ * both end boxes as obstacles. Then auto ends also try the other sides and pick the cheapest path:
+ * this is the case where the space right in front of the original side is blocked, so insisting on
+ * it bends several times right after leaving (measured: onboarding document, four bends from the top
+ * side → one from the right side).
  *
- * 변 시험을 **고장 난 경로에만** 하는 이유: 라우터는 다른 선을 보지 못한다. 멀쩡한 선까지 싼 변으로
- * 옮기면 여러 선이 변 가운데 한 점에 몰려 겹침·교차가 늘었다(실측: platform·devops 문서).
+ * Why sides are tried **only on broken paths**: the router cannot see other lines. Moving healthy
+ * lines to a cheap side too crowds several lines onto one point in the middle of a side and
+ * increased overlaps and crossings (measured: platform and devops documents).
  */
 function avoidRoute(input: RouteInput, at: Attachment, obstacles: readonly Rect[]): AvoidRoute | null {
   const attempt = (a: Attachment, rects: readonly Rect[], costLimit?: number): AvoidRoute | null => {
@@ -210,7 +218,7 @@ function avoidRoute(input: RouteInput, at: Attachment, obstacles: readonly Rect[
     return plain;
   }
 
-  // 나갈 자리가 남의 상자 속인 변은 반드시 관통하므로 탐색하지 않는다. 원래 변을 맨 앞에 둔다.
+  // A side whose exit spot is inside another box must run through, so skip it. Original side first.
   const ends = (self: Rect, hint: SideHint, side: Side, point: Vec2): { side: Side; point: Vec2 }[] => {
     const all = [{ side, point }];
     if (hint === "auto") {
@@ -227,7 +235,8 @@ function avoidRoute(input: RouteInput, at: Attachment, obstacles: readonly Rect[
       });
     }
   }
-  // 가까운 조합부터 찾아 한도를 빨리 낮춘다. 정렬은 안정적이라 같은 거리면 원래 변이 먼저다.
+  // Search nearby combinations first to lower the limit quickly. The sort is stable, so at equal
+  // distance the original side comes first.
   pairs.sort((a, b) => a.min - b.min);
 
   const withEnds = [...obstacles, input.source, input.target];
@@ -244,21 +253,21 @@ function avoidRoute(input: RouteInput, at: Attachment, obstacles: readonly Rect[
     }
   }
   if (best !== null) return best;
-  // 어느 변으로도 깨끗한 길이 없다(다닥다닥 붙은 배치) — 자기 테두리를 스치는 선이 남의 상자를
-  // 관통하는 폴백보다 낫다.
+  // No clean way from any side (tightly packed placement): a line grazing its own border beats a
+  // fallback that runs through another box.
   return plain;
 }
 
 // ══════════════════════════════════════════════════════════════════
-// waypoint 경유 라우팅 (R23)
+// Waypoint routing (R23)
 // ══════════════════════════════════════════════════════════════════
 
-/** 경유점을 겨냥한 부착 계산용 퇴화 사각형(중심=경유점). */
+/** A degenerate rectangle (center = waypoint) for computing attachment aimed at a waypoint. */
 function aimRect(p: Vec2): Rect {
   return { x: p.x, y: p.y, w: 0, h: 0 };
 }
 
-/** 연속 중복점 제거. */
+/** Removes consecutive duplicate points. */
 function dedupe(points: Vec2[]): Vec2[] {
   const out: Vec2[] = [];
   for (const p of points) {
@@ -268,7 +277,7 @@ function dedupe(points: Vec2[]): Vec2[] {
   return out;
 }
 
-/** 폴리라인의 길이 기준 중앙점 — waypoint 경로의 labelAnchor. */
+/** Midpoint of a polyline by length: the labelAnchor of waypoint paths. */
 export function polylineMidpoint(points: readonly Vec2[]): Vec2 | undefined {
   if (points.length === 0) return undefined;
   if (points.length === 1) return points[0];
@@ -292,8 +301,8 @@ export function polylineMidpoint(points: readonly Vec2[]): Vec2 | undefined {
 }
 
 /**
- * 직교 폴리라인 → 라운딩 svgPath. getSmoothStepPath 와 같은 구성
- * (`L<접근> Q<모서리> <이탈>`)이라 polylineFromStepPath 로 왕복 가능하다.
+ * Orthogonal polyline → rounded svgPath. Same layout as getSmoothStepPath
+ * (`L<approach> Q<corner> <departure>`), so it can round-trip through polylineFromStepPath.
  */
 export function roundedOrthogonalPath(points: readonly Vec2[], radius: number): string {
   if (points.length === 0) return "";
@@ -324,10 +333,10 @@ export function roundedOrthogonalPath(points: readonly Vec2[], radius: number): 
 }
 
 /**
- * 경유점을 직교 유지하며 순서대로 통과하는 폴리라인을 만든다.
- * - 출발: sourceSide 에 수직인 축으로 먼저 진행(노드에서 곧게 이탈).
- * - 중간: 축이 안 맞으면 직전 진행축 우선으로 L자 엘보 삽입.
- * - 도착: targetSide 에 수직인 축으로 마지막 세그먼트가 들어가도록 엘보 결정.
+ * Builds a polyline that passes through the waypoints in order while staying orthogonal.
+ * - Departure: proceeds first on the axis perpendicular to sourceSide (leaves the node straight).
+ * - Middle: when axes do not match, inserts an L elbow preferring the previous travel axis.
+ * - Arrival: picks the elbow so the last segment comes in on the axis perpendicular to targetSide.
  */
 export function orthogonalPolyline(
   sourcePoint: Vec2,
@@ -356,9 +365,9 @@ export function orthogonalPolyline(
       continue;
     }
 
-    // 마지막 접근은 targetSide 에 수직으로 들어가야 화살표가 변에 곧게 닿는다.
+    // The last approach must enter perpendicular to targetSide so the arrow meets the side straight.
     const preferH = isLast ? targetSide === "top" || targetSide === "bottom" : axis === "h";
-    // preferH: 수평 먼저(모서리 = next.x, cur.y) → 이후 수직 진입.
+    // preferH: horizontal first (corner = next.x, cur.y) → then vertical entry.
     const corner: Vec2 = preferH ? { x: next.x, y: cur.y } : { x: cur.x, y: next.y };
     pts.push(corner, next);
     axis = preferH ? "v" : "h";
@@ -366,7 +375,7 @@ export function orthogonalPolyline(
   return dedupe(pts);
 }
 
-/** waypoint 경유 직교 라우팅. */
+/** Orthogonal routing via waypoints. */
 function routeOrthogonalVia(input: RouteInput, waypoints: readonly Vec2[]): RouteOutput {
   const first = waypoints[0]!;
   const last = waypoints[waypoints.length - 1]!;
@@ -380,7 +389,7 @@ function routeOrthogonalVia(input: RouteInput, waypoints: readonly Vec2[]): Rout
   return out;
 }
 
-/** waypoint 경유 직선 라우팅 — 모든 점을 그대로 잇는 폴리라인. */
+/** Straight routing via waypoints: a polyline joining all the points as they are. */
 function routeStraightVia(input: RouteInput, waypoints: readonly Vec2[]): RouteOutput {
   const first = waypoints[0]!;
   const last = waypoints[waypoints.length - 1]!;
@@ -394,7 +403,7 @@ function routeStraightVia(input: RouteInput, waypoints: readonly Vec2[]): RouteO
   return out;
 }
 
-/** 직선(straight) 라우팅 — 부착점 2점을 그대로 잇는다. */
+/** straight routing: joins the two attach points directly. */
 export const routeStraight: RouteFn = (input: RouteInput): RouteOutput => {
   const { sourcePoint, targetPoint, sourceSide, targetSide } = resolveAttachment(input);
   const [svgPath, labelX, labelY] = getStraightPath({
@@ -412,7 +421,7 @@ export const routeStraight: RouteFn = (input: RouteInput): RouteOutput => {
   };
 };
 
-/** 베지어(bezier) 라우팅 — getBezierPath. 폴리라인은 부착점 2점으로 근사. */
+/** bezier routing: getBezierPath. The polyline is approximated by the two attach points. */
 export const routeBezier: RouteFn = (input: RouteInput): RouteOutput => {
   const { sourcePoint, targetPoint, sourceSide, targetSide } = resolveAttachment(input);
   const [svgPath, labelX, labelY] = getBezierPath({
@@ -432,7 +441,7 @@ export const routeBezier: RouteFn = (input: RouteInput): RouteOutput => {
   };
 };
 
-/** routing 모드로 분기하는 진입점. waypoint 는 orthogonal/straight 만 소비(bezier 는 무시, R23). */
+/** Entry point dispatching on routing mode. Only orthogonal/straight use waypoints (R23). */
 export const route: RouteFn = (input: RouteInput): RouteOutput => {
   const wps = input.waypoints ?? [];
   switch (input.routing) {

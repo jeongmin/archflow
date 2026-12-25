@@ -1,35 +1,40 @@
 /**
- * 정렬·분산 플래너 — 03-ux §4.2 (백로그 #58).
+ * Align and distribute planner: 03-ux §4.2 (backlog #58).
  *
- * `planNodeDeletion`·`planReparent`·`planEdgeCreation` 과 같은 층·같은 반환 형태다. 좌표 변환은
- * `planReparent` 의 선례대로 **주입받는다**(`toRelativeIn`) — #35 계약의 소유자는 스토어다.
+ * Same layer and same return shape as `planNodeDeletion`, `planReparent` and `planEdgeCreation`.
+ * Coordinate conversion is **injected**, following `planReparent` (`toRelativeIn`): the store owns
+ * the #35 contract.
  *
- * ## 이 파일의 절반은 정렬이 아니라 **bake** 다
+ * ## Half of this file is not alignment but **bake**
  *
- * 정렬은 선택분에 `position` 을 쓰는 일인데, 이 문서 모델에서 **좌표를 쓰는 것 자체가 위험하다**:
- * free 컨테이너는 좌표 **없는** 자식만 ELK 에 넘기고(`layout.ts` `placeFree`) 좌표 있는 형제는
- * 장애물로 seed 한다. 그래서 형제 하나를 핀하면 ELK 입력 그래프가 달라져 **나머지가 통째로
- * 재배치된다** — 실측: `cloud` 의 네 형제 중 하나를 **지금 있는 자리 그대로** 굳혀도
- * 비선택 `llm-path` 가 `(-392, +792)px` 이탈한다. 좌표를 1px 도 안 바꾸는 정렬조차 그림을 부순다.
+ * Alignment means writing `position` to the selection, but in this document model **writing a position
+ * is itself dangerous**: a free container passes only its **unpositioned** children to ELK
+ * (`layout.ts` `placeFree`) and seeds positioned siblings as obstacles. So pinning one sibling
+ * changes the ELK input graph and **rearranges all the rest**. Measured: baking one of the four
+ * siblings in `cloud` **exactly where it already is** moves the unselected `llm-path` by
+ * `(-392, +792)px`. Even an alignment that changes no coordinate by 1px breaks the picture.
  *
- * 해법은 **정렬 전에 관련 노드를 전부 굳히는 것**(bake)이고, 그 범위가 이 파일에서 가장 틀리기
- * 쉬운 부분이다. 부모 한 층으로는 부족하다 — auto 크기가 위로 번져 조상 레벨의 ELK 입력을 바꾸기
- * 때문이다(실측: 자식 높이 400→1200 에서 조부모 형제가 `(0,104)`→`(360,0)`). 범위별 실측:
+ * The fix is to **bake all related nodes before aligning**, and the scope of that is the easiest part
+ * of this file to get wrong. One parent level is not enough: auto size propagates upward and changes
+ * the ELK input of ancestor levels (measured: raising a child height 400→1200 moves a grandparent's
+ * sibling `(0,104)`→`(360,0)`). Measured per scope:
  *
- * | bake 범위 | 선택 밖 이탈 |
+ * | Bake scope | Displacement outside the selection |
  * |---|---|
- * | 없음 | `app-server (604,-388)` + 그 자손 전부 |
- * | 부모의 free 형제만 | **여전히** `app-server (604,-388)` |
- * | + 부모 자신 | `llm-path (0, 2808)` |
- * | **+ 조상 각 층의 free 형제 전부** | **(없음)** |
+ * | none | `app-server (604,-388)` + all its descendants |
+ * | only the parent's free siblings | **still** `app-server (604,-388)` |
+ * | + the parent itself | `llm-path (0, 2808)` |
+ * | **+ all free siblings at every ancestor level** | **(none)** |
  *
- * bake 자체는 무손실·멱등이다(이동 0 · 진단 0 · 소스 왕복 0 · 3회 반복 0).
+ * Bake itself is lossless and idempotent (0 moves · 0 diagnostics · 0 source round-trip changes · 0
+ * over 3 repeats).
  *
- * ## 대가 하나를 정직하게 적어 둔다
+ * ## One cost, stated honestly
  *
- * 정렬은 그 그룹과 조상 체인을 **영구히 핀으로 바꾼다** — `placeFree` 의 AABB 자동 회피를 잃는다.
- * §4.3 의 *"역변환(row→free): 현재 렌더된 좌표를 free 좌표로 동결"* 과 같은 성질이고, 대안은
- * 정렬을 아예 안 내보내는 것뿐이라 수용한다. 대신 UI 가 배너로 알린다.
+ * Alignment turns that group and its ancestor chain into **permanent pins**, losing the AABB
+ * auto-avoidance of `placeFree`. It has the same nature as §4.3 *"reverse conversion (row→free):
+ * freeze the currently rendered positions as free positions"*, and the only alternative is not
+ * shipping alignment, so it is accepted. The UI announces it in a banner instead.
  */
 import { plural } from "@archflow/core";
 import type { DocPatchOp, NodeId, Rect, ResolvedModel, Scene, Vec2 } from "@archflow/core";
@@ -42,7 +47,7 @@ export type AlignOp =
   | "top" | "vcenter" | "bottom"
   | "distributeH" | "distributeV";
 
-/** 정렬 축이 오른쪽·아래·중앙을 쓰는가 — 접힘 노드의 `w`·`h` 가 프리셋이라 그때만 문제가 된다. */
+/** Does the axis use right/bottom/center? A collapsed node's `w`/`h` is preset, so it matters then. */
 const USES_EXTENT: Record<AlignOp, boolean> = {
   left: false, top: false,
   hcenter: true, right: true, vcenter: true, bottom: true,
@@ -54,27 +59,27 @@ export type AlignRefusalReason = "few" | "mixed-parent" | "managed" | "collapsed
 export interface AlignRefusal {
   ok: false;
   reason: AlignRefusalReason;
-  /** 사용자에게 그대로 보여 줄 문장(툴팁·배너 공용). */
+  /** The sentence shown to the user as is (shared by tooltip and banner). */
   message: string;
 }
 
 export interface AlignPlan {
   ok: true;
-  /** **한 배열** — bake 와 정렬이 undo 1엔트리로 묶여야 한다. */
+  /** **One array**: bake and align must be grouped into one undo entry. */
   ops: DocPatchOp[];
-  /** 정렬 때문에 좌표가 문서에 새로 고정된 노드 수(선택분 제외). 0 이 아니면 UI 가 알린다. */
+  /** Nodes newly fixed by position in the document due to alignment (excl. selection). If not 0, the UI says so. */
   bakedCount: number;
-  /** 실제로 움직인 선택 노드 수. */
+  /** Number of selected nodes actually moved. */
   movedCount: number;
-  /** 정렬 결과 **완전히 겹치는** 노드 쌍 수 — 정렬은 한 축만 맞추므로 실제로 생긴다. */
+  /** Pairs of **fully overlapping** nodes after alignment: it matches only one axis, so this happens. */
   overlapPairs: number;
-  /** 겹침을 푸는 축(#64) — 정렬 축과 수직. 겹침이 없으면 `null`. */
+  /** Axis that resolves the overlap (#64), perpendicular to the alignment axis. `null` if no overlap. */
   remedy: SpacingAxis | null;
 }
 
 const refuse = (reason: AlignRefusalReason, message: string): AlignRefusal => ({ ok: false, reason, message });
 
-/** 선택에서 정렬 대상 노드만 — 엣지는 무시한다(`MultiSelectFrame` 과 같은 규칙). */
+/** Only the alignable nodes from the selection; edges are ignored (same rule as `MultiSelectFrame`). */
 export function alignTargets(targets: readonly SelectionTarget[]): NodeId[] {
   return nodeIdsOf(targets);
 }
@@ -86,23 +91,26 @@ const isCollapsed = (scene: Scene | null, id: NodeId): boolean =>
   scene?.nodes.find((n) => n.id === id)?.collapsed === true;
 
 /**
- * 이 선택에 이 동작을 걸 수 있는가 — 툴바 버튼의 활성 판정이 그대로 이 함수다.
+ * Can this action be applied to this selection? This function is the toolbar button's enabled check.
  *
- * 거부 문구는 **스펙 원문**을 쓴다(§4.2:520 *"같은 컨테이너의 요소만 정렬할 수 있습니다"*).
+ * The rejection message uses **the spec's wording** (§4.2:520 *"Only items in the same container can
+ * be aligned"*).
  */
 /**
- * 좌표를 쓰는 배치 도구 **전부**가 공유하는 가드 — 정렬·분산(#58)과 간격 균등(#62).
+ * Guard shared by **all** placement tools that write positions: align/distribute (#58) and even
+ * spacing (#62).
  *
- * `alignScope` 에서 추출했다. 셋 다 free 컨테이너에 `position` 을 쓰는 같은 부류라 거부 조건도
- * 같아야 한다 — 두 벌이 되면 한쪽만 고쳐지고 "먹지 않는 버튼" 이 다시 생긴다.
+ * Extracted from `alignScope`. All three are the same kind of thing, writing `position` into a free
+ * container, so their rejection conditions must match: with two copies only one gets fixed and
+ * "buttons that do nothing" come back.
  */
 function coordScope(args: {
   model: ResolvedModel | null;
   scene: Scene | null;
   targets: readonly SelectionTarget[];
-  /** `w`·`h` 를 쓰는 동작인가 — 접힘 거부 여부가 갈린다. */
+  /** Does the action use `w`/`h`? That decides whether collapsed is rejected. */
   usesExtent: boolean;
-  /** 거부 문구의 동작 이름(스펙 원문을 쓴다). */
+  /** Action name in the rejection message (uses the spec's wording). */
   verb: string;
 }): { ok: true; ids: NodeId[]; parentId: NodeId | null } | AlignRefusal {
   const { model, scene, targets, usesExtent, verb } = args;
@@ -115,16 +123,17 @@ function coordScope(args: {
   if (parents.size > 1) return refuse("mixed-parent", `Only items in the same container can be ${verb}`);
   const parentId = [...parents][0] ?? null;
 
-  // row/column/grid 부모는 자식 좌표를 **무시한다**(W303). 막지 않으면 dispatch 는 성공하고
-  // 소스에 `position` 이 써지는데 화면은 그대로다 — dirty 와 undo 엔트리만 남는 "먹지 않는 버튼"
-  // 이 되고 문서에는 죽은 필드가 쌓인다(실측).
+  // A row/column/grid parent **ignores** child positions (W303). Without blocking, dispatch succeeds
+  // and `position` is written to the source while the screen stays the same: only dirty and an undo
+  // entry remain, a "button that does nothing", and dead fields pile up in the document (measured).
   if (isAutoParent(model, parentId)) {
     const mode = model.nodes.get(parentId)?.def.layout?.mode ?? "auto";
     return refuse("managed", `In a ${mode} layout the array order decides placement; positions are ignored`);
   }
 
-  // 접힌 컨테이너의 rect 는 x·y 만 정확하고 **w·h 는 프리셋 축소 카드**다(R15/§5.2). 그것을 쓰는
-  // 동작(우·하·중앙·분산·간격)은 펼치는 순간 어긋난다(실측: 우변 32px). 좌·상 정렬은 x·y 만 본다.
+  // A collapsed container's rect is accurate only in x and y; **w and h are the preset shrunken card**
+  // (R15/§5.2). Actions that use them (right, bottom, center, distribute, spacing) go off the moment it
+  // is expanded (measured: right edge 32px). Left and top align look only at x and y.
   if (usesExtent && ids.some((id) => isCollapsed(scene, id))) {
     return refuse("collapsed", `Items cannot be ${verb} while a container is collapsed; its card is smaller, so they would be off once expanded`);
   }
@@ -152,8 +161,9 @@ export function alignScope(args: {
       : Math.max(...rects.map((r) => r.y + r.h)) - Math.min(...rects.map((r) => r.y));
     const total = rects.reduce((s, r) => s + (horiz ? r.w : r.h), 0);
     if ((span - total) / (rects.length - 1) < 0) {
-      // 겹치게 밀어 넣으면 **순서가 뒤집힌다**(실측). 스펙이 이 경우의 구제책으로 둔 `간격 균등`
-      // (§4.2)이 #62 로 구현됐으므로 그쪽으로 보낸다 — 그것은 bbox 를 늘려서 겹침을 피한다.
+      // Pushing items into overlap **reverses the order** (measured). `Even spacing` (§4.2), which the spec
+      // designates as the remedy for this case, was implemented by #62, so send users there: it enlarges
+      // the bbox to avoid overlap.
       return refuse("degenerate", "The items are wider in total than the selected range, so they cannot be distributed evenly. Use `Spacing ▾` in the toolbar");
     }
   }
@@ -161,7 +171,7 @@ export function alignScope(args: {
   return common;
 }
 
-/** 정렬 후 목표 절대좌표(왼쪽 위). 축 하나만 바꾸고 나머지는 그대로. */
+/** Target absolute position (top left) after alignment. Changes one axis and leaves the other. */
 function targetOrigin(op: AlignOp, r: Rect, box: { l: number; t: number; rgt: number; btm: number }): Vec2 {
   switch (op) {
     case "left": return { x: box.l, y: r.y };
@@ -170,15 +180,16 @@ function targetOrigin(op: AlignOp, r: Rect, box: { l: number; t: number; rgt: nu
     case "top": return { x: r.x, y: box.t };
     case "bottom": return { x: r.x, y: box.btm - r.h };
     case "vcenter": return { x: r.x, y: (box.t + box.btm) / 2 - r.h / 2 };
-    default: return { x: r.x, y: r.y }; // 분산은 아래에서 따로
+    default: return { x: r.x, y: r.y }; // Distribution is handled separately below
   }
 }
 
 /**
- * 분산 목표 — 양끝 고정, 중간 등간격(§4.2).
+ * Distribution targets: both ends fixed, the middle evenly spaced (§4.2).
  *
- * **누적 반올림을 하지 않는다.** exact 로 누적하고 항별로 독립 반올림해야 한다 — 누적하면
- * 7요소에서 오른쪽 끝이 2px 밀린다(실측: 독립 1000 / 누적 998). 양끝은 정의상 정확히 제자리다.
+ * **No cumulative rounding.** Accumulate exactly and round each item independently: accumulating the
+ * rounded values pushes the right end by 2px with 7 elements (measured: independent 1000 / cumulative
+ * 998). Both ends are exactly in place by definition.
  */
 function distributeOrigins(ids: readonly NodeId[], rects: ReadonlyMap<NodeId, Rect>, horiz: boolean): Map<NodeId, Vec2> {
   const sorted = [...ids].sort((a, b) => (horiz ? rects.get(a)!.x - rects.get(b)!.x : rects.get(a)!.y - rects.get(b)!.y));
@@ -198,37 +209,42 @@ function distributeOrigins(ids: readonly NodeId[], rects: ReadonlyMap<NodeId, Re
   return out;
 }
 
-/** 두 사각형이 겹치는가(경계 접촉은 제외). */
+/** Do two rectangles overlap (touching boundaries excluded)? */
 const overlaps = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 export interface OverlapForecast {
-  /** 이 정렬 뒤에 겹칠 쌍 수. */
+  /** Number of pairs that will overlap after this alignment. */
   pairs: number;
-  /** 전체 쌍 수 — "21/28" 처럼 규모를 말할 때 쓴다. */
+  /** Total number of pairs, for stating scale as in "21/28". */
   total: number;
-  /** 겹침을 푸는 축(정렬 축과 **수직**). 겹침이 없으면 `null`. */
+  /** Axis that resolves the overlap (**perpendicular** to the alignment axis). `null` if no overlap. */
   remedy: SpacingAxis | null;
 }
 
 /**
- * **누르기 전에** 이 정렬이 몇 쌍을 겹치게 하는지(백로그 #64).
+ * How many pairs this alignment will overlap, **before the press** (backlog #64).
  *
- * 겹침은 정렬의 **정상 결과**다 — 한 축만 맞추므로 다른 축이 그대로면 요소가 한 줄로 쌓인다. #58 은
- * 그것을 사후 배너에 세는 데까지만 했고, 그래서 사용자는 **누른 뒤에야** 무슨 일이 났는지 알았다.
+ * Overlap is a **normal result** of alignment: it matches only one axis, so if the other stays, the
+ * elements pile up in a line. #58 went only as far as counting it in an after-the-fact banner, so the
+ * user learned what had happened **only after pressing**.
  *
- * 실측이 설계를 정했다(minimal 픽스처 최상위 8개, x 로 240px 간격·y 는 거의 같음):
- * - `좌측 정렬` → **21/28 쌍** 겹침 (퍼져 있던 축을 접었다)
- * - `상단 정렬` → **1/28 쌍** (이미 같던 축을 접었다 — 손해가 없다)
+ * Measurements decided the design (8 top-level nodes of the minimal fixture, 240px apart in x, nearly
+ * equal in y):
+ * - `left align` → **21/28 pairs** overlap (the spread axis was collapsed)
+ * - `top align` → **1/28 pairs** (an already-equal axis was collapsed, costing nothing)
  *
- * 즉 재앙과 무해가 **같은 버튼 묶음 안에서 갈리고**, 그 갈림은 누르기 전에 계산할 수 있다. 그래서
- * 진단(W3xx)이 아니라 **툴팁 예보**로 냈다. 진단이 아닌 이유는 둘이다:
- * 1. **구조적으로 불가능하다** — 겹침은 레이아웃 이후의 기하인데 `layout`·`scene` 은 진단을 내보내는
- *    통로가 없고(확인: `Diagnostic` 참조 0건) `validate` 는 문서만 본다(`ResolvedNode` 에 size 가 없다).
- * 2. **소음이다** — 한 번의 정렬이 21건을 쏟으면 진단 패널이 쓸모없어진다.
+ * So disaster and harmless **split within the same button group**, and the split can be computed
+ * before pressing. That is why it is a **tooltip forecast**, not a diagnostic (W3xx). There are two
+ * reasons it is not a diagnostic:
+ * 1. **It is structurally impossible**: overlap is post-layout geometry, but `layout` and `scene` have
+ *    no channel to emit diagnostics (checked: 0 `Diagnostic` references), and `validate` sees only the
+ *    document (`ResolvedNode` has no size).
+ * 2. **It is noise**: one alignment pouring out 21 entries would make the diagnostics panel useless.
  *
- * 구제책은 **이미 있다**: 정렬 축과 수직으로 `간격 균등`(#62). 실측 — 좌정렬로 21쌍이 겹친 뒤
- * 세로 균등을 적용하면 **0쌍**이 되고 x=0 한 줄로 정리된다. 그래서 `remedy` 로 그 축을 함께 준다.
+ * The remedy **already exists**: `Even spacing` (#62) perpendicular to the alignment axis. Measured:
+ * after left align overlaps 21 pairs, applying vertical even spacing gives **0 pairs** and tidies them
+ * into one column at x=0. So `remedy` provides that axis too.
  */
 export function forecastOverlap(args: {
   model: ResolvedModel | null;
@@ -249,19 +265,21 @@ export function forecastOverlap(args: {
       if (overlaps(after.get(ids[i]!)!, after.get(ids[j]!)!)) pairs += 1;
     }
   }
-  // 정렬 축과 **수직**으로 푼다: 가로 정렬(left/hcenter/right)이 접은 것은 x 라 세로로 벌린다.
+  // Resolve **perpendicular** to the alignment axis: horizontal alignment (left/hcenter/right)
+  // collapses x, so spread vertically.
   const remedy: SpacingAxis | null = pairs === 0 ? null : isHorizontalOp(op) ? "v" : "h";
   return { pairs, total: (ids.length * (ids.length - 1)) / 2, remedy };
 }
 
-/** 가로축을 건드리는 op 인가 — `remedy` 축을 고르는 데 쓴다. */
+/** Does the op touch the horizontal axis? Used to pick the `remedy` axis. */
 const isHorizontalOp = (op: AlignOp): boolean =>
   op === "left" || op === "hcenter" || op === "right" || op === "distributeH";
 
 /**
- * 정렬 뒤의 절대 rect — `planAlign` 과 `forecastOverlap` 이 **같은 계산**을 써야 한다.
+ * Absolute rects after alignment: `planAlign` and `forecastOverlap` must use **the same computation**.
  *
- * 두 벌이면 툴팁이 예보한 수와 배너가 보고한 수가 갈리고, 그건 "경고가 거짓말을 한다" 로 읽힌다.
+ * With two copies, the number the tooltip forecasts and the number the banner reports would diverge,
+ * which reads as "the warning lies".
  */
 function alignedRects(
   ids: readonly NodeId[],
@@ -288,7 +306,7 @@ function alignedRects(
   );
 }
 
-/** 예보 한 문장 — 툴팁이 쓴다. 겹침이 없으면 `null`(툴팁에 아무 말도 붙이지 않는다). */
+/** One forecast sentence, used by the tooltip. `null` if no overlap (nothing is added to the tooltip). */
 export function describeForecast(f: OverlapForecast): string | null {
   if (f.pairs === 0 || f.remedy === null) return null;
   const axis = f.remedy === "v" ? "vertical" : "horizontal";
@@ -300,10 +318,10 @@ export function planAlign(args: {
   scene: Scene | null;
   targets: readonly SelectionTarget[];
   op: AlignOp;
-  /** 소스가 고칠 수 있는 노드 id(스토어 `writableNodes`) — bake 가 별칭 항목을 건드려 배치 전체가
-   * 취소되는 것을 막는다(#57). `bakeTargets` 주석 참조. */
+  /** Node ids the source can edit (store `writableNodes`): prevents bake from touching alias items and
+   * cancelling the whole batch (#57). See the comment on `bakeTargets`. */
   writable: ReadonlySet<NodeId>;
-  /** 절대(월드) 좌표 → 그 부모의 content-box 상대. 스토어가 소유한다(#35). */
+  /** Absolute (world) coordinates → relative to the parent's content box. The store owns this (#35). */
   toRelativeIn(parentId: NodeId | null, absolute: Vec2): Vec2;
 }): AlignPlan | AlignRefusal {
   const { model, scene, targets, op, toRelativeIn, writable } = args;
@@ -326,7 +344,7 @@ export function planAlign(args: {
       ? distributeOrigins(ids, rects, op === "distributeH")
       : new Map(ids.map((id) => [id, targetOrigin(op, rects.get(id)!, box)]));
 
-  // ── bake 먼저. 선택분은 바로 아래에서 새 좌표를 받으므로 제외한다(같은 노드에 op 두 개 금지).
+  // ── Bake first. The selection gets new positions right below, so it is excluded (no two ops per node).
   const selected = new Set(ids);
   const baked = bakeTargets(m, scene, parentId, writable).filter((id) => !selected.has(id));
   const bakeOps: DocPatchOp[] = baked.map((id) => {
@@ -343,15 +361,17 @@ export function planAlign(args: {
     const next = toRelativeIn(parentId, w);
     const cur = toRelativeIn(parentId, { x: r.x, y: r.y });
     const unchanged = next.x === cur.x && next.y === cur.y;
-    // **안 움직였어도 굳힌다** — 문서에 좌표가 없으면 다음 재계산에서 ELK 가 다시 놓는다.
+    // **Bake even if it did not move**: without a position in the document, ELK re-places it on the next
+    // recompute.
     if (!unchanged) movedCount += 1;
     if (!unchanged || m.nodes.get(id)?.def.position == null) {
       alignOps.push({ op: "node.set", id, field: "position", value: next });
     }
   }
 
-  // 겹침은 정렬의 **정상 결과**다(한 축만 맞추므로). 막지 않고 센다 — 툴팁이 미리(#64), 배너가 사후에
-  // 알린다. **예보와 같은 함수를 쓴다** — 두 벌이면 경고한 수와 보고한 수가 갈린다.
+  // Overlap is a **normal result** of alignment (it matches only one axis). Count it rather than block:
+  // the tooltip announces it in advance (#64), the banner afterwards. **Use the same function as the
+  // forecast**: two copies would make the warned and reported numbers diverge.
   const forecast = forecastOverlap({ model, scene, targets, op });
 
   return {
@@ -364,12 +384,13 @@ export function planAlign(args: {
   };
 }
 
-/** 결과 한 문장 — 배너가 쓴다. 문장 조립을 UI 층에 두는 관례를 따른다. */
+/** One result sentence, used by the banner. Follows the convention of assembling sentences in the UI. */
 export function describeAlign(plan: AlignPlan): string {
   const parts = [`Moved ${plural(plan.movedCount, "item")}`];
   if (plan.bakedCount > 0) parts.push(`${plural(plan.bakedCount, "position")} fixed in the document`);
-  // 겹침을 세는 것으로 끝내지 않고 **푸는 방법을 이름으로** 말한다(#64) — #62 의 분산 거부 문구가
-  // `간격 ▾` 를 가리키는 것과 같은 관례다. 숫자만 주면 사용자는 undo 밖에 할 게 없다.
+  // Do not stop at counting overlaps: **name the way to fix it** (#64). Same convention as #62's
+  // distribution rejection message pointing to `Spacing ▾`. With only a number, the user can do nothing
+  // but undo.
   if (plan.overlapPairs > 0) {
     const axis = plan.remedy === "v" ? "vertical" : "horizontal";
     parts.push(`${plural(plan.overlapPairs, "pair overlaps", "pairs overlap")}; fix it with even ${axis} spacing in \`Spacing ▾\``);
@@ -378,50 +399,54 @@ export function describeAlign(plan: AlignPlan): string {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// 간격 균등 (§4.2 `간격균등 ▾` · 백로그 #62)
+// Even spacing (§4.2 `Even spacing ▾` · backlog #62)
 // ══════════════════════════════════════════════════════════════════
 
 /**
- * ## 분산과 무엇이 다른가 — **양끝을 안 고정한다**
+ * ## How it differs from distribution: **the ends are not fixed**
  *
- * 분산(`distributeH/V`)은 첫·끝을 제자리에 두고 남는 공간을 나눈다. 그래서 **선택 폭 합이 범위보다
- * 크면 수학적으로 불가능**하고(gap 이 음수가 되어 순서가 뒤집힌다) `alignScope` 가 거부한다.
- * 간격 균등은 **첫 요소만 고정하고 뒤를 밀어낸다** — bbox 가 늘어나는 대신 언제나 성립한다.
- * §4.2 가 이것을 분산 옆에 따로 둔 이유가 그것이고, 실측이 그 필요를 확인해 준다:
+ * Distribution (`distributeH/V`) keeps the first and last in place and divides the remaining space.
+ * So when **the sum of selected widths exceeds the range it is mathematically impossible** (the gap
+ * goes negative and the order reverses), and `alignScope` rejects it. Even spacing **fixes only the
+ * first element and pushes the rest**: the bbox grows, but it always works. That is why §4.2 keeps it
+ * separate from distribution, and measurements confirm the need:
  *
- * | 그룹 | 분산(H/V) | 간격 균등 |
+ * | Group | Distribution (H/V) | Even spacing |
  * |---|---|---|
- * | minimal 루트 8개 | **둘 다 거부**(-109 / -54) | 가능 |
- * | `cloud` 4개 | **둘 다 거부**(-181 / -69) | 가능 |
- * | `app-server` 3개 | **둘 다 거부**(-160 / -32) | 가능 |
- * | platform 루트 3개 | **둘 다 거부**(-160 / -18) | 가능 |
+ * | 8 at the minimal root | **both rejected** (-109 / -54) | possible |
+ * | 4 in `cloud` | **both rejected** (-181 / -69) | possible |
+ * | 3 in `app-server` | **both rejected** (-160 / -32) | possible |
+ * | 3 at the platform root | **both rejected** (-160 / -18) | possible |
  *
- * 즉 **픽스처의 free 그룹 어디에서도 분산을 쓸 수 없다**(`svcs`·`llm-path` 는 gap 이 양수지만 관리
- * 배치라 `managed` 로 거부된다). §4.2 의 분산 묶음이 사실상 비어 있고 이것이 그 유일한 구제책이다.
+ * So **distribution cannot be used in any free group of the fixtures** (`svcs` and `llm-path` have
+ * positive gaps but are managed layouts, rejected as `managed`). The distribution buttons of §4.2 are
+ * effectively empty, and this is their only remedy.
  *
- * ## 겹침이 생기지 않는다
+ * ## No overlap occurs
  *
- * 순차 배치라 `gap >= 0` 이면 주축에서 두 요소가 겹칠 수 없다 — `planAlign` 이 `overlapPairs` 를
- * 세는 것과 반대다(정렬은 한 축만 맞춰서 겹침이 정상 결과다). 그래서 이 계획에는 그 필드가 없다.
+ * Placement is sequential, so with `gap >= 0` two elements cannot overlap on the main axis. This is
+ * the opposite of `planAlign`, which counts `overlapPairs` (alignment matches only one axis, so
+ * overlap is a normal result). So this plan has no such field.
  */
 export type SpacingAxis = "h" | "v";
 
 export interface SpacingPlan {
   ok: true;
-  /** bake 와 이동이 undo 1엔트리로 묶인다(R35). */
+  /** Bake and moves are grouped into one undo entry (R35). */
   ops: DocPatchOp[];
   bakedCount: number;
   movedCount: number;
-  /** 적용한 간격. */
+  /** The applied gap. */
   gap: number;
   axis: SpacingAxis;
 }
 
 /**
- * 이 선택에 간격 균등을 걸 수 있는가 — 툴바 항목의 활성 판정 그 자체.
+ * Can even spacing be applied to this selection? This is the toolbar item's enabled check itself.
  *
- * `usesExtent: true` 다 — 순차 배치가 `w`/`h` 를 읽으므로 접힌 컨테이너의 프리셋 크기를 쓰면
- * 펼치는 순간 어긋난다. **분산과 달리 두 개부터** 된다(양끝 고정이 없어 중간 요소가 필요 없다).
+ * `usesExtent: true`: sequential placement reads `w`/`h`, so using a collapsed container's preset
+ * size would misalign on expand. **Unlike distribution, it works from two** (no fixed ends, so no
+ * middle element is needed).
  */
 export function spacingScope(args: {
   model: ResolvedModel | null;
@@ -432,14 +457,17 @@ export function spacingScope(args: {
 }
 
 /**
- * 지금 배치의 간격 제안값 — 입력칸의 초기값(§4.2 *"현재 평균 간격으로 균등화"*).
+ * Suggested gap for the current arrangement: the initial value of the input field (§4.2 *"equalize to
+ * the current average gap"*).
  *
- * **평균이 아니라 양수 인접 간격의 median 이다.** #63 이 같은 문제를 먼저 만났다: 2차원 배치에서
- * 주축으로만 정렬하면 서로 다른 줄의 노드가 인접쌍이 되어 간격이 `-폭` 이 되고, 평균이 음수로
- * 끌려간다(실측: minimal 루트 H 인접 간격 `[-160,-160,20,-160,-160,20,-160]` → 평균 -109 ·
- * 양수 median **20**). 음수 gap 은 스키마·`validate` 를 진단 0건으로 통과하면서 자식을 겹친다.
+ * It is **the median of the positive adjacent gaps, not the mean.** #63 hit the same problem first:
+ * sorting a 2D arrangement along the main axis only makes nodes of different rows into adjacent pairs,
+ * with gap `-width`, which drags the mean negative (measured: minimal root H adjacent gaps
+ * `[-160,-160,20,-160,-160,20,-160]` → mean -109 · positive median **20**). A negative gap passes the
+ * schema and `validate` with 0 diagnostics while overlapping the children.
  *
- * 양수 표본이 아예 없으면(전부 겹쳐 있으면) 엔진 기본값 `24` 를 준다 — `options.ts` 의 그 값이다.
+ * If there is no positive sample at all (everything overlaps), give the engine default `24`, the value
+ * in `options.ts`.
  */
 export function suggestGap(args: {
   scene: Scene | null;
@@ -470,10 +498,10 @@ export function planEvenSpacing(args: {
   scene: Scene | null;
   targets: readonly SelectionTarget[];
   axis: SpacingAxis;
-  /** 소스가 고칠 수 있는 노드 id(스토어 `writableNodes`) — bake 가 별칭 항목을 건드려 배치 전체가
-   * 취소되는 것을 막는다(#57). `bakeTargets` 주석 참조. */
+  /** Node ids the source can edit (store `writableNodes`): prevents bake from touching alias items and
+   * cancelling the whole batch (#57). See the comment on `bakeTargets`. */
   writable: ReadonlySet<NodeId>;
-  /** 적용할 간격(px, ≥ 0). UI 가 `suggestGap` 으로 초기값을 채우고 사용자가 고칠 수 있다. */
+  /** Gap to apply (px, ≥ 0). The UI pre-fills it with `suggestGap` and the user can change it. */
   gap: number;
   toRelativeIn(parentId: NodeId | null, absolute: Vec2): Vec2;
 }): SpacingPlan | AlignRefusal {
@@ -482,17 +510,18 @@ export function planEvenSpacing(args: {
   if (!scope.ok) return scope;
   const { ids, parentId } = scope;
   const m = model!;
-  // 음수는 받지 않는다 — 겹치라는 지시가 되고 진단이 울지 않는다(위 `suggestGap` 주석).
+  // Negative values are not accepted: they would instruct overlap and no diagnostic fires (see the
+  // `suggestGap` comment above).
   const step = Math.max(0, Math.round(gap));
   const horiz = axis === "h";
 
   const rects = new Map<NodeId, Rect>(ids.map((id) => [id, rectOf(scene, id)!]));
-  // 주축 오름차순 — 사용자가 보는 순서를 그대로 유지한다(정렬을 바꾸지 않는다).
+  // Ascending along the main axis: keeps the order the user sees (does not reorder).
   const sorted = [...ids].sort((a, b) =>
     horiz ? rects.get(a)!.x - rects.get(b)!.x : rects.get(a)!.y - rects.get(b)!.y,
   );
 
-  // 첫 요소는 제자리, 그 뒤로 `이전 끝 + step`. 부축은 건드리지 않는다.
+  // The first element stays; then `previous end + step`. The other axis is not touched.
   const wanted = new Map<NodeId, Vec2>();
   let cursor = horiz ? rects.get(sorted[0]!)!.x : rects.get(sorted[0]!)!.y;
   for (const id of sorted) {
@@ -501,8 +530,9 @@ export function planEvenSpacing(args: {
     cursor += (horiz ? r.w : r.h) + step;
   }
 
-  // 정렬과 **같은 이유로** 굳힌다 — 좌표를 새로 쓰는 편집은 ELK 입력을 바꿔 비선택 형제를 날린다
-  // (이 파일 머리 표). 선택분은 바로 아래에서 새 좌표를 받으므로 제외한다.
+  // Baked **for the same reason** as alignment: an edit that writes new positions changes the ELK input
+  // and throws off unselected siblings (the table at the top of this file). The selection gets new
+  // positions right below, so it is excluded.
   const selected = new Set(ids);
   const baked = bakeTargets(m, scene, parentId, writable).filter((id) => !selected.has(id));
   const bakeOps: DocPatchOp[] = baked.map((id) => {
@@ -519,7 +549,8 @@ export function planEvenSpacing(args: {
     const cur = toRelativeIn(parentId, { x: r.x, y: r.y });
     const unchanged = next.x === cur.x && next.y === cur.y;
     if (!unchanged) movedCount += 1;
-    // **안 움직였어도 굳힌다** — 문서에 좌표가 없으면 다음 재계산에서 ELK 가 다시 놓는다(정렬과 같다).
+    // **Bake even if it did not move**: without a position in the document, ELK re-places it on the next
+    // recompute (as with alignment).
     if (!unchanged || m.nodes.get(id)?.def.position == null) {
       moveOps.push({ op: "node.set", id, field: "position", value: next });
     }

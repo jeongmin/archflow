@@ -1,34 +1,35 @@
 /**
- * 다중 선택 → 소스 하이라이트 줄 목록(03-ux §2.2 "다중선택은 모두 하이라이트").
+ * Multi-selection → list of source highlight lines (03-ux §2.2 "multi-selection highlights all").
  *
- * 순수 함수로 뺀 이유가 둘 있고 **둘 다 실측된 함정**이다:
+ * There are two reasons it is a pure function, and **both are measured traps**:
  *
- * 1. **CodeMirror 는 정렬을 강제한다.** `RangeSetBuilder.add` 를 역순으로 부르면 던진다 —
- *    *"Ranges must be added sorted by 'from' position and 'startSide'"*. 선택 순서는 사용자가
- *    고른 차례라 소스 순서와 무관하므로, 그냥 map 하면 클릭 순서에 따라 **에디터가 죽는다**.
- * 2. **span 이 서로 포함한다.** 컨테이너 span 이 자손 span 을 통째로 감싼다(픽스처 노드 span 18개
- *    중 **포함 쌍 30쌍**). 같은 줄에 두 번 add 하는 것은 던지지는 않지만 데코레이션이 조용히 두 겹
- *    쌓인다 — 배경이 진해지고 지울 때 한 겹이 남는다.
+ * 1. **CodeMirror enforces sorting.** Calling `RangeSetBuilder.add` in reverse order throws:
+ *    *"Ranges must be added sorted by 'from' position and 'startSide'"*. Selection order is the order
+ *    the user picked, unrelated to source order, so a plain map **kills the editor** depending on click
+ *    order.
+ * 2. **Spans contain each other.** A container span wraps its descendants' spans entirely (of the 18
+ *    fixture node spans, **30 containment pairs**). Adding the same line twice does not throw, but
+ *    decorations silently stack twice: the background darkens and one layer remains on removal.
  *
- * 그래서 "줄 번호 집합으로 평탄화 → 정렬 → 중복 제거" 를 여기서 한 번에 하고, 에디터는 그 결과를
- * 순서대로 소비만 한다.
+ * So "flatten to a set of line numbers → sort → dedupe" is done here in one go, and the editor only
+ * consumes the result in order.
  */
 import type { SourceSpan } from "@archflow/io";
 
-/** CodeMirror `Text` 가 이미 만족하는 최소 계약 — 테스트에서 손으로 만들 수 있게 좁게 둔다. */
+/** Minimal contract CodeMirror `Text` already meets; kept narrow so tests can build it by hand. */
 export interface LineIndex {
-  /** 문서 길이(문자 수). span clamp 에 쓴다. */
+  /** Document length (character count). Used to clamp spans. */
   length: number;
-  /** 오프셋 → 그 오프셋이 속한 줄 번호(1-based). */
+  /** Offset → the line number (1-based) that offset belongs to. */
   lineAt(offset: number): number;
 }
 
 /**
- * 하이라이트할 **줄 번호**들 — 오름차순·중복 없음.
+ * **Line numbers** to highlight: ascending, no duplicates.
  *
- * `span.end` 는 **배타** 끝이고 블록 노드의 끝은 줄바꿈 **뒤**를 가리킨다. 그대로 쓰면 다음 줄이
- * 잡혀 하이라이트가 **다음 형제로 번진다**(실측: `svcs` 를 고르면 형제 `sso` 까지 칠해졌다).
- * 한 글자 물려서 마지막 줄을 구한다.
+ * `span.end` is an **exclusive** end, and a block node's end points **after** the newline. Used as is,
+ * the next line is caught and the highlight **bleeds into the next sibling** (measured: selecting `svcs`
+ * also painted the sibling `sso`). Step back one character to get the last line.
  */
 export function highlightLines(spans: readonly SourceSpan[], doc: LineIndex): number[] {
   const out = new Set<number>();
@@ -43,10 +44,10 @@ export function highlightLines(spans: readonly SourceSpan[], doc: LineIndex): nu
 }
 
 /**
- * 스크롤 대상 — **소스에서 가장 앞선** span(§2.2 "스크롤은 첫 항목만").
+ * Scroll target: **the earliest span in the source** (§2.2 "scroll to the first item only").
  *
- * "첫 항목" 을 선택 순서로 읽으면 나중에 Shift 로 더한 것이 화면 밖에 있을 때 엉뚱한 데로 튄다.
- * 소스 순서가 사용자가 기대하는 "위쪽" 이다.
+ * Reading "first item" as selection order would jump somewhere odd when something added later with
+ * Shift is off screen. Source order is the "top" the user expects.
  */
 export function scrollAnchor(spans: readonly SourceSpan[]): SourceSpan | null {
   let best: SourceSpan | null = null;

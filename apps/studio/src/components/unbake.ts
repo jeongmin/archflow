@@ -1,23 +1,25 @@
 /**
- * **자동배치로 되돌리기** — 굳은 좌표를 지워 ELK 에게 자리를 다시 맡긴다. 백로그 #81-D.
+ * **Back to auto layout**: clears baked positions and hands placement back to ELK. Backlog #81-D.
  *
- * bake(#58 · #81)가 좌표를 쓰는 제스처마다 문서에 `position` 을 심으므로, **지우는 길이 없으면
- * 편도 티켓**이다. undo 지평을 넘기면 캔버스 사용자에게 남는 복귀 경로가 소스 패널 수동 편집뿐이다.
+ * Every gesture where baking (#58, #81) writes a position plants `position` in the document, so
+ * **without a way to clear it, it is a one-way ticket**. Past the undo horizon, the only way back for
+ * a canvas user is editing the source panel by hand.
  *
- * 규칙은 `size` 의 `자동/지정` 토글과 **같다** — "자동" 은 필드를 **지우는 것**이지 어떤 값을 쓰는
- * 것이 아니다(§10.1 P5: 기본값은 파일에 쓰지 않는다). 그래서 되돌린 문서는 처음부터 좌표가 없던
- * 문서와 **바이트가 같아진다**(실측: 원본 소스로 정확히 복귀).
+ * The rule is the **same** as the Auto/Custom toggle of `size`: "Auto" means **removing** the field,
+ * not writing some value (§10.1 P5: defaults are not written to the file). So a reverted document is
+ * **byte-identical** to one that never had positions (measured: returns exactly to the original
+ * source).
  *
- * §4.5 의 전역 자동배치는 이것과 반대다 — 그쪽은 좌표를 **쓴다**(적용이지 복귀가 아니다).
+ * The global auto layout in §4.5 is the opposite: it **writes** positions (it applies, not reverts).
  */
 import { plural } from "@archflow/core";
 import type { DocPatchOp, NodeId, ResolvedModel } from "@archflow/core";
 
 export interface UnbakePlan {
   ok: true;
-  /** **한 배열** — undo 1회에 함께 돌아온다(R35). */
+  /** **One array**: comes back together in a single undo (R35). */
   ops: DocPatchOp[];
-  /** 좌표를 지운 노드 수. */
+  /** Number of nodes whose position was cleared. */
   count: number;
 }
 
@@ -28,11 +30,11 @@ export interface UnbakeRefusal {
 }
 
 /**
- * `scope: "self"` — 이 노드만. `scope: "children"` — 직계 자식 전부(컨테이너 액션).
+ * `scope: "self"`: only this node. `scope: "children"`: all direct children (container action).
  *
- * 자식 범위는 **한 레벨만** 내려간다. 자손까지 훑으면 사용자가 다른 컨테이너 안에서 손으로 맞춘
- * 배치까지 날아가는데, 그 컨테이너를 선택해서 다시 누르면 될 일이다 — 되돌리기 어려운 쪽을
- * 기본으로 두지 않는다.
+ * The children scope goes down **only one level**. Sweeping all descendants would also throw away
+ * placement the user arranged by hand inside other containers, which they can clear by selecting
+ * that container and pressing again. The hard-to-undo option is not the default.
  */
 export function planUnbake(args: {
   model: ResolvedModel | null;

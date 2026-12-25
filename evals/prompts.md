@@ -4,46 +4,46 @@ created: 2026-12-06
 updated: 2026-12-06
 status: active
 type: checklist
-summary: AI가 처음부터 archflow 다이어그램을 그리는 품질을 재는 고정 프롬프트 8개와 결과 기록표
+summary: 8 fixed prompts that measure how well an AI draws an archflow diagram from scratch, and a results table
 ---
 
-# AI 다이어그램 생성 평가 프롬프트
+# AI diagram generation evaluation prompts
 
-이 문서는 프롬프트 8개를 같은 조건으로 돌려 AI가 `.arch.yaml`을 얼마나 한 번에 맞게 쓰는지 기록하는 데 씁니다. 각 프롬프트를 **빈 대화(저장소 스킬·AGENTS.md 로드 상태 그대로)**에 넣고, 나온 파일을 `archflow check <파일>`로 검사합니다. 통과할 때까지 고친 횟수와 마지막 W4xx 개수, 사람이 본 점수를 아래 표에 적습니다. 결과 파일은 저장소에 두지 말고 스크래치 디렉터리에 둡니다.
+This document is used to run 8 prompts under the same conditions and record how often an AI writes a correct `.arch.yaml` on the first try. Put each prompt into an **empty conversation (with the repository skills and AGENTS.md loaded as they are)** and check the resulting file with `archflow check <file>`. Record in the table below the number of fixes until it passed, the final W4xx count and the score given by a person. Keep result files in a scratch directory, not in the repository.
 
-소재는 일반적인 웹 서비스·데이터 파이프라인·CI/CD·인증 흐름처럼 회사 정보와 무관한 것만 씁니다. 프롬프트 문장은 바꾸지 않습니다. 바꾸면 결과를 같은 줄에서 비교할 수 없습니다.
+Use only subjects unrelated to company information, such as generic web services, data pipelines, CI/CD and authentication flows. Do not change the prompt wording. If you change it, results in the same row can no longer be compared.
 
-## 프롬프트
+## Prompts
 
-**1. 구조도 — 웹 서비스 계층**
-> 사용자가 CDN과 로드 밸런서를 거쳐 웹 앱과 API 서버에 접속하는 일반적인 웹 서비스 구조를 archflow 다이어그램으로 그려 주세요. 워커, PostgreSQL, Redis를 포함하세요. 처음부터 새로 작성하고, 좌표는 쓰지 마세요.
+**1. Architecture diagram: web service tiers**
+> Draw an archflow diagram of a typical web service in which users reach a web app and an API server through a CDN and a load balancer. Include a worker, PostgreSQL and Redis. Write it from scratch and do not use positions.
 
-**2. 구조도 — 이벤트 기반 주문 시스템**
-> 주문 API, 결제 서비스, 재고 서비스, 알림 서비스가 메시지 브로커로 연결된 이커머스 주문 시스템 구조를 그려 주세요. 각 서비스가 쓰는 저장소도 포함하고, 비동기 연결은 점선으로 구분하세요.
+**2. Architecture diagram: event-driven order system**
+> Draw the architecture of an e-commerce order system in which an order API, a payment service, an inventory service and a notification service are connected through a message broker. Include the storage each service uses, and mark asynchronous connections with dashed lines.
 
-**3. 구조도 — 모바일 앱 백엔드**
-> 모바일 앱의 백엔드 구조를 그려 주세요. 인증 서버, 프로필 API, 푸시 알림 서비스, 파일 스토리지(객체 저장소), 관리자 웹을 포함하세요. 외부 서비스(앱 스토어 푸시 게이트웨이, 이메일 발송사)는 외부 노드로 표시하세요.
+**3. Architecture diagram: mobile app backend**
+> Draw the backend architecture of a mobile app. Include an auth server, a profile API, a push notification service, file storage (object storage) and an admin web app. Show external services (app store push gateways, an email delivery provider) as external nodes.
 
-**4. 구조도 — 멀티테넌트 SaaS 관리 콘솔**
-> 테넌트별로 격리된 SaaS 제품의 구조를 그려 주세요. 관리 콘솔, 테넌트 라우터, 공용 API, 테넌트별 데이터베이스 세 종류, 감사 로그 저장소를 포함하세요.
+**4. Architecture diagram: multi-tenant SaaS admin console**
+> Draw the architecture of a SaaS product that is isolated per tenant. Include an admin console, a tenant router, a shared API, three kinds of per-tenant databases and an audit log store.
 
-**5. 흐름도 — 데이터 파이프라인**
-> 원천 DB와 로그 파일에서 데이터를 수집해 정제하고, 데이터 웨어하우스에 적재한 뒤 대시보드에 보여 주는 흐름을 그려 주세요. 단계마다 무엇이 흐르는지 엣지 라벨로 적으세요.
+**5. Flow diagram: data pipeline**
+> Draw a flow that collects data from a source database and log files, cleans it, loads it into a data warehouse and shows it on a dashboard. Use edge labels to say what flows at each stage.
 
-**6. 흐름도 — OAuth2 로그인**
-> 브라우저 앱이 OAuth2 인가 코드 방식으로 인증 서버에 로그인하고, 토큰을 받아 API를 호출하는 흐름을 그려 주세요. 사용자, 브라우저, 앱 서버, 인증 서버, 리소스 API의 순서가 드러나게 하세요.
+**6. Flow diagram: OAuth2 login**
+> Draw the flow in which a browser app logs in to an auth server with the OAuth2 authorization code grant, receives a token and calls an API. Make the order of user, browser, app server, auth server and resource API visible.
 
-**7. views 사용 — 런타임 관점과 배포 관점**
-> 한 서비스를 두 관점으로 나눠 그려 주세요. 하나는 런타임 관점(서비스와 저장소의 연결)이고, 다른 하나는 배포 관점(소스 저장소 → CI 빌드 → 테스트 → 컨테이너 레지스트리 → 운영 클러스터)입니다. 두 관점을 archflow의 views로 나누고, 한 파일에 담으세요.
+**7. Using views: runtime and deployment perspectives**
+> Draw one service from two perspectives. One is the runtime perspective (how services and stores are connected), and the other is the deployment perspective (source repository → CI build → tests → container registry → production cluster). Split the two perspectives with archflow views and keep them in one file.
 
-**8. 컨테이너 중첩이 깊은 구조**
-> 클라우드 리전 안에 VPC가 있고, VPC 안에 공개 서브넷과 비공개 서브넷이 있으며, 비공개 서브넷 안에 애플리케이션 클러스터와 데이터베이스 그룹이 있는 구조를 그려 주세요. 컨테이너가 네 단계 이상 중첩되게 하고, 각 컨테이너 안의 노드 이름이 서로 겹치지 않게 하세요.
+**8. Deeply nested containers**
+> Draw a structure with a VPC inside a cloud region, public and private subnets inside the VPC, and an application cluster and a database group inside the private subnet. Nest containers at least four levels deep, and make sure node names inside the containers do not repeat each other.
 
-## 결과 기록표
+## Results table
 
-결과 한 건마다 한 줄을 씁니다. "첫 시도 validate 통과"는 AI가 처음 낸 파일이 `archflow validate`를 에러 없이 통과했는지(O/X)입니다. "W4xx 개수"는 마지막 `archflow check` 결과의 W401~W407 합계입니다. "수정 횟수"는 첫 시도 뒤에 고친 횟수입니다. 사람 점수는 그림을 직접 보고 매긴 1(쓸 수 없음)~5(그대로 쓸 수 있음) 점수입니다.
+Write one row per result. "First-try validate pass" is whether the first file the AI produced passed `archflow validate` without errors (O/X). "W4xx count" is the sum of W401–W407 in the last `archflow check` result. "Fix count" is the number of fixes after the first try. The human score is from 1 (unusable) to 5 (usable as is), judged by looking at the picture.
 
-| 프롬프트 번호 | 첫 시도 validate 통과 | W4xx 개수 | 수정 횟수 | 사람 점수 (1~5) | 메모 |
+| Prompt no. | First-try validate pass | W4xx count | Fix count | Human score (1–5) | Notes |
 |:---:|:---:|:---:|:---:|:---:|---|
 | 1 | | | | | |
 | 2 | | | | | |

@@ -1,9 +1,10 @@
 /**
- * @archflow/routing 공개 API (WP4).
+ * @archflow/routing public API (WP4).
  *
- * floating 직교 엣지 라우팅: 두 노드 사각형의 중심선-테두리 교점 부착 +
- * `@xyflow/system` 의 path 생성기로 React Flow 와 문자 단위 동일한 svgPath 를 만든다(R29).
- * RouteFn 계약은 @archflow/core 의 route-contract 에 정의되어 있다.
+ * Floating orthogonal edge routing: attaches at the intersection of the center line with the border
+ * of the two node rectangles, and uses the path generators of `@xyflow/system` to make an svgPath
+ * identical character for character to React Flow's (R29).
+ * The RouteFn contract is defined in route-contract of @archflow/core.
  */
 export {
   route,

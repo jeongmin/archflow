@@ -3,7 +3,7 @@ import { moveSubtreeDelta } from "./moveSubtreeDelta.js";
 import { makeNode, makeScene } from "./testFixtures.js";
 
 describe("moveSubtreeDelta", () => {
-  it("루트 + 모든 자손의 좌표를 delta 만큼 이동한다(손자 포함)", () => {
+  it("moves the root and all descendants (grandchildren included) by the delta", () => {
     const scene = makeScene([
       makeNode({ id: "root", parentId: null, rect: { x: 0, y: 0, w: 300, h: 300 } }),
       makeNode({ id: "child1", parentId: "root", rect: { x: 10, y: 10, w: 100, h: 50 } }),
@@ -18,12 +18,12 @@ describe("moveSubtreeDelta", () => {
     expect(delta.get("child1")).toEqual({ x: 25, y: 5 });
     expect(delta.get("child2")).toEqual({ x: 25, y: 95 });
     expect(delta.get("grandchild")).toEqual({ x: 35, y: 15 });
-    // 서브트리 밖 노드는 결과에 없어야 한다.
+    // Nodes outside the subtree must not be in the result.
     expect(delta.has("unrelated")).toBe(false);
     expect(delta.size).toBe(4);
   });
 
-  it("리프(자식 없는 노드)를 드래그하면 자기 자신만 이동한다", () => {
+  it("dragging a leaf (no children) moves only itself", () => {
     const scene = makeScene([
       makeNode({ id: "solo", rect: { x: 5, y: 5, w: 100, h: 50 } }),
       makeNode({ id: "other", rect: { x: 200, y: 200, w: 100, h: 50 } }),
@@ -33,13 +33,13 @@ describe("moveSubtreeDelta", () => {
     expect(delta.get("solo")).toEqual({ x: 8, y: 9 });
   });
 
-  it("존재하지 않는 rootId 는 빈 Map 을 반환한다", () => {
+  it("a rootId that does not exist returns an empty Map", () => {
     const scene = makeScene([makeNode({ id: "a" })]);
     const delta = moveSubtreeDelta(scene, "does-not-exist", 10, 10);
     expect(delta.size).toBe(0);
   });
 
-  it("dx=0, dy=0 이면 원래 좌표와 동일한 값을 낸다(항등 이동)", () => {
+  it("dx=0, dy=0 gives values equal to the original positions (identity move)", () => {
     const scene = makeScene([
       makeNode({ id: "root", rect: { x: 7, y: 9, w: 10, h: 10 } }),
       makeNode({ id: "child", parentId: "root", rect: { x: 1, y: 2, w: 5, h: 5 } }),

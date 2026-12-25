@@ -26,8 +26,8 @@ import {
 import { compile } from "./compile.js";
 import { straightRouter } from "./router.js";
 
-// ── 수동 Scene 빌더 ───────────────────────────────────────────────
-// 리프 폭은 resolve 의 자동 폭 규칙에 따라 바뀔 수 있으므로 파이프라인 대신 손으로 만든다.
+// ── Manual Scene builder ───────────────────────────────────────────────
+// Leaf widths can change with resolve's auto-width rule, so build by hand instead of the pipeline.
 
 const FS = 13;
 
@@ -88,14 +88,14 @@ function edge(from: NodeId, to: NodeId, points: Vec2[], over: Partial<SceneEdge>
     svgPath: "",
     sourceSide: "right",
     targetSide: "left",
-    label: "흐름",
+    label: "flow",
     mergedCount: 1,
     sources: [id],
     waypoints: [],
     dimmed: false,
     hidden: false,
     highlighted: false,
-    // 라벨 앵커는 기본으로 그림 바깥에 둔다 — W404 와 무관한 테스트가 라벨 겹침에 걸리지 않게.
+    // Label anchors default to outside the picture so tests unrelated to W404 do not trip over overlaps.
     labelAnchor: P(-1000, -1000),
     ...over,
   };
@@ -121,26 +121,26 @@ const header = (): Required<HeaderDef> => ({ show: true, place: "inside", align:
 
 // ── W401 ─────────────────────────────────────────────────────────
 
-describe("W401 — 리프 라벨 압축", () => {
-  it("상자보다 넓은 라벨은 비율과 함께 알린다", () => {
+describe("W401: leaf label compression", () => {
+  it("reports a label wider than its box, with the ratio", () => {
     const ds = only(lint(scene([node("a", R(0, 0, 160, 84), { label: "a".repeat(80) })])), "W401");
     expect(ds).toHaveLength(1);
-    // 80 × 0.55 × 13 = 572, 가용 폭 140 → 309% 넓다
+    // 80 × 0.55 × 13 = 572, available width 140 → 309% wider
     expect(ds[0]!.message).toBe(`Label "${"a".repeat(80)}" is 309% wider than its box, so the text is squeezed`);
     expect(ds[0]!.path).toEqual(["nodes", "a"]);
     expect(ds[0]!.severity).toBe("warning");
   });
 
-  it("sublabel 은 한 단계 작은 글자로 판정한다", () => {
+  it("judges the sublabel with a font one step smaller", () => {
     const ds = only(lint(scene([node("a", R(0, 0, 160, 84), { label: "API", sublabel: "가".repeat(12) })])), "W401");
-    // 12 × 11 = 132 ≤ 140 — 같은 글자를 fontSize 13 으로 쟀다면(156) 넘쳤을 것이다
+    // 12 × 11 = 132 ≤ 140: the same characters measured at fontSize 13 (156) would have overflowed
     expect(ds).toEqual([]);
     const over = only(lint(scene([node("a", R(0, 0, 160, 84), { sublabel: "가".repeat(13) })])), "W401");
     expect(over).toHaveLength(1);
     expect(over[0]!.message).toContain("Sublabel");
   });
 
-  it("짧은 라벨, 헤더 있는 컨테이너는 알리지 않는다", () => {
+  it("does not report short labels or containers with headers", () => {
     const long = "a".repeat(80);
     const ds = lint(
       scene([
@@ -151,7 +151,7 @@ describe("W401 — 리프 라벨 압축", () => {
     expect(only(ds, "W401")).toEqual([]);
   });
 
-  it("접힌 컨테이너는 리프 카드라 판정한다", () => {
+  it("judges a collapsed container, since it is a leaf card", () => {
     const ds = lint(scene([node("g", R(0, 0, 160, 84), { isContainer: true, collapsed: true, label: "a".repeat(80) })]));
     expect(only(ds, "W401")).toHaveLength(1);
   });
@@ -159,31 +159,32 @@ describe("W401 — 리프 라벨 압축", () => {
 
 // ── W402 ─────────────────────────────────────────────────────────
 
-describe("W402 — 엣지가 노드를 관통", () => {
+describe("W402: an edge runs through a node", () => {
   const a = node("a", R(0, 0, 100, 60));
   const c = node("c", R(200, 0, 100, 60));
   const b = node("b", R(400, 0, 100, 60));
 
-  it("가운데 상자를 지나는 엣지를 알린다 — 끝점 노드는 제외", () => {
-    // 중심에서 중심으로 — a·b 내부를 지나지만 끝점 노드라 세지 않는다.
+  it("reports an edge passing through the middle box, excluding its endpoint nodes", () => {
+    // Center to center: it passes inside a and b, but they are endpoint nodes and are not counted.
     const ds = only(lint(scene([a, c, b], [edge("a", "b", [P(50, 30), P(450, 30)])])), "W402");
     expect(ds).toHaveLength(1);
     expect(ds[0]!.message).toBe("Edge a -> b runs through node c");
     expect(ds[0]!.path).toEqual(["edges", "a->b~0"]);
   });
 
-  it("테두리를 스치는 선(INSET 안쪽)은 관통이 아니다", () => {
+  it("a line grazing the border (within INSET) is not a run-through", () => {
     const ds = lint(scene([a, c, b], [edge("a", "b", [P(100, 1), P(400, 1)])]));
     expect(only(ds, "W402")).toEqual([]);
   });
 
-  it("상자를 비켜 가는 직교 경로는 알리지 않는다", () => {
+  it("does not report an orthogonal path that goes around a box", () => {
     const pts = [P(100, 30), P(150, 30), P(150, 100), P(350, 100), P(350, 30), P(400, 30)];
     expect(only(lint(scene([a, c, b], [edge("a", "b", pts)])), "W402")).toEqual([]);
   });
 
-  it("끝점 노드의 조상은 제외한다", () => {
-    // 비정상이지만(조상은 보통 컨테이너) 조상 체인 제외 규칙만 떼어 본다 — p 를 리프처럼 둔다.
+  it("excludes ancestors of the endpoint nodes", () => {
+    // Unusual (an ancestor is normally a container), but this isolates the ancestor chain exclusion rule
+    // alone: p is kept like a leaf.
     const p = node("p", R(0, 0, 300, 100));
     const kid = node("kid", R(10, 20, 50, 40), { parentId: "p" });
     const far = node("far", R(400, 20, 50, 40));
@@ -191,17 +192,17 @@ describe("W402 — 엣지가 노드를 관통", () => {
     expect(only(ds, "W402")).toEqual([]);
   });
 
-  it("대각 선분도 일반식으로 판정한다", () => {
+  it("judges diagonal segments with the general formula too", () => {
     const ds = only(lint(scene([a, c, b], [edge("a", "b", [P(50, -100), P(450, 160)])])), "W402");
-    // y = -100 + 0.65(x-50): x∈[200,300] 에서 y∈[-2.5, 62.5] → c 내부를 지난다
+    // y = -100 + 0.65(x-50): for x∈[200,300], y∈[-2.5, 62.5] → passes inside c
     expect(ds).toHaveLength(1);
   });
 });
 
 // ── W403 ─────────────────────────────────────────────────────────
 
-describe("W403 — 엣지 교차", () => {
-  it("직교 교차를 문서 전체 한 건으로 센다", () => {
+describe("W403: edge crossings", () => {
+  it("counts orthogonal crossings as one diagnostic for the whole document", () => {
     const ds = only(
       lint(
         scene(
@@ -220,31 +221,31 @@ describe("W403 — 엣지 교차", () => {
     expect(ds[0]!.message).toBe("2 edge crossings: a -> b × c -> d, a -> b × e -> f");
   });
 
-  it("대각 선분 교차", () => {
+  it("diagonal segment crossing", () => {
     const ds = lint(scene([], [edge("a", "b", [P(0, 0), P(100, 100)]), edge("c", "d", [P(0, 100), P(100, 0)])]));
     expect(only(ds, "W403")).toHaveLength(1);
   });
 
-  it("꺾임점이 상대 선 위에 떨어져 건너가는 경우도 센다", () => {
+  it("also counts crossing over where a bend point lands on the other line", () => {
     const ds = lint(
       scene([], [edge("a", "b", [P(0, 50), P(100, 50)]), edge("c", "d", [P(20, 0), P(50, 50), P(80, 100)])]),
     );
     expect(only(ds, "W403")[0]?.message).toBe("1 edge crossing: a -> b × c -> d");
   });
 
-  it("공통 끝점·공선 겹침·T 접촉·꺾여 돌아가기는 교차가 아니다", () => {
+  it("shared endpoints, collinear overlap, T contact and turning back are not crossings", () => {
     const ds = lint(
       scene(
         [],
         [
-          // 같은 노드에서 같은 점으로 나가는 두 엣지
+          // Two edges leaving the same point of the same node
           edge("n", "x", [P(0, 0), P(100, 0)]),
           edge("n", "y", [P(0, 0), P(0, 100)]),
-          // 공선 겹침 — 같은 채널을 함께 탄다
+          // Collinear overlap: sharing the same channel
           edge("n", "z", [P(50, 0), P(150, 0)]),
-          // 끝점이 다른 선 위에 닿는 T 접촉
+          // T contact with an endpoint touching another line
           edge("w", "v", [P(80, 0), P(80, -50)]),
-          // 꺾임점이 선 위에 닿았다가 같은 쪽으로 돌아간다
+          // A bend point touches a line and goes back to the same side
           edge("p", "q", [P(110, -40), P(120, 0), P(130, -40)]),
         ],
       ),
@@ -255,35 +256,35 @@ describe("W403 — 엣지 교차", () => {
 
 // ── W404 ─────────────────────────────────────────────────────────
 
-describe("W404 — 엣지 라벨 겹침", () => {
+describe("W404: edge label overlap", () => {
   const a = node("a", R(0, 0, 100, 60));
   const db = node("db", R(300, 0, 100, 60));
 
-  it("라벨 상자는 svg.ts 배경 사각형과 같은 식이다", () => {
+  it("the label box follows the same formula as the background rect in svg.ts", () => {
     const e = edge("a", "db", [P(100, 30), P(300, 30)], { label: "SQL", labelAnchor: P(200, 30) });
     const w = estimateTextWidth("SQL", FS) + EDGE_LABEL_PAD_X * 2;
     const h = FS + EDGE_LABEL_PAD_Y * 2;
     expect(edgeLabelRect(e, FS)).toEqual({ x: 200 - w / 2, y: 30 - h / 2, w, h });
-    // 앵커가 없으면 폴리라인의 가운데 점(floor(n/2))
+    // Without an anchor, the middle point of the polyline (floor(n/2))
     const e2 = edge("a", "db", [P(0, 0), P(10, 0), P(20, 0)], { labelAnchor: undefined });
     const w2 = estimateTextWidth(e2.label!, FS) + EDGE_LABEL_PAD_X * 2;
     expect(edgeLabelRect(e2, FS)?.x).toBeCloseTo(10 - w2 / 2, 9);
   });
 
-  it("한글 라벨 상자는 글자 폭(전각)을 덮고 좌우에 여백을 둔다", () => {
-    const e = edge("a", "db", [P(100, 30), P(300, 30)], { label: "결제 승인", labelAnchor: P(200, 30) });
+  it("a Hangul label box covers the glyph width (full-width) and has side padding", () => {
+    const e = edge("a", "db", [P(100, 30), P(300, 30)], { label: "approve payment", labelAnchor: P(200, 30) });
     const r = edgeLabelRect(e, FS)!;
-    expect(r.w).toBeGreaterThanOrEqual(4 * FS + EDGE_LABEL_PAD_X * 2); // 한글 4자 = 4em 이상
+    expect(r.w).toBeGreaterThanOrEqual(4 * FS + EDGE_LABEL_PAD_X * 2); // 4 Hangul characters = 4em or more
   });
 
-  it("라벨이 노드 상자와 겹치면 알린다 — 자기 끝점 상자도 센다", () => {
-    const e = edge("a", "db", [P(100, 30), P(300, 30)], { label: "SQL 조회", labelAnchor: P(300, 30) });
+  it("reports a label overlapping a node box, its own endpoint boxes included", () => {
+    const e = edge("a", "db", [P(100, 30), P(300, 30)], { label: "SQL query", labelAnchor: P(300, 30) });
     const ds = only(lint(scene([a, db], [e])), "W404");
     expect(ds).toHaveLength(1);
-    expect(ds[0]!.message).toBe('Edge label "SQL 조회" overlaps node db');
+    expect(ds[0]!.message).toBe('Edge label "SQL query" overlaps node db');
   });
 
-  it("라벨끼리 겹치면 나중 엣지에 한 번 낸다", () => {
+  it("overlapping labels are reported once, on the later edge", () => {
     const e1 = edge("a", "db", [P(100, 30), P(300, 30)], { label: "x", labelAnchor: P(200, 200) });
     const e2 = edge("db", "a", [P(300, 40), P(100, 40)], { label: "y", labelAnchor: P(204, 202) });
     const ds = only(lint(scene([a, db], [e1, e2])), "W404");
@@ -292,7 +293,7 @@ describe("W404 — 엣지 라벨 겹침", () => {
     expect(ds[0]!.message).toBe('Edge label "y" overlaps edge label "x"(a -> db)');
   });
 
-  it("빈 공간의 라벨은 알리지 않는다", () => {
+  it("does not report a label in empty space", () => {
     const e = edge("a", "db", [P(100, 30), P(300, 30)], { label: "SQL", labelAnchor: P(200, 30) });
     expect(only(lint(scene([a, db], [e])), "W404")).toEqual([]);
   });
@@ -300,8 +301,8 @@ describe("W404 — 엣지 라벨 겹침", () => {
 
 // ── W405 ─────────────────────────────────────────────────────────
 
-describe("W405 — 라벨 없는 엣지", () => {
-  it("라벨이 없거나 공백뿐이면 알린다", () => {
+describe("W405: edge without a label", () => {
+  it("reports a missing or whitespace-only label", () => {
     const ds = only(
       lint(
         scene(
@@ -318,11 +319,11 @@ describe("W405 — 라벨 없는 엣지", () => {
     expect(ds[0]!.hint).toBe("Say what flows along it with a | label");
   });
 
-  it("라벨이 있으면 알리지 않는다", () => {
+  it("does not report when there is a label", () => {
     expect(only(lint(scene([], [edge("a", "b", [P(0, 0), P(10, 0)])])), "W405")).toEqual([]);
   });
 
-  it("병합 엣지는 하나로 세고 경로는 첫 원본 엣지다", () => {
+  it("a merged edge counts as one and its path is the first source edge", () => {
     const merged = edge("g", "b", [P(0, 0), P(10, 0)], {
       id: "g->b~merged",
       label: undefined,
@@ -337,10 +338,10 @@ describe("W405 — 라벨 없는 엣지", () => {
 
 // ── W406 ─────────────────────────────────────────────────────────
 
-describe("W406 — 리프 상자 수", () => {
+describe("W406: leaf box count", () => {
   const leaves = (n: number) => Array.from({ length: n }, (_, i) => node(`n${i}`, R(i * 200, 0, 160, 84)));
 
-  it(`${LINT_MAX_LEAVES}개를 넘으면 알린다 — 접힌 컨테이너는 리프로 센다`, () => {
+  it(`reports more than ${LINT_MAX_LEAVES}; a collapsed container counts as a leaf`, () => {
     const collapsed = node("g", R(0, 500, 160, 84), { isContainer: true, collapsed: true });
     const ds = only(lint(scene([...leaves(LINT_MAX_LEAVES), collapsed])), "W406");
     expect(ds).toHaveLength(1);
@@ -348,7 +349,7 @@ describe("W406 — 리프 상자 수", () => {
     expect(ds[0]!.message).toBe(`${LINT_MAX_LEAVES + 1} leaf boxes are too many for one diagram`);
   });
 
-  it(`${LINT_MAX_LEAVES}개까지는 괜찮다 — 펼친 컨테이너는 세지 않는다`, () => {
+  it(`up to ${LINT_MAX_LEAVES} is fine; expanded containers are not counted`, () => {
     const open = node("g", R(0, 500, 400, 300), { isContainer: true, header: header() });
     expect(only(lint(scene([...leaves(LINT_MAX_LEAVES), open])), "W406")).toEqual([]);
   });
@@ -356,21 +357,21 @@ describe("W406 — 리프 상자 수", () => {
 
 // ── W407 ─────────────────────────────────────────────────────────
 
-describe("W407 — 노드 겹침", () => {
-  it("관계없는 두 노드가 겹치면 나중 노드에 낸다", () => {
+describe("W407: node overlap", () => {
+  it("reports two overlapping unrelated nodes on the later node", () => {
     const ds = only(lint(scene([node("a", R(0, 0, 100, 60)), node("b", R(50, 30, 100, 60))])), "W407");
     expect(ds).toHaveLength(1);
     expect(ds[0]!.message).toBe("Node b overlaps node a");
     expect(ds[0]!.path).toEqual(["nodes", "b"]);
   });
 
-  it("컨테이너끼리의 겹침도 센다", () => {
+  it("counts overlaps between containers too", () => {
     const g1 = node("g1", R(0, 0, 300, 300), { isContainer: true, header: header() });
     const g2 = node("g2", R(250, 0, 300, 300), { isContainer: true, header: header() });
     expect(only(lint(scene([g1, g2])), "W407")).toHaveLength(1);
   });
 
-  it("조상·자손과 경계 맞닿음은 겹침이 아니다", () => {
+  it("ancestors/descendants and touching borders are not overlaps", () => {
     const g = node("g", R(0, 0, 400, 300), { isContainer: true, header: header() });
     const inner = node("inner", R(10, 10, 100, 100), { parentId: "g", isContainer: true, header: header() });
     const leaf = node("leaf", R(20, 50, 50, 40), { parentId: "inner" });
@@ -381,11 +382,12 @@ describe("W407 — 노드 겹침", () => {
 
 // ── W408 ─────────────────────────────────────────────────────────
 
-describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다", () => {
+describe("W408: row/column order makes edges go around siblings", () => {
   /**
-   * `stage`(row) 의 세 자식 [k0, k1, k2] 를 가로로 놓고, `k0 → k2` 엣지 두 개가 `k1` 을 위아래로
-   * 돌아가게 한다. 바깥 노드 `z` 로 가는 수직 엣지 두 개가 그 우회로를 하나씩 가로지른다(교차 2곳).
-   * `z` 는 stage 밖이라 W408 의 형제 계산에는 들어가지 않고 교차만 만든다.
+   * The three children [k0, k1, k2] of `stage` (row) are placed horizontally, and two `k0 → k2` edges
+   * go around `k1` above and below. Two vertical edges to the outer node `z` each cross one of those
+   * detours (2 crossings). `z` is outside stage, so it does not enter W408's sibling computation and
+   * only makes crossings.
    */
   const setup = (kids: [string, string, string], over: { mode?: "row" | "column" | "grid"; crossings?: 1 | 2; extra?: SceneEdge[] } = {}) => {
     const [k0, k1, k2] = kids;
@@ -421,7 +423,7 @@ describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다
   };
   const lintWith = (x: ReturnType<typeof setup>) => only(lintScene(x.s, { ...ctx, model: x.model }), "W408");
 
-  it("건너뛰는 쌍과 끼어 있는 형제를 이름으로 알리고, 경로는 그 컨테이너의 layout 이다", () => {
+  it("names the skipping pair and the sibling in between; the path is that container's layout", () => {
     const ds = lintWith(setup(["a", "b", "c"]));
     expect(ds).toHaveLength(1);
     expect(ds[0]!.message).toBe("The row order of stage makes 2 edges skip over siblings: a ↔ c ×2 (skips b)");
@@ -429,8 +431,8 @@ describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다
     expect(ds[0]!.severity).toBe("warning");
   });
 
-  it("사슬 순서가 없으면 mode 를 빼라고 한다", () => {
-    // b 를 a·c 양쪽에 이으면 a·b·c 가 서로 다 이어져, 셋 중 누군가는 반드시 건너뛴다.
+  it("suggests removing mode when there is no chain order", () => {
+    // Connecting b to both a and c makes a, b and c all connected, so one of the three must skip.
     const ab = edge("a", "b", [P(160, 40), P(200, 40)], { id: "ab" });
     const bc = edge("b", "c", [P(360, 40), P(400, 40)], { id: "bc" });
     const ds = lintWith(setup(["a", "b", "c"], { extra: [ab, bc] }));
@@ -440,8 +442,9 @@ describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다
     );
   });
 
-  it("사슬 순서가 있으면 흐름을 거스르지 않는 순서를 제안한다", () => {
-    // a → c → b 사슬: 지금 순서 [a, b, c] 에서 a → c 가 b 를 건너뛴다. [a, c, b] 면 둘 다 이웃이고 정방향이다.
+  it("suggests an order that does not go against the flow when there is a chain order", () => {
+    // Chain a → c → b: in the current order [a, b, c], a → c skips b. With [a, c, b] both are neighbors
+    // and forward.
     const cb = edge("c", "b", [P(400, 40), P(360, 40)], { id: "cb" });
     const ds = lintWith(setup(["a", "b", "c"], { extra: [cb] }));
     expect(ds).toHaveLength(1);
@@ -450,17 +453,17 @@ describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다
     );
   });
 
-  it(`건너뛰는 엣지의 교차가 ${LINT_FIXED_ORDER_MIN_CROSSINGS}곳 미만이면 순서를 뜻으로 보고 내지 않는다`, () => {
+  it(`with fewer than ${LINT_FIXED_ORDER_MIN_CROSSINGS} crossings on skipping edges, keeps the order`, () => {
     expect(lintWith(setup(["a", "b", "c"], { crossings: 1 }))).toEqual([]);
   });
 
-  it("column 은 사슬 순서가 없으면 내지 않는다 — 단계 순서를 풀라고 하면 읽기 나빠진다", () => {
+  it("column without a chain order is not reported: loosening step order would read worse", () => {
     const ab = edge("a", "b", [P(160, 40), P(200, 40)], { id: "ab" });
     const bc = edge("b", "c", [P(360, 40), P(400, 40)], { id: "bc" });
     expect(lintWith(setup(["a", "b", "c"], { mode: "column", extra: [ab, bc] }))).toEqual([]);
   });
 
-  it("column 도 사슬 순서가 있으면 그 순서를 제안한다", () => {
+  it("column with a chain order also gets that order suggested", () => {
     const cb = edge("c", "b", [P(400, 40), P(360, 40)], { id: "cb" });
     const ds = lintWith(setup(["a", "b", "c"], { mode: "column", extra: [cb] }));
     expect(ds).toHaveLength(1);
@@ -468,16 +471,16 @@ describe("W408 — row/column 순서가 엣지를 형제 너머로 돌게 한다
     expect(ds[0]!.hint).toContain("Reorder children to [a, c, b]");
   });
 
-  it("grid·free 와 model 없는 호출에는 내지 않는다", () => {
+  it("not reported for grid, free or calls without model", () => {
     expect(lintWith(setup(["a", "b", "c"], { mode: "grid" }))).toEqual([]);
     const x = setup(["a", "b", "c"]);
     expect(only(lintScene(x.s, ctx), "W408")).toEqual([]);
   });
 });
 
-// ── 공통 계약 ─────────────────────────────────────────────────────
+// ── Common contract ─────────────────────────────────────────────────────
 
-describe("lintScene — 공통 계약", () => {
+describe("lintScene: common contract", () => {
   const busy = () =>
     scene(
       [
@@ -493,14 +496,14 @@ describe("lintScene — 공통 계약", () => {
       ],
     );
 
-  it("결정적이다 — 같은 입력이면 같은 배열", () => {
+  it("is deterministic: the same input gives the same array", () => {
     const first = lint(busy());
     const second = lint(busy());
     expect(second).toEqual(first);
     expect(first.length).toBeGreaterThan(3);
   });
 
-  it("코드 → 경로 순으로 정렬한다", () => {
+  it("sorts by code, then path", () => {
     const ds = lint(busy());
     for (let i = 1; i < ds.length; i++) {
       const [a, b] = [ds[i - 1]!, ds[i]!];
@@ -509,12 +512,12 @@ describe("lintScene — 공통 계약", () => {
     expect(new Set(ds.map((d) => d.code))).toEqual(new Set(["W401", "W402", "W403", "W404", "W405", "W407"]));
   });
 
-  it("배열 인덱스는 숫자로 비교한다 — edges.2 가 edges.10 앞", () => {
+  it("compares array indices as numbers: edges.2 comes before edges.10", () => {
     expect(comparePaths(["edges", 2], ["edges", 10])).toBeLessThan(0);
     expect(comparePaths(["edges"], ["edges", 0])).toBeLessThan(0);
   });
 
-  it("숨은 노드·엣지는 보지 않는다", () => {
+  it("ignores hidden nodes and edges", () => {
     const ds = lint(
       scene(
         [
@@ -532,7 +535,7 @@ describe("lintScene — 공통 계약", () => {
     expect(ds).toEqual([]);
   });
 
-  it(`나열은 ${LINT_MAX_LIST}개에서 끊는다`, () => {
+  it(`cuts listings off at ${LINT_MAX_LIST}`, () => {
     const many = Array.from({ length: LINT_MAX_LIST + 2 }, (_, i) =>
       edge(`v${i}`, `w${i}`, [P(10 + i * 10, 0), P(10 + i * 10, 100)]),
     );
@@ -542,16 +545,17 @@ describe("lintScene — 공통 계약", () => {
   });
 });
 
-// ── 스모크: compile 이 만든 Scene ─────────────────────────────────
-// 실제 YAML → layout(ELK) → routing 파이프라인은 scene 패키지가 의존하지 않는 패키지라 여기서 돌리지
-// 않는다. 대신 resolve → (손으로 만든 LayoutResult) → compile 산출물에 예외 없이 도는지만 본다.
+// ── Smoke: a Scene made by compile ─────────────────────────────────
+// The real YAML → layout(ELK) → routing pipeline involves packages scene does not depend on, so it is
+// not run here. It only checks that lint runs without exceptions on the output of resolve →
+// (hand-made LayoutResult) → compile.
 
 function layoutOf(rects: Record<NodeId, Rect>): LayoutResult {
   return { rects: new Map(Object.entries(rects)), contentBounds: R(0, 0, 800, 400), autoPositioned: [] };
 }
 
-describe("lintScene — compile 산출 Scene 스모크", () => {
-  it("resolve → compile 결과에 예외 없이 진단을 낸다", () => {
+describe("lintScene: smoke test on a compile-produced Scene", () => {
+  it("emits diagnostics without exceptions on resolve → compile results", () => {
     const doc: ArchDoc = {
       version: 1,
       nodes: [

@@ -1,29 +1,30 @@
 /**
- * 노드 라벨 인라인 편집 정책 — 03-ux §3.1 더블클릭(리프) · §9.1 `Enter`/`F2` · §4.2 `Mod+G` 직후
- * (백로그 #66).
+ * Node label inline editing policy: 03-ux §3.1 double-click (leaf), §9.1 `Enter`/`F2`, right after §4.2
+ * `Mod+G` (backlog #66).
  *
- * ## 진입점이 넷이고 규칙이 서로 다르다
+ * ## Four entry points with different rules
  *
- * | 진입 | 대상 | 근거 |
+ * | Entry | Target | Basis |
  * |---|---|---|
- * | 더블클릭 | **리프만** | §3.1:469 — 컨테이너 더블클릭은 컨텍스트 진입(R24)이 가져갔다 |
- * | `Enter` | **리프만** | §3.3 이 선택된 **컨테이너**의 `Enter` 를 컨텍스트 진입에 배정했다 |
- * | `F2` | **노드 전부** | §9.1 이 조건 없이 배정했다 — 컨테이너 라벨을 고칠 유일한 키다 |
- * | `Mod+G` 직후 | 새 컨테이너 | §4.2:587 *"라벨 인라인 편집 즉시 진입"* |
+ * | Double-click | **Leaves only** | §3.1:469: double-clicking a container went to context entry (R24) |
+ * | `Enter` | **Leaves only** | §3.3 assigns `Enter` on a selected **container** to context entry |
+ * | `F2` | **All nodes** | §9.1 assigns it unconditionally: the only key to edit a container label |
+ * | Right after `Mod+G` | New container | §4.2:587 *"enter inline label editing immediately"* |
  *
- * 그래서 "편집할 수 있나" 는 **진입 경로에 따라 다르다**. 한 술어로 뭉개면 더블클릭이 컨테이너를
- * 편집하게 되어 R24 를 덮어쓴다.
+ * So "can this be edited" **depends on the entry path**. Mashing it into one predicate lets double-click
+ * edit containers and override R24.
  *
- * ## 값 규칙은 인스펙터와 **같은 것**을 쓴다
+ * ## Value rules are **the same** as the inspector's
  *
- * `label` 은 생략 시 `id` 를 표시한다(01-schema §85). 그래서 빈 문자열은 "빈 라벨" 이 아니라
- * **필드 삭제**이고, 그것이 이미 `blankAsAbsent` 로 있다. 커밋도 `planCommit` 을 통과시켜 값이
- * 같으면 op 을 내지 않는다 — 두 벌이면 인라인으로 고친 것과 인스펙터로 고친 것이 다른 문서를 만든다.
+ * `label` shows the `id` when omitted (01-schema §85). So an empty string is not an "empty label" but
+ * **field deletion**, which `blankAsAbsent` already covers. The commit also goes through `planCommit`, so
+ * no op is emitted for an equal value: with two copies, an inline fix and an inspector fix would make
+ * different documents.
  */
 import type { DocPatchOp, NodeId, ResolvedModel, Scene } from "@archflow/core";
 import { blankAsAbsent, planCommit } from "./inspectorEdits.js";
 
-/** 편집을 시작한 경로 — 대상 자격이 경로마다 다르다(위 표). */
+/** The path that started the edit: eligibility differs by path (table above). */
 export type LabelEditEntry = "dblclick" | "enter" | "f2" | "group";
 
 export type LabelEditRefusal = {
@@ -34,15 +35,16 @@ export type LabelEditRefusal = {
 export type LabelEditOk = {
   ok: true;
   nodeId: NodeId;
-  /** 편집 시작 시 입력칸에 넣을 값 — 라벨이 없으면 **빈 문자열**(placeholder 가 id 를 보여 준다). */
+  /** Value put in the input at edit start: **empty string** without a label (placeholder shows the id). */
   initial: string;
 };
 
 /**
- * 이 노드를 이 경로로 인라인 편집할 수 있나.
+ * Can this node be edited inline through this path?
  *
- * `hidden` 을 거부하는 이유: 접힌 조상 안이나 뷰에서 숨은 노드는 화면에 rect 가 없어 편집칸을 놓을
- * 자리가 없다. `pruneSelection` 이 "선택은 화면에 있다" 를 지키는 것과 같은 규칙이다.
+ * Why `hidden` is rejected: a node inside a collapsed ancestor or hidden by a view has no rect on screen,
+ * so there is no place for the edit box. The same rule as `pruneSelection` keeping "the selection is on
+ * screen".
  */
 export function labelEditScope(args: {
   model: ResolvedModel | null;
@@ -60,7 +62,7 @@ export function labelEditScope(args: {
     return { ok: false, reason: "hidden", message: "A node that is not on screen cannot be edited" };
   }
 
-  // 더블클릭·Enter 는 컨테이너를 건드리지 않는다 — 그 제스처는 컨텍스트 진입 소유다(R24 · §3.3).
+  // Double-click and Enter leave containers alone: that gesture belongs to context entry (R24, §3.3).
   if (node.isContainer && (entry === "dblclick" || entry === "enter")) {
     return {
       ok: false,
@@ -73,11 +75,11 @@ export function labelEditScope(args: {
 }
 
 /**
- * 커밋 — 값이 그대로면 **빈 배열**(undo 엔트리를 만들지 않는다).
+ * Commit: **an empty array** if the value is unchanged (no undo entry is created).
  *
- * 빈 문자열은 필드 삭제다(`blankAsAbsent`). 그래서 `nginx` 의 라벨을 지우면 문서에서 `label` 키가
- * 사라지고 화면에는 id 가 그대로 남는다 — 사용자에게는 "원래대로" 로 보이고, 그것이 스키마 기본값의
- * 의미다(01-schema §85 *"생략 시 id 그대로"*).
+ * An empty string is field deletion (`blankAsAbsent`). So clearing the label of `nginx` removes the
+ * `label` key from the document while the screen keeps the id: to the user it looks "as before", which is
+ * what the schema default means (01-schema §85 *"the id as is when omitted"*).
  */
 export function planLabelCommit(args: {
   model: ResolvedModel | null;
@@ -91,7 +93,7 @@ export function planLabelCommit(args: {
   return [{ op: "node.set", id: nodeId, field: "label", value: plan.value }];
 }
 
-/** 배너 문구 — 삭제와 변경을 구분해 말한다. */
+/** Banner text: tells deletion and change apart. */
 export function describeLabelCommit(nodeId: NodeId, next: string): string {
   return next.trim() === ""
     ? `Cleared the label of "${nodeId}"; the id is shown instead · Mod+Z to undo`

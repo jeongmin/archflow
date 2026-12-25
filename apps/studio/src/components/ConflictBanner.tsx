@@ -1,5 +1,5 @@
 import { ELEVATION, STATE } from "@archflow/core";
-/** R32: 디스크 변경 충돌 배너 — 택일(디스크/내 것) + 좌표만 병합. */
+/** R32: disk change conflict banner: choose one (disk/mine) + merge positions only. */
 export function ConflictBanner({
   onDisk,
   onMine,

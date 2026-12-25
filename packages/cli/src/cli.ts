@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * archflow CLI — validate / check / fmt / export.
- * 실행: archflow <명령> <file> … (bin/archflow 가 tsx 로 이 파일을 실행한다)
+ * archflow CLI: validate / check / fmt / export.
+ * Run: archflow <command> <file> … (bin/archflow runs this file with tsx)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { runValidate, runCheck, svgToPng, formatDiagnosticsText, formatDiagnosticsJson } from "./index.js";
 import { roundtrip, detectUnquotedEdgeTag } from "@archflow/io";
 import { render } from "./render.js";
 
-/** 값을 받는 플래그 — 그 다음 인자는 파일 경로가 아니다. */
+/** Flags that take a value: the argument after them is not a file path. */
 const VALUE_FLAGS = new Set(["--svg", "--html", "--png", "--view"]);
 
 async function main(argv: string[]): Promise<number> {

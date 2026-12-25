@@ -1,47 +1,47 @@
 # yaml-language-server: $schema=../schema/archflow.schema.json
-# AI 서비스 운영망 예시 — 컨테이너 중첩 + row/column 밴드 + 뷰 (01-schema §11.2)
-# R4: EdgeString 따옴표 필수 / R7: icon 은 팩 키(aws/rds) / R3: id 소문자 kebab
+# AI service platform example: nested containers + row/column bands + views (01-schema §11.2)
+# R4: EdgeStrings must be quoted / R7: icon is a pack key (aws/rds) / R3: ids are lowercase kebab
 version: 1
 meta:
-  title: AI 서비스 운영망 (예시)
+  title: AI service platform (example)
   updated: 2026-07-24
 
 defaults:
   layout: {direction: RIGHT}
 
-kinds:                       # 프로토타입 7종 중 발췌 — 전부 사용자 정의
-  proxy:  {label: 리버스 프록시, color: "#9aa3af"}
-  auth:   {label: 세션 인증,     color: "#c0392b", dash: "6 5"}
-  data:   {label: DB 연결,       color: "#2563eb"}
-  call:   {label: LLM 호출,      color: "#7c3aed"}
-  access: {label: 사용자 접근,   color: "#0d9488"}
+kinds:                       # a few of the 7 prototype kinds, all user-defined
+  proxy:  {label: Reverse proxy, color: "#9aa3af"}
+  auth:   {label: Session auth,     color: "#c0392b", dash: "6 5"}
+  data:   {label: DB connection,       color: "#2563eb"}
+  call:   {label: LLM call,      color: "#7c3aed"}
+  access: {label: User access,   color: "#0d9488"}
 
 variants:
   ec2:     {extends: container, stroke: "#f59e0b", headerFill: "#fef3c7"}
-  service: {icon: docker}                       # variant 수준 기본 아이콘
+  service: {icon: docker}                       # default icon at the variant level
   aws:     {stroke: "#ff9900"}
 
 icons:
   aliases: {rds: aws/rds, apigw: aws/apigw, bedrock: aws/bedrock, lambda: aws/lambda}
 
 nodes:
-  # ── 외부 ──────────────────────────────
-  - {id: user,   label: 사용자, variant: external, position: [40, 470]}
-  - {id: vpn, label: VPN, sublabel: 접근 게이트웨이, variant: external, position: [210, 470]}
+  # ── External ──────────────────────────────
+  - {id: user,   label: User, variant: external, position: [40, 470]}
+  - {id: vpn, label: VPN, sublabel: Access gateway, variant: external, position: [210, 470]}
 
-  # ── AWS 운영망 (최상위 영역 박스) ──────
+  # ── AWS production (top-level area box) ──────
   - id: cloud
-    label: AWS 운영망
+    label: AWS production
     variant: band
     header: {place: outside}
-    children:                                  # free 모드(기본) — 컨테이너끼리 ELK 자동배치
+    children:                                  # free mode (default): ELK places the containers
       - id: app-server
-        label: 앱 서버 (EC2)
+        label: App server (EC2)
         variant: ec2
         children:
-          - {id: nginx, label: nginx, sublabel: 리버스 프록시, position: [280, 20]}
-          - id: svcs                            # ← row 밴드: 순서만 관리, 좌표 없음
-            label: 서비스 (SSO 세션 인증 연동)
+          - {id: nginx, label: nginx, sublabel: Reverse proxy, position: [280, 20]}
+          - id: svcs                            # ← row band: order only, no positions
+            label: Services (SSO session auth)
             variant: band
             layout: {mode: row, gap: 20}
             tags: [svc]
@@ -52,7 +52,7 @@ nodes:
               - {id: chat,      variant: service}
           - id: sso
             label: sso
-            sublabel: 인증 IdP · 세션 검증
+            sublabel: IdP · session check
             endpoint: /auth/session
             variant: service
       - id: crm-server
@@ -62,19 +62,19 @@ nodes:
           - {id: crm, label: crm, sublabel: CRM (FastAPI), variant: service}
       - {id: rds, label: PostgreSQL, sublabel: Amazon RDS, icon: rds, variant: aws}
       - id: llm-path
-        label: Bedrock LLM 경로 (AWS 관리형)
+        label: Bedrock LLM path (AWS managed)
         variant: band
         collapsed: false
-        layout: {mode: column, gap: 28}         # 세로 자동 나열
+        layout: {mode: column, gap: 28}         # stacked vertically
         children:
-          - {id: apigw,   label: API Gateway, sublabel: API Key · 할당량, variant: aws}
+          - {id: apigw,   label: API Gateway, sublabel: API key · quota, variant: aws}
           - {id: lambda,  label: Lambda, sublabel: Bedrock LLM GW, variant: aws}
           - {id: bedrock, label: Bedrock, sublabel: LLM, variant: aws}
 
 edges:
   - "user -> vpn          : access"
   - "vpn -> sso           : access"
-  - "sso -> svcs          : access"            # ← 컨테이너(row 밴드)가 엔드포인트
+  - "sso -> svcs          : access"            # ← a container (row band) as an endpoint
   - "nginx -> svcs        : proxy"
   - "nginx -> sso         : proxy"
   - "nginx -> crm         : proxy"
@@ -88,13 +88,13 @@ edges:
   - "lambda -> bedrock    : call #bedrock"
 
 views:
-  - {id: auth-view, label: 인증, match: {kinds: [auth]}, default: true}
+  - {id: auth-view, label: Auth, match: {kinds: [auth]}, default: true}
   - id: bedrock-view
-    label: Bedrock 경로
+    label: Bedrock path
     match: {tags: [bedrock]}
     focus: highlight
     others: dim
   - id: overview
-    label: 조감도
-    match: {}                                  # 전부 포커스
-    collapse: [llm-path, svcs]                 # 저장된 collapse 상태 — 엣지는 컨테이너로 승격·병합
+    label: Overview
+    match: {}                                  # focus everything
+    collapse: [llm-path, svcs]                 # saved collapse state: edges are lifted to the container and merged

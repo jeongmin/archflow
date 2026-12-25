@@ -1,12 +1,13 @@
 /**
- * collapse 집합 계산 — R20 우선순위, R15 축소, §4.4 자손 hidden.
+ * Computing the collapse sets: R20 priority, R15 reduction, §4.4 hidden descendants.
  */
 import type { ResolvedModel, ViewDef, ViewState, NodeId } from "@archflow/core";
 
 /**
- * collapsed 컨테이너 집합.
- * 우선순위(R20): 세션(`ViewState.sessionCollapsed`) > 뷰(`view.collapse`/`view.expand`) > 문서 기본값(`def.collapsed`).
- * 리프 노드는 collapse 대상이 아니다(컨테이너만).
+ * The set of collapsed containers.
+ * Priority (R20): session (`ViewState.sessionCollapsed`) > view (`view.collapse`/`view.expand`) >
+ * document default (`def.collapsed`).
+ * Leaf nodes are not collapse targets (containers only).
  */
 export function computeCollapsed(
   model: ResolvedModel,
@@ -16,13 +17,13 @@ export function computeCollapsed(
   const collapsed = new Set<NodeId>();
   for (const node of model.nodes.values()) {
     if (!node.isContainer) continue;
-    let state = node.def.collapsed === true; // 1) 문서 기본값
+    let state = node.def.collapsed === true; // 1) document default
     if (viewDef) {
-      // 2) 뷰 오버라이드 (collapse 가 우선 적용 후 expand 로 되돌릴 수 있음)
+      // 2) view override (collapse applies first, then expand can revert it)
       if (viewDef.collapse?.includes(node.id)) state = true;
       if (viewDef.expand?.includes(node.id)) state = false;
     }
-    const session = view.sessionCollapsed.get(node.id); // 3) 세션 최우선
+    const session = view.sessionCollapsed.get(node.id); // 3) session has top priority
     if (session !== undefined) state = session;
     if (state) collapsed.add(node.id);
   }
@@ -30,10 +31,10 @@ export function computeCollapsed(
 }
 
 /**
- * 지목된 뿌리들의 **자손 전부**(+선택적으로 뿌리 자신).
+ * **All descendants** of the named roots (plus, optionally, the roots themselves).
  *
- * `model.nodes` 는 DFS(부모 선행) 순서라[I10] 한 번의 순회로 완성된다 — 자손에 도달할 때 그 부모의
- * 소속이 이미 확정되어 있다.
+ * `model.nodes` is in DFS (parent-first) order [I10], so one pass completes it: when a descendant is
+ * reached, its parent's membership is already settled.
  */
 function descendantsOf(
   model: ResolvedModel,
@@ -49,8 +50,8 @@ function descendantsOf(
 }
 
 /**
- * collapsed 컨테이너의 모든 자손 = hidden. **컨테이너 자신은 빠진다** — 접힘은 *안*을 감추고
- * 컨테이너는 리프 카드로 계속 보인다(§5.2).
+ * All descendants of collapsed containers = hidden. **The container itself is left out**: collapsing
+ * hides the *inside*, and the container stays visible as a leaf card (§5.2).
  */
 export function computeCollapseHidden(
   model: ResolvedModel,
@@ -60,11 +61,12 @@ export function computeCollapseHidden(
 }
 
 /**
- * 수동 숨김(§5.6)의 실효 집합 — **지목된 노드 자신 + 자손 전부**.
+ * The effective set of manual hiding (§5.6): **the named nodes themselves + all their descendants**.
  *
- * 접힘과 뿌리 처리가 반대인 것이 핵심이다: 접힘은 안을 감추고 껍데기를 남기지만, 숨김은 그 노드를
- * 없애는 것이므로 껍데기가 남으면 안 되고, 자손을 남기면 부모 박스 없이 허공에 뜬 카드가 된다
- * (자식 rect 은 절대 좌표라 부모가 사라져도 제자리에 그려진다).
+ * The key is that roots are treated the opposite way from collapse: collapse hides the inside and
+ * keeps the shell, but hiding removes the node, so the shell must not remain, and keeping the
+ * descendants would leave cards floating without a parent box (child rects are absolute, so they are
+ * drawn in place even when the parent is gone).
  */
 export function computeManualHidden(
   model: ResolvedModel,

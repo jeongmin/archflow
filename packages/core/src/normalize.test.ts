@@ -47,19 +47,20 @@ describe("normalizePadding", () => {
     expect(normalizePadding(undefined, 16)).toEqual({ t: 16, r: 16, b: 16, l: 16 });
   });
 
-  // 문서 키는 top/right/bottom/left(01-schema §2 + 스키마 $defs.padding), 내부 계산은 {t,r,b,l}.
-  // 이전 구현은 문서 키가 아니라 내부 키를 읽어 **스키마대로 쓴 패딩이 조용히 무시**됐다.
-  it("문서 표기(top/right/bottom/left)를 내부 {t,r,b,l} 로 접는다", () => {
+  // The document keys are top/right/bottom/left (01-schema §2 + schema $defs.padding), internal
+  // calculations use {t,r,b,l}. An earlier implementation read the internal keys instead of the
+  // document keys, so **padding written according to the schema was silently ignored**.
+  it("folds the document notation (top/right/bottom/left) into the internal {t,r,b,l}", () => {
     expect(normalizePadding({ top: 5, right: 6, bottom: 7, left: 8 })).toEqual({ t: 5, r: 6, b: 7, l: 8 });
   });
 
-  it("부분 지정된 방향만 fallback 으로 채운다 (스펙: 부분 지정 가능)", () => {
+  it("fills only the unspecified sides from the fallback (spec: partial values are allowed)", () => {
     expect(normalizePadding({ top: 40 }, 12)).toEqual({ t: 40, r: 12, b: 12, l: 12 });
-    expect(normalizePadding({ left: 0 }, 12)).toEqual({ t: 12, r: 12, b: 12, l: 0 }); // 0 은 유효값
+    expect(normalizePadding({ left: 0 }, 12)).toEqual({ t: 12, r: 12, b: 12, l: 0 }); // 0 is a valid value
   });
 
-  // defaults.layout.padding 이 객체일 수 있다 — number 로만 받으면 그 기본값이 통째로 버려진다.
-  it("fallback 자체가 객체여도 접힌다", () => {
+  // defaults.layout.padding can be an object; accepting only a number would discard that whole default.
+  it("folds a fallback that is itself an object", () => {
     expect(normalizePadding(undefined, { top: 1, left: 2 })).toEqual({ t: 1, r: 16, b: 16, l: 2 });
     expect(normalizePadding({ right: 9 }, { top: 1 })).toEqual({ t: 1, r: 9, b: 16, l: 16 });
   });

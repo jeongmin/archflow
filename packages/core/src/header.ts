@@ -1,34 +1,38 @@
 /**
- * 헤더 밴드 높이 — 02-boxmodel §8 의 `headerH` 단일 구현(백로그 #40).
+ * Header band height: the single implementation of `headerH` in 02-boxmodel §8 (backlog #40).
  *
  * ```
  * border-box
- *  ├─ header band   : headerHeight(node)   ← 이 파일
+ *  ├─ header band   : headerHeight(node)   ← this file
  *  └─ content-box   : border-box − padding − headerH
  * ```
  *
- * **core 에 두는 이유**: 이 값을 쓰는 곳이 세 부류이고 그들이 서로를 의존할 수 없다 —
- * 좌표계(`@archflow/layout` 의 `contentOffset`), 캔버스 렌더(`@archflow/react` 의 헤더 div),
- * export 렌더(`@archflow/export` 의 SVG 스트립). 뒤의 둘은 layout 을 의존하지 않고(그러면 elkjs 가
- * elk-free 번들로 들어온다), 셋 모두 core 를 의존한다. 그래서 여기가 유일하게 가능한 공통 자리다.
+ * **Why it lives in core**: three groups use this value and they cannot depend on one another: the
+ * coordinate system (`contentOffset` in `@archflow/layout`), canvas rendering (the header div in
+ * `@archflow/react`) and export rendering (the SVG strip in `@archflow/export`). The latter two do
+ * not depend on layout (otherwise elkjs would enter the elk-free bundle), and all three depend on
+ * core. So this is the only possible shared place.
  *
- * > [!note] #35 는 "렌더용 28 과 좌표용 44 는 다른 양이니 합치지 말라" 고 적었다 — 그때는 맞았다
- * > 그 판단의 근거는 렌더러가 sublabel 가산을 **무시하고** 28 을 그린다는 사실이었다. #40 이 그
- * > 미준수를 고쳐 렌더 밴드가 헤더 전체를 그리게 되면서, 세 곳이 **같은 양**을 쓰게 됐다.
- * > 남는 차이는 좌표계가 여기에 `padding.t` 를 더한다는 것뿐이고 그것은 layout 이 소유한다.
+ * > [!note] #35 said "the 28 used for rendering and the 44 used for coordinates are different
+ * > quantities, do not merge them". That was right at the time
+ * > It rested on the fact that the renderer drew 28, **ignoring** the sublabel addition. Once #40
+ * > fixed that noncompliance so the render band draws the whole header, all three places came to use
+ * > the **same quantity**. The only remaining difference is that the coordinate system adds
+ * > `padding.t` to it, and layout owns that.
  */
 
-/** 헤더 1줄 높이. */
+/** Height of a 1-line header. */
 export const HEADER_LINE_H = 28;
-/** `sublabel` 이 있을 때의 가산 — 02-boxmodel §8 의 "헤더가 2줄로 늘면". */
+/** Extra height when there is a `sublabel`: "when the header grows to 2 lines" (02-boxmodel §8). */
 export const SUBLABEL_EXTRA_H = 16;
 
 /**
- * 헤더 밴드 높이. `header.show === false` 면 0, `sublabel` 이 있으면 두 줄이다.
+ * Header band height. 0 when `header.show === false`, two lines when there is a `sublabel`.
  *
- * `NodeDef`·`SceneNode`·RF 노드 data 가 모두 이 모양을 만족하므로 셋이 같은 함수를 쓴다.
- * `header.place` 는 **보지 않는다** — `outside` 는 헤더를 박스 위로 올릴 뿐 밴드 자체의 높이는
- * 같다. 내부 공간을 점유하지 않는다는 판단은 좌표계(`contentOffset`)의 몫이다.
+ * `NodeDef`, `SceneNode` and RF node data all satisfy this shape, so all three use the same function.
+ * `header.place` is **not looked at**: `outside` only moves the header above the box, and the height
+ * of the band itself is the same. Deciding that it takes no inner space is up to the coordinate
+ * system (`contentOffset`).
  */
 export function headerHeight(node: { sublabel?: string; header?: { show?: boolean } }): number {
   if (node.header?.show === false) return 0;

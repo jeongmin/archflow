@@ -1,22 +1,25 @@
 /**
- * NodeInspector — 선택한 노드의 속성을 편집하는 플로팅 패널(03-ux §1.5).
+ * NodeInspector: the floating panel that edits the properties of the selected node (03-ux §1.5).
  *
- * 이 파일은 셸이다 — 노드 조회·가드와 **모든 편집이 지나가는 단일 커밋 지점**만 갖고, 실제 필드는
- * 섹션 컴포넌트가 그린다(`NodeIdentitySection` / `NodeAppearanceSection` / `NodeLayoutSection`(컨테이너
- * 전용) / `NodePlacementSection` / `NodeMetaSection`).
- * 섹션은 값이 아니라 `planCommit` 이 만든 **계획**을 넘긴다([[inspectorEdits]] 참조 — "값 동일 →
- * 커밋 안 함" 판단이 그쪽에 테스트와 함께 있다).
+ * This file is the shell. It holds only node lookup, guards and **the single commit point every edit
+ * goes through**; section components draw the actual fields (`NodeIdentitySection` /
+ * `NodeAppearanceSection` / `NodeLayoutSection` (containers only) / `NodePlacementSection` /
+ * `NodeMetaSection`).
+ * Sections pass not values but the **plan** built by `planCommit` (see [[inspectorEdits]]: the "same
+ * value → no commit" decision lives there, with tests).
  *
- * **값 검증은 100% 인스펙터 책임이다.** `dispatch` 는 `validate` 를 다시 돌리지 않는다(`validate` 는
- * load·reload 전용) — 잘못된 값을 커밋해도 그 순간엔 진단도 없고 캔버스도 정상 갱신되므로 **사용자가
- * 깨진 파일을 만든 것을 알 방법이 없다**. 그 값은 파일에 저장되고 **다음 로드에서** error 가 나
- * scene 이 null 이 되며, 그 뒤로는 값을 되돌려도 진단이 재계산되지 않아 그 세션에서 회복되지 않는다
- * (실측: E204 를 만든 소스를 재로드 → scene=null → 값 복원 후에도 null 유지).
+ * **Value validation is 100% the inspector's responsibility.** `dispatch` does not rerun `validate`
+ * (`validate` is for load and reload only). Committing a bad value gives no diagnostic at that moment
+ * and the canvas updates normally, so **the user has no way to know they made a broken file**. The
+ * value is saved to the file, **on the next load** an error fires and the scene is null, and after
+ * that reverting the value does not recompute diagnostics, so it never recovers in that session
+ * (measured: reload a source that produced E204 → scene=null → stays null after restoring the value).
  *
- * 그래서 자유 입력은 **어떤 값을 넣어도 진단을 만들 수 없는 필드**로만 한정하고, 값 집합이 닫힌
- * 필드는 드롭다운·세그먼트로만 노출한다.
+ * So free input is limited to **fields that cannot produce a diagnostic whatever value is entered**,
+ * and fields with a closed set of values are exposed only as dropdowns or segments.
  *
- * id 변경은 `node.rename`(별도 op)이고 ID_RE·전역 중복 사전 검증이 필요해 제외 — 표시만.
+ * Changing the id is `node.rename` (a separate op) and needs ID_RE and global duplicate pre-checks,
+ * so it is excluded: display only.
  */
 import { useState } from "react";
 import { ignoresChildPosition } from "@archflow/core";
@@ -38,30 +41,30 @@ export interface NodeInspectorProps {
   nodeId: NodeId;
   onDispatch(ops: DocPatchOp[]): void;
   onSelectNode(id: NodeId): void;
-  /** 지금 보이는 접힘의 출처 — 스토어만 아는 세션·뷰 층을 셸이 전달한다. */
+  /** Source of the collapse shown now: the shell passes the session and view layers only the store knows. */
   collapseOrigin: "doc" | "view" | "session";
   onClearSessionCollapse(): void;
-  /** 선택 해제(✕) — 컬럼을 접는 것과는 다르다. */
+  /** Deselect (✕): different from collapsing the column. */
   onDeselect(): void;
-  /** 삭제(#54) — 연쇄 계산은 App 이 플래너로 한다(라벨도 그쪽이 만든다). */
+  /** Delete (#54): App computes the cascade with the planner (and builds the label too). */
   onDelete?: () => void;
   deleteLabel?: string;
   deleteTitle?: string;
-  /** 그룹 해제(#59) — 자식이 있는 컨테이너에만 준다. */
+  /** Ungroup (#59): given only to containers with children. */
   onUngroup?: () => void;
   ungroupLabel?: string;
-  /** 배치 변환(#63 · §4.3) — 정책은 [[layoutMode]] 가 갖고 App 이 적용한다. */
+  /** Layout conversion (#63, §4.3): [[layoutMode]] holds the policy and App applies it. */
   onPickLayoutMode: (next: LayoutMode) => void;
-  /** 자동배치로 되돌리기(#81-D) — 정책은 [[unbake]] 가 갖는다. */
+  /** Back to auto layout (#81-D): [[unbake]] holds the policy. */
   onUnbake: (scope: "self" | "children") => void;
-  /** id 바꾸기(§1.5) — 판정·문구는 [[renameNode]] 가 갖고 App 이 적용한다. */
+  /** Change the id (§1.5): [[renameNode]] holds the check and text, App applies it. */
   onRename: (newId: string) => void;
 }
 
 /**
- * `ResolvedNode` → **문서 path**(`["nodes", 0, "children", 1]`). 앵커 사이트의 path 와 같은
- * 좌표계여야 "이 노드가 그 앵커를 갖고 있는가" 를 맞출 수 있다 — 모델에는 문서 경로가 없어
- * 부모 사슬을 거슬러 `orderIndex` 로 복원한다.
+ * `ResolvedNode` → **document path** (`["nodes", 0, "children", 1]`). It must share the coordinate
+ * system with anchor site paths to tell whether "this node has that anchor". The model has no
+ * document path, so it is rebuilt from `orderIndex` by walking up the parent chain.
  */
 function docPathOf(model: ResolvedModel | null, id: NodeId): (string | number)[] {
   if (model === null) return [];
@@ -92,10 +95,12 @@ export function NodeInspector({
   onPickLayoutMode,
 }: NodeInspectorProps) {
   /**
-   * 앵커 공유 값의 **편집 범위**(ADR 0006 Phase 2). 기본은 `self` — 01-schema §7.3 이 v1 관례로
-   * *"alias 가 걸린 값을 편집하는 순간 인라인 전개"* 를 적어 뒀고, 공유 유지가 예외다.
+   * **Edit scope** of an anchor-shared value (ADR 0006 Phase 2). The default is `self`: 01-schema §7.3
+   * records as a v1 convention *"the moment an aliased value is edited it is expanded inline"*, and
+   * keeping it shared is the exception.
    *
-   * 선택이 바뀌면 App 의 `key={selectedNodeId}` 가 리마운트하므로 다른 노드로 새지 않는다.
+   * When the selection changes, App's `key={selectedNodeId}` remounts, so it does not leak to other
+   * nodes.
    */
   const [scope, setScope] = useState<"self" | "all">("self");
 
@@ -106,16 +111,16 @@ export function NodeInspector({
 
   const shared = sharedFieldsOf(snapshot.anchors, snapshot.doc, docPathOf(snapshot.model, nodeId));
   const summary = scopeSummaryOf(shared);
-  // 팬아웃할 수 없는 앵커가 섞여 있으면 `all` 을 고를 수 없다 — 토글이 disabled 라도 이전에
-  // 고른 값이 남아 있을 수 있으므로 **실효 범위**를 따로 센다.
+  // If an anchor that cannot fan out is mixed in, `all` cannot be chosen. The toggle may be disabled
+  // while an earlier choice remains, so the **effective scope** is computed separately.
   const effectiveScope = summary?.canFanOut === true ? scope : "self";
 
   const setField: FieldCommitter<NodeField> = (field, plan) => {
     if (plan === null) return;
     const self: DocPatchOp = { op: "node.set", id: nodeId, field, value: plan.value };
     const fanout = effectiveScope === "all" ? shared.get(field) : undefined;
-    // 별칭 자리마다 같은 값을 실어 보낸다 — io 가 그 배치를 보고 정의 하나만 쓰고 별칭 op 는
-    // 건너뛴다(`anchorwrite.ts`). 그래서 텍스트에는 `*alias` 가 남고 core 는 전부 갱신된다.
+    // Send the same value for every alias site: io sees the batch, writes only the one definition and
+    // skips the alias ops (`anchorwrite.ts`). So `*alias` stays in the text and core updates them all.
     onDispatch(
       fanout === undefined
         ? [self]
@@ -123,23 +128,24 @@ export function NodeInspector({
     );
   };
 
-  // 부모 레이아웃에서 필요한 것은 두 스칼라뿐이다 — 자식 좌표가 무시되는지(W303, mode)와
-  // 교차축 크기가 형제와 묶이는지(align: stretch).
+  // Only two scalars are needed from the parent layout: whether child positions are ignored (W303,
+  // mode) and whether the cross axis size is tied to siblings (align: stretch).
   const parentId = resolved.parentId;
   const parentDef = parentId ? snapshot.model?.nodes.get(parentId)?.def : undefined;
   const parentLayout = parentDef?.layout?.mode;
   const parentAlign = parentDef?.layout?.align;
 
   /**
-   * 직계 자식 중 좌표가 굳어 있는 수(#81-D) — `배치` 섹션의 "모두 지우기" 가 이 값으로 자기를
-   * 감춘다. auto 부모의 자식 좌표는 애초에 무시되므로 세지 않는다(지워도 화면이 안 바뀐다).
+   * Number of direct children with fixed positions (#81-D): "Clear all" in the `Placement` section
+   * hides itself by this value. Child positions under an auto parent are ignored anyway, so they are
+   * not counted (removing them changes nothing on screen).
    */
   const ownLayout = def.layout?.mode;
   const pinnedChildren = ignoresChildPosition(ownLayout)
     ? 0
     : resolved.childIds.filter((id) => snapshot.model?.nodes.get(id)?.def.position != null).length;
 
-  // 컨테이너 크기의 하한 = 자식이 차지하는 크기(R16) — 리사이즈 핸들과 같은 함수를 쓴다.
+  // Lower bound of container size = the space its children take (R16); same function as resize handles.
   const childBounds = childBoundsOf(snapshot.scene?.nodes, nodeId, sceneNode);
 
   return (
@@ -169,7 +175,8 @@ export function NodeInspector({
                 title: summary.canFanOut
                   ? "Keeps the anchor and changes every place that refers to it"
                   : "Some of the shared places cannot be edited here, so they cannot all be changed",
-                // **이 칸만** 끈다 — 그룹을 끄면 언제나 가능한 `이 자리만` 까지 죽어 보인다.
+                // Disable **only this option**: disabling the group makes the always-possible `This place only` look
+                // dead too.
                 disabled: !summary.canFanOut,
               },
             ]}
@@ -193,7 +200,7 @@ export function NodeInspector({
         parentAlign={parentAlign}
         setField={setField}
       />
-      {/* 컨테이너 전용 — 리프에 layout 을 쓰면 W304(효과 없음)다. */}
+      {/* Containers only: writing layout on a leaf is W304 (no effect). */}
       {sceneNode.isContainer && (
         <NodeLayoutSection
           def={def}
@@ -217,7 +224,8 @@ export function NodeInspector({
         <button
           type="button"
           style={{ ...chipButton, width: "100%", marginTop: 8 }}
-          // 라벨이 **누르기 전에** 연쇄를 밝힌다 — 모달이 없으므로(§4.2 의 경고 모달은 스펙에만 있다).
+          // The label states the cascade **before pressing**: there are no modals (the §4.2 warning modal
+          // exists only in the spec).
           title="Mod+Shift+G · children move up one level and edges pointing to this container are deleted"
           onClick={onUngroup}
         >

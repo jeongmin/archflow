@@ -1,31 +1,32 @@
 /**
- * LayoutOptions — ELK/수동 배치 옵션. 기본값은 core DEFAULTS.layout (R6/R36).
- * ELK 옵션 상수는 이 패키지 1곳에서만 정의(R36) → layoutFingerprint 로 해시.
+ * LayoutOptions: ELK and manual placement options. Defaults are core DEFAULTS.layout (R6/R36).
+ * ELK option constants are defined in this one package only (R36) → hashed via layoutFingerprint.
  */
 import { DEFAULTS, hashValue, type Padding } from "@archflow/core";
 
 export type Direction = "RIGHT" | "DOWN" | "LEFT" | "UP";
 
 export interface LayoutOptions {
-  /** ELK layered 방향 (defaults.layout.direction, R6). */
+  /** ELK layered direction (defaults.layout.direction, R6). */
   direction: Direction;
-  /** 같은 레이어 노드 간 간격 (elk.spacing.nodeNode). */
+  /** Spacing between nodes in the same layer (elk.spacing.nodeNode). */
   nodeSpacing: number;
-  /** 레이어(층) 간 간격 (elk.layered.spacing.nodeNodeBetweenLayers). */
+  /** Spacing between layers (elk.layered.spacing.nodeNodeBetweenLayers). */
   layerSpacing: number;
-  /** row/column/grid 수동 배치 자식 간격. */
+  /** Spacing between children in row/column/grid manual placement. */
   gap: number;
   /**
-   * 컨테이너 content-box 기본 패딩 (컨테이너별 `layout.padding` 이 오버라이드).
-   * 문서 `defaults.layout.padding` 이 방향별 객체일 수 있어 `Padding` 을 그대로 받는다 —
-   * number 로 좁히면 객체 기본값이 조용히 버려진다.
+   * Default padding of a container's content-box (per-container `layout.padding` overrides it).
+   * The document's `defaults.layout.padding` may be a per-side object, so `Padding` is accepted as
+   * is: narrowing it to number would silently drop an object default.
    */
   padding: Padding;
 }
 
 /**
- * 문서 defaults.layout(core Defaults["layout"]) → Partial<LayoutOptions>.
- * 호출부(store/CLI)가 문서의 방향·간격 설정을 layout() 에 실제로 전달하도록 하는 다리(R6/R36).
+ * Document defaults.layout (core Defaults["layout"]) → Partial<LayoutOptions>.
+ * The bridge that lets callers (store/CLI) actually pass the document's direction and spacing
+ * settings to layout() (R6/R36).
  */
 export function toLayoutOptions(d?: {
   direction?: Direction;
@@ -44,7 +45,7 @@ export function toLayoutOptions(d?: {
   return out;
 }
 
-/** partial 옵션을 core DEFAULTS.layout 로 완성. */
+/** Completes partial options with core DEFAULTS.layout. */
 export function resolveOptions(p?: Partial<LayoutOptions>): LayoutOptions {
   const d = DEFAULTS.layout;
   const dPadding: Padding = d.padding ?? 16;
@@ -57,25 +58,26 @@ export function resolveOptions(p?: Partial<LayoutOptions>): LayoutOptions {
   };
 }
 
-/** [R36] 채택 ELK layered 옵션 — 좌표 없는 서브그래프에 적용. 문자열만 허용(elkjs 계약). */
+/** [R36] Adopted ELK layered options, applied to unpositioned subgraphs. Strings only (elkjs). */
 export function elkGraphOptions(opts: LayoutOptions): Record<string, string> {
   return {
     "elk.algorithm": "layered",
     "elk.direction": opts.direction,
     "elk.layered.spacing.nodeNodeBetweenLayers": String(opts.layerSpacing),
     "elk.spacing.nodeNode": String(opts.nodeSpacing),
-    // 엣지-노드 간격 — 엣지가 노드에 붙어 지나가지 않도록(가독성)
+    // Edge-node spacing: keeps edges from running right against nodes (readability)
     "elk.spacing.edgeNode": "24",
     "elk.layered.spacing.edgeNodeBetweenLayers": "24",
-    // 배열(문서) 순서 힌트 존중 (spike-elk 채택)
+    // Respect the array (document) order hint (adopted from spike-elk)
     "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
-    // 순환(요청 ↔ 응답·푸시)을 끊을 때 문서에 먼저 적은 노드를 흐름의 앞으로 본다. 기본 전략은
-    // 동률에서 임의로 골라, 클라이언트 ↔ 서버처럼 양방향으로 이어진 그룹의 좌우가 뒤집히곤 했다.
+    // When breaking a cycle (request ↔ response or push), treat the node written first in the document
+    // as earlier in the flow. The default strategy picks arbitrarily on ties, which often flipped left
+    // and right for groups connected in both directions, such as client ↔ server.
     "elk.layered.cycleBreaking.strategy": "MODEL_ORDER",
   };
 }
 
-/** [R36] 옵션 지문 — 옵션 변경 시 골든/캐시 무효화 신호. */
+/** [R36] Options fingerprint: signals golden and cache invalidation when options change. */
 export function layoutFingerprint(opts: LayoutOptions): string {
   return hashValue({
     v: 1,

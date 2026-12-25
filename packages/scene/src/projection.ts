@@ -1,15 +1,16 @@
 /**
- * 뷰 투영(R18) — 활성 view 의 match 로 포커스 집합 계산 (01-schema §5 규범 의사코드).
+ * View projection (R18): computes the focus set from the active view's match (01-schema §5 normative
+ * pseudocode).
  */
 import type { ResolvedModel, ViewDef, Matcher, NodeId, EdgeId } from "@archflow/core";
 import { globMatch } from "@archflow/core";
 
 export interface Projection {
-  /** dim/hide 대상이 아닌 노드(=가시 유지). coreNodes + 조상 컨테이너. */
+  /** Nodes not subject to dim/hide (stay visible): coreNodes + ancestor containers. */
   keptNodes: ReadonlySet<NodeId>;
-  /** 직접 포커스된 노드 — highlight 대상. */
+  /** Directly focused nodes: the highlight targets. */
   coreNodes: ReadonlySet<NodeId>;
-  /** 포커스된 엣지 id 집합. */
+  /** Set of focused edge ids. */
   focusEdges: ReadonlySet<EdgeId>;
 }
 
@@ -24,7 +25,8 @@ function matcherEmpty(m: Matcher | undefined): boolean {
 }
 
 /**
- * 포커스 집합 계산. 활성 뷰가 없거나 match 가 비면(전부 포커스) → null (프로젝션 없음).
+ * Computes the focus set. With no active view or an empty match (everything focused) → null (no
+ * projection).
  *
  * ```
  * N_sel = { n | n.id ∈ glob(nodes) ∨ n.tags ∩ tags ≠ ∅ ∨ n.variant ∈ variants }

@@ -8,48 +8,48 @@ created: 2026-08-01
 updated: 2026-08-02
 status: accepted
 type: adr
-summary: 앵커·별칭을 CST 에서 한 번에 추출한 명시적 곁테이블(AnchorGraph)을 io 가 소유한다. Phase 1 은 가드 6곳을 "별칭이 스팬 밖에 남는 정의를 지우지 않는다" 한 규칙으로 통일하고 #39·#53 을 닫았다. Phase 2 는 쓰기 정책을 넣어 #9 를 닫았다 — 기본은 인라인 전개(바이트 복사), 인스펙터 토글로 "공유 N곳 전부"(core 팬아웃 + io 는 정의만) 선택. 설계 8줄 중 5줄이 실측으로 반박됐다(2026-08-02 완료)
+summary: io owns an explicit side table (AnchorGraph) of anchors and aliases extracted from the CST in one pass. Phase 1 unified the 6 guards under one rule, "do not delete a definition whose alias remains outside the span", and closed #39 and #53. Phase 2 added a write policy and closed #9: inline expansion (byte copy) by default, with an inspector toggle to choose "All N shared places" (core fan-out + io edits only the definition). 5 of the 8 lines of the design were refuted by measurement (completed 2026-08-02)
 ---
 
-# ADR 0006 — 앵커 그래프
+# ADR 0006 — Anchor graph
 
-## 결정
+## Decision
 
-1. **`AnchorGraph` 를 io 가 소유한다** — 앵커는 바이트 오프셋을 가진 **소스 표현** 개념이고 core 는 바이트를 모른다. 추출 함수와 타입 모두 `@archflow/io`.
-2. **파생은 두 곳, 같은 함수로.** io 의 각 op 는 자기가 방금 파싱한 `ydoc` 에서 **매번 새로** 뽑는다(배치 안에서 소스가 op 마다 변하므로 바깥 스냅샷은 항상 낡았다). studio 는 `ingestSource`/재계산 시점에 한 번 뽑아 스냅샷으로 UI 에 준다 — **읽기 전용**이다.
-3. **가드를 한 규칙으로 통일한다**: *"별칭이 편집 스팬 밖에 남는 앵커 정의를 지우거나 대체하지 않는다."* 지금은 여섯 곳이 각자 다른 규칙을 갖고 있다(아래 표).
-4. **(b) 인라인 전개 vs (c) 전파는 지금 정하지 않는다.** 둘 다 이 그래프를 앞부분으로 공유하고, 그래프가 있으면 그 선택은 전역 의미가 아니라 **편집 시점의 사이트 선택**("이 노드만 / 공유 N곳 전부")으로 내려간다 — 백로그 #9 의 결정을 재정의하는 것이 이 ADR 의 절반이다.
+1. **io owns `AnchorGraph`.** An anchor is a **source representation** concept with byte offsets, and core does not know about bytes. Both the extraction function and the types are in `@archflow/io`.
+2. **It is derived in two places, by the same function.** Each io op extracts it **fresh every time** from the `ydoc` it just parsed (the source changes per op within a batch, so an outer snapshot is always stale). studio extracts it once at `ingestSource`/recomputation time and gives it to the UI as a snapshot, which is **read-only**.
+3. **The guards are unified under one rule**: *"Do not delete or replace an anchor definition whose alias remains outside the edit span."* Today six places each have a different rule (table below).
+4. **(b) inline expansion vs (c) propagation is not decided now.** Both share this graph as their front part, and with the graph the choice stops being a global semantic and moves down to a **per-site choice at edit time** ("only this node / all N shared places"). Redefining the decision in backlog #9 is half of this ADR.
 
-## 맥락
+## Context
 
-앵커(`&a`)/별칭(`*a`)은 엑셀의 `=A1` 참조다. 이 에디터는 장부가 둘이고(core 메모리 / io 텍스트) 앵커된 값을 건드리는 편집에서 **두 장부가 다른 말을 한다** — core 의 `node.set` 은 한 노드만 바꾸는데 io 가 앵커 정의를 치환하면 별칭 사이트 전부가 바뀐다. `fast-check` property 가 앵커를 생성하지 않아 이 분기를 못 잡는다는 사실은 IMPLEMENTATION_STATUS 가 "남은 위험" 으로 적어 둔 지 오래다.
+Anchor (`&a`) / alias (`*a`) is Excel's `=A1` reference. This editor keeps two ledgers (core in memory / io as text), and on edits that touch an anchored value **the two ledgers say different things**: core's `node.set` changes only one node, but when io replaces the anchor definition, every alias site changes. IMPLEMENTATION_STATUS has long listed as a "remaining risk" that the `fast-check` property does not generate anchors and so cannot catch this divergence.
 
-그동안 앵커 처리는 **부딪힌 자리마다 임시 규칙**으로 자랐다. 2026-08-01 현재 여섯 곳:
+Until now, anchor handling had grown as **ad hoc rules wherever something collided**. As of 2026-08-01 there are six places:
 
-| 자리 | 현재 규칙 | 문제 |
+| Place | Current rule | Problem |
 |------|-----------|------|
-| `removeFlowSeqItem` (document.ts:1161) | 앵커·태그 있으면 **무조건 거부** | 별칭이 0개여도 거부 — 항목 1개짜리 경로(`emptySeqValueEdit`)는 **조용히 지우는데** 2개 이상이면 거부. 같은 문서에서 비일관 |
-| block seq 항목 제거 | 앵커를 **조용히 라인과 함께 삭제** | 별칭이 있으면 손상 가드가 `UNREADABLE` 로 잡지만 메시지가 원인을 말하지 않는다 |
-| 맵 pair 제거 (**#53**) | 앵커를 **남긴다** | `{id: a, &k label: L}` → `{id: a, &k }` — 없던 `""` 키(E102). 별칭은 다음 pair 로 재바인딩 |
-| flow seq **삽입** (**#39**) | 삽입점이 `range[0]` = 앵커 토큰 **뒤**. **block 은 이미 옳다**(`itemLineStart`) — 설계 초안이 둘 다라고 적은 것은 틀렸다 | `[&a NEW, {...}]` — **앵커가 새 항목을 가로챈다**. 역연산은 removeFlowSeqItem 거부에 걸려 **`Mod+Z` 막다른 길** |
-| `fillEmptySeqEdit`/`emptySeqValueEdit` (748·1133) | 키 줄의 앵커·태그를 **되살린다** | 옳다 — 통일 규칙의 선례 |
-| 엣지 강등 `hasUnportableTrivia` (1452) | 앵커·태그 있으면 강등 안 함 | 보수적으로 옳으나 별칭 0개인 앵커까지 막는다 |
+| `removeFlowSeqItem` (document.ts:1161) | **Always rejects** if there is an anchor or tag | Rejects even with 0 aliases: the single-item path (`emptySeqValueEdit`) **deletes silently**, but with 2 or more it rejects. Inconsistent within the same document |
+| Block seq item removal | **Silently deletes** the anchor along with the line | If there is an alias, the corruption guard catches it as `UNREADABLE`, but the message does not state the cause |
+| Map pair removal (**#53**) | **Leaves** the anchor | `{id: a, &k label: L}` → `{id: a, &k }`: a `""` key that did not exist (E102). The alias rebinds to the next pair |
+| Flow seq **insertion** (**#39**) | The insertion point is `range[0]` = **after** the anchor token. **Block is already correct** (`itemLineStart`): the design draft was wrong to say both | `[&a NEW, {...}]`: **the anchor hijacks the new item**. The inverse operation hits the removeFlowSeqItem rejection, so **`Mod+Z` is a dead end** |
+| `fillEmptySeqEdit`/`emptySeqValueEdit` (748·1133) | **Restores** the anchor and tag on the key line | Correct: the precedent for the unified rule |
+| Edge demotion `hasUnportableTrivia` (1452) | Does not demote if there is an anchor or tag | Conservatively correct, but also blocks anchors with 0 aliases |
 
-근본 원인은 **"이 앵커에 별칭이 몇 개, 어디에 있는가" 를 아무도 모른다**는 것이다. 그 사실을 아는 순간 여섯 규칙은 하나가 된다.
+The root cause is that **nobody knows "how many aliases this anchor has, and where"**. The moment that fact is known, the six rules become one.
 
-### 확인된 사실 (2026-08-01 실측)
+### Confirmed facts (measured 2026-08-01)
 
-- `YAML.visit` 한 번으로 앵커(노드 타입·range 포함)와 별칭(source 이름·range)을 전부 열거할 수 있다.
-- **앵커 토큰은 노드 range 밖이다** — `a: &x {v: 1}` 에서 range 는 `{` 부터. #39·#53 의 기전이 정확히 이것이다.
-- `srcToken.props` 는 노드 레벨에서 `undefined` — 앵커 토큰 스팬은 CST 로 못 얻는다. **range 앞 텍스트 역스캔**으로 특정한다(`itemLineStart`·`flowSeparatorSpan` 등 이 리포가 이미 쓰는 방식).
-- `toJS()` 는 별칭 참조를 **공유 객체**로 만든다. ~~`structuredClone` 이 그 공유를 끊는다~~ → **틀렸다**: `structuredClone` 은 공유를 **보존**하고(실측), 끊는 것은 **필드 대입**뿐이다. 결론은 그대로다 — 타입 어디에도 적혀 있지 않은 보이지 않는 불변식에 기대면 안 되므로 명시적 곁테이블로 간다.
+- A single `YAML.visit` can enumerate all anchors (including node type and range) and aliases (source name and range).
+- **The anchor token is outside the node range**: in `a: &x {v: 1}` the range starts at `{`. This is exactly the mechanism of #39 and #53.
+- `srcToken.props` is `undefined` at node level: the anchor token span cannot be obtained from the CST. It is located by **scanning backward through the text before the range** (the approach this repo already uses in `itemLineStart`, `flowSeparatorSpan`, etc.).
+- `toJS()` makes alias references into **shared objects**. ~~`structuredClone` breaks that sharing~~ → **wrong**: `structuredClone` **preserves** sharing (measured), and only **field assignment** breaks it. The conclusion is the same: we must not rely on an invisible invariant that is not written down anywhere in the types, so we go with an explicit side table.
 
-## 데이터 모델
+## Data model
 
 ```ts
-// packages/io — 바이트 오프셋을 갖는 소스 층 개념이므로 io 소유
+// packages/io: owned by io because it is a source layer concept with byte offsets
 export interface AnchorSite {
-  /** 진단 path 와 같은 좌표계(R34) — `["nodes", 0, "style"]`. */
+  /** Same coordinate system as diagnostic paths (R34): `["nodes", 0, "style"]`. */
   path: readonly (string | number)[];
   range: readonly [number, number];
 }
@@ -57,163 +57,177 @@ export interface AnchorSite {
 export interface AnchorEntry {
   name: string;
   definition: AnchorSite;
-  /** `&name` 토큰 자신의 스팬(노드 range **밖**). `null` = 불투명 → 보수적 거부. */
+  /** Span of the `&name` token itself (**outside** the node range). `null` = opaque → reject conservatively. */
   token: readonly [number, number] | null;
   aliases: readonly AnchorSite[];
 }
 
 export interface AnchorGraph {
-  /** **문서 순서 배열** — 이름 맵이 아니다(구현 결과 2 참조). */
+  /** **Array in document order**, not a name map (see implementation result 2). */
   entries: readonly AnchorEntry[];
   sourceLength: number;
 }
 
 export function extractAnchorGraph(doc: YamlDocument, source: string): AnchorGraph;
-/** 통일 규칙의 유일한 판정식 — 이 스팬이 정의를 삼키는데 별칭이 밖에 남는가. */
+/** The only predicate of the unified rule: does this span swallow a definition while aliases remain outside. */
 export function danglingAliases(g: AnchorGraph, start: number, end: number): readonly { name; site }[];
-/** 이 노드가 차지하는 자리의 시작 — props(앵커·태그)가 있으면 그 앞. 삽입점·제거 스팬이 쓴다. */
+/** Start of the place this node occupies: before its props (anchor/tag) if any. Used by insertion points and removal spans. */
 export function nodeStartWithProps(src: string, node: YAML.Node): number;
 ```
 
-`ownerOfPath`(path → 소유 개체)는 **만들지 않았다** — 배지를 노드 단위로 두면서 필요가 없어졌다.
-인스펙터가 `ResolvedNode` 의 부모 사슬로 문서 path 를 복원해 접두 비교한다(`anchorBadge.tsx`).
+`ownerOfPath` (path → owning object) was **not built**: putting badges at node level removed the need.
+The inspector reconstructs the document path from the parent chain of `ResolvedNode` and compares prefixes (`anchorBadge.tsx`).
 
-## 소비자 계약
+## Consumer contract
 
-| 소비자 | 파생 시점 | 쓰는 것 |
+| Consumer | When derived | What it uses |
 |--------|-----------|---------|
-| io 각 op (`applyOneToSource`) | **op 마다 자기 ydoc 에서** — 배치 중 바깥 그래프는 낡았다 | 통일 가드 규칙, 삽입점 보정, 스팬 확장 |
-| studio 스토어 | `ingestSource` + `applyOpsAtomically` 성공 후 | 스냅샷 `anchors` 필드 (읽기 전용) |
-| 인스펙터 | 스냅샷 | **노드 단위** 배지(필드 단위 아님 — 섹션 5개 시그니처를 바꿔야 하고 `kinds` 아래 앵커는 대응 필드가 없다) |
-| 플래너 (deletion 등) | 스냅샷 | 거부 사유를 **실행 전에** 라벨로 예고 (#54 방식) |
+| Each io op (`applyOneToSource`) | **Per op, from its own ydoc**: during a batch, an outer graph is stale | Unified guard rule, insertion point correction, span extension |
+| studio store | After `ingestSource` + `applyOpsAtomically` succeed | Snapshot `anchors` field (read-only) |
+| Inspector | Snapshot | **Node-level** badge (not field-level: that would require changing 5 section signatures, and anchors under `kinds` have no corresponding field) |
+| Planners (deletion etc.) | Snapshot | Announce the rejection reason by label **before execution** (the #54 approach) |
 
-## 단계
+## Phases
 
-### Phase 1 — 그래프 + 가드 통일 + #39·#53 (결정 불필요, 착수 가능)
+### Phase 1 — Graph + guard unification + #39·#53 (no decision needed, ready to start)
 
-쓰기 **정책**은 바꾸지 않는다. 바뀌는 것은 일관성과 두 결함뿐이다.
+The write **policy** does not change. Only consistency and two defects change.
 
-| 자리 | Phase 1 이후 |
+| Place | After Phase 1 |
 |------|--------------|
-| flow seq 제거 | 별칭이 제거 스팬 **밖**에 있을 때만 거부(사유에 별칭 위치 명시). 별칭 0개면 앵커와 함께 삭제 — 1개짜리 경로와 일치하게 된다 |
-| block seq 제거 | 같은 규칙 — 조용한 삭제 → 별칭 있으면 **명확한 거부**(지금은 UNREADABLE 가드가 사후에 잡는다) |
-| 맵 pair 제거 (#53) | 별칭 없으면 **스팬에 앵커 토큰 포함**(`""` 키 소멸), 있으면 거부 |
-| flow seq 삽입 (#39) | 삽입점을 **props(앵커·태그) 앞**으로 — 원래 항목에 남는다. 가로채기·undo 막다른 길 동시 소멸. block 은 무변경 |
-| 빈 시퀀스 치환 | 현행 유지 (이미 규칙에 부합) |
-| 엣지 강등 | 현행 유지 (보수적 거부 — Phase 2 후보) |
-| 인스펙터 | 노드 단위 배지 (읽기 전용) — 문구는 **결과**를 말한다(`고치면 N곳도 바뀜`) |
+| Flow seq removal | Rejects only when an alias is **outside** the removal span (the reason states the alias position). With 0 aliases, deletes the anchor along with it, matching the single-item path |
+| Block seq removal | Same rule: silent deletion → **clear rejection** if there is an alias (today the UNREADABLE guard catches it after the fact) |
+| Map pair removal (#53) | With no alias, **include the anchor token in the span** (the `""` key disappears); with one, reject |
+| Flow seq insertion (#39) | Move the insertion point **before the props (anchor/tag)**, so they stay with the original item. Both the hijacking and the undo dead end disappear. Block is unchanged |
+| Empty sequence replacement | Keep as is (already follows the rule) |
+| Edge demotion | Keep as is (conservative rejection, a Phase 2 candidate) |
+| Inspector | Node-level badge (read-only): the wording states the **consequence** (`editing changes N other places`) |
 
-**검증**: ① 추출 단위 테스트(스칼라·맵·시퀀스·중첩·앵커 키·`<<` 를 평범한 키로), ② 가드 표의 각 행을 바이트로 고정, ③ **앵커를 생성하는 arbitrary** 를 io property 테스트에 추가 — 기록된 사각지대("property 가 앵커를 생성하지 않아 못 잡는다")를 닫는다. 계약: 모든 op 는 (성공 ∧ core≡io) ∨ 명확한 거부. 조용한 분기 금지. ④ mutant 스윕(스팬 확장 되돌리기·별칭 유무 판정 반전·삽입점 보정 제거).
+**Verification**: ① extraction unit tests (scalar, map, sequence, nested, anchored key, `<<` as an ordinary key), ② lock each row of the guard table down byte for byte, ③ add an **arbitrary that generates anchors** to the io property tests, closing the recorded blind spot ("the property does not generate anchors, so it cannot catch this"). Contract: every op is either (success ∧ core≡io) ∨ a clear rejection. No silent divergence. ④ Mutant sweep (revert span extension, invert the alias presence check, remove the insertion point correction).
 
-### Phase 2 — 쓰기 정책: 사이트 선택 (별도 착수, UI 결정 하나 필요)
+### Phase 2 — Write policy: site choice (started separately, needs one UI decision)
 
-그래프가 있으면 #9 의 (b)/(c)는 전역 정책이 아니라 **편집 다이얼로그의 두 버튼**이 된다:
+With the graph, #9's (b)/(c) is not a global policy but **two buttons in an edit dialog**:
 
-> `style` 은 **3곳이 공유**합니다 — [이 노드만] [공유하는 3곳 전부]
+> `style` is **shared by 3 places**: [Only this node] [All 3 shared places]
 
-- **[이 노드만]** = (b): 별칭 사이트 편집 → 그 사이트를 리터럴로 전개 후 새 값. 정의 사이트 편집 → **전개-후-편집**(모든 별칭 사이트를 옛 값 리터럴로 전개, 앵커 제거, 대상만 새 값). 결정적이고 core 의미(사이트별)와 일치한다. *기각한 대안*: 앵커 재배치(다음 별칭 사이트로 정의 이동) — 새 정의 자리를 고르는 규칙이 임의적이다.
-- **[전부]** = (c)의 실용형: **N개 op 팬아웃**(EdgeInspector 의 `sources` 전파 선례, 한 undo 엔트리). core 는 그대로 — op 의미를 재정의하지 않는다.
-- 경고 표면은 #54 의 사후 배너를 재사용한다(§7.3 의 "편집 로그 경고" 를 새 프리미티브 없이).
+- **[Only this node]** = (b): editing an alias site → expand that site into a literal, then apply the new value. Editing the definition site → **expand-then-edit** (expand every alias site into a literal of the old value, remove the anchor, give only the target the new value). Deterministic and consistent with core's meaning (per site). *Rejected alternative*: relocating the anchor (moving the definition to the next alias site), because the rule for choosing the new definition place is arbitrary.
+- **[All]** = a practical form of (c): **fan out into N ops** (precedent: EdgeInspector's `sources` propagation, one undo entry). core stays as is: the meaning of an op is not redefined.
+- The warning surface reuses the after-the-fact banner from #54 (the "edit log warning" of §7.3 without a new primitive).
 
-미결로 남기는 것: 강등 시 앵커를 문자열 표기로 이월할지(`- &e1 "a -> b"` 는 유효하다), 기본 버튼을 어느 쪽으로 둘지.
+Left open: whether to carry anchors over into string notation on demotion (`- &e1 "a -> b"` is valid), and which button should be the default.
 
 
-## 구현 결과 (Phase 1, 2026-08-01)
+## Implementation results (Phase 1, 2026-08-01)
 
-`packages/io/src/anchors.ts` + 가드 3곳(`removeSeqItemEdit` 진입부 · `removePair` flow 분기 ·
-`insertFlowSeqItem`). 테스트 +59(총 1010). mutant 14종 중 13종 검출(남은 하나는 토큰 경계
-이중 방어 — 스캔의 멈춤 집합이 이미 같은 일을 해서 도달 불가, 코드 주석에 명시).
+`packages/io/src/anchors.ts` + 3 guards (entry of `removeSeqItemEdit` · flow branch of `removePair` ·
+`insertFlowSeqItem`). Tests +59 (1010 in total). 13 of 14 mutants detected (the remaining one is a
+double defense at the token boundary: the scan's stop set already does the same job, so it is
+unreachable, as stated in a code comment).
 
-**설계와 달랐던 것 다섯 가지** — 전부 실측이 잡았다:
+**Five things that differed from the design**, all caught by measurement:
 
-1. **역스캔에 조용한 손상이 있었다.** 주석의 **마지막 토큰**이 같은 이름의 `&x` 면(`- &x # ref &x`)
-   스캐너가 주석 안의 것을 집는다. 그 오프셋으로 삽입하면 새 항목이 주석에 먹혀 사라지고 결과가
-   유효한 YAML 이라 손상 가드도 침묵한다. **주석을 스캔 전에 마스킹**해서 고쳤다(`#` 이 앵커 이름에
-   들어갈 수 있으므로 — `&a#b` 는 유효하다 — 앞이 공백인 `#` 만 주석으로 본다).
-2. **이름 하나에 항목 하나는 틀렸다.** 같은 이름 재정의를 YAML 은 오류·경고 없이 받고, 별칭은
-   **자기 앞의 가장 가까운** 정의에 묶인다. 맵으로 두면 정의 하나가 조용히 사라져 "이 정의를 지우면
-   별칭이 뜨는가" 판정이 틀린다 → **문서 순서 배열 + 최근접 정의 바인딩**.
-3. **태그도 재바인딩한다.** `[!!map {id: x}, {id: y}]` 에서 x 를 지우면 `[!!map {id: y}]` — y 가
-   타입을 물려받는다. 앵커만 다루려던 것을 **props(앵커·태그) 전체**로 넓혔다.
-4. **판정 범위는 항목의 range 다.** 처음엔 실제 삭제 스팬(줄 시작부터)을 썼는데, block 시퀀스의
-   range 는 **첫 항목의 `-` 에서 시작**해서 **시퀀스 자신의 앵커**를 "지워진다" 고 오판했다
-   (`emptySeqValueEdit` 는 그 앵커를 되살린다).
-5. **`dispatch` 가 적용 여부를 안 알려줬다.** 앵커 가드가 거부해도 삭제 UI 가 "삭제됨" 배너를
-   띄웠다(실브라우저 실측). `dispatch` 를 `Promise<boolean>` 으로 바꿔 호출자가 알 수 있게 했다 —
-   #54 가 심은 결함을 #56 이 드러낸 것이다.
+1. **The backward scan had a silent corruption.** If the **last token** of a comment is a `&x` with the
+   same name (`- &x # ref &x`), the scanner picks the one inside the comment. Inserting at that offset
+   makes the new item get eaten by the comment and vanish, and because the result is valid YAML, the
+   corruption guard stays silent too. Fixed by **masking comments before scanning** (since `#` can be
+   part of an anchor name, `&a#b` is valid, only a `#` preceded by whitespace counts as a comment).
+2. **One entry per name was wrong.** YAML accepts redefinition of the same name without error or
+   warning, and an alias binds to **the nearest definition before it**. With a map, one definition
+   silently disappears and the "would aliases dangle if this definition were removed" check is wrong
+   → **array in document order + nearest-definition binding**.
+3. **Tags rebind too.** Removing x from `[!!map {id: x}, {id: y}]` gives `[!!map {id: y}]`: y inherits
+   the type. What was meant to handle only anchors was widened to **all props (anchor and tag)**.
+4. **The range for the check is the item's range.** At first the actual deletion span (from the start
+   of the line) was used, but a block sequence's range **starts at the `-` of the first item**, so it
+   misjudged **the sequence's own anchor** as "being deleted" (`emptySeqValueEdit` restores that
+   anchor).
+5. **`dispatch` did not report whether it applied.** Even when the anchor guard rejected, the delete UI
+   showed a "Deleted" banner (measured in a real browser). `dispatch` was changed to
+   `Promise<boolean>` so callers can know: #56 exposed a defect that #54 had planted.
 
-**함께 고친 것**: `ingestSource` 가 **원본**(CRLF 가능)을 파싱하고 있었다. 그래프 오프셋은 스냅샷
-소스(LF)와 같은 좌표계여야 하므로 `this.source` 를 파싱하도록 바꿨다(#32 불변식 A 를 그래프에도).
+**Fixed along with it**: `ingestSource` was parsing the **original** (possibly CRLF). Graph offsets
+must be in the same coordinate system as the snapshot source (LF), so it now parses `this.source`
+(invariant A of #32, applied to the graph too).
 
-**Phase 1 이 닫지 않은 것**: 별칭이 **편집 가능한 필드 값**을 가리키면 `node.set` 이 여전히
-doc↔source 를 가른다 — `anchorprop.test.ts` 가 그 분기를 **오늘의 사실로 고정**한다(Phase 2 가
-그 표를 뒤집는다). property 가 그 표면이 내가 고른 한 문서보다 **넓다**는 것을 즉시 찾아냈다.
-그리고 삭제 UI 는 거부를 **사전에** 알리지 못한다(플래너가 그래프를 안 본다) — 눌러야 E999 로 안다.
+**What Phase 1 did not close**: if an alias points to an **editable field value**, `node.set` still
+splits doc↔source: `anchorprop.test.ts` **pins that divergence as today's fact** (Phase 2 flips that
+table). The property immediately found that this surface is **wider** than the one document I picked.
+And the delete UI cannot announce a rejection **in advance** (the planner does not look at the graph):
+you only learn of it through E999 after clicking.
 
-## 구현 결과 (Phase 2, 2026-08-02)
+## Implementation results (Phase 2, 2026-08-02)
 
-`packages/io/src/anchorwrite.ts`(정책) + `document.ts` 배선 + `apps/studio/.../anchorScope.ts`(UI 모델)
-+ 인스펙터 세그먼트 + 사후 배너. 테스트 +43(총 1063). **mutant 13종 전부 검출.**
+`packages/io/src/anchorwrite.ts` (policy) + wiring in `document.ts` + `apps/studio/.../anchorScope.ts` (UI model)
++ inspector segment + after-the-fact banner. Tests +43 (1063 in total). **All 13 mutants detected.**
 
-**Phase 2 설계 여덟 줄 중 다섯이 틀렸다** — 착수 전 실측이 넷을, 실브라우저가 하나를 잡았다:
+**Five of the eight lines of the Phase 2 design were wrong**: measurement before starting caught four, a real browser caught one:
 
-1. **`[전부] = N개 op 팬아웃` 은 앵커를 죽인다.** 문서 해시는 맞는데(그래서 아무 검사도 안 운다)
-   별칭 사이트의 값 range 가 곧 `*v` 라 치환이 그것을 리터럴로 덮고 `&v` 가 별칭 0개 고아로 남는다.
-   다음 편집부터 공유가 안 된다. → **core 에는 팬아웃, io 에는 정의 사이트 하나만.** 다섯 형상
-   전부에서 해시가 정확히 일치하고(`1x6n56he3t8`/`1spnx5ohbni`/`4fcfvw0r1p`/`jghzvayskj`/`16offgrsp1l`)
-   `*v` 가 살아남으며 **undo 가 바이트로 왕복**한다.
-2. **`[이 노드만]` 의 별칭 사이트 절반은 이미 구현돼 있었다** — 오늘의 `node.set` 하나가 정확히
-   그 일을 하고 core≡io 다. Phase 2 가 새로 짠 것은 **정의 사이트**(전개-후-편집)뿐이다.
-3. **"앵커 제거" 는 하지 않는다.** core 어휘에 앵커가 없고, 토큰 스팬을 무조건 지우면 블록 값에서
-   `BLOCK_AS_IMPLICIT_KEY` 다. 별칭 0개 고아 앵커는 **완전히 유효**(진단 0건 실측)하므로 **남긴다** —
-   P6 이고, 사람이 고른 이름을 버리지 않는다.
-4. **"편집 시점의 사이트 선택" 이 전역 정책을 대체하지 못한다.** `anchorprop.test.ts` 는 UI 없이
-   `applyOpsToSource` 를 직접 때리고, `node.set` 생산자 11곳 중 **6곳이 인스펙터 밖**이다
-   (캔버스·재부모화·waypoint). → **본체는 io 기본 정책**이고 토글은 그 위의 opt-in 이다. 덕분에
-   인스펙터 없는 여섯 경로가 공짜로 고쳐졌다.
-5. **토글은 헤더 배지 옆에 못 들어간다**(실브라우저) — 헤더에 `flexWrap` 이 없어 제목이 0px 로
-   찌부러진다. 패널 **본문 첫 행**으로 내렸다.
+1. **`[All] = fan out into N ops` kills the anchor.** The document hash matches (so no check
+   complains), but the value range of an alias site is the `*v` itself, so replacement overwrites it
+   with a literal and `&v` is left an orphan with 0 aliases. From the next edit on, nothing is shared.
+   → **Fan-out in core, only the single definition site in io.** In all five shapes the hashes match
+   exactly (`1x6n56he3t8`/`1spnx5ohbni`/`4fcfvw0r1p`/`jghzvayskj`/`16offgrsp1l`), `*v` survives and
+   **undo round-trips byte for byte**.
+2. **The alias site half of `[Only this node]` was already implemented**: today's single `node.set`
+   does exactly that and core≡io. The only thing Phase 2 newly wrote is the **definition site**
+   (expand-then-edit).
+3. **"Removing the anchor" is not done.** The core vocabulary has no anchors, and unconditionally
+   deleting the token span gives `BLOCK_AS_IMPLICIT_KEY` on block values. An orphan anchor with 0
+   aliases is **completely valid** (measured: 0 diagnostics), so it is **kept**: this is P6, and a
+   name a person chose is not thrown away.
+4. **"Site choice at edit time" cannot replace a global policy.** `anchorprop.test.ts` hits
+   `applyOpsToSource` directly without UI, and **6 of the 11** producers of `node.set` are **outside
+   the inspector** (canvas, reparenting, waypoints). → **The core of it is io's default policy**, and
+   the toggle is an opt-in on top. As a result, the six paths without an inspector were fixed for free.
+5. **The toggle does not fit next to the header badge** (real browser): the header has no `flexWrap`,
+   so the title gets squashed to 0px. Moved down to the **first row of the panel body**.
 
-**전개는 재직렬화가 아니라 바이트 복사다.** 정의 값의 소스 바이트를 그대로 별칭 자리에 넣는다 —
-표기 보존이 공짜고 `styledValue` 를 안 타며 앵커 토큰을 건드릴 필요도 없다. 대가는 **여러 줄 값을
-전개할 수 없다**는 것(인라인 자리에 넣으면 들여쓰기가 깨진다) → 그런 정의의 편집은 앵커 이름을 밝혀
-거부한다.
+**Expansion is a byte copy, not reserialization.** The source bytes of the definition value are put
+into the alias place as they are: notation is preserved for free, `styledValue` is not involved and
+the anchor token need not be touched. The price is that **multi-line values cannot be expanded**
+(putting one in an inline place breaks the indentation) → edits to such definitions are rejected,
+naming the anchor.
 
-**계획은 op 마다 다시 세운다.** 배치 시작 시 한 번 세우면 앞선 구조 op 가 사이트를 밀어 낡는다
-(실측: `node.remove` 하나로 별칭 path 가 `nodes.2` → `nodes.1`). 그 덕에 **순서 무관성**도 따라온다.
+**The plan is rebuilt for every op.** If built once at batch start, earlier structural ops shift the
+sites and it goes stale (measured: a single `node.remove` changed an alias path from `nodes.2` →
+`nodes.1`). This also brings **order independence**.
 
-**삭제는 팬아웃을 탈 수 없다** — 별칭을 건너뛰면 정의를 지우는 순간 미해소로 남는다. 정의 사이트
-삭제는 언제나 전개를 먼저 하고, 그래서 예전에 배치 전체를 `SourcePatchError` 로 떨어뜨리던
-"정의 먼저" 순서가 이제 성공한다.
+**Deletion cannot ride the fan-out**: skipping aliases leaves them unresolved the moment the
+definition is deleted. Deleting a definition site always expands first, so the "definition first"
+order, which used to fail the whole batch with `SourcePatchError`, now succeeds.
 
-**닫은 사각지대**: `anchorprop.test.ts` 의 `allowDiverge` 예외 **둘을 없애고 필드 자체를 지웠다**
-(남겨 두면 다음 결함의 은신처가 된다). 문서 5종(도달 불가 별칭 3종·같은 노드 두 사이트·시퀀스 단축
-표기)과 팬아웃 커맨드를 추가했다. 계약이 이제 절대적이다 — **조용한 분기 0건**.
+**Closed blind spot**: **removed the two** `allowDiverge` exceptions in `anchorprop.test.ts` **and
+deleted the field itself** (leaving it would make it a hideout for the next defect). Added 5 kinds of
+documents (3 kinds of unreachable alias, two sites in the same node, sequence shorthand notation) and
+a fan-out command. The contract is now absolute: **0 silent divergences**.
 
-**실브라우저가 잡은 것**: `SegmentGroup` 의 `disabled` 가 **그룹 전체**를 끄는 바람에, 언제나 가능한
-`[이 자리만]` 까지 회색이 되어 "아무것도 못 고른다" 로 보였다. `SegmentOption.disabled`(칸별)를
-더해 고쳤다 — 선택지가 **줄어든** 것과 컨트롤이 **죽은** 것은 다른 상태다.
+**What the real browser caught**: `disabled` on `SegmentGroup` turned off the **whole group**, so even
+the always-available `[This place only]` was greyed out and it looked like "nothing can be picked".
+Fixed by adding `SegmentOption.disabled` (per cell): **fewer** options and a **dead** control are
+different states.
 
-**남은 것**: 엣지 인스펙터에는 토글이 없다(`App.tsx` 의 `EdgeInspector` 에 `key` 가 없어 로컬 상태를
-가질 수 없고, 엣지 파생 id(R26)의 서수 문제가 팬아웃에 얹힌다). io 기본 정책이 엣지도 수렴시키므로
-**분기는 없고** 선택지만 없다. 그리고 칸별 비활성은 리포에 React 렌더 테스트 인프라가 없어
-(`environment: "node"`) 실브라우저 실측만이 증거다.
+**Remaining**: the edge inspector has no toggle (`EdgeInspector` in `App.tsx` has no `key`, so it
+cannot hold local state, and the ordinal problem of derived edge ids (R26) piles onto the fan-out).
+io's default policy converges edges too, so **there is no divergence**, only no choice. And per-cell
+disabling has only real-browser measurement as evidence, because the repo has no React render test
+infrastructure (`environment: "node"`).
 
-## 비목표
+## Non-goals
 
-- **YAML merge key(`<<`)** — 1.2 core 에서는 특수하지 않아 평범한 키로 파싱된다. `%YAML 1.1` 이 계약 밖인 것과 같은 결 — 검출·거부도 하지 않고 미지 키 진단(W102)에 맡긴다.
-- **앵커 붙은 키**(`? &k`) — 그래프에는 기록하되 그 키를 건드리는 편집은 거부. 픽스처·실사용 0.
-- core 에 앵커 개념 도입 — 하지 않는다. core 는 계속 바이트·표기 무지.
+- **YAML merge key (`<<`)**: not special in 1.2 core, so it parses as an ordinary key. Like `%YAML 1.1` being outside the contract: it is neither detected nor rejected, and is left to the unknown key diagnostic (W102).
+- **Anchored keys** (`? &k`): recorded in the graph, but edits touching the key are rejected. 0 uses in fixtures or real use.
+- Introducing an anchor concept into core: we will not. core stays ignorant of bytes and notation.
 
-## 위험
+## Risks
 
-- **낡은 그래프**: 배치 중 소스가 변한다 → io 는 절대 바깥 그래프를 받지 않는다(계약 표). `sourceLength` 불일치 시 개발 빌드에서 throw.
-- **역스캔의 취약성**: `&name` 앞에 태그·주석이 겹치는 변칙 표기 — 추출 테스트가 변칙 모음을 고정하고, 특정 실패 시 해당 항목을 그래프에서 빼는 대신 **전체 편집 거부가 아니라 그 앵커만 "불투명"** 으로 표시해 보수적 거부로 후퇴한다.
-- **행동 변화의 방향**: Phase 1 은 두 곳에서 **더 허용적**이 된다(별칭 0개 앵커의 삭제). 손상 가드는 그대로 뒤에 서 있다.
+- **Stale graph**: the source changes during a batch → io never accepts an outer graph (contract table). On a `sourceLength` mismatch, development builds throw.
+- **Fragility of the backward scan**: irregular notation where tags and comments pile up before `&name`. Extraction tests lock down a collection of irregular cases, and on failure to locate, instead of removing the entry from the graph, **only that anchor is marked "opaque", not the whole edit rejected**, retreating to conservative rejection.
+- **Direction of behavior change**: Phase 1 becomes **more permissive** in two places (deleting anchors with 0 aliases). The corruption guard still stands behind.
 
 ## Related Documents
 
-- [[0004-removal-symmetry-and-flow-sequences]] — flow 항목 거부의 출처. 이 ADR 이 그 거부를 조건부로 바꾼다
-- [[0005-source-patch-corruption-guard]] — UNREADABLE 백스톱. 그래프는 그것을 대체하지 않고 앞에 선다
-- [[backlog-done]] #9 · #39 · #53 · #56 — 이 설계가 닫거나 여는 항목들
-- 01-schema §7.3 — "인라인 전개 + 편집 로그 경고" 관례의 출처
+- [[0004-removal-symmetry-and-flow-sequences]]: origin of the flow item rejection. This ADR makes that rejection conditional
+- [[0005-source-patch-corruption-guard]]: the UNREADABLE backstop. The graph does not replace it but stands in front of it
+- [[backlog-done]] #9 · #39 · #53 · #56: items this design closes or opens
+- 01-schema §7.3: origin of the "inline expansion + edit log warning" convention

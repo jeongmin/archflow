@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
-"""Archflow · Mermaid · D2 비교 벤치마크.
+"""Benchmark comparing Archflow, Mermaid and D2.
 
-같은 시나리오(scenario/)를 세 도구로 렌더링하고 두 가지를 잰다.
+Renders the same scenario (scenario/) with all three tools and measures two things.
 
-  시험 1  첫 그림 품질   — Archflow 진단(W403 교차, W404 라벨 겹침 등)을 출력한다.
-                          Mermaid·D2 는 진단이 없으므로 PNG 를 사람이 눈으로 본다.
-  시험 2  편집 안정성    — 같은 편집 세 번(E1 웹 클라이언트 추가, E2 주문 큐 삽입,
-                          E3 Telegram 삭제)을 적용하고, 바뀌지 않은 리프 상자의 중심이
-                          단계마다 얼마나 움직였는지 SVG 에서 읽는다(20px 초과 = 움직임).
+  Test 1  first-draft quality  Prints the Archflow diagnostics (W403 crossings, W404 label
+                               overlaps and so on). Mermaid and D2 have no diagnostics, so
+                               a person looks at their PNGs.
+  Test 2  edit stability       Applies the same three edits (E1 add a web client, E2 insert an
+                               order queue, E3 remove Telegram) and reads from the SVG how far
+                               the centers of the unchanged leaf boxes moved at each step
+                               (more than 20px = moved).
 
-실행:
-  python3 evals/compare/run.py [출력 폴더]          # 기본 출력: $TMPDIR/archflow-compare
+Run:
+  python3 evals/compare/run.py [output folder]      # default: $TMPDIR/archflow-compare
 
-도구:
-  - Archflow  저장소의 `npm run cli` (항상 실행)
-  - D2        PATH 의 `d2` (없으면 건너뜀). `--layout elk` 로 그린다.
-  - Mermaid   환경 변수 MMDC=<mmdc 경로> (없으면 건너뜀). 시스템 Chrome 을 쓰려면
-              MMDC_PUPPETEER=<puppeteer.json> 을 함께 준다.
+Tools:
+  - Archflow  `npm run cli` in this repository (always runs)
+  - D2        `d2` on PATH (skipped if missing). Drawn with `--layout elk`.
+  - Mermaid   environment variable MMDC=<path to mmdc> (skipped if missing). To use the system
+              Chrome, also pass MMDC_PUPPETEER=<puppeteer.json>.
 
-2026-12-20 첫 측정 결과와 해석은 README.md 에 있다.
+README.md holds the first results (2026-12-20) and how to read them.
 """
 import base64, json, math, os, re, shutil, subprocess, sys, tempfile
 
@@ -48,50 +50,50 @@ def must_replace(s, old, new):
     return s.replace(old, new)
 
 
-# ---- 편집 세 번 (도구마다 문법만 다르고 뜻은 같다) ----
+# ---- Three edits (same meaning, only the syntax differs per tool) ----
 def mm_edits(s):
     v = [s]
-    s = must_replace(s, "    desktop[데스크톱 앱]\n", "    desktop[데스크톱 앱]\n    web[웹]\n") \
-        + "  web <-->|주문 요청 · 화면 갱신| gateway\n"; v.append(s)
-    s = must_replace(s, "    sync[포지션 동기화]\n", "    sync[포지션 동기화]\n    queue[주문 큐]\n")
-    s = must_replace(s, "  order -->|시장가 주문| rest\n", "  order -->|주문 적재| queue\n  queue -->|시장가 주문| rest\n"); v.append(s)
-    s = must_replace(s, "    tg[Telegram 알림]\n", "")
-    s = must_replace(s, "  sync -.->|체결 메시지| tg\n", ""); v.append(s)
+    s = must_replace(s, "    desktop[Desktop app]\n", "    desktop[Desktop app]\n    web[Web]\n") \
+        + "  web <-->|Place order · refresh| gateway\n"; v.append(s)
+    s = must_replace(s, "    sync[Position sync]\n", "    sync[Position sync]\n    queue[Order queue]\n")
+    s = must_replace(s, "  order -->|Market order| rest\n", "  order -->|Enqueue order| queue\n  queue -->|Market order| rest\n"); v.append(s)
+    s = must_replace(s, "    tg[Telegram alerts]\n", "")
+    s = must_replace(s, "  sync -.->|Fill message| tg\n", ""); v.append(s)
     return v
 
 
 def d2_edits(s):
     v = [s]
-    s = must_replace(s, "  desktop: 데스크톱 앱\n", "  desktop: 데스크톱 앱\n  web: 웹\n") \
-        + "clients.web <-> server.gateway: 주문 요청 · 화면 갱신\n"; v.append(s)
-    s = must_replace(s, "  sync: 포지션 동기화\n", "  sync: 포지션 동기화\n  queue: 주문 큐\n")
-    s = must_replace(s, "server.order -> ext.rest: 시장가 주문\n",
-                     "server.order -> server.queue: 주문 적재\nserver.queue -> ext.rest: 시장가 주문\n"); v.append(s)
-    s = must_replace(s, "  tg: Telegram 알림\n", "")
-    s = must_replace(s, "server.sync -> ext.tg: 체결 메시지 {class: evt}\n", ""); v.append(s)
+    s = must_replace(s, "  desktop: Desktop app\n", "  desktop: Desktop app\n  web: Web\n") \
+        + "clients.web <-> server.gateway: Place order · refresh\n"; v.append(s)
+    s = must_replace(s, "  sync: Position sync\n", "  sync: Position sync\n  queue: Order queue\n")
+    s = must_replace(s, "server.order -> ext.rest: Market order\n",
+                     "server.order -> server.queue: Enqueue order\nserver.queue -> ext.rest: Market order\n"); v.append(s)
+    s = must_replace(s, "  tg: Telegram alerts\n", "")
+    s = must_replace(s, "server.sync -> ext.tg: Fill message {class: evt}\n", ""); v.append(s)
     return v
 
 
 def af_edits(s, indent, web_edges):
-    """indent: 리프 항목 들여쓰기. web_edges: E1 에서 붙일 엣지 줄."""
+    """indent: indentation of the leaf items. web_edges: edge lines that E1 appends."""
     v = [s]
-    s = must_replace(s, f"{indent}- {{id: desktop, label: 데스크톱 앱}}\n",
-                     f"{indent}- {{id: desktop, label: 데스크톱 앱}}\n{indent}- {{id: web, label: 웹}}\n") + web_edges; v.append(s)
-    s, n = re.subn(r"(" + re.escape(indent) + r"- \{id: sync, label: 포지션 동기화[^\n]*\n)", r"\1" + indent + "- {id: queue, label: 주문 큐}\n", s)
+    s = must_replace(s, f"{indent}- {{id: desktop, label: Desktop app}}\n",
+                     f"{indent}- {{id: desktop, label: Desktop app}}\n{indent}- {{id: web, label: Web}}\n") + web_edges; v.append(s)
+    s, n = re.subn(r"(" + re.escape(indent) + r"- \{id: sync, label: Position sync[^\n]*\n)", r"\1" + indent + "- {id: queue, label: Order queue}\n", s)
     assert n == 1
-    s = must_replace(s, '  - "order -> rest : req | 시장가 주문"\n',
-                     '  - "order -> queue : req | 주문 적재"\n  - "queue -> rest : req | 시장가 주문"\n'); v.append(s)
-    s, n = re.subn(re.escape(indent) + r"- \{id: tg, label: Telegram 알림[^\n]*\n", "", s)
+    s = must_replace(s, '  - "order -> rest : req | Market order"\n',
+                     '  - "order -> queue : req | Enqueue order"\n  - "queue -> rest : req | Market order"\n'); v.append(s)
+    s, n = re.subn(re.escape(indent) + r"- \{id: tg, label: Telegram alerts[^\n]*\n", "", s)
     assert n == 1
-    s = must_replace(s, '  - "sync -> tg : evt | 체결 메시지"\n', ""); v.append(s)
+    s = must_replace(s, '  - "sync -> tg : evt | Fill message"\n', ""); v.append(s)
     return v
 
 
-FINAL_EDITS = lambda s: af_edits(s, "          ", '  - "web <-> gateway : req | 주문 요청 · 화면 갱신"\n')
-FIRST_EDITS = lambda s: af_edits(s, "      ", '  - "web -> gateway : req | 주문 요청"\n  - "gateway -> web : evt | 화면 갱신"\n')
+FINAL_EDITS = lambda s: af_edits(s, "          ", '  - "web <-> gateway : req | Place order · refresh"\n')
+FIRST_EDITS = lambda s: af_edits(s, "      ", '  - "web -> gateway : req | Place order"\n  - "gateway -> web : evt | Refresh"\n')
 
 
-# ---- SVG 에서 리프 중심 좌표 읽기 ----
+# ---- Read leaf centers from the SVG ----
 def mm_pos(svg):
     return {m.group(1): (float(m.group(2)), float(m.group(3))) for m in re.finditer(
         r'<g class="node[^"]*" id="my-svg-flowchart-([a-z]+)-\d+"[^>]*transform="translate\(([-\d.]+), ([-\d.]+)\)"', svg)}
@@ -131,7 +133,7 @@ def svg_width(path):
 
 
 def render(tool, src, path):
-    """path: 확장자 없는 출력 경로. SVG·PNG 를 쓰고 리프 중심 좌표를 돌려준다."""
+    """path: output path without an extension. Writes the SVG and PNG and returns the leaf centers."""
     if tool == "mm":
         with open(path + ".mmd", "w", encoding="utf-8") as f: f.write(src)
         extra = ["-p", PUPPETEER] if PUPPETEER else []
@@ -161,7 +163,7 @@ def measure(tool, versions, tag):
 
 
 def pin_like_a_human(src, auto_svg, probe_path):
-    """자동 배치 결과를 리프 position 으로 기록하고, 사람이 하듯 포지션 동기화를 게이트웨이 아래로 내린다."""
+    """Record the auto layout as leaf positions, then move Position sync below the gateway as a person would."""
     def pinned(s, rel):
         for c, (x, y) in rel.items():
             s, n = re.subn(r"(\{id: " + c + r", label: [^}]*?)\}",
@@ -170,7 +172,7 @@ def pin_like_a_human(src, auto_svg, probe_path):
         return s
     r0 = af_rects(auto_svg)
     rel = {c: (r0[c][0] - r0[p][0], r0[c][1] - r0[p][1]) for c, p in PARENT.items()}
-    # 부모 content-box 원점(헤더·패딩)을 모르므로 한 번 그려서 오프셋을 잰다.
+    # The origin of the parent content box (header, padding) is unknown, so draw once and measure the offset.
     with open(probe_path + ".arch.yaml", "w", encoding="utf-8") as f: f.write(pinned(src, rel))
     sh(["npm", "run", "-s", "cli", "--", "export", probe_path + ".arch.yaml", "--svg", probe_path + ".svg"], cwd=REPO)
     pr = af_rects(open(probe_path + ".svg", encoding="utf-8").read())
@@ -190,7 +192,7 @@ def af_check(path):
         c = d["code"]
         if not (c.startswith("W4") or c.startswith("E")):
             continue
-        # W403 은 진단 하나가 "엣지 교차 N곳" 으로 개수를 싣는다. 나머지는 진단 하나가 한 건이다.
+        # A single W403 carries the count ("N edge crossings"). For every other code, one diagnostic is one finding.
         m = re.search(r"^(\d+) edge crossing", d.get("message", "")) if c == "W403" else None
         out[c] = out.get(c, 0) + (int(m.group(1)) if m else 1)
     return dict(sorted(out.items()))
@@ -200,11 +202,11 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     res = {"test1": {}, "test2": {}}
 
-    # 시험 1 — Archflow 진단
+    # Test 1: Archflow diagnostics
     for name in ["trade-first.arch.yaml", "trade.arch.yaml"]:
         res["test1"][name] = af_check(os.path.join(SCN, name))
 
-    # 시험 2 — 편집 안정성
+    # Test 2: edit stability
     if MMDC:
         res["test2"]["mermaid"] = measure("mm", mm_edits(read("trade.mmd")), "mm")
     else:

@@ -8,1960 +8,2029 @@ updated: 2026-12-16
 status: completed
 project: archflow
 type: roadmap
-summary: "archflow 백로그에서 닫힌 69건의 원문(2026-07-30 ~ 2026-12-16). 항목마다 무엇을 구현·결정했고 어떤 전제가 틀렸는지가 남아 있다. 2026-11-30 backlog.md 에서 분리"
+summary: "The original text of the 69 items closed in the archflow backlog (2026-07-30 ~ 2026-12-16). Each item records what was implemented and decided and which premise turned out wrong. Split out of backlog.md on 2026-11-30"
 source: conversation
 ---
 
-# archflow 백로그 완료 기록
+# archflow backlog: completed items
 
-[[backlog]] 에서 닫힌 항목 69건의 본문이다. 2026-11-30 에 backlog 를 정리하면서 원문을 고치지 않고 옮겼다. 남은 일과 다음 착수 권장은 [[backlog]] 에 있다.
+These are the bodies of the 69 items closed in [[backlog]]. They were moved without editing the original text when the backlog was cleaned up on 2026-11-30. Remaining work and recommended next steps are in [[backlog]].
 
-> [!note] 읽을 때 주의
-> - 본문의 "위 항목" · "아래 항목" · "이 세션" · "이 리포의 첫 ~" 같은 표현은 옮기기 전 문서와 그 시점을 기준으로 한다.
-> - 항목 순서는 원래 문서 순서를 지켰다. `##` 묶음 제목은 등록할 때의 분류이고, 지금은 전부 닫혔다.
-> - #26·#69 는 2026-11-30 정리에서 닫았다. 원문 위에 정리 메모를 붙였다.
-> - 정리 뒤에 닫은 항목(#85~)은 「정리 이후 완료」 묶음에 있다.
-> - 원래 문서 맨 앞에 있던 표와 "다음 착수 권장"(2026-08-11 무렵)은 맨 아래 「옮기기 전의 표지」에 그대로 두었다.
+> [!note] Read with care
+> - Phrases in the bodies such as "the item above", "the item below", "this session" or "the first ~ in this repo" refer to the document and point in time before the move.
+> - Items keep the order of the original document. The `##` group headings are the classification at the time of filing, and everything in them is now closed.
+> - #26 and #69 were closed during the 2026-11-30 cleanup. A cleanup note was added above the original text.
+> - Items closed after the cleanup (#85~) are in the "Completed after the cleanup" group.
+> - The table and the "recommended next steps" (around 2026-08-11) that sat at the top of the original document are kept as they were in "Front matter from before the move" at the very bottom.
 
-## 색인: 완료일 역순
+## Index: by completion date, newest first
 
-| 완료일 | 항목 | 결과 |
+| Completed | Item | Result |
 |--------|------|------|
-| 2026-12-16 | 설정 기어 (§1.2) — 그리드 스냅 · 자동 저장 · 카메라 동기화 · 단축키 표 | ✅ |
-| 2026-12-16 | #49 엣지 드래그 생성(포트 점) | ✅ |
-| 2026-12-06 | #43 io 삽입 경로가 LF 를 하드코딩한다 — 소비자 경계(MCP)에서 닫음 | ✅ |
-| 2026-11-30 | #67 io 소스 레벨 `node.wrap` / `node.unwrap` | ✅ |
-| 2026-11-30 | #68 core `node.wrap` 이 비연속 형제 undo 에서 순서를 섞는다 | ✅ |
-| 2026-11-30 | #87 소스 패널 드래그 리사이즈 (§1.1) | ✅ |
-| 2026-11-30 | #86 리사이즈 중 동일 W/H 매칭 가이드 (§3.2) | ✅ |
-| 2026-11-30 | #70 앵커 가드가 이동을 삭제로 판정한다 | ✅ |
-| 2026-11-30 | #57 `- *alias` 항목이 source map 에 없다 — §2.2 선택 동기화 데드존 | ✅ |
-| 2026-11-30 | #85 엣지 tag·label 편집 + 방향 반전 (§8.2) | ✅ |
-| 2026-11-30 | #69 삽입점 앞 주석 런의 소속이 삽입으로 뒤바뀐다 | ✅ |
-| 2026-11-30 | #26 좁은 화면에서 크롬이 자동으로 접히지 않는다 (§1.1) | ❌ 반증 |
-| 2026-09-30 | 연타한 명령이 옛 상태로 계획된다 — 명령형 편집 전반 | ✅ |
-| 2026-09-29 | 엣지가 무관한 노드를 가로지른다 — 장애물 회피 라우팅 | ✅ |
-| 2026-09-17 | 컨테이너 모서리 이중 라운드 · 배치 여백 | ✅ |
-| 2026-08-13 | 사용성 피드백 2건 — 테마 발견성 · 휠 줌 감도 | ✅ |
-| 2026-08-13 | 디자인 토큰 + 다크 테마 | ✅ |
-| 2026-08-12 | 복제(`Mod+D` · `Alt+드래그`) + 키보드 미세 이동(§4.4) | ✅ |
-| 2026-08-11 | #83 스펙은 `view.focus`, 구현은 `view.highlight` — 픽스처의 강조가 무동작이었다 | ✅ |
-| 2026-08-11 | `Alt` 드래그 충돌 — R25 재배정 집행 | ✅ |
-| 2026-08-11 | 스마트 가이드 (§4.1 드래그) — 정렬선 · 등간격 · 스냅 | ✅ |
-| 2026-08-11 | 저장 안전망 — `beforeunload` 가드 + 탭 제목(§7.2) | ✅ |
-| 2026-08-11 | 빠른 승리 4건 — 미니맵 · id 수정 · 삭제 라벨 · 낡은 문구 | ✅ |
-| 2026-08-11 | #79 변환 결과가 뷰포트에 안 들어온다 — 카메라 명령 셋(`Shift+1`/`2`/`0`)이 없다 | ✅ |
-| 2026-08-10 | #84 io 가 쓰는 문자열은 ASCII 가 아니면 항상 인용된다 | ✅ |
-| 2026-08-07 | #80 `view.upsert` 가 원문 표기를 안 보고 통째로 재직렬화한다 | ✅ |
-| 2026-08-06 | #51 여러 줄로 적힌 값이 인라인으로 접힌다 | ✅ |
-| 2026-08-06 | #81 드래그가 문서를 통째로 재배치한다 — 위치 제스처를 draw.io 모델로 | ✅ |
-| 2026-08-06 | #82 전부 핀이 된 레벨에 텍스트로 노드를 추가하면 갈 곳이 없다 | ❌ 반증 |
-| 2026-08-06 | #73 §4.3 변환 애니메이션 | ✅ |
-| 2026-08-05 | #65 W308 + 자동배치 엔드포인트의 waypoints | ✅ |
-| 2026-08-05 | #74 필드 삭제→undo 가 표기를 잃는다 | ✅ |
-| 2026-08-05 | #76 맵 표기 엣지의 값 편집이 표기를 강등한다 | ✅ |
-| 2026-08-05 | #66 노드 라벨 인라인 편집 | ✅ |
-| 2026-08-05 | #64 정렬 후 겹침 | ✅ |
-| 2026-08-05 | #77 ESC 우선순위 체인 · #78 로빙 tabindex | ✅ |
-| 2026-08-05 | #61 선택 컨텍스트 | ✅ Phase 1 |
-| 2026-08-04 | #75 `default: true` 뷰가 문서를 열 때 적용되지 않는다 | ✅ |
-| 2026-08-04 | #60 다중 엣지 kind 일괄 변경 + `EdgeInspector` 대표-비교 버그 | ✅ |
-| 2026-08-04 | #62 `간격 균등 ▾` — 분산이 축퇴하는 그룹의 유일한 구제책 | ✅ |
-| 2026-08-04 | #63 §4.3 `row로 ▾` — free→row/column/grid 변환 | ✅ |
-| 2026-08-04 | #71 `Toolbar` 가 광고하는 `Mod+.` 이 어디에도 바인딩돼 있지 않다 | ✅ |
-| 2026-08-02 | 다중 선택 (§3.1 · §1.5 다중 행 · §3.3) | ✅ |
-| 2026-08-02 | #58 정렬·분산 도구(§4.2 툴바 + §1.5 그리드) | ✅ |
-| 2026-08-02 | #59 `Mod+G` / `Mod+Shift+G` 그룹 묶기·해제 | ✅ |
-| 2026-08-02 | #9 앵커/별칭 시 doc↔source 의미 분기 | ✅ |
-| 2026-08-01 | #48 레이블 가로 넘침 | ✅ |
-| 2026-08-01 | #30 `core.validate` 방어성 — 임의 데이터에 던진다 | ✅ |
-| 2026-08-01 | #38 block 시퀀스 중간 삽입이 앞 항목의 주석을 새 노드에 재귀속시킨다 | ✅ |
-| 2026-08-01 | #39 flow 시퀀스 중간 삽입이 앵커를 가로채고 그 undo 가 막힌다 | ✅ #56 Phase 1 에 포함 |
-| 2026-08-01 | #52 제거·이동-출발이 주석을 남긴다 | ✅ 결정 |
-| 2026-08-01 | #11 io 잔여 소품 — 음수 index · 빈 맵 · `removeFlowSeqItem` 중복 · flow 뷰 주석 | ✅ |
-| 2026-08-01 | #56 앵커 그래프 Phase 1 | ✅ |
-| 2026-08-01 | #53 앵커 붙은 맵 pair 제거가 없던 `""` 키를 만든다 | ✅ #56 Phase 1 에 포함 |
-| 2026-08-01 | #54 삭제 UI — 노드·엣지·뷰 | ✅ |
-| 2026-08-01 | #55 `save()` 에 유효성 가드가 없다 | ✅ |
-| 2026-07-31 | 탭B 아웃라인 + 개별 숨김(§1.3 · §5.6) | ✅ |
-| 2026-07-31 | 연결 도구(E) — 캔버스에서 엣지를 만들 방법이 없었다 | ✅ |
-| 2026-07-31 | #22 `layout.justify` 구현 (주축 분배) | ✅ |
-| 2026-07-31 | #18 badges 렌더 경로 신설 (또는 스펙에서 제거 결정) | ✅ |
-| 2026-07-31 | #15 엣지 라우팅 세그먼트에 기본값 복귀 칸 추가 | ✅ |
-| 2026-07-31 | #50 io 가 `position: [x, y]` 단축 표기를 맵으로 바꿔 쓴다 | ✅ |
-| 2026-07-31 | #20 io — 새 키 삽입 위치가 §10.2 정준 순서를 안 지킨다 | ✅ |
-| 2026-07-30 | #34 자동배치 컨테이너 드롭은 좌표가 아니라 삽입 인덱스여야 한다 | ✅ |
-| 2026-07-30 | #37 드롭 피드백 — 파란 인셋 하이라이트 + 삽입선 | ✅ |
-| 2026-07-30 | #40 컨테이너 sublabel — layout 은 44 를 예약하는데 아무 렌더러도 그리지 않는다 | ✅ |
-| 2026-07-30 | #41 outside 헤더 레이블이 export 경계에 union 되지 않는다 (S8-C) | ✅ |
-| 2026-07-30 | #32 CRLF 소스에서 편집기↔스토어 동일성 가정이 깨진다 | ✅ |
-| 2026-07-30 | #35 layout 의 `contentOffset` 을 export 하고 studio 미러를 없앤다 | ✅ |
+| 2026-12-16 | Settings gear (§1.2) — grid snap · auto save · camera sync · shortcut sheet | ✅ |
+| 2026-12-16 | #49 Creating edges by drag (port dots) | ✅ |
+| 2026-12-06 | #43 The io insertion path hardcodes LF — closed at the consumer boundary (MCP) | ✅ |
+| 2026-11-30 | #67 io source-level `node.wrap` / `node.unwrap` | ✅ |
+| 2026-11-30 | #68 core `node.wrap` scrambles order on undo of non-contiguous siblings | ✅ |
+| 2026-11-30 | #87 Drag to resize the source panel (§1.1) | ✅ |
+| 2026-11-30 | #86 Same W/H matching guides while resizing (§3.2) | ✅ |
+| 2026-11-30 | #70 The anchor guard judges a move as a deletion | ✅ |
+| 2026-11-30 | #57 `- *alias` items are missing from the source map — a dead zone in §2.2 selection sync | ✅ |
+| 2026-11-30 | #85 Edge tag and label editing + direction reversal (§8.2) | ✅ |
+| 2026-11-30 | #69 An insertion changes which item the comment run before the insertion point belongs to | ✅ |
+| 2026-11-30 | #26 Chrome does not auto-collapse on narrow screens (§1.1) | ❌ Refuted |
+| 2026-09-30 | Rapid-fire commands are planned against stale state — command-style editing in general | ✅ |
+| 2026-09-29 | Edges run across unrelated nodes — obstacle avoidance routing | ✅ |
+| 2026-09-17 | Doubled rounding on container corners · layout padding | ✅ |
+| 2026-08-13 | 2 pieces of usability feedback — theme discoverability · wheel zoom sensitivity | ✅ |
+| 2026-08-13 | Design tokens + dark theme | ✅ |
+| 2026-08-12 | Duplicate (`Mod+D` · `Alt+drag`) + keyboard nudge (§4.4) | ✅ |
+| 2026-08-11 | #83 The spec says `view.focus`, the implementation `view.highlight` — the fixture's emphasis did nothing | ✅ |
+| 2026-08-11 | `Alt` drag conflict — carried out the R25 reassignment | ✅ |
+| 2026-08-11 | Smart guides (§4.1 drag) — alignment lines · equal spacing · snap | ✅ |
+| 2026-08-11 | Save safety net — `beforeunload` guard + tab title (§7.2) | ✅ |
+| 2026-08-11 | 4 quick wins — minimap · id editing · delete label · stale wording | ✅ |
+| 2026-08-11 | #79 Conversion results do not fit in the viewport — the three camera commands (`Shift+1`/`2`/`0`) are missing | ✅ |
+| 2026-08-10 | #84 Strings written by io are always quoted unless they are ASCII | ✅ |
+| 2026-08-07 | #80 `view.upsert` reserializes the whole thing without looking at the source notation | ✅ |
+| 2026-08-06 | #51 Values written across several lines are folded inline | ✅ |
+| 2026-08-06 | #81 A drag rearranges the whole document — position gestures moved to the draw.io model | ✅ |
+| 2026-08-06 | #82 A node added by text to a fully pinned level has nowhere to go | ❌ Refuted |
+| 2026-08-06 | #73 §4.3 conversion animation | ✅ |
+| 2026-08-05 | #65 W308 + waypoints on auto-laid-out endpoints | ✅ |
+| 2026-08-05 | #74 Field deletion → undo loses the notation | ✅ |
+| 2026-08-05 | #76 Editing a value of a map-notation edge downgrades the notation | ✅ |
+| 2026-08-05 | #66 Inline editing of node labels | ✅ |
+| 2026-08-05 | #64 Overlap after aligning | ✅ |
+| 2026-08-05 | #77 ESC priority chain · #78 roving tabindex | ✅ |
+| 2026-08-05 | #61 Selection context | ✅ Phase 1 |
+| 2026-08-04 | #75 A `default: true` view is not applied when the document is opened | ✅ |
+| 2026-08-04 | #60 Bulk kind change for multiple edges + `EdgeInspector` representative-comparison bug | ✅ |
+| 2026-08-04 | #62 `Even spacing ▾` — the only remedy for groups where distribute degenerates | ✅ |
+| 2026-08-04 | #63 §4.3 `Convert to row ▾` — free→row/column/grid conversion | ✅ |
+| 2026-08-04 | #71 The `Mod+.` advertised by `Toolbar` is not bound anywhere | ✅ |
+| 2026-08-02 | Multi-selection (§3.1 · §1.5 multi-rows · §3.3) | ✅ |
+| 2026-08-02 | #58 Align and distribute tools (§4.2 toolbar + §1.5 grid) | ✅ |
+| 2026-08-02 | #59 `Mod+G` / `Mod+Shift+G` group and ungroup | ✅ |
+| 2026-08-02 | #9 doc↔source semantic divergence with anchors/aliases | ✅ |
+| 2026-08-01 | #48 Horizontal label overflow | ✅ |
+| 2026-08-01 | #30 `core.validate` robustness — throws on arbitrary data | ✅ |
+| 2026-08-01 | #38 Inserting into the middle of a block sequence reassigns the previous item's comment to the new node | ✅ |
+| 2026-08-01 | #39 Inserting into the middle of a flow sequence hijacks an anchor, and its undo is blocked | ✅ Included in #56 Phase 1 |
+| 2026-08-01 | #52 Removal and move-source leave comments behind | ✅ Decision |
+| 2026-08-01 | #11 Remaining io odds and ends — negative index · empty map · `removeFlowSeqItem` duplication · flow view comments | ✅ |
+| 2026-08-01 | #56 Anchor graph Phase 1 | ✅ |
+| 2026-08-01 | #53 Removing an anchored map pair creates a `""` key that did not exist | ✅ Included in #56 Phase 1 |
+| 2026-08-01 | #54 Delete UI — nodes, edges, views | ✅ |
+| 2026-08-01 | #55 `save()` has no validity guard | ✅ |
+| 2026-07-31 | Tab B outline + individual hide (§1.3 · §5.6) | ✅ |
+| 2026-07-31 | Connect tool (E) — there was no way to create edges on the canvas | ✅ |
+| 2026-07-31 | #22 Implement `layout.justify` (main-axis distribution) | ✅ |
+| 2026-07-31 | #18 New render path for badges (or decide to remove it from the spec) | ✅ |
+| 2026-07-31 | #15 Add a reset-to-default slot to the edge routing segments | ✅ |
+| 2026-07-31 | #50 io rewrites the `position: [x, y]` shorthand as a map | ✅ |
+| 2026-07-31 | #20 io — new keys are not inserted in the §10.2 canonical order | ✅ |
+| 2026-07-30 | #34 A drop into an auto-laid-out container must be an insertion index, not coordinates | ✅ |
+| 2026-07-30 | #37 Drop feedback — blue inset highlight + insertion line | ✅ |
+| 2026-07-30 | #40 Container sublabel — layout reserves 44 but no renderer draws it | ✅ |
+| 2026-07-30 | #41 Outside header labels are not unioned into the export bounds (S8-C) | ✅ |
+| 2026-07-30 | #32 The editor↔store identity assumption breaks on CRLF sources | ✅ |
+| 2026-07-30 | #35 Export layout's `contentOffset` and remove the studio mirror | ✅ |
 
-## 정리 이후 완료 (2026-11-30~)
+## Completed after the cleanup (2026-11-30~)
 
-[[backlog]] 를 정리한 뒤에 닫은 항목이다. 열린 큐에 있던 본문을 그대로 옮기고 위에 구현 기록을 붙였다.
+These are items closed after [[backlog]] was cleaned up. The text from the open queue is moved as is, with an implementation record added on top.
 
-### 설정 기어 (§1.2)
+### Settings gear (§1.2)
 
-**완료** ✅ 2026-12-16. 툴바 오른쪽 끝의 ⚙ 에서 테마 · 그리드 스냅(끔/4/8/16) · 자동 저장 · 카메라 동기화를 바꾸고 단축키 표를 연다. 값은 `settings.ts` 스토어가 localStorage 에 둔다.
+**Done** ✅ 2026-12-16. The ⚙ at the right end of the toolbar changes theme · grid snap (Off/4/8/16) · auto save · camera sync and opens the shortcut sheet. The `settings.ts` store keeps the values in localStorage.
 
-**자동 저장이 기존 저장의 결함 넷을 드러냈다.** 사람이 가끔 누를 때는 드물던 것이 2초마다 저장하면 일상이 된다. 모두 `saveEcho.test.ts` 가 잠근다.
+**Auto save exposed four defects in the existing save path.** What was rare when a person saved now and then becomes routine when saving every 2 seconds. `saveEcho.test.ts` locks all of them.
 
-- **에코 무시(§2.3)가 없었다.** 파일 감시가 내가 방금 쓴 내용을 외부 변경으로 받아, 저장할 때마다 리로드가 히스토리에 쌓이고 다시 실행이 지워졌다. 그새 더 고쳤으면 나 자신과의 충돌 배너가 떴다. 디스크의 원본 바이트(`diskRaw`)를 기억해 같으면 무시한다.
-- **쓰는 동안의 편집이 저장된 것으로 처리됐다.** `await write` 뒤에 그 시점의 소스를 기준선으로 삼았기 때문이다. 쓴 것을 기준선으로 삼는다.
-- **겹친 저장의 순서가 보장되지 않았다.** 이제 줄을 세운다.
-- **`좌표만 병합` 의 결과가 "저장됨" 으로 보였다.** 병합 결과는 디스크에 없으므로 이제 저장 안 됨이다.
+- **There was no echo suppression (§2.3).** The file watcher took what I had just written as an external change, so every save piled a reload onto the history and wiped redo. If more edits had been made in the meantime, a banner appeared about a conflict with myself. The raw bytes on disk (`diskRaw`) are now remembered and identical content is ignored.
+- **Edits made during a write were treated as saved**, because the source at the time after `await write` was taken as the baseline. What was written is now the baseline.
+- **The order of overlapping saves was not guaranteed.** They are now queued.
+- **The result of `Merge positions only` showed as "Saved".** The merge result is not on disk, so it is now unsaved.
 
-자동 저장은 쓰기 직전에 디스크를 한 번 읽는다. 감시가 아직 못 본 외부 변경이 있으면 쓰지 않고 충돌 배너로 넘긴다.
+Auto save reads the disk once right before writing. If there is an external change the watcher has not seen yet, it does not write and hands over to the conflict banner.
 
-**그리드는 부모 안쪽 기준이다.** 파일에 적히는 상대 좌표가 간격의 배수가 된다. 형제와의 정렬이 격자를 이기고, 반 칸도 움직이지 않은 축은 격자 밖이어도 그 자리를 지킨다.
+**The grid is relative to the inside of the parent.** The relative position written to the file is a multiple of the spacing. Alignment with siblings beats the grid, and an axis that has not moved even half a cell keeps its place, even off the grid.
 
-격자는 **놓을 때만** 붙는다. 끄는 동안에도 붙였더니 화면이 떨려 보인다는 지적을 받고 같은 날 고쳤다. 형제 정렬이 붙고 떨어지는 경계에서 되튀던 것(2026-08-11 부터 있었다)도 떨어지는 거리를 늘려 함께 없앴다.
+The grid snaps **only on drop**. Snapping during the drag as well drew a complaint that the screen looked jittery, and it was fixed the same day. The bouncing at the boundary where sibling alignment snaps and releases (present since 2026-08-11) was removed too, by increasing the release distance.
 
-**스펙과 다르게 한 것 둘.** 간격 1px 은 좌표가 정수라 "끔" 과 같아서 `끔` 하나로 합쳤다. 테마는 기어에 넣으면서 상태바에도 남겼다 — 기어로만 옮기면 예전에 지적받은 두 번 클릭이 돌아온다.
+**Two things done differently from the spec.** A 1px spacing is the same as "off" because positions are integers, so the two were merged into `Off`. The theme was put in the gear but also left in the status bar: moving it to the gear only would bring back the two clicks that were complained about before.
 
-**검증**: 실브라우저에서 OPFS 파일 핸들로 열고 감시를 켠 채 확인했다. 드래그 → 자동 저장 → 에코 뒤에도 되돌리기가 드래그를 되돌리고, 외부 변경은 덮어쓰지 않고 배너로 가며, `내 변경 유지` 를 고르면 저장이 이어진다. 파일 선택기를 통한 진짜 로컬 파일은 이 환경에서 못 열어 봤다.
+**Verification**: checked in a real browser, opening with an OPFS file handle and the watcher on. Undo still reverts a drag after drag → auto save → echo, external changes are not overwritten but go to the banner, and choosing `Keep my changes` resumes saving. A real local file through the file picker could not be opened in this environment.
 
-### #49 엣지 **드래그** 생성(포트 점)
+### #49 Creating edges by **drag** (port dots)
 
-**완료** ✅ 2026-12-16. 사용자가 **(a) 포트 점만**을 골랐다. 노드에 마우스를 올리면 네 변 가운데에 점이 뜨고, 점에서 끌어 다른 노드에 놓으면 선이 생긴다. 끄는 동안 휠·`Tab` 으로 종류를 바꾼다. 판정은 `connectDrag.ts`, 커밋·거부·고스트는 연결 도구(E)와 같은 세션을 쓴다.
+**Done** ✅ 2026-12-16. The user picked **(a) port dots only**. Hovering a node shows a dot in the middle of each of the four sides, and dragging from a dot and dropping on another node creates an edge. The wheel or `Tab` changes the kind during the drag. Hit detection is in `connectDrag.ts`; commit, rejection and ghost use the same session as the connect tool (E).
 
-- 자기 자신이나 자기를 감싼 컨테이너 위에 놓으면 취소다. 컨테이너 안쪽이 클릭을 받아서(아래 「작은 잔여」) 그대로 두면 부모의 빈 곳에 놓을 때마다 "포함 관계" 거부가 떴다.
-- 점을 누르기만 하면(4px 미만) 평범한 노드 클릭이다.
-- 연결 도구의 소스·타깃 테두리가 리프 노드 **아래에** 그려져 보이지 않던 결함을 함께 고쳤다(`ViewportPortal` 은 z-index 가 auto 다).
+- Dropping on the node itself or on a container that encloses it cancels. The inside of a container receives the click (see "Small leftovers" below), so without this every drop on an empty spot of the parent raised a "containment" rejection.
+- Just pressing a dot (under 4px) is an ordinary node click.
+- Also fixed a defect where the source and target outlines of the connect tool were drawn **below** leaf nodes and could not be seen (`ViewportPortal` has z-index auto).
 
-아래는 결정 전의 원문이다.
+Below is the original text from before the decision.
 
-§8.1 의 "기본(드래그)" 경로다: 노드 호버 시 4방향 중앙 포트 점 페이드인 → 포트 **또는 테두리 임의 지점**에서 드래그 → 고스트 → 유효 타깃에 드롭 = 생성. kind 칩 + 휠/`Tab` 순환도 이 경로 소속이다.
+This is the "default (drag)" path of §8.1: hovering a node fades in port dots at the middle of the 4 sides → drag from a port **or any point on the border** → ghost → dropping on a valid target creates the edge. The kind chip + wheel/`Tab` cycling also belong to this path.
 
-연결 도구(E)가 같은 결과를 내므로 **기능 공백은 아니다** — 남은 것은 두 번째 제스처다.
+The connect tool (E) gives the same result, so this is **not a functional gap**: what is left is a second gesture.
 
-**결정이 필요한 지점 하나**: 스펙의 "테두리 임의 지점" 이 이미 두 제스처와 겹친다.
-- **리사이즈 핸들**(§3.2) — 선택된 노드의 테두리·코너
-- **컨테이너 보더 그립**(히트 모델 `hitTestContainer`, 권장 링 ≈8px) — 컨테이너를 잡아 끄는 유일한 영역(fill 은 투과)
+**One point needs a decision**: the spec's "any point on the border" already overlaps two gestures.
+- **Resize handles** (§3.2) — the border and corners of a selected node
+- **Container border grip** (hit model `hitTestContainer`, recommended ring ≈8px) — the only area where a container can be grabbed and dragged (the fill passes through)
 
-세 번째로 "연결 시작" 을 같은 링에 얹으면 **컨테이너를 옮길 수 없게 되거나 리사이즈가 죽는다**. 후보: (a) **포트 점만** 연결 시작(테두리 제외 — 스펙 문구를 좁힌다), (b) modifier 로 가른다, (c) 선택 상태로 가른다(비선택 = 연결, 선택 = 리사이즈).
+Putting "start connection" on the same ring as a third one would **either make containers impossible to move or kill resizing**. Candidates: (a) start connections from **port dots only** (not the border, narrowing the spec wording), (b) split by modifier, (c) split by selection state (unselected = connect, selected = resize).
 
-**RF 배선 주의**: RF v12 의 연결 제스처는 `Handle` 요소에서 시작해야 한다. 현재 `FloatingHandles` 는 엣지 마운트용 앵커라 1×1 · `pointerEvents: none` · `isConnectable: false` 다(`packages/react/src/components/handles.tsx`). 포트 점을 실제 `Handle` 로 만들면 `connectionMode="loose"` + `onConnect` 로 갈 수 있지만, **그 순간 4개 핸들이 히트 영역이 되어** 위 겹침이 실물이 된다. `onConnect` 를 안 쓰고 포인터 이벤트로 직접 구현하는 길도 있다(연결 도구가 이미 판정·커밋·고스트를 다 갖고 있어 재사용분이 크다).
+**Note on RF wiring**: the RF v12 connection gesture must start on a `Handle` element. The current `FloatingHandles` are anchors for mounting edges, so they are 1×1 · `pointerEvents: none` · `isConnectable: false` (`packages/react/src/components/handles.tsx`). Making the port dots real `Handle`s would allow going with `connectionMode="loose"` + `onConnect`, but **at that moment the 4 handles become hit areas** and the overlap above becomes real. Another route is to implement it directly with pointer events without `onConnect` (much can be reused because the connect tool already has hit detection, commit and ghost).
 
-### ~~#43 io 삽입 경로가 LF 를 하드코딩한다~~ ✅ 2026-12-06 — 소비자 경계(MCP)에서 닫음
+### ~~#43 The io insertion path hardcodes LF~~ ✅ 2026-12-06 — closed at the consumer boundary (MCP)
 
-> [!note] 해소 (2026-12-06)
-> **io 는 고치지 않았다.** 재개 조건이던 "디스크 바이트를 직접 패치하는 첫 소비자" 가 MCP `diagram_patch`·`diagram_write`(`packages/mcp/src/tools.ts`)로 생겼고, 그 소비자가 디스크 경계에서 EOL 을 다룬다: 원본을 `readEolInfo` 로 읽고, `toLf` 로 접은 LF 텍스트로 전개·적용·가드·검증을 모두 한 뒤, 쓸 때만 `restoreEol` 로 되돌린다. 스튜디오 `editorStore` 가 디스크 경계에서 LF 로 접는 것(#32 "앱 내부는 LF 만")과 같은 구조라 io 는 계속 LF 만 받는다.
+> [!note] Resolved (2026-12-06)
+> **io was not changed.** The condition for reopening, "the first consumer that patches disk bytes directly", arrived as MCP `diagram_patch`·`diagram_write` (`packages/mcp/src/tools.ts`), and that consumer handles EOL at the disk boundary: it reads the original with `readEolInfo`, does all of expand, apply, guard and validate on LF text folded with `toLf`, and restores with `restoreEol` only when writing. This is the same structure as the studio's `editorStore` folding to LF at the disk boundary (#32 "only LF inside the app"), so io still receives only LF.
 >
-> 아래 본문의 `applyOpsToSource` 감싸기 안을 버린 이유: 혼합 EOL 입력에서 `applyOpsToSource(src, [])` 의 바이트 동일성을 깨서 #32 의 치유 예외를 **모든 패치**로 넓힌다. 소비자 경계에 두면 치유는 디스크에 실제로 쓰는 순간에만 일어나고, MCP 는 그 사실을 결과의 `notes` 에 적는다(spec ai-feedback-loop §6 Design Decision).
+> Why the option in the body below of wrapping `applyOpsToSource` was dropped: on mixed-EOL input it breaks the byte identity of `applyOpsToSource(src, [])`, widening #32's healing exception to **every patch**. At the consumer boundary, healing happens only at the moment of actually writing to disk, and MCP records that in `notes` in the result (spec ai-feedback-loop §6 Design Decision).
 >
-> **검증(실측)**: `packages/mcp/src/tools.test.ts` — CRLF 파일에 블록 계열 삽입(`node.add` · `edge.add` · block `node.set` 신규 키)과 cascade 삭제(`edge.remove` + `node.remove` + `view.upsert`)를 한 배치로 patch 해도 결과에 단독 LF 가 없다. `diagram_write` 에 LF YAML 을 넘겨도 CRLF 로 남는다. 혼합 EOL 파일은 지배 EOL 로 통일되고 `notes` 에 적힌다.
+> **Verification (measured)**: `packages/mcp/src/tools.test.ts` — patching a CRLF file with block-style insertions (`node.add` · `edge.add` · a new key via block `node.set`) and cascade deletions (`edge.remove` + `node.remove` + `view.upsert`) in one batch leaves no lone LF in the result. Passing LF YAML to `diagram_write` also stays CRLF. A mixed-EOL file is unified to the dominant EOL and this is recorded in `notes`.
 >
-> 남은 것: `archflow layout --write` 같은 다른 디스크 소비자가 생기면 같은 세 단계를 그쪽 경계에 둔다.
+> Left: if another disk consumer such as `archflow layout --write` appears, put the same three steps at its boundary.
 
-CRLF 문서에 블록 계열 삽입(`node.add` · `edge.add` · `edges` 키 신설 · block `node.set` 신규 키 · `view.upsert`)을 하면 단독 LF 가 섞인다. flow 계열과 `node.move` 는 이미 CRLF 를 보존한다. 그런데 지금은 이 경로에 CRLF 를 넘기는 생산자가 없다. 유일한 소비자인 `editorStore` 가 디스크 경계에서 LF 로 접은 뒤 넘기기 때문이다(#32 의 "앱 내부는 LF 만"). 지금 고치면 실사용 없는 코드가 된다(#35 의 교훈).
+Block-style insertions into a CRLF document (`node.add` · `edge.add` · creating the `edges` key · a new key via block `node.set` · `view.upsert`) mix in lone LFs. Flow style and `node.move` already preserve CRLF. Right now, though, no producer passes CRLF into this path, because the only consumer, `editorStore`, folds to LF at the disk boundary before passing it on (#32's "only LF inside the app"). Fixing it now would produce code with no real use (the lesson of #35).
 
-시그니처는 정해 두었다. 함수마다 `eol` 파라미터를 다는 대신 `applyOpsToSource` 입구에서 `toLf`, 출구에서 `restoreEol` 하는 세 줄짜리 감싸기다. 다만 이 감싸기는 혼합 EOL 입력에서 `applyOpsToSource(src, [])` 의 바이트 동일성을 깨서, #32 가 허용한 치유 예외를 모든 패치로 넓힌다. 그래서 소비자가 생길 때 함께 판단한다.
+The signature has been settled. Instead of an `eol` parameter on every function, it is a three-line wrapper that does `toLf` on entry to `applyOpsToSource` and `restoreEol` on exit. However, this wrapper breaks the byte identity of `applyOpsToSource(src, [])` on mixed-EOL input, widening the healing exception allowed by #32 to every patch. So it will be judged together with the consumer when one appears.
 
-**재개 조건**: 05-ai-bridge §3.1 `archflow layout --write` 나 §6 MCP `diagram_patch` 처럼 디스크 바이트를 직접 패치하는 첫 소비자가 생기면, 그 소비자와 같은 커밋에 넣는다. 실측 표는 [[IMPLEMENTATION_STATUS]] 의 "#43 은 보류하고 시그니처만 확정했다" note 에 있다.
+**Reopen when**: the first consumer that patches disk bytes directly appears, such as `archflow layout --write` in 05-ai-bridge §3.1 or MCP `diagram_patch` in §6; put it in the same commit as that consumer. The measurement table is in the note "#43 is deferred and only the signature is settled" in [[IMPLEMENTATION_STATUS]].
 
-### ~~#67 io 소스 레벨 `node.wrap` / `node.unwrap`~~ ✅ 2026-11-30
+### ~~#67 io source-level `node.wrap` / `node.unwrap`~~ ✅ 2026-11-30
 
-> [!note] 구현 (2026-11-30)
-> **io 가 두 op 를 원문 이전으로 적용한다**(`wrapNode`·`unwrapNode`, `document.ts`). 아래 본문이 꼽은 재사용 후보 중 `shiftIndent`·`applyEdits`·`serializeSeqItem`·`itemLineStart` 를 그대로 썼다. 본문이 선행으로 본 `captureItemText`/`insertTextAtSeqIndex` 추출은 필요 없었다. wrap 은 항목들을 한 번의 편집 묶음으로 잘라 붙이므로, 이미 있는 seq 에 하나씩 넣는 `relocateNode` 의 몸통을 빌릴 일이 없었다.
+> [!note] Implementation (2026-11-30)
+> **io applies the two ops as source-text moves** (`wrapNode`·`unwrapNode`, `document.ts`). Of the reuse candidates named in the body below, `shiftIndent`·`applyEdits`·`serializeSeqItem`·`itemLineStart` were used as they were. The `captureItemText`/`insertTextAtSeqIndex` extraction that the body saw as a prerequisite was not needed. wrap cuts and pastes the items as a single batch of edits, so there was never a reason to borrow the body of `relocateNode`, which inserts one at a time into an existing seq.
 >
-> **주석은 항목을 따라간다.** 항목마다 "자기 몫"(`itemChunk`)을 잘라 옮긴다. 위쪽은 dash 칸 이하로 들여쓴 주석 런이고(런 맨 앞의 빈 줄은 뺀다), 아래쪽은 dash 칸보다 깊게 들여쓴 모든 줄이다. 문서 순서로 이웃한 두 항목을 함께 묶으면 뒤 항목의 몫은 앞 항목의 끝에서 시작해 사이의 빈 줄·주석이 전부 따라간다. 그래서 연속 선택은 원문의 한 구간이 되고, unwrap 이 같은 바이트를 같은 자리로 되돌린다. 아래 실측 메모의 `# a 설명` 은 이제 `a` 를 따라 그룹 안으로 간다. 이동이 주석을 출발지에 남기는 #52 의 결정과 다른 이유는, 묶기에서는 주석과 주인이 나란히 같은 곳으로 가서 잃는 바이트가 없기 때문이다.
+> **Comments follow their item.** For each item, "its own share" (`itemChunk`) is cut and moved. Above, that is the comment run indented at or below the dash column (excluding blank lines at the start of the run); below, it is every line indented deeper than the dash column. When two items adjacent in document order are grouped together, the later item's share starts at the end of the earlier one, so all blank lines and comments in between come along. A contiguous selection therefore becomes one stretch of the source, and unwrap puts the same bytes back in the same place. The `# about a` in the measurement note below now goes into the group with `a`. This differs from the #52 decision, where a move leaves comments at the origin, because when grouping, the comment and its owner go to the same place side by side and no bytes are lost.
 >
-> **경계는 줄 단위로 직접 가른다.** 실측하니 블록 맵의 `range[2]` 는 다음 항목의 설명 주석과 그 줄 들여쓰기까지 먹고, 자식 seq 끝에 꼬리 주석이 있는 컨테이너는 `range[1]` 마저 다음 형제 줄 한가운데서 끝났다. 처음에는 `range[1]` 로 끝을 잡았다가 unwrap 이 이 때문에 합성 폴백으로 떨어지는 것을 테스트가 잡았다.
+> **Boundaries are cut line by line, directly.** Measurement showed that a block map's `range[2]` swallows the next item's descriptive comment and that line's indentation, and for a container with a trailing comment at the end of its child seq, even `range[1]` ended in the middle of the next sibling's line. The end was first taken from `range[1]`, and a test caught unwrap falling back to the composed path because of it.
 >
-> **덤으로 고친 것.** 같은 `range[2]` 과잉 때문에 기존 `node.remove` 도 마지막 자식에 꼬리 주석이 있는 컨테이너를 지울 때 다음 형제의 설명 주석을 함께 지우고 그 줄의 들여쓰기를 잘라 냈다(데이터는 남고 주석이 사라졌다). `removeSeqItem` 의 끝을 같은 줄 단위 경계로 바꿨다. 앞쪽은 그대로 항목 줄에서 시작하므로 #52 의 결정은 바뀌지 않는다. 기존 io 테스트 820개가 그대로 통과했다.
+> **Fixed as a bonus.** Because of the same `range[2]` overreach, the existing `node.remove`, when deleting a container whose last child had a trailing comment, also removed the next sibling's descriptive comment and cut off that line's indentation (the data stayed, the comment vanished). The end in `removeSeqItem` now uses the same line-based boundary. The start is still the item's line, so the #52 decision does not change. All 820 existing io tests passed unchanged.
 >
-> **폴백.** flow 시퀀스, flow 컨테이너, 내어쓸 공백 부족, 사라지는 컨테이너 머리에 앵커가 있는 경우에는 기존 op 합성으로 간다(wrap 은 플레이스홀더 자식을 둔 `node.add` + `node.move` + `node.remove`, unwrap 은 `node.move` + `node.remove`). 합성은 각 op 의 가드를 물려받아, 별칭이 남는 앵커 삭제 같은 경우 그쪽이 사유를 말한다. 별칭이 정의보다 앞에 놓이는 묶기는 `묶기: … 별칭 *L 이 앵커 &L 정의보다 앞에 놓입니다` 로 거부한다.
+> **Fallback.** A flow sequence, a flow container, not enough whitespace to outdent, or an anchor on the head of a container that disappears goes to composing existing ops (wrap is `node.add` with a placeholder child + `node.move` + `node.remove`; unwrap is `node.move` + `node.remove`). The composition inherits each op's guards, so in cases such as deleting an anchor that leaves an alias behind, that guard states the reason. A grouping that would place an alias before its definition is rejected with `group: … would put alias *L before the definition of anchor &L`.
 >
-> **스튜디오.** `planGroup` 의 구조 op 가 `node.wrap` 하나가 됐고 `gid-tmp` 플레이스홀더가 사라졌다. 해제(`planUngroup`)는 그 컨테이너를 가리키던 엣지·뷰의 연쇄가 필요해 이동 + `planDeletion` 그대로다.
+> **Studio.** The structural op of `planGroup` is now a single `node.wrap`, and the `gid-tmp` placeholder is gone. Ungrouping (`planUngroup`) still needs the cascade for edges and views that pointed at the container, so it remains moves + `planDeletion`.
 >
-> **검증.** `wrap.test.ts` 21개: core 와의 트리 일치, 픽스처의 모든 이웃 쌍에서 바이트 왕복, 임의의 형제·주석·표기·부분집합·순서 300회 property(io = core, 역연산은 트리로 원본, 연속·문서순이면 바이트로 원본). 실브라우저에서 `crm-server`·`rds` 를 `Mod+G` 로 묶으면 `rds` 의 flow 한 줄이 원문 그대로 그룹 안에 들어가고 `-tmp` 흔적이 없으며, `Mod+Z` 가 원래 바이트로 돌리고 dirty 를 지운다. 편집은 저장하지 않았다.
+> **Verification.** 21 tests in `wrap.test.ts`: tree agreement with core, byte round trip for every adjacent pair in the fixtures, and a 300-run property over arbitrary siblings, comments, notations, subsets and orders (io = core; the inverse restores the original as a tree, and byte for byte when contiguous and in document order). In a real browser, grouping `crm-server`·`rds` with `Mod+G` puts the one-line flow entry of `rds` into the group exactly as in the source with no `-tmp` trace, and `Mod+Z` returns the original bytes and clears dirty. The edit was not saved.
 
-#59 의 합성 우회가 남긴 둘을 없앤다: 배치 중간의 **플레이스홀더**(`gid-tmp`)와 **삽입점 앞 주석 런의
-소속 이동**(#69 와 같은 표면). 재사용 가능한 것이 이미 많다 — `itemLineStart` · `insertPointBefore` ·
+It removes the two things left by the composed workaround of #59: the mid-batch **placeholder** (`gid-tmp`) and the **change of ownership of the comment run
+before the insertion point** (the same surface as #69). Much is already reusable: `itemLineStart` · `insertPointBefore` ·
 `shiftIndent` · `applyEdits` · `serializeSeqItem` · `addChildrenKey` · `targetChildSeq`.
-`relocateNode` 와는 몸통의 절반쯤 겹치지만 그대로는 못 쓴다(저쪽은 항목 1개를 **이미 있는** seq 로
-옮기고, wrap 은 목적지 seq 를 **만들면서** N개를 옮긴다) — `captureItemText`/`insertTextAtSeqIndex`
-추출이 선행이다.
+About half of the body overlaps with `relocateNode`, but it cannot be used as is (that one moves 1 item into an **existing** seq,
+while wrap moves N items while **creating** the destination seq), so extracting `captureItemText`/`insertTextAtSeqIndex`
+comes first.
 
-**#68 이 선행**이고, 이동인데 삭제로 판정하는 앵커 가드(#70)도 함께 봐야 한다. 오늘 얻는 것이
-크지 않아 후순위다. (#70 은 2026-11-30 에 닫았다. 원문 이동은 이제 앵커를 들고 가고, 재직렬화 이동만 가드에 걸린다.)
+**#68 comes first**, and the anchor guard that judges a move as a deletion (#70) has to be looked at too. The gain today is
+small, so this is low priority. (#70 was closed on 2026-11-30. A source-text move now carries the anchor, and only a reserializing move is caught by the guard.)
 
-> [!note] 2026-11-30 실측: #69 를 닫고 그 정방향 몫을 이 항목으로 모았다
-> `planGroup`(`apps/studio/src/components/grouping.ts:154`)이 내는 op 열을 io 에 그대로 넣으면, 묶인 항목 위에 있던 주석이 새 그룹 블록 아래, 다음 형제 바로 위에 남는다. 첫 선택 위의 주석, 두 번째 선택 위의 주석, 목록 맨 앞의 구역 헤더가 모두 그랬다. 아래는 `x`·`a`·`b`·`c` 가운데 `a`·`b` 를 묶은 결과이고, `# a 설명` 이 `c` 를 설명하는 것처럼 읽힌다(`version` 줄 생략).
+> [!note] Measured 2026-11-30: #69 was closed and its forward part folded into this item
+> Feeding the op list from `planGroup` (`apps/studio/src/components/grouping.ts:154`) straight into io leaves the comment that was above a grouped item below the new group block, right above the next sibling. This happened for the comment above the first selection, the comment above the second selection, and a section header at the top of the list. Below is the result of grouping `a`·`b` out of `x`·`a`·`b`·`c`, where `# about a` reads as if it described `c` (the `version` line is omitted).
 >
-> 묶기 전:
+> Before grouping:
 > ```yaml
 > nodes:
 >   - {id: x}
->   # a 설명
+>   # about a
 >   - {id: a}
 >   - {id: b}
 >   - {id: c}
 > ```
-> 묶은 뒤:
+> After grouping:
 > ```yaml
 > nodes:
 >   - {id: x}
 >   - id: g
->     label: 그룹
+>     label: Group
 >     children:
 >       - {id: a}
 >       - {id: b}
->   # a 설명
+>   # about a
 >   - {id: c}
 > ```
 >
-> 두 동작이 겹쳐서 생긴다. 새 컨테이너는 첫 선택의 주석 런 앞에 들어가고(`insertPointBefore`), 이어지는 `node.move` 는 주석을 출발지에 남긴다(#52 (a)). undo 왕복 쪽은 #74 가 이미 닫았다([[backlog-done]] 의 #69 정리 메모). 재현은 일회성 `tsx` 스크립트로 했고 리포에 남기지 않았다.
+> Two behaviors combine to cause it. The new container goes in before the comment run of the first selection (`insertPointBefore`), and the following `node.move` leaves the comment at the origin (#52 (a)). The undo round trip was already closed by #74 (the #69 cleanup note in [[backlog-done]]). It was reproduced with a one-off `tsx` script that was not kept in the repo.
 
-### ~~#68 core `node.wrap` 이 비연속 형제 undo 에서 순서를 섞는다~~ ✅ 2026-11-30
+### ~~#68 core `node.wrap` scrambles order on undo of non-contiguous siblings~~ ✅ 2026-11-30
 
-> [!note] 구현 (2026-11-30)
-> 역연산을 `node.unwrap` 하나에서 **`node.unwrap` + 원래 형제 순서를 되돌리는 `node.move` 열**로 바꿨다(`restoreOrder`, `patch.ts`). 감쌌던 노드만 원래 인덱스의 **내림차순**으로 제자리에 옮긴다. 덩어리가 원래 첫 자리에 있으므로 아직 안 옮긴 노드는 언제나 지금 옮기는 노드의 목표보다 앞에 있고, 목표 뒤쪽이 매 단계 원본과 같아진다. 처음에는 앞에서부터 어긋난 자리를 맞추는 방식으로 짰는데 정확하긴 해도 이동 수가 감싼 노드 수를 넘었고(8개 중 `n6`·`n0` 을 감싸면 6회), 오름차순은 `[X,a,b,Y,Z]` 에서 틀린다. 내림차순은 많아야 감싼 노드 수이고, 연속이면서 ids 가 문서 순서면 0회다.
+> [!note] Implementation (2026-11-30)
+> The inverse changed from a single `node.unwrap` to **`node.unwrap` + a series of `node.move` that restores the original sibling order** (`restoreOrder`, `patch.ts`). Only the wrapped nodes are moved into place, in **descending** order of original index. Because the block sits at the original first position, every node not yet moved is always ahead of the target of the node being moved, and the part behind the target matches the original at every step. The first version fixed mismatched positions from the front; it was correct, but the number of moves exceeded the number of wrapped nodes (6 moves when wrapping `n6`·`n0` out of 8), and ascending order is wrong for `[X,a,b,Y,Z]`. Descending order takes at most as many moves as there are wrapped nodes, and 0 when the selection is contiguous and the ids are in document order.
 >
-> 아래 본문에 없던 구멍도 막았다. ids 를 문서 순서와 다르게 주면(`[c, a]`) 같은 문제로 순서가 뒤집혔고, 중복 id 를 주면 같은 노드가 두 번 복제됐다(이제 거부한다). 검증은 임의의 형제 수(1~9)와 임의 부분집합·순서로 1000회 도는 property 다. 이 역연산은 io 의 기존 `node.move` 로 적용되므로 #67 이 따로 다룰 것이 없었다.
+> A hole not mentioned in the body below was also closed. Passing ids in an order different from the document (`[c, a]`) reversed the order through the same problem, and passing a duplicate id copied the same node twice (now rejected). Verification is a property run 1000 times with an arbitrary number of siblings (1~9) and arbitrary subsets and orders. This inverse is applied with io's existing `node.move`, so #67 had nothing separate to handle.
 
-`patch.ts` 의 `node.wrap` 분기 — 제거는 역순 splice 인데 복원은 `insertPos` **한 점에 몰아** 넣는다.
-`[p,q,r,s]` 에서 p·r 을 wrap → undo 하면 `[p,r,q,s]` 가 된다(hash 불일치).
+The `node.wrap` branch in `patch.ts`: removal splices in reverse order, but restoration inserts everything **bunched at the single point** `insertPos`.
+Wrapping p and r in `[p,q,r,s]` and then undoing gives `[p,r,q,s]` (hash mismatch).
 
-**오늘은 죽은 op 라 폭발 반경 0**이다(io 가 문전에서 던진다). #67 의 선행 조건으로만 의미가 있다.
+**Today it is a dead op, so the blast radius is 0** (io throws at the door). It matters only as a prerequisite for #67.
 
-### ~~#87 소스 패널 드래그 리사이즈 (§1.1)~~ ✅ 2026-11-30
+### ~~#87 Drag to resize the source panel (§1.1)~~ ✅ 2026-11-30
 
-> [!note] 구현 (2026-11-30)
-> **전제 확인.** 아래 본문의 추정대로 `panels.ts` 에 넣었지만 `PanelState` 객체의 필드로 넣지는 않았다. 그 객체는 "보이는 값이 바뀌었을 때만 새 참조" 를 불리언 비교로 지키는데, 폭은 파생할 제약이 없는 숫자라 원시값 하나(`getSourceFraction`)로 따로 두는 편이 단순했다. 구독(`subscribePanels`)과 HMR 이어붙이기는 같이 쓴다.
+> [!note] Implementation (2026-11-30)
+> **Premise check.** It went into `panels.ts` as the body below guessed, but not as a field of the `PanelState` object. That object keeps "a new reference only when a visible value changes" with boolean comparisons, and the width is a number with no derived constraints, so keeping it separately as a single primitive (`getSourceFraction`) was simpler. Subscription (`subscribePanels`) and HMR carry-over are shared.
 >
-> **동작.** 소스 패널 왼쪽 변의 6px 분리선(`SourceSplitter.tsx`)을 끌면 캔버스 셀 대비 28~60% 사이에서 폭이 바뀌고, 놓을 때 `af.sourceFraction` 에 비율로 저장한다. 프레임마다 저장하지 않는 이유는 동기 I/O 가 드래그를 끊기 때문이다. 드래그는 출발점 기준으로 계산해서, 범위 끝을 넘겨 끌었다 돌아와도 분리선이 포인터와 다시 만난다. 더블클릭은 40% 복원, 포커스 상태의 ←/→ 는 2% 이동이다. 이 둘은 스펙에 없는 덧붙임이다.
+> **Behavior.** Dragging the 6px splitter on the left side of the source panel (`SourceSplitter.tsx`) changes the width between 28~60% of the canvas cell, and on release the ratio is saved in `af.sourceFraction`. It is not saved every frame because synchronous I/O would interrupt the drag. The drag is computed from the starting point, so dragging past the end of the range and back makes the splitter meet the pointer again. Double-click restores 40%, and ←/→ while focused move by 2%. These two are additions not in the spec.
 >
-> **좁은 창과 만나는 규칙.** 본문이 확인하라고 한 지점이다. 팔레트 자동 접힘은 소스 패널에 적용되지 않으므로, 넓힌 소스 패널이 좁은 창에서 캔버스를 누르는 것이 실제 위험이었다. 그래서 소스 패널을 `flex: 0 1 X%`(줄어들 수 있음)로 바꾸고 캔버스에 최소 192px 를 줬다. 192 는 셀 하한 320 에서 기본 40% 가 남기는 폭이라 기본 폭의 레이아웃은 바뀌지 않는다. 저장값은 건드리지 않으니 창을 넓히면 원래 비율로 돌아온다.
+> **Rules where it meets a narrow window.** This is the point the body said to check. Automatic palette collapse does not apply to the source panel, so the real risk was a widened source panel squeezing the canvas in a narrow window. The source panel was therefore changed to `flex: 0 1 X%` (can shrink) and the canvas was given a minimum of 192px. 192 is the width that the default 40% leaves at the cell's lower bound of 320, so the layout at the default width does not change. The saved value is not touched, so widening the window brings back the original ratio.
 >
-> **덤으로 막은 것.** 분리선의 화살표 키가 App 의 전역 단축키까지 올라가면 선택된 노드가 함께 미세 이동한다(전역 핸들러는 입력 칸만 거른다). `stopPropagation` 으로 막았고 실브라우저에서 노드 좌표가 그대로인 것을 확인했다.
+> **Also prevented.** If the splitter's arrow keys bubble up to App's global shortcuts, the selected node is nudged along with it (the global handler only filters out input fields). This is blocked with `stopPropagation`, and it was confirmed in a real browser that node positions stay put.
 >
-> **실브라우저 확인**(1024px 창): 끌기 −300px → 60%(범위 끝), −72px → 50%, 놓은 뒤 저장값 `0.5`, → 키 `0.48`, 더블클릭 `0.4`. 760px 창에서 60% 로 끌면 셀 455px 중 캔버스 192px·패널 263px. 1024px 로 돌아와 새로고침하면 60% 로 열린다. 확인 후 저장값은 기본으로 되돌렸다.
+> **Real-browser check** (1024px window): dragging −300px → 60% (end of range), −72px → 50%, saved value after release `0.5`, → key `0.48`, double-click `0.4`. In a 760px window, dragging to 60% gives canvas 192px and panel 263px out of a 455px cell. Returning to 1024px and reloading opens at 60%. After checking, the saved value was reset to the default.
 
-§1.1 은 소스 패널 폭을 28~60% 사이에서 드래그로 바꾸고 localStorage 에 남기도록 정했는데, 지금은 40% 고정이다. 코드 확인(2026-11-30): `SourcePanel.tsx:41` 주석과 03-ux §2.1 의 구현 현황 note 가 미구현으로 적어 두었고, `panels.ts` 머리 주석이 폭 필드를 넣을 자리를 비워 두었다(상태가 객체라 필드만 더하면 된다). 좁은 화면 자동 접힘(`d8b62ca`)과 같은 스토어에 들어가므로, 좁은 폭에서 소스 패널을 넓혔을 때 두 규칙이 어떻게 만나는지 함께 확인한다.
+§1.1 specifies that the source panel width is changed by dragging between 28~60% and kept in localStorage, but it is currently fixed at 40%. Code check (2026-11-30): a comment at `SourcePanel.tsx:41` and the implementation status note in 03-ux §2.1 record it as unimplemented, and the header comment of `panels.ts` leaves a place for a width field (the state is an object, so only a field needs adding). It goes into the same store as the narrow-screen auto collapse (`d8b62ca`), so also check how the two rules meet when the source panel is widened at a narrow width.
 
-### ~~#86 리사이즈 중 동일 W/H 매칭 가이드 (§3.2)~~ ✅ 2026-11-30
+### ~~#86 Same W/H matching guides while resizing (§3.2)~~ ✅ 2026-11-30
 
-> [!note] 구현 (2026-11-30)
-> **전제 확인.** 아래 본문의 추정은 절반만 맞았다. 스냅 임계값(`GUIDE_THRESHOLD` ÷ 줌)과 오버레이(`SmartGuideOverlay`)·`guideSiblings` 는 그대로 썼지만, 정렬선 렌더는 재사용하지 못했다. 같은 폭은 떨어진 사각형들의 성질이라 선 하나로 그릴 수 없어서, 맞물린 사각형마다 바깥쪽에 치수선과 `W 160` 라벨을 따로 그린다(`GuidePlan.sizes`).
+> [!note] Implementation (2026-11-30)
+> **Premise check.** The guess in the body below was only half right. The snap threshold (`GUIDE_THRESHOLD` ÷ zoom), the overlay (`SmartGuideOverlay`) and `guideSiblings` were used as they were, but the alignment line rendering could not be reused. Equal width is a property of separated rectangles and cannot be drawn as one line, so each matched rectangle gets its own dimension line and `W 160` label on its outer side (`GuidePlan.sizes`).
 >
-> **스냅한다.** 드래그 가이드와 같은 이유다(선만 그리면 사용자가 여전히 손으로 픽셀을 맞춘다). 순수 함수 `planResizeGuides`(`smartGuides.ts`)가 규칙 넷을 갖는다. 크기가 바뀐 축만 보고, 왼쪽·위 핸들이면 반대 변을 고정한 채 원점을 옮기고, 최소 크기(`minSizeOf`) 아래 값에는 붙지 않고, 같은 거리면 작은 값을 고른다. 테스트 11개가 각 규칙을 잠근다. `Mod` 홀드는 드래그처럼 스냅을 끈다. RF 가 리사이즈에는 이벤트를 주지 않아 `Canvas` 가 포인터·키 이벤트에서 수정 키를 받아 둔다. 드래그 가이드와 달리 auto 부모 안에서도 켠다. 그 부모가 무시하는 것은 좌표지 크기가 아니기 때문이다.
+> **It snaps.** The reason is the same as for drag guides (if only lines are drawn, the user still has to match pixels by hand). The pure function `planResizeGuides` (`smartGuides.ts`) holds four rules: look only at the axis whose size changed; for a left or top handle, move the origin while keeping the opposite side fixed; do not snap to values below the minimum size (`minSizeOf`); and at equal distance pick the smaller value. 11 tests lock each rule. Holding `Mod` turns snapping off, as with dragging. RF gives no events for resize, so `Canvas` picks up the modifier keys from pointer and key events. Unlike drag guides, these stay on inside an auto parent too, because what that parent ignores is position, not size.
 >
-> **덤으로 바꾼 것.** `commitResize` 는 원점이 움직였는지를 `snapshot.scene` 의 rect 와 비교했다. 그런데 미리보기가 그 scene 을 프레임마다 갈아끼우므로, 커밋 시점의 rect 가 출발점이라는 보장이 없다(실제로 어긋난 사례는 재현하지 않았다). 이제 리사이즈 시작 rect(`resizing.current.start`)를 들고 다니며 원점 비교, 취소 시 복원, 스냅의 고정 변 판정에 모두 쓴다.
+> **Also changed.** `commitResize` compared against the rect in `snapshot.scene` to tell whether the origin had moved. But the preview swaps that scene every frame, so there is no guarantee that the rect at commit time is the starting point (an actual mismatch was not reproduced). The rect at resize start (`resizing.current.start`) is now carried along and used for the origin comparison, restore on cancel, and the fixed-side decision for snapping.
 >
-> **실브라우저 확인**: 픽스처 `vpn` 을 형제 `user`(폭 160) 근처로 늘리면 `w: 160`, `Mod` 를 누르고 같은 자리로 늘리면 `w: 171` 로 커밋된다. 왼쪽 핸들로 줄이면 오른쪽 변 381 을 지킨 채 `position: [221, 470], size: {w: 160}` 이 된다. 드래그 중 치수 표시는 DOM 으로 확인했고(`W 160` 두 개), 프레임마다 따라오는 모습은 히든 탭에서 rAF 가 멈춰 보지 못했다(03-ux §4.1 의 검증 제약). 편집은 저장하지 않고 새로고침으로 버렸다.
+> **Real-browser check**: stretching the fixture's `vpn` to near its sibling `user` (width 160) commits `w: 160`, and stretching to the same spot while holding `Mod` commits `w: 171`. Shrinking with the left handle keeps the right side at 381 and gives `position: [221, 470], size: {w: 160}`. The dimension display during the drag was checked in the DOM (two `W 160`), but watching it follow frame by frame was not possible because rAF stops in a hidden tab (the verification constraint of 03-ux §4.1). The edit was not saved and was discarded by reloading.
 
-스마트 가이드(§4.1, 2026-08-11)의 남은 절반이다. 위치가 아니라 치수를 비교하는 다른 계산이라 그때 함께 넣지 않았다. 코드 확인(2026-11-30): `smartGuides.ts` 에 리사이즈 경로가 없다. 정렬선 렌더와 스냅 임계값은 재사용할 수 있을 것으로 본다(추정). 결정은 필요 없다.
+This is the remaining half of smart guides (§4.1, 2026-08-11). It is a different calculation that compares dimensions rather than positions, so it was not included then. Code check (2026-11-30): `smartGuides.ts` has no resize path. The alignment line rendering and snap threshold can probably be reused (a guess). No decision is needed.
 
-### ~~#85 엣지 tag·label 편집 + 방향 반전 (§8.2)~~ ✅ 2026-11-30
+### ~~#85 Edge tag and label editing + direction reversal (§8.2)~~ ✅ 2026-11-30
 
-> [!note] 구현 (2026-11-30)
-> **전제 확인.** 아래 첫 불릿의 추정은 맞았다. io `setEdgeField` 가 label·tags 를 이미 제자리 교체(`inPlaceEdgeFieldEdit`)로 처리해, 이 작업은 UI 만 필요했다(실측: `"a -> b : access #web"` 에 태그를 더하면 `#web #db`, label 을 넣으면 `| HTTPS`). `#`·`|`·`:` 를 담은 label 도 진단 0건으로 왕복하고, 앞뒤 공백이 있는 label 은 맵 표기로 승격된다(실측 6종).
+> [!note] Implementation (2026-11-30)
+> **Premise check.** The guess in the first bullet below was right. io `setEdgeField` already handles label and tags with in-place replacement (`inPlaceEdgeFieldEdit`), so this work needed only UI (measured: adding a tag to `"a -> b : access #web"` gives `#web #db`, and adding a label gives `| HTTPS`). Labels containing `#`·`|`·`:` also round-trip with 0 diagnostics, and a label with leading or trailing whitespace is promoted to map notation (6 cases measured).
 >
-> **label·tags.** `EdgeInspector` 에 label 입력과 태그 칩을 붙였다. 태그 칩은 노드 `메타` 섹션과 공용 컴포넌트(`TagEditor.tsx`)로 뽑았다. 병합 엣지는 대표 하나의 값을 통째로 쓰면 나머지 sources 의 값이 덮이므로(#60 과 같은 계열), 노드 다중 선택의 규칙을 그대로 쓴다. 태그는 전원 보유와 일부 보유 두 톤으로 나누고(`edgeTagBuckets`·`planAddEdgeTag`·`planRemoveEdgeTag`), label 은 값이 갈리면 `혼합` 플레이스홀더를 띄운다.
+> **label and tags.** `EdgeInspector` got a label input and tag chips. The tag chips were extracted into a component shared with the node `Metadata` section (`TagEditor.tsx`). For a merged edge, writing one representative's value wholesale would overwrite the values of the other sources (the same family as #60), so the node multi-selection rules are used as is. Tags are split into two tones, held by all and held by some (`edgeTagBuckets`·`planAddEdgeTag`·`planRemoveEdgeTag`), and a label shows a `Mixed` placeholder when the values differ.
 >
-> **방향 반전은 새 op `edge.reverse` 다.** `edge.set` 두 번으로 합성하면 배치 중간에 파생 id 가 두 번 바뀌고 그 사이 상태가 다른 엣지와 id 를 다툴 수 있다. op 하나면 역연산도 하나다(새 id 에 다시 반전). core `reverseEdgeDef` 가 from/to 와 fromSide/toSide 를 **존재 여부까지** 맞바꾸고 waypoints 순서를 뒤집는다. `style` 은 from/to 기준이라 건드리지 않으며, 그래서 화살촉이 반대 끝으로 옮겨 간다.
+> **Direction reversal is a new op, `edge.reverse`.** Composing it from two `edge.set` calls would change the derived id twice mid-batch, and the in-between state could contend for an id with another edge. With one op there is also one inverse (reverse again on the new id). core `reverseEdgeDef` swaps from/to and fromSide/toSide **including whether they exist**, and reverses the order of waypoints. `style` is defined relative to from/to and is left alone, so the arrowhead moves to the other end.
 >
-> io 는 표기를 바꾸지 않고 자리만 바꾼다. 문자열 엣지는 `reverseEdgeString`(core)이 두 id 를 맞바꾸며 구분자 컬럼을 지키고, 화살표 컬럼은 출발 id 뒤에 정렬 공백이 있을 때만 지킨다. 객체 엣지는 from/to 값의 원문 조각을 맞바꾸고, 부착변이 하나뿐이면 키 이름을 바꾸고, waypoints 는 `setEdgeField` 로 다시 쓴다. 앵커나 별칭이 걸린 항목은 거부한다(core 는 이 항목만 바꾸는데 io 는 공유 값을 바꿔 갈라지기 때문이다). 픽스처 엣지 14개 전부를 반전하면 core 와 일치하고, 다시 반전하면 원래 바이트로 돌아온다(실측, `reverse.test.ts`).
+> io swaps positions without changing notation. For a string edge, `reverseEdgeString` (core) swaps the two ids while keeping the separator column, and keeps the arrow column only when there is alignment whitespace after the source id. For an object edge, it swaps the source fragments of the from/to values, renames the key when there is only one attachment side, and rewrites waypoints with `setEdgeField`. Items involving an anchor or alias are rejected (core changes only this item, but io would change the shared value, so the two would diverge). Reversing all 14 fixture edges agrees with core, and reversing again returns the original bytes (measured, `reverse.test.ts`).
 >
-> 스튜디오는 `planEdgeReverse` 로 op 를 **문서 뒤쪽부터** 낸다. 파생 id 의 서수는 앞선 항목만 보고 매겨지므로, 평행 엣지 둘을 앞에서부터 반전하면 둘째의 id 가 사라진다(#54 의 서수 함정). 같은 함수가 반전 뒤 선택할 id 를 계산해 선택이 끊기지 않는다. 버튼은 명령형 편집의 줄(`editQueue`)에 세우고 대상을 실행 시점의 선택에서 읽는다. 그래서 연타한 두 번째 클릭은 첫 반전 뒤의 엣지를 다시 뒤집어 원래 방향으로 돌아온다(실브라우저 확인).
+> The studio emits ops with `planEdgeReverse` **from the end of the document backwards**. The ordinal of a derived id is assigned by looking only at earlier items, so reversing two parallel edges from the front makes the second one's id disappear (the ordinal trap of #54). The same function computes the id to select after reversal, so the selection is not lost. The button is queued in the command-style edit line (`editQueue`) and reads its target from the selection at execution time. So a rapid second click reverses the edge produced by the first reversal and returns to the original direction (confirmed in a real browser).
 >
-> **실브라우저 확인**: `user → vpn` 에 태그 `https` 와 label `SSO 리다이렉트` 를 넣어 캔버스 라벨과 부제가 갱신되는 것을 보고, 방향 반전으로 경로가 `vpn → user` 로 그려지며 선택이 `vpn->user~0` 을 따라가는 것을 확인했다. 전부 실행 취소로 픽스처 바이트까지 원복했다.
+> **Real-browser check**: added the tag `https` and the label `SSO redirect` to `user → vpn` and saw the canvas label and subtitle update; reversed the direction and confirmed that the path is drawn as `vpn → user` and the selection follows to `vpn->user~0`. Everything was undone back to the fixture bytes.
 >
-> **남긴 것**: §8.2 의 엣지 우클릭 메뉴는 컨텍스트 메뉴 프리미티브가 선행이라 [[backlog]] 의 큰 기능 표에 남았다. 작은 잔여 둘(`: default` 소실, 화살표 정렬 왕복)은 [[backlog]] 「항목으로 세우기 전의 작은 잔여」에 적었다.
-
-
-§8.2 가 엣지 인스펙터에 요구하는 것 가운데 tag·label 편집과 방향 반전이 없다. 코드 확인(2026-11-30): `EdgeInspector.tsx` 에는 부착변·라우팅·kind·삭제만 있고, 03-ux §8.2 의 구현 현황 note(2026-08-04)도 셋을 미구현으로 적어 두었다. 지금 엣지 라벨을 고칠 길은 소스 패널뿐이다.
-
-착수할 때 먼저 볼 것(전부 추정):
-
-- io 의 `edgeStringFieldSpan`(#60)은 EdgeString 에서 필드 자리만 갈아 끼워 손으로 맞춘 컬럼 정렬을 지킨다. `label`·`tags` 도 그 경로를 타는지가 첫 확인이다.
-- 방향 반전은 `from`/`to` 를 바꾸므로 파생 id(`{from}->{to}~{n}`, R26)가 바뀐다. 선택이 새 id 를 따라가야 하고(`planRename` 이 노드에서 같은 일을 한다), 같은 쌍에 평행 엣지가 있으면 서수도 다시 매겨진다(#54 의 서수 함정).
-- 병합 엣지는 `sources` 전체가 대상이다(#60 선례).
-- §8.2 의 엣지 우클릭 메뉴는 컨텍스트 메뉴 프리미티브가 없어서 범위 밖이다([[#스펙에 있지만 코드에 없는 큰 기능]]).
-### ~~#57 `- *alias` 항목이 source map 에 없다 — §2.2 선택 동기화 데드존~~ ✅ 2026-11-30
-
-> [!note] 구현 (2026-11-30)
-> 본문이 적은 방법 그대로다. `buildSourceMap` 의 walk 가 별칭 항목을 만나면 정의를 resolve 해 id·children 을 읽고, span 은 **별칭 자리**(`*n` 두 글자)를 준다. 별칭 안의 자손도 같은 별칭 자리를 받는다. 부모와 자손의 span 이 같아도 `findSpanOwner` 의 완전 동률 규칙(먼저 스캔된 것 유지)이 부모를 고른다.
->
-> **함정이 하나 있었다.** 스토어의 `writableNodes` 가 `buildSourceMap(...).nodes.keys()` 였다. 별칭 노드를 맵에 넣기만 하면 그 노드가 "고칠 수 있음" 으로 바뀌어, #81 이 막은 결함(bake 가 별칭 노드에 좌표를 써서 io 가 던지고 제스처 전체가 취소됨)이 되살아난다. 그래서 `SourceMap` 에 `aliasedNodes` 를 더해 따로 표시하고, `writableNodes` 는 그것을 뺀다(`writableNodeIds`). `alignment.test.ts` 의 #81 회귀 테스트가 그대로 통과하는 것이 그 증거다.
->
-> **실브라우저 확인**: 소스 패널에 `x-tpl: &tpl {...}` 와 `- *tpl` 을 넣자 캔버스에 `tpl` 이 생겼고, 그 노드를 클릭하면 `  - *tpl` 줄이 하이라이트되고(정의 줄이 아니라), 그 줄에 캐럿을 두면 캔버스에서 `tpl` 이 선택됐다. 저장하지 않고 다시 읽어 버렸다.
->
-> **남긴 것**: 별칭 노드는 여전히 좌표를 굳힐 수 없다(소스에 그 노드만의 자리가 없다). 아래 2026-11-30 코드 확인 note 가 적은 "정렬·묶기 뒤에 자리가 바뀔 수 있다(추정)" 는 그대로다.
+> **Left**: the edge right-click menu of §8.2 needs a context menu primitive first, so it stays in the big features table of [[backlog]]. Two small leftovers (loss of `: default`, round trip of arrow alignment) are written under "Small leftovers not yet filed as items" in [[backlog]].
 
 
-`buildSourceMap` 의 walk 가 `YAML.isMap(item)` 만 받는다. 그래서 노드 **항목 자체가 별칭**이면 그 노드가 source map 에 **아예 없어** 캔버스↔소스 양방향 동기화가 둘 다 죽는다(§2.2).
+Of what §8.2 requires of the edge inspector, tag and label editing and direction reversal are missing. Code check (2026-11-30): `EdgeInspector.tsx` has only attachment side, routing, kind and delete, and the implementation status note in 03-ux §8.2 (2026-08-04) also records the three as unimplemented. Right now the only way to edit an edge label is the source panel.
 
-> [!note] 실측 (2026-08-02) — 내가 처음 적은 재현은 **유효하지 않은 문서**였다
-> `nodes: [&n {id: a}, *n]` → **E202**(id 중복). 별칭이 같은 항목을 복제하므로 id 가 겹쳐 애초에 무효다.
+What to look at first when starting (all guesses):
+
+- io's `edgeStringFieldSpan` (#60) swaps out only the field's slot in an EdgeString, preserving hand-aligned columns. The first check is whether `label`·`tags` also take that path.
+- Direction reversal changes `from`/`to`, so the derived id (`{from}->{to}~{n}`, R26) changes. The selection has to follow the new id (`planRename` does the same for nodes), and if there are parallel edges on the same pair, ordinals are renumbered too (the ordinal trap of #54).
+- For a merged edge, all `sources` are targeted (precedent from #60).
+- The edge right-click menu of §8.2 is out of scope because there is no context menu primitive ([[backlog#Big features that are in the spec but not in the code|big features in the spec but not in the code]]).
+### ~~#57 `- *alias` items are missing from the source map — a dead zone in §2.2 selection sync~~ ✅ 2026-11-30
+
+> [!note] Implementation (2026-11-30)
+> Done exactly as the body describes. When the walk in `buildSourceMap` meets an alias item, it resolves the definition to read id and children, and gives the span of the **alias position** (the two characters `*n`). Descendants inside the alias get the same alias position. Even when parent and descendant spans are identical, the exact-tie rule of `findSpanOwner` (keep the one scanned first) picks the parent.
 >
-> **진짜 재현은 스펙이 권하는 관례 그 자체다** — 01-schema §7.3 의 `x-anchors` 보관소:
+> **There was one trap.** The store's `writableNodes` was `buildSourceMap(...).nodes.keys()`. Merely putting an alias node into the map would turn it into "editable", reviving the defect that #81 had closed (bake writes a position to the alias node, io throws, and the whole gesture is cancelled). So `SourceMap` gained `aliasedNodes` to mark them separately, and `writableNodes` excludes them (`writableNodeIds`). The #81 regression test in `alignment.test.ts` passing unchanged is the evidence.
+>
+> **Real-browser check**: putting `x-tpl: &tpl {...}` and `- *tpl` in the source panel produced `tpl` on the canvas; clicking that node highlights the `  - *tpl` line (not the definition line), and placing the caret on that line selected `tpl` on the canvas. It was discarded by rereading without saving.
+>
+> **Left**: an alias node still cannot have its position frozen (the source has no place just for that node). What the 2026-11-30 code check note below says, "its place may change after align or group (a guess)", still holds.
+
+
+The walk in `buildSourceMap` accepts only `YAML.isMap(item)`. So if a node **item is itself an alias**, the node is **entirely missing** from the source map and both directions of canvas↔source sync are dead (§2.2).
+
+> [!note] Measured (2026-08-02) — the reproduction I first wrote down was **an invalid document**
+> `nodes: [&n {id: a}, *n]` → **E202** (duplicate id). An alias duplicates the same item, so the ids collide and it is invalid from the start.
+>
+> **The real reproduction is the very convention the spec recommends**: the `x-anchors` store in 01-schema §7.3:
 > ```yaml
 > x-tpl: &n {id: tpl}
 > nodes: [*n, {id: b}]
 > ```
-> **진단 0건**으로 통과하는데 source map 에는 `b` 하나뿐이다(`tpl` 없음). 즉 스펙이 쓰라고 적어 둔 표기를 그대로 쓰면 그 노드만 선택 동기화가 죽는다.
+> It passes with **0 diagnostics**, yet the source map holds only `b` (no `tpl`). In other words, using the notation the spec tells you to use kills selection sync for that node alone.
 
-#9 에서 분리했다 — #9 는 **값**이 공유되는 표면이었고 #56 Phase 2 가 닫았다. 이쪽은 **항목**이 공유되는 표면이라 기계가 다르다: 고치려면 walk 가 `isAlias` 를 만났을 때 `resolve` 해서 그 맵을 읽되 **span 은 별칭 자리**를 가리켜야 한다(정의 자리를 가리키면 `x-tpl:` 줄이 하이라이트된다).
+Split off from #9: #9 was the surface where a **value** is shared, and #56 Phase 2 closed it. This one is the surface where an **item** is shared, so the mechanics differ: to fix it, when the walk meets `isAlias` it must `resolve` and read that map, but the **span must point at the alias position** (pointing at the definition would highlight the `x-tpl:` line).
 
-> [!note] 2026-11-30 코드 확인
-> `buildSourceMap` 은 그대로다(`packages/io/src/document.ts:159` 의 `if (!YAML.isMap(item)) continue`). #81 의 bake 는 이 노드를 만나면 건너뛰고 배너로 개수를 알린다(`apps/studio/src/components/bake.ts:77`·`:179`). 제스처 전체가 취소되던 잠복 결함은 그렇게 막았지만, 그 노드는 좌표가 굳지 않아 정렬·묶기 뒤에 자리가 바뀔 수 있다(추정). 원인은 여전히 이 항목이다.
+> [!note] Code check 2026-11-30
+> `buildSourceMap` is unchanged (`if (!YAML.isMap(item)) continue` at `packages/io/src/document.ts:159`). The bake of #81 skips this node when it meets it and reports the count in a banner (`apps/studio/src/components/bake.ts:77`·`:179`). That is how the latent defect where the whole gesture was cancelled got blocked, but the node's position is not frozen, so its place may change after align or group (a guess). The cause is still this item.
 
-### ~~#70 앵커 가드가 **이동**을 삭제로 판정한다~~ ✅ 2026-11-30
+### ~~#70 The anchor guard judges a **move** as a deletion~~ ✅ 2026-11-30
 
-> [!note] 구현 (2026-11-30)
-> 이동은 원문을 들어 옮기므로(`relocateNode`) 앵커 토큰도 함께 간다. 그래서 "지우면 별칭이 해소되지 않는다" 는 이동에서 거짓이고, 이동의 진짜 위험은 **별칭이 정의보다 앞에 놓이는 것** 하나다. 가드를 그 위험에 맞췄다.
+> [!note] Implementation (2026-11-30)
+> A move lifts and relocates the source text (`relocateNode`), so the anchor token goes with it. "Deleting it leaves the alias unresolved" is therefore false for a move, and the only real danger of a move is **an alias ending up before its definition**. The guard was fitted to that danger.
 >
-> - `removeSeqItemEdit` 가 지우는 이유(`RemovalGuard`)를 받는다. 원문 이동(`relocate`)은 제거 가드를 돌리지 않고, 옮긴 뒤 `assertAliasesAfterAnchors` 가 모든 별칭이 자기 앵커 정의보다 뒤에 있는지 본다. 어긋나면 *"이동: user 를 그 자리로 옮기면 별칭 \*lab 이 앵커 &lab 정의보다 앞에 놓입니다"* 로 거부한다. 예전의 `UNREADABLE` 자리다.
-> - 원문을 옮길 수 없는 자리(flow 시퀀스 등)로 가는 이동은 재직렬화가 앵커를 잃으므로 가드를 유지하되, 메시지가 "항목 제거" 가 아니라 "이동" 이라고 말한다(`move-reserialize`).
-> - 진짜 `node.remove` 는 그대로 거부한다.
+> - `removeSeqItemEdit` takes the reason for removal (`RemovalGuard`). A source-text move (`relocate`) does not run the removal guard; after moving, `assertAliasesAfterAnchors` checks that every alias comes after its anchor definition. If not, it rejects with *"move: moving user there would put alias \*lab before the definition of anchor &lab"*. This is where `UNREADABLE` used to be.
+> - A move to a place the source text cannot be moved to (a flow sequence etc.) loses the anchor through reserialization, so the guard stays, but the message says "move" rather than "remove item" (`move-reserialize`).
+> - A real `node.remove` is still rejected.
 >
-> **함께 고친 것**: 정의 노드를 옮기는 중간 상태(지운 뒤, 다시 넣기 전)는 별칭이 해소되지 않아 `parseDocument` 의 `toJS` 가 던졌다. `relocateNode` 가 그 중간 상태를 값 없이(`YAML.parseDocument`) 읽게 했다. 이것이 없으면 가드를 풀어도 이동이 `ReferenceError` 로 죽는다(실측).
+> **Also fixed**: in the intermediate state of moving a definition node (after removal, before reinsertion), the alias does not resolve, so `toJS` in `parseDocument` threw. `relocateNode` now reads that intermediate state without values (`YAML.parseDocument`). Without this, the move dies with `ReferenceError` even with the guard lifted (measured).
 >
-> 스토어 경로로도 확인했다: 앵커 정의 노드의 컨테이너 밖 이동이 적용되고, 별칭을 정의 앞으로 옮기는 이동은 `false` 와 함께 새 메시지가 진단으로 나간다. 테스트는 `anchorguard.test.ts` 의 #70 묶음 5건이다.
+> Also checked through the store path: moving an anchor definition node out of its container is applied, and a move that puts an alias before its definition returns `false` with the new message issued as a diagnostic. The tests are the 5 cases in the #70 group of `anchorguard.test.ts`.
 >
-> **남긴 것**: 같은 이름의 앵커를 두 번 정의한 문서에서 이동이 별칭의 결속 대상을 바꾸는 재바인딩은 보지 않는다. 그런 문서를 만난 적이 없다.
+> **Left**: rebinding, where a move changes which anchor an alias binds to in a document that defines an anchor of the same name twice, is not checked. No such document has ever been seen.
 
 
-`document.ts` 의 `assertNoDanglingAliases(…, "항목 제거")` 가 `node.move` 에도 걸린다. 앵커 정의 노드를
-다른 컨테이너로 **옮기기만** 해도 *"앵커 &x 를 지우면 별칭이 해소되지 않습니다"* 로 거부된다.
+`assertNoDanglingAliases(…, "remove item")` in `document.ts` also applies to `node.move`. Merely **moving** an anchor definition node
+to another container is rejected with *"removing anchor &x would leave alias \*x unresolved"*.
 
-그리고 별칭 노드를 앵커 정의보다 **앞**으로 옮기면 손상 가드가 `UNREADABLE` 만 뱉어 **이유를
-말하지 않는다**. 소스는 안 깨진다(둘 다 거부) — 메시지 품질 문제다.
+And moving an alias node **before** the anchor definition makes the corruption guard emit only `UNREADABLE`, **without
+saying why**. The source is not broken (both are rejected): it is a message quality problem.
 
-> [!note] 2026-11-30 코드 확인
-> 이동이 삭제 가드에 걸리는 경로는 그대로다. `moveNode` → `relocateNode` 가 원래 자리를 지울 때 `nodeRemovalEdit` → `removeSeqItemEdit` 를 거치고, 거기서 `assertNoDanglingAliases(…, "항목 제거")` 가 돈다(`packages/io/src/document.ts:1430`). 가드는 이동인지 삭제인지 모른다.
+> [!note] Code check 2026-11-30
+> The path where a move is caught by the delete guard is unchanged. When `moveNode` → `relocateNode` removes from the original place, it goes through `nodeRemovalEdit` → `removeSeqItemEdit`, where `assertNoDanglingAliases(…, "remove item")` runs (`packages/io/src/document.ts:1430`). The guard does not know whether it is a move or a deletion.
 
-## 등록 당시 분류: 완료
+## Classification at filing: Done
 
-### ~~#65 W308 + 자동배치 엔드포인트의 waypoints~~ ✅ 2026-08-05
+### ~~#65 W308 + waypoints on auto-laid-out endpoints~~ ✅ 2026-08-05
 
-`core.isLayoutPlaced`(공용 술어) · `validate` W308 · `compileEdges` 실제 무시 · `waypointEdits.ts`(커밋 플래너). 테스트 +19 / 기존 2개 이전(총 **1448**) · mutant 10종 전부 검출.
+`core.isLayoutPlaced` (shared predicate) · `validate` W308 · `compileEdges` actually ignores them · `waypointEdits.ts` (commit planner). Tests +19 / 2 existing ones migrated (**1448** total) · all 10 mutants detected.
 
-**스펙은 경고와 무시를 짝으로 정의했는데 구현은 둘 다 없었다.** 01-schema §168·§450 이 *"자동배치가 waypoints 있는 엣지의 엔드포인트를 움직이면 W308 경고 + waypoints 무시"* 로 적었지만 실측하니 진단 0건이고 경유점은 **그대로 쓰여** 선이 낡은 절대좌표로 우회했다. 백로그가 "W308 미구현" 이라고 적은 것은 절반만 맞았다.
+**The spec defined the warning and the ignoring as a pair, but the implementation had neither.** 01-schema §168·§450 says *"if auto layout moves an endpoint of an edge with waypoints, emit warning W308 and ignore the waypoints"*, but measurement showed 0 diagnostics and the waypoints were **used as they were**, so the edge detoured through stale absolute coordinates. The backlog's note "W308 not implemented" was only half right.
 
-> [!warning] ADR 0002 의 서술이 틀렸다 — 실측이 잡았다
-> *"현재는 조용히 무시하므로 사용자가 「왜 내 경유점이 안 먹지?」 를 알 수 없다"* 고 적혀 있었는데 조용히 **쓰고** 있었다. 증상은 반대였다: *"왜 선이 엉뚱한 데로 가지"*. ADR 을 정정했다.
+> [!warning] ADR 0002's description was wrong — measurement caught it
+> It said *"currently they are silently ignored, so the user cannot tell 'why don't my waypoints work?'"*, but they were silently being **used**. The symptom was the opposite: *"why does the edge go somewhere odd?"* The ADR was corrected.
 >
-> 그래서 경고만 넣을 수 없었다 — 문구가 `"waypoints 무시됨"` 인데 무시하지 않으면 **경고가 거짓말**이 된다. 판정을 core 의 한 술어(`isLayoutPlaced`)로 두어 `validate`(경고)와 `compileEdges`(무시)가 갈리지 않게 했다.
+> So adding only the warning was not an option: the wording is `"waypoints ignored"`, and if they are not ignored, **the warning lies**. The decision was put in a single core predicate (`isLayoutPlaced`) so that `validate` (warning) and `compileEdges` (ignoring) cannot diverge.
 
-**그 규칙만 켜니 기능이 거의 죽었다** — 실측: platform 엣지 14개 중 경유점이 유효한 것 **1개**, minimal 8개 중 **0개**. 스펙의 전제(*"수동 좌표를 이미 확정한 다이어그램"*)가 자동배치 기본인 이 문서들에 성립하지 않는다. R23 이 v1 으로 끌어올린 기능을 그렇게 죽이는 것이 맞는지 물었고 **(C) 커밋이 전제를 만들어 준다**로 결정했다.
+**Turning on just that rule nearly killed the feature**: measured, waypoints were valid on **1** of 14 platform edges and on **0** of 8 in minimal. The spec's premise (*"a diagram whose manual positions are already settled"*) does not hold for these documents, which default to auto layout. The question was whether it is right to kill, this way, a feature that R23 pulled up into v1, and the decision was **(C) the commit creates the premise**.
 
-그래서 경유점을 만들면 그 엔드포인트를 지금 자리에 고정한다 — **엔드포인트 하나가 아니라 조상 각 층의 free 형제 전부**(#58 의 `bakeTargets` 재사용: free 컨테이너는 좌표 있는 형제를 장애물로 seed 하므로 하나만 핀하면 나머지가 재배치된다). bake 와 경유점은 **한 배열**이라 undo 1회에 전부 원복된다(R35). 배너가 굳힌 개수를 말한다.
+So creating a waypoint fixes its endpoints where they are now: **not just one endpoint but all free siblings at every ancestor level** (reusing `bakeTargets` from #58: a free container seeds positioned siblings as obstacles, so pinning only one would rearrange the rest). The bake and the waypoint are **one array**, so a single undo restores everything (R35). The banner states how many were frozen.
 
-고정으로도 유효화할 수 없는 자리는 **거부한다** — auto 부모 안에서는 `position` 이 무시되므로(W303) 조용히 커밋하면 죽은 좌표만 남는다. **제거는 고정하지 않는다**(지우는 동작이 남의 좌표를 굳히면 안 된다).
+Places that cannot be made valid even by fixing are **rejected**: inside an auto parent `position` is ignored (W303), so committing silently would leave only dead coordinates. **Removal does not fix anything** (a delete action must not freeze other items' positions).
 
-곁들여 `InteractiveEdge` 가 `store.dispatch` 를 직접 부르던 것을 **App 의 콜백**으로 바꿨다(`EdgeEditApi`) — 정책·거부·배너가 다른 도구들과 같은 자리에 있게 된다.
+Along the way, `InteractiveEdge` calling `store.dispatch` directly was changed to **App's callback** (`EdgeEditApi`), so policy, rejection and banner live in the same place as for the other tools.
 
-**실브라우저**: `svcs->rds` 선택 → 고스트 핸들 3개 → 하나를 드래그 → 배너 *"경유점을 적용하려고 좌표 7개를 문서에 고정했습니다"* · `✓ 스키마 통과`(W308 없음 — 고정됐으므로) · 실제 경유점 핸들 1개 + 고스트 4개 · `Mod+Z` 한 번에 경유점과 좌표 7개가 함께 원복(`저장됨`) · 콘솔 0. (`crm->rds` 는 경로 길이가 44 flow 단위라 고스트 핸들이 전부 생략된다 — 선재 기하 조건이고 그 엣지는 유닛 테스트로 덮었다.)
+**Real browser**: select `svcs->rds` → 3 ghost handles → drag one → banner *"Fixed 7 positions in the document to apply the waypoint"* · `✓ Schema valid` (no W308, since they are fixed) · 1 actual waypoint handle + 4 ghosts · a single `Mod+Z` restores the waypoint and the 7 positions together (`Saved`) · console 0. (`crm->rds` has a path length of 44 flow units, so all ghost handles are omitted: a preexisting geometry condition, and that edge was covered by unit tests.)
 
-### ~~#74 필드 삭제→undo 가 표기를 잃는다~~ ✅ 2026-08-05 — patch undo 를 소스 스냅샷으로
+### ~~#74 Field deletion → undo loses the notation~~ ✅ 2026-08-05 — patch undo via source snapshot
 
-테스트 +13 / 기존 6개 뒤집힘(총 **1429**) · mutant 3종 전부 검출.
+Tests +13 / 6 existing ones flipped (**1429** total) · all 3 mutants detected.
 
-**백로그가 적은 손실은 하나였지만 실측하니 셋이었다** — 착수 전에 여러 op 종류로 왕복을 재 봤다:
+**The backlog recorded one loss, but measurement showed three.** Round trips were measured with several op types before starting:
 
-| 실측 | 손실 |
+| Measured | Loss |
 |---|---|
-| `position: [280, 20]` 삭제→undo | `{x: 280, y: 20}` — 컬렉션 표기(적혀 있던 것) |
-| `sublabel: 리버스 프록시` 삭제→undo | `"리버스 프록시"` — plain → **인용** |
-| `layout`·`tags` 삭제→undo | 원래 자리가 아니라 **§10.2 정준 자리**로 재삽입 |
+| `position: [280, 20]` delete→undo | `{x: 280, y: 20}` — collection notation (the one that was recorded) |
+| `sublabel:` with Korean text, delete→undo | the value comes back quoted: plain → **quoted** |
+| `layout`·`tags` delete→undo | reinserted at the **§10.2 canonical position** instead of the original one |
 
-셋 다 원인이 하나다: **역연산 op 이 값만 담고 표기·인용·위치를 모른다.** 그래서 백로그의 세 선택지(표기 side-table · op 타입 확장 · 형제 표기 휴리스틱)는 **전부 첫 줄만** 고친다.
+All three have one cause: **the inverse op carries only the value and knows nothing of notation, quoting or position.** So the backlog's three options (notation side table · op type extension · sibling notation heuristic) would each **fix only the first row**.
 
-**네 번째 선택지를 골랐다**(사용자 결정): patch 히스토리 엔트리가 **편집 직전 소스 텍스트**를 싣고 undo 가 `ingestSource` 로 되돌린다. `source`·`reload` 엔트리가 **이미 그렇게 동작하고 있었다** — 세 종류 중 둘이 쓰던 길에 나머지 하나를 합친 것이다. P1(소스가 정본)에도 더 맞다: doc 과 소스가 어긋나도 텍스트에서 doc 을 다시 유도하는 쪽이 옳은 복원이다.
+**A fourth option was chosen** (user decision): a patch history entry carries **the source text just before the edit**, and undo restores it with `ingestSource`. The `source` and `reload` entries **already worked that way**: the remaining one of the three kinds was merged into the path two of them already used. It also fits P1 (the source is the source of truth) better: when doc and source diverge, rederiving the doc from the text is the right restoration.
 
-> [!note] 여섯 개의 "알려진 손실" 테스트가 뒤집혔다 — 그것이 이 수정의 증거다
-> 백로그가 *"고치면 그 테스트가 깨져서 드러난다"* 고 적어 둔 그대로 됐다. `layoutMode.test.ts` 셋 · `deletion.test.ts`(서브트리를 지웠다 되살리면 재직렬화된다) · `insertionIndex.test.ts`(유일 자식 제거가 `children: []` → flow 로 다시 쓴다) · `editorStore.test.ts`(waypoints 승격→강등에서 컬럼 정렬이 사라진다). 전부 `not.toBe(before)` → `toBe(before)` 로 뒤집었다.
+> [!note] Six "known loss" tests flipped — that is the evidence for this fix
+> It happened just as the backlog had written: *"fixing it will show up as those tests breaking"*. Three in `layoutMode.test.ts` · `deletion.test.ts` (deleting and restoring a subtree reserializes it) · `insertionIndex.test.ts` (removing the only child rewrites `children: []` → flow) · `editorStore.test.ts` (column alignment disappears on waypoints promotion→demotion). All were flipped from `not.toBe(before)` → `toBe(before)`.
 
-**덤으로 닫힌 것: 앵커가 되살아난다.** ADR 0006 의 인라인 전개가 별칭 자리를 리터럴로 굳히는데 역연산으로는 `*alias` 표기를 되돌릴 수 없었다. 소스 스냅샷은 되돌린다(테스트로 고정). 그리고 undo 가 앵커 공유 끊김을 **다시 알리지 않는다**(같은 사건을 두 번 알리면 배너가 거짓말한다).
+**Also closed as a bonus: anchors come back.** The inline expansion of ADR 0006 freezes an alias position into a literal, and an inverse op could not restore the `*alias` notation. A source snapshot does (pinned by a test). Undo also **does not report** the loss of anchor sharing **again** (reporting the same event twice would make the banner lie).
 
-**대가를 적어 둔다**: 엔트리마다 소스 사본을 든다(문서 하나니 수 KB) · undo 경로가 `applyOps` 역연산을 **런타임에 연습하지 않게** 됐다(`patch.test.ts` 와 `document.test.ts` 의 동치성 property 가 그 계약을 덮는다) · 역연산 op 은 히스토리에 저장하지 않는다.
+**The cost, written down**: every entry carries a copy of the source (a few KB, since it is one document) · the undo path **no longer exercises** `applyOps` inverses at runtime (the equivalence properties in `patch.test.ts` and `document.test.ts` cover that contract) · inverse ops are not stored in history.
 
-**실브라우저**: `VPN` 의 `sublabel` 을 인스펙터로 비워 커밋(소스에서 키 사라짐 · dirty) → `Mod+Z` → 그 줄이 **바이트 동일**로 복귀(`sublabel: 접근 게이트웨이` 가 인용되지 않은 채) · `저장됨` 복귀 · 콘솔 0. (CodeMirror 가 화면 밖 줄을 렌더하지 않아 파일 앞부분의 노드로 검증했다 — 나머지 두 손실은 `store.getState().source` 를 직접 비교하는 유닛 테스트가 덮는다.)
+**Real browser**: emptied the `sublabel` of `VPN` in the inspector and committed (the key disappears from the source · dirty) → `Mod+Z` → the line returns **byte-identical** (the Korean `sublabel:` value still unquoted) · back to `Saved` · console 0. (CodeMirror does not render off-screen lines, so this was verified with a node near the start of the file; the other two losses are covered by unit tests that compare `store.getState().source` directly.)
 
-### ~~#76 맵 표기 엣지의 값 편집이 표기를 강등한다~~ ✅ 2026-08-05 — **(a) 코드 수정**
+### ~~#76 Editing a value of a map-notation edge downgrades the notation~~ ✅ 2026-08-05 — **(a) code fix**
 
-`setEdgeField` 의 강등 판정에 **촉발 조건**을 넣었다. 테스트 +9(총 **1416**) · mutant 4종 전부 검출.
+Added a **trigger condition** to the downgrade decision in `setEdgeField`. Tests +9 (**1416** total) · all 4 mutants detected.
 
-**결정 (a)**: §10.1 의 *"객체 엣지에서 EdgeString 표현 불가 필드를 **제거**"* 는 **촉발 조건**이지 사후 상태가 아니다. 구현이 무엇을 했는지 보지 않고 사후 필드 집합만 봐서, 맵으로 적힌 엣지의 `kind` 를 한 번 바꾸면 항목이 통째로 한 줄 문자열이 됐다:
+**Decision (a)**: §10.1's *"**removing** a field not expressible in EdgeString from an object edge"* is a **trigger condition**, not an after-the-fact state. The implementation looked only at the resulting set of fields, not at what it had done, so changing the `kind` of a map-notation edge once turned the whole item into a one-line string:
 
 ```
-- {from: a, to: b, kind: auth, label: "세션"}   →   - "a -> b : data | 세션"
+- {from: a, to: b, kind: auth, label: "Session"}   →   - "a -> b : data | Session"
 ```
 
-(b)를 고르지 않은 이유: 표 머리가 `(그 외 무변경)` 이고 §10.2 가 diff 안정성을 두 번 근거로 드는 문서에서 그 동작은 과잉이며, **undo 가 값·부모는 되돌리지만 표기는 되돌리지 않는다**(#74 와 같은 부류의 손실). 판단을 01-schema §10.2 에 *"강등은 「제거」 가 촉발한다"* 로 적어 두었다(#50 의 "명확화" 선례와 같은 자리).
+Why (b) was not chosen: the table header says `(no other changes)`, this behavior is excessive in a document whose §10.2 twice cites diff stability as its reason, and **undo restores values and parents but not notation** (the same class of loss as #74). The judgment is written into 01-schema §10.2 as *"a downgrade is triggered by 'removal'"* (the same place as the "clarification" precedent of #50).
 
-지금 규칙: 건드린 필드가 EdgeString 으로 **표현 불가**(`waypoints`·`style`·`fromSide` 등)이고, 남은 집합이 표현 가능하며, 항목에 주석·앵커·태그가 없을 때만 강등한다(#11 의 무손실 조건 유지). 표현 **가능한** 필드(`label`)를 지운 것은 촉발 조건이 아니다.
+The current rule: downgrade only when the touched field is **not expressible** in EdgeString (`waypoints`·`style`·`fromSide` etc.), the remaining set is expressible, and the item has no comment, anchor or tag (the lossless condition of #11 is kept). Deleting an **expressible** field (`label`) is not a trigger.
 
-> [!note] `value === undefined`(제거인가) 를 따로 검사하지 않는다 — mutant 가 그것을 가르쳐 줬다
-> 처음에는 `value === undefined && !EDGE_STRING_FIELDS.has(field)` 로 썼는데, 그 앞 절을 지워도 **아무 테스트가 깨지지 않았다**. 표현 불가 필드에 값을 *넣으면* 그 키가 남아 `edgeStringIfExpressible` 이 어차피 `null` 을 주므로 "제거" 조건이 이미 표현 가능성 검사에 포함돼 있었다. 두 번 쓰면 한쪽만 고쳐질 자리가 되므로 지우고 근거를 주석에 남겼다(#60 의 `verified` 와 같은 판단).
+> [!note] `value === undefined` (is it a removal?) is not checked separately — a mutant taught us that
+> It was first written as `value === undefined && !EDGE_STRING_FIELDS.has(field)`, but removing the first clause **broke no test**. *Putting* a value into a non-expressible field leaves that key in place, so `edgeStringIfExpressible` returns `null` anyway, which means the "removal" condition was already included in the expressibility check. Writing it twice creates a spot where only one side gets fixed, so it was removed and the reasoning left in a comment (the same judgment as `verified` in #60).
 
-**이 동작은 테스트가 없었다** — 1416개 중 어느 것도 값 편집의 강등을 고정하지 않았고, 그래서 결함이 살아남았다. 이제 9개가 양방향을 다 고정한다(값 편집 → 맵 유지 · 표현 불가 필드 제거 → 강등 · 표현 가능 필드 제거 → 유지 · 표현 불가 필드가 남으면 유지 · 주석이 있으면 유지 · 각 경우 doc↔source 해시 일치).
+**This behavior had no test**: none of the 1416 pinned downgrading on a value edit, which is why the defect survived. Now 9 tests pin both directions (value edit → stays a map · removing a non-expressible field → downgrade · removing an expressible field → kept · a remaining non-expressible field → kept · a comment → kept · doc↔source hashes agree in each case).
 
-> [!warning] 실브라우저 검증은 하지 않았다 — 픽스처에 **맵 표기 엣지가 없다**
-> 14개가 전부 EdgeString 이라 이 경로를 누를 대상이 화면에 없다. 만들려면 경유점을 드래그해 승격시켜야 하는데(그 제스처는 자동화로 구동하기 어렵다), 대신 io 층에서 **바이트 단위 단정 + 해시 일치**로 덮었다. 출하된 소비자는 인스펙터의 `fromSide`·`toSide`·`routing`·`waypoint 모두 제거`이고 그 넷은 전부 "표현 불가 필드" 쪽이라 **동작이 바뀌지 않는다**(강등이 그대로 일어난다).
+> [!warning] Real-browser verification was not done — the fixtures have **no map-notation edge**
+> All 14 are EdgeStrings, so there is nothing on screen to exercise this path. Making one requires dragging a waypoint to promote an edge (a gesture that is hard to drive by automation), so it was covered in the io layer by **byte-level assertions + hash agreement** instead. The shipped consumers are the inspector's `fromSide`·`toSide`·`routing`·`Remove all waypoints`, and all four are on the "non-expressible field" side, so their **behavior does not change** (the downgrade still happens).
 
-### ~~#66 노드 라벨 인라인 편집~~ ✅ 2026-08-05
+### ~~#66 Inline editing of node labels~~ ✅ 2026-08-05
 
-`labelEditing.ts`(순수 정책) · `NodeLabelEditor.tsx`(오버레이 편집칸) 신설 + `keys.ts` 에 `modKeyBelongsToEditor`. 테스트 +26(총 **1407**) · mutant 10종 전부 검출.
+New `labelEditing.ts` (pure policy) · `NodeLabelEditor.tsx` (overlay edit field) + `modKeyBelongsToEditor` in `keys.ts`. Tests +26 (**1407** total) · all 10 mutants detected.
 
-**진입점이 넷이고 자격이 서로 다르다** — 이것이 이 항목의 실제 내용이었다: 더블클릭·`Enter` 는 **리프만**(컨테이너 쪽은 R24·§3.3 이 컨텍스트 진입으로 가져갔다), `F2` 는 **노드 전부**(§9.1 이 조건 없이 배정 — 컨테이너 라벨을 고칠 유일한 키), `Mod+G` 직후는 새 컨테이너(§4.2:587, #59 가 비워 둔 자리). 한 술어로 뭉개면 컨테이너 더블클릭이 R24 를 덮어쓴다.
+**There are four entry points with different eligibility**, and this was the real substance of the item: double-click and `Enter` are **leaves only** (on containers, R24 and §3.3 took these for context entry), `F2` is **every node** (assigned unconditionally by §9.1: the only key for editing a container label), and right after `Mod+G` it is the new container (§4.2:587, the spot #59 left empty). Collapsing them into one predicate would make container double-click override R24.
 
-> [!warning] 백로그가 "이 항목의 절반" 이라고 적은 `Mod+Z` 결정은 **이미 내려져 있었다** — 그리고 그 자리에 다른 결함이 있었다
-> 백로그: *"포커스된 입력에서 `Mod+Z` 는 스토어가 아니라 브라우저 입력 undo 로 간다(App 의 Mod 핸들러가 `INPUT` 을 조기 반환한다). 그 결정이 이 항목의 절반이다."* — 조기 반환은 사실이고 그것이 **의도된 양보**다. 결정은 이미 그렇게 되어 있었다.
+> [!warning] The `Mod+Z` decision that the backlog called "half of this item" **had already been made** — and there was another defect in that spot
+> The backlog said: *"In a focused input, `Mod+Z` goes to the browser's input undo, not the store (App's Mod handler returns early for `INPUT`). That decision is half of this item."* The early return is real, and it is an **intentional yield**. The decision was already in place.
 >
-> 문제는 그 양보가 **너무 넓었다**는 것이다. 표면 종류로 판정해서 `INPUT`/`TEXTAREA` 면 **전부** 양보했고, 그래서 인스펙터 라벨 칸에서 `Mod+S` 가 앱에 닿지 않았다(실측: `defaultPrevented: false`, 문서는 계속 dirty) — 실사용자에게는 그 순간 **브라우저 페이지 저장 대화상자**가 열린다. 그것은 contenteditable 분기의 주석이 *"전부 넘기면 … Cmd+S 가 스토어 저장 대신 브라우저 '페이지 저장' 대화상자를 연다"* 며 이미 경고해 둔 바로 그 함정인데, 입력칸 쪽에서 그 교훈이 적용되지 않았다.
+> The problem was that the yield was **too broad**. It judged by the kind of surface and yielded **everything** for `INPUT`/`TEXTAREA`, so `Mod+S` in the inspector label field never reached the app (measured: `defaultPrevented: false`, the document stays dirty), and for a real user the **browser's save-page dialog** would open at that moment. That is exactly the trap a comment in the contenteditable branch had already warned about (*"if everything is passed through … Cmd+S opens the browser's 'save page' dialog instead of saving the store"*), but the lesson had not been applied on the input field side.
 >
-> 그래서 **표면이 아니라 키로** 판정하게 바꿨다(`modKeyBelongsToEditor`): `z`·`a`·`g` 만 편집기 것이고 저장·패널 토글·접기는 전역이다. 잠긴 소스 패널의 `z` 예외는 유지했다(CM 이 readOnly 라 양보하면 죽은 키가 된다).
+> So the decision was changed to judge **by key, not surface** (`modKeyBelongsToEditor`): only `z`·`a`·`g` belong to the editor, while save, panel toggles and collapse are global. The `z` exception for a locked source panel was kept (CM is readOnly, so yielding would make it a dead key).
 
-편집칸은 노드 rect 위 **오버레이**다(`ViewportPortal` + `zIndex: 5000`) — 노드 렌더는 `packages/react` 소관이고 편집은 스튜디오의 일이라 렌더러에 편집 모드를 넣지 않았다. z-index 는 #63 의 교훈을 그대로 쓴다(`ViewportPortal` 은 `z-index: auto` 라 그냥 두면 모든 노드 아래로 깔린다).
+The edit field is an **overlay** over the node rect (`ViewportPortal` + `zIndex: 5000`): node rendering belongs to `packages/react` and editing is the studio's job, so no edit mode was put into the renderer. The z-index applies the lesson of #63 as is (`ViewportPortal` is `z-index: auto`, so left alone it sits below every node).
 
-커밋 규칙은 인스펙터 입력의 것을 재사용한다(`Enter` 커밋 · `Esc` 취소 · **blur 커밋** · IME 가드). blur 가 취소가 아닌 근거는 §2.2 의 실측 기록이다. `Esc` 는 편집칸이 자기 것으로 처리한다 — #77 의 *"편집 표면이 자기 `Esc` 를 소유한다"* 계약의 **첫 실제 주체**이고, 그래서 그 계약이 설계로만 남지 않았다.
+The commit rules reuse those of the inspector inputs (`Enter` commits · `Esc` cancels · **blur commits** · IME guard). The reason blur is not a cancel is in the measurement record of §2.2. The edit field handles `Esc` as its own: it is the **first real subject** of #77's contract *"an editing surface owns its `Esc`"*, so that contract did not remain only a design.
 
-**빈 값 = 필드 삭제**(`blankAsAbsent`) — `label` 은 생략 시 id 를 표시하므로(01-schema §85) 지우면 소스에서 키가 사라지고 화면에는 id 가 남는다. placeholder 가 그 id 를 미리 보여 준다.
+**Empty value = field deletion** (`blankAsAbsent`): an omitted `label` shows the id (01-schema §85), so clearing it removes the key from the source and leaves the id on screen. The placeholder shows that id in advance.
 
-**실브라우저**: 리프 더블클릭 → 편집칸 열림·값 전체 선택(`selStart 0, selEnd 5`) · 타이핑 + `Enter` → 커밋 + 배너 · `Esc` → 초안 폐기(라벨 유지·선택 유지) · `F2` → **컨테이너**(`cloud`) 편집칸 열림 · 컨테이너 몸통 더블클릭 → 편집칸 안 열리고 브레드크럼이 `루트 › AWS 운영망` · 입력칸에서 `Mod+S` → `handledByApp: true` + `저장됨`(고친 결함) · 콘솔 오류 0.
+**Real browser**: double-click a leaf → edit field opens with the whole value selected (`selStart 0, selEnd 5`) · typing + `Enter` → commit + banner · `Esc` → draft discarded (label and selection kept) · `F2` → edit field opens for a **container** (`cloud`) · double-click on a container body → no edit field, and the breadcrumb becomes `Root › AWS production` · `Mod+S` in an input → `handledByApp: true` + `Saved` (the fixed defect) · 0 console errors.
 
-### ~~#64 정렬 후 겹침~~ ✅ 2026-08-05
+### ~~#64 Overlap after aligning~~ ✅ 2026-08-05
 
-**항목이 제시한 두 선택지가 둘 다 아니었다.** 백로그는 *"진단 신설 or 정렬 축과 수직으로 재분배"* 라고 적고 진단 쪽을 권했는데, 착수 전 실측이 셋을 뒤집었다.
+**It was neither of the two options the item offered.** The backlog said *"add a diagnostic or redistribute perpendicular to the alignment axis"* and recommended the diagnostic, but measurement before starting overturned three things.
 
-**1. 진단은 구조적으로 불가능하다.** 겹침은 레이아웃 이후의 기하인데 `layout`·`scene` 은 진단을 내보내는 통로가 **없고**(`Diagnostic` 참조 0건 — 확인) `validate` 는 문서만 본다(`ResolvedNode` 에 `size` 가 없다). W-code 를 내려면 진단 소스를 새로 뚫어야 한다. 게다가 한 번의 정렬이 **21건**을 쏟으면 진단 패널이 쓸모없어진다.
+**1. A diagnostic is structurally impossible.** Overlap is geometry after layout, but `layout`·`scene` have **no** channel for emitting diagnostics (0 references to `Diagnostic`, confirmed), and `validate` looks only at the document (`ResolvedNode` has no `size`). Emitting a W-code would require opening a new diagnostic source. Besides, if one alignment pours out **21** of them, the diagnostics panel becomes useless.
 
-**2. 재분배는 이미 구현돼 있었다.** *"정렬 축과 수직으로 재분배"* = `간격 균등`(#62)의 수직 축이다. 실측 — 좌정렬로 21쌍이 겹친 뒤 세로 균등을 적용하면 **0쌍**이 되고 x=0 한 줄로 정리된다. 새로 만들 것이 없었다.
+**2. Redistribution was already implemented.** *"Redistribute perpendicular to the alignment axis"* = the vertical axis of `even spacing` (#62). Measured: after left align leaves 21 pairs overlapping, applying vertical distribution gives **0 pairs**, tidied into one column at x=0. There was nothing new to build.
 
-**3. 진짜 공백은 "누른 뒤에야 안다" 였다.** 실측(minimal 최상위 8개, x 로 240px 간격·y 거의 같음): `좌측 정렬` **21/28쌍**, `상단 정렬` **1/28**. 재앙과 무해가 **같은 버튼 묶음 안에서 갈리고** 그 갈림은 누르기 전에 계산할 수 있다. 백로그가 인용한 "21/28" 은 맞았지만 그 수의 **의미**를 놓쳤다.
+**3. The real gap was "you only find out after pressing".** Measured (8 top-level nodes of minimal, 240px apart in x, almost equal y): `left align` **21/28 pairs**, `top align` **1/28**. Disaster and harmlessness **split within the same button group**, and that split can be computed before pressing. The "21/28" the backlog quoted was right, but the **meaning** of the number was missed.
 
-그래서 `forecastOverlap` 을 만들어 **누르기 전 예보**로 냈다 — 겹침을 만들 방향의 버튼은 호박색 테두리 + 툴팁(`⚠ … N/M쌍이 겹칩니다 — 정렬 후 \`간격 ▾\` 의 세로 균등으로 풉니다`). 막지는 않는다(의도한 겹침도 있다). 사후 배너도 숫자로 끝내지 않고 구제 축을 이름으로 말한다 — #62 의 분산 거부 문구가 `간격 ▾` 를 가리키는 것과 같은 관례다.
+So `forecastOverlap` was built and delivered as a **forecast before pressing**: buttons in a direction that would create overlap get an amber border + tooltip (`⚠ Aligning this way overlaps N of M pairs; afterwards, fix it with even vertical spacing in \`Spacing ▾\``). Nothing is blocked (some overlap is intended). The after-the-fact banner also does not stop at a number but names the axis that fixes it: the same convention as #62's distribute refusal message pointing to `Spacing ▾`.
 
-예보와 사후 보고는 **같은 함수**를 쓴다(`planAlign` 이 `forecastOverlap` 을 호출한다) — 두 벌이면 경고한 수와 보고한 수가 갈리고 그건 "경고가 거짓말한다" 로 읽힌다. 테스트가 6개 op 전부에서 두 수의 일치를 고정한다.
+The forecast and the after-the-fact report use **the same function** (`planAlign` calls `forecastOverlap`): with two copies, the warned count and the reported count would diverge, which reads as "the warning lies". A test pins that the two counts agree for all 6 ops.
 
-테스트 +8(총 **1380**) · mutant 8종 전부 검출(경계 접촉을 겹침으로 세는 변이는 처음에 안 잡혀 "딱 맞닿은 것은 겹침이 아니다" 테스트를 추가했다) · 실브라우저: 가로 정렬 3개에 호박 테두리 + 경고 툴팁, 세로 정렬 3개는 평범(user·vpn 이 이미 같은 y) · 좌정렬 → 두 노드가 정확히 겹침 · 배너가 구제책을 이름으로 말함 · `간격 ▾` 세로 24 적용 → 겹침 해소 · undo 로 `저장됨` 복귀.
+Tests +8 (**1380** total) · all 8 mutants detected (the mutation that counts edge contact as overlap slipped through at first, so a test "exactly touching is not overlap" was added) · real browser: amber border + warning tooltip on the 3 horizontal alignments, the 3 vertical ones plain (user and vpn already share y) · left align → two nodes overlap exactly · the banner names the remedy · applying `Spacing ▾` vertical 24 → overlap resolved · undo returns to `Saved`.
 
-### ~~#77 ESC 우선순위 체인~~ ✅ 2026-08-05 (6% 스크림은 잔여) · ~~#78 로빙 tabindex~~ ✅
+### ~~#77 ESC priority chain~~ ✅ 2026-08-05 (the 6% scrim is left over) · ~~#78 roving tabindex~~ ✅
 
-`escape.ts`(오버레이 레지스트리 + 순수 `escapeStep`) · `useDismissable.ts`(공용 훅) 신설. 테스트 +24(총 **1372**) · mutant 18종(escape 8 + selectionContext 10) 전부 검출.
+New `escape.ts` (overlay registry + pure `escapeStep`) · `useDismissable.ts` (shared hook). Tests +24 (**1372** total) · all 18 mutants (8 escape + 10 selectionContext) detected.
 
-**#77 의 절반은 기능 추가가 아니라 버그 수정이었다.** `Esc` 소비자가 넷이었고 **키보드 `stopPropagation` 이 리포 전체에 0건**이라(실측) 한 번 누르면 둘 이상이 함께 먹었다. 재현·수정 확인: 노드 2개 선택 → `E` → `배치 ▾` 열기 → `Esc` = 예전엔 **메뉴가 닫히면서 연결 도구까지 꺼졌다**. 지금은 메뉴만 닫히고 도구·선택이 그대로다(실브라우저).
+**Half of #77 was a bug fix, not a feature.** There were four `Esc` consumers and **0 keyboard `stopPropagation` calls in the entire repo** (measured), so one press was taken by two or more at once. Reproduced and confirmed fixed: select 2 nodes → `E` → open `Layout ▾` → `Esc` = previously **the menu closed and the connect tool turned off too**. Now only the menu closes, and the tool and selection stay (real browser).
 
-구조를 뒤집었다 — 오버레이는 리스너를 달지 않고 `pushOverlay` 로 **"열렸다"고 신고**만 하고, `App` 의 **캡처 단계 리스너 하나**가 `escapeStep` 판정대로 한 단계만 실행하고 이벤트를 멈춘다. 캡처여야 하는 이유: 버블이면 등록 순서로 경쟁하고 그 순서는 effect 재등록마다 바뀐다(`E` 를 누르면 실제로 뒤집힌다). 판정을 **순수 함수**로 뽑은 이유: 이 리포에 DOM 테스트 환경이 없어(vitest `environment: "node"`) 리스너 안 if-else 는 아무도 지켜 주지 못한다 — 이 결함이 애초에 그렇게 생겼다.
+The structure was inverted: overlays attach no listener and only **report "I am open"** through `pushOverlay`, and **a single capture-phase listener** in `App` performs exactly one step as `escapeStep` decides and stops the event. Why it must be capture: in bubble phase they compete by registration order, and that order changes every time an effect re-registers (pressing `E` actually flips it). Why the decision was extracted into a **pure function**: this repo has no DOM test environment (vitest `environment: "node"`), so nothing would protect an if-else inside a listener, which is how this defect arose in the first place.
 
-**②인라인 편집은 체인에 넣지 않았다** — 편집 표면이 자기 `Esc` 를 소유한다(`yieldsToEditor` 로 양보). 그 대가를 한 곳에서 갚았다: `간격 ▾` 의 숫자 칸이 자기 `Esc`(메뉴 닫기)를 갖는다. 예전엔 메뉴 자신의 window 리스너가 받았다.
+**② Inline editing was not put into the chain**: an editing surface owns its `Esc` (yielded through `yieldsToEditor`). The cost was paid in one place: the number field of `Spacing ▾` has its own `Esc` (close menu). Before, the menu's own window listener received it.
 
-**곁들여 중복을 없앴다** — `LayoutModeMenu`·`SpacingMenu` 가 같은 24줄(바깥 클릭 + ESC)을 복제하고 있었고, 두 벌이라 한쪽만 고쳐질 자리였다(실제로 그렇게 됐다). `useDismissable` 한 벌로 합쳤다.
+**Duplication was removed along the way**: `LayoutModeMenu`·`SpacingMenu` duplicated the same 24 lines (outside click + ESC), and with two copies it was a spot where only one side would get fixed (which is what actually happened). Merged into a single `useDismissable`.
 
-**#78**: #61 이 RF 의 `nodesFocusable` 를 끄면서 탭 스톱이 **18개 → 0개**가 됐다. 0개도 옳지 않다 — 키보드로 캔버스에 들어올 방법이 없다. `rovingTabIndex` 로 **1개**를 돌려 준다: 현재 컨텍스트의 직계 자식 중 하나만 `tabIndex=0`, 나머지 형제는 `-1`, 스코프 밖은 아예 탭 대상이 아니다. RF 가 `domAttributes` 를 노드 래퍼에 그대로 펼치는 것을 이용했다(확인). 그 하나는 `cycleSibling` 의 기준점과 **같아야** 하고, 테스트가 둘의 일치를 고정한다 — 갈리면 `Tab` 이 포커스와 선택을 다른 곳으로 보낸다.
+**#78**: when #61 turned off RF's `nodesFocusable`, tab stops went from **18 → 0**. 0 is not right either: there is no way into the canvas by keyboard. `rovingTabIndex` gives back **1**: only one of the direct children of the current context has `tabIndex=0`, the other siblings `-1`, and anything outside the scope is not a tab target at all. It uses the fact that RF spreads `domAttributes` onto the node wrapper as is (confirmed). That one must be **the same** as the reference point of `cycleSibling`, and a test pins that the two agree: if they diverge, `Tab` sends focus and selection to different places.
 
-> [!tip] 캔버스가 키보드 트랩이 되지 않게 하는 두 줄
-> `Tab` 은 §3.1 이 형제 순환에 배정했으므로 캔버스 안에서 포커스를 밖으로 못 보낸다. 그래서 (a) `Tab` 가로채기를 **캔버스 노드에 포커스가 있을 때로 한정**하고(그 밖에서는 브라우저 기본 이동 — 툴바·인스펙터로 갈 수 있다), (b) `Esc` 의 선택 해제가 **포커스를 놓아 준다**(`blur`). 그 둘이 있어야 "Esc 로 나오고 Tab 으로 다음 UI 로" 가 성립한다. 실측으로 확인: `BODY` 포커스에서 `Tab` → UI 버튼(선택 변화 없음), 노드 포커스에서 `Tab` → 형제 순환(포커스·탭스톱이 함께 이동).
+> [!tip] Two lines that keep the canvas from becoming a keyboard trap
+> §3.1 assigns `Tab` to sibling cycling, so focus cannot be sent out from inside the canvas. So (a) `Tab` interception is **limited to when a canvas node has focus** (elsewhere the browser's default movement applies, so you can reach the toolbar and inspector), and (b) deselection by `Esc` **releases focus** (`blur`). Both are needed for "get out with Esc and move to the next UI with Tab" to work. Confirmed by measurement: `Tab` with focus on `BODY` → UI button (no selection change); `Tab` with focus on a node → sibling cycling (focus and tab stop move together).
 
-포커스 링은 우리가 그린다(`.react-flow__node:focus-visible`) — RF 의 노드 포커스를 대체했으므로 링도 대체해야 한다. `:focus-visible` 이라 마우스 클릭으로는 안 나타난다(선택 링이 그 역할을 한다).
+We draw the focus ring ourselves (`.react-flow__node:focus-visible`): having replaced RF's node focus, the ring has to be replaced too. Being `:focus-visible`, it does not appear on mouse clicks (the selection ring does that job).
 
-**남은 것**: 6% 스크림(#77). 이유는 표 행과 §3.3 구현 현황에 적었다.
+**Left**: the 6% scrim (#77). The reason is written in the table row and the implementation status of §3.3.
 
-### ~~#61 선택 컨텍스트~~ ✅ **Phase 1** 2026-08-05 (스크림·ESC 체인은 #77)
+### ~~#61 Selection context~~ ✅ **Phase 1** 2026-08-05 (scrim and ESC chain are in #77)
 
-`selectionContext.ts`(순수 정책) + `Breadcrumb.tsx`(§1.4 캔버스 좌상단 `Panel`) 신설. 테스트 +65(총 **1348**) · mutant 10종 전부 검출.
+New `selectionContext.ts` (pure policy) + `Breadcrumb.tsx` (§1.4 `Panel` at the top left of the canvas). Tests +65 (**1348** total) · all 10 mutants detected.
 
-**백로그가 적은 것이 여러 군데 틀렸다 — 착수 전 정찰(12 에이전트)이 잡았다:**
+**What the backlog had written was wrong in several places — reconnaissance before starting (12 agents) caught it:**
 
-| 백로그 | 실제 |
+| Backlog | Actual |
 |---|---|
-| "ESC **4단계**" (제목·표 두 곳) | §3.3 은 **5단계**. 본문은 5로 맞게 적혀 있었다 |
-| "브레드크럼(**§1.2**:169)" | 줄번호는 맞지만 **§1.4 캔버스**다. §1.2 상단바 표에는 브레드크럼 행이 없다 |
-| "`Alt+클릭`·`Tab` = §3.3" | **§3.1·§9.1** 소속. #61 은 §3.3 하나가 아니라 **§3.1+§3.3+§1.4 묶음**이다 |
-| (열거 누락) | **§3.1 의 클릭 행**을 안 적었다 — 가장 침습적인 조각이다 |
+| "ESC **4 steps**" (two places: title and table) | §3.3 has **5 steps**. The body correctly said 5 |
+| "Breadcrumb (**§1.2**:169)" | The line number is right, but it is **§1.4 Canvas**. The §1.2 top bar table has no breadcrumb row |
+| "`Alt+click`·`Tab` = §3.3" | They belong to **§3.1 and §9.1**. #61 is not just §3.3 but a **bundle of §3.1+§3.3+§1.4** |
+| (omitted from the list) | **The click row of §3.1** was not listed, and it is the most invasive piece |
 
-> [!warning] #61 은 "제스처 추가" 가 아니라 **클릭의 의미를 바꾸는** 작업이었다
-> §3.1 은 클릭을 *"현재 선택 컨텍스트의 직계 자식 중 최상단"* 으로 정의하는데, `applyClick` 은 히트한 대상을 **손대지 않았다** — 즉 그 행은 미구현이었고 컨텍스트 없이는 구현할 수도 없었다. 그래서 루트에서 `blog` 을 클릭하면 이제 `cloud` 가 선택된다(사용자 결정: 스펙대로 전환). 진입·브레드크럼과 **같은 커밋**에 넣은 이유가 이것이다 — 클릭만 바꾸면 안쪽을 고를 방법이 사라진다.
+> [!warning] #61 was not "adding gestures" but **changing what a click means**
+> §3.1 defines a click as *"the topmost among the direct children of the current selection context"*, but `applyClick` **did nothing** to the hit target: that row was unimplemented, and could not be implemented without a context. So clicking `blog` at the root now selects `cloud` (user decision: switch to what the spec says). This is why it went into **the same commit** as entry and breadcrumb: changing only the click would leave no way to select anything inside.
 
-**스펙이 #61 의 핵심 제스처 셋에서 자기 모순이었고 판결이 없었다.** R 표 40개와 07-critique 30항목을 전부 확인했는데 `Alt+클릭`(겹친 후보 순환 vs 가장 안쪽 리프) · `Esc`(부모 승격 vs 5단계 체인) · 브레드크럼 자리(인스펙터 vs 캔버스)가 어디에도 없었다 — R24(더블클릭)·R25(Alt 키)가 인접 충돌만 정리해 둔 상태였다. **R41~R43** 으로 ux 채택을 기록했다(근거: 02-boxmodel §5 의 "탈출구" 문단이 *컨텍스트가 없다*는 전제로 쓰였다). 덧붙여 그 문단이 설계한 **컨테이너 pointer-events 통과 모델은 출하되지 않았다**(실측 — 몸통이 `.af-container-frame` 으로 클릭을 흡수한다).
+**The spec contradicted itself on three of #61's core gestures, and there was no ruling.** All 40 entries of the R table and the 30 items of 07-critique were checked, and `Alt+click` (cycle through overlapping candidates vs the innermost leaf) · `Esc` (promote to parent vs the 5-step chain) · breadcrumb location (inspector vs canvas) appeared nowhere; only R24 (double-click) and R25 (Alt key) had settled adjacent conflicts. The adoption of ux was recorded as **R41~R43** (grounds: the "escape hatch" paragraph of 02-boxmodel §5 was written on the premise that *there is no context*). Also, the **container pointer-events pass-through model designed in that paragraph never shipped** (measured: the body absorbs clicks with `.af-container-frame`).
 
-**실측이 정찰 보고 둘을 뒤집었다** — 더블클릭 줌은 오늘 **무력하다**(진짜 `dblclick` 이 pane→renderer→document 까지 도달하는데 d3 transform 0 변화, 자동화 artifact 아님을 리스너로 확인). 원인이 설명되지 않아 `zoomOnDoubleClick={false}` 는 그대로 명시했다.
+**Measurement overturned two reconnaissance reports**: double-click zoom is **inert** today (a real `dblclick` reaches pane→renderer→document, yet the d3 transform changes by 0; a listener confirmed it is not an automation artifact). The cause is unexplained, so `zoomOnDoubleClick={false}` stays set explicitly.
 
-**RF 어긋남 2건을 함께 고쳤다**(이 항목이 만든 것이 아니라 **드러낸** 것):
-1. 비선택 노드에 `selected: false` 를 넣는 분기가 `n.selected === true` 조건 때문에 **한 번도 실행되지 않았다**(`toReactFlow` 가 그 키를 안 넣는다). 클릭한 노드 = 선택된 노드였던 동안에는 우연히 일치해 숨어 있었고, 클릭 규칙이 둘을 갈라놓자 **링이 두 개** 보였다.
-2. RF 가 포커스된 노드에 자기 `onKeyDown` 을 달아 `Esc`/`Enter` 로 내부 선택을 직접 바꾼다 → `disableKeyboardA11y` + `nodesFocusable={false}`. 대가로 캔버스 키보드 포커스 모델이 없어져 **#78** 을 세웠다.
+**Two RF mismatches were fixed along with it** (this item did not create them, it **exposed** them):
+1. The branch that sets `selected: false` on unselected nodes had **never run** because of the `n.selected === true` condition (`toReactFlow` does not set that key). While the clicked node = the selected node, they happened to agree and it stayed hidden; once the click rule split the two, **two rings** showed.
+2. RF attaches its own `onKeyDown` to the focused node and changes its internal selection directly with `Esc`/`Enter` → `disableKeyboardA11y` + `nodesFocusable={false}`. The price was losing the canvas keyboard focus model, so **#78** was filed.
 
-**실브라우저 전부 확인**: 클릭 규칙(루트→`cloud`) · 컨텍스트 안 클릭(→`app-server`) · `Alt+클릭` 딥 · 더블클릭 한 단계 진입 + 커서 아래 자식 선택 · `Enter`/`Shift+Enter` · `Tab` 문서 순서 순환 · `Mod+A` 4개 · `Esc` 2단계(해제→탈출) · 브레드크럼 4세그먼트 전부 히트 가능 + 중간 세그먼트 점프 · 리프 거부 문구 · **러버밴드 필터**(밴드가 중첩 노드를 다 잡아도 `user·vpn·cloud` 만 남음, `panned: false` 로 팬이 아님을 확인).
+**All confirmed in a real browser**: click rule (root→`cloud`) · click inside the context (→`app-server`) · `Alt+click` deep · double-click enters one level + selects the child under the cursor · `Enter`/`Shift+Enter` · `Tab` cycles in document order · `Mod+A` 4 items · `Esc` in 2 steps (deselect→exit) · all 4 breadcrumb segments hittable + jump from a middle segment · leaf refusal message · **rubber band filter** (even when the band catches all nested nodes, only `user·vpn·cloud` remain; `panned: false` confirms it is not a pan).
 
-### ~~#75 `default: true` 뷰가 문서를 열 때 적용되지 않는다~~ ✅ 2026-08-04
+### ~~#75 A `default: true` view is not applied when the document is opened~~ ✅ 2026-08-04
 
-01-schema §218 은 view 의 `default` 를 *"문서 열 때 초기 뷰. true는 최대 1개(E208)"* 로 정의하고 E208 이 유일성까지 검사하는데, **읽는 코드가 없었다** — 스토어가 `activeViewId: null` 로 시작하고 아무도 채우지 않아 픽스처가 `auth-view … default: true` 를 갖고 있어도 스튜디오는 늘 `전체` 로 열렸다. `initialActiveViewId(doc)` 를 `load` 에 배선했다.
+01-schema §218 defines a view's `default` as *"the initial view when the document is opened. At most 1 may be true (E208)"*, and E208 even checks uniqueness, but **no code read it**: the store started with `activeViewId: null` and nothing filled it, so even though the fixture had `auth-view … default: true`, the studio always opened on `All`. `initialActiveViewId(doc)` was wired into `load`.
 
-**판단이 필요했던 곳은 경계 하나였고, `load` 로 정했다.** 리로드(`applyReloadTransition` — 외부 변경 채택 · 충돌 해소 · reload undo/redo)는 **같은 문서의 갱신**이라 사용자가 고른 뷰를 지킨다. 뷰 전환은 dirty 를 만들지 않는 세션 상태이고(§9), 에이전트가 파일을 고칠 때마다 보던 뷰가 튕기면 그게 더 놀랍다. 마침 **파일 열기는 App 이 새 스토어를 만들어 `load`** 하므로(`App.tsx` 파일 열기 경로) 앞 문서의 세션 상태가 새어 들 자리도 없어, `load` 가 정확히 "문서 열 때" 다.
+**Only one boundary needed judgment, and it was settled as `load`.** A reload (`applyReloadTransition`: adopting an external change · conflict resolution · reload undo/redo) is **an update of the same document**, so it keeps the view the user chose. View switching is session state that does not make the document dirty (§9), and it would be more surprising if the view being looked at bounced every time an agent edited the file. Conveniently, **opening a file has App create a new store and `load`** it (the file open path in `App.tsx`), so there is no room for the previous document's session state to leak in, and `load` is exactly "when the document is opened".
 
-> [!note] 딸려 나온 구멍 하나 — `pruneActiveView`
-> `activeViewId` 가 지금까지 사실상 `null` 이라 **죽은 활성 뷰 id** 를 정리하는 장치가 스토어에 없었다(`pruneHidden` 은 `hidden`·`sessionCollapsed` 만 걷는다). #75 가 그것을 **열자마자 non-null** 로 만들면서 흔한 경로가 된다: 소스 패널에서 활성 뷰의 `id` 를 고치거나 그 항목을 지우면 툴바의 어떤 칩도 활성으로 보이지 않고 상태바가 없는 뷰 이름을 표시한다(`view.remove` 에 대해 이미 실측된 증상). `recompute` 에서 `pruneHidden` 옆에 붙였다.
+> [!note] One hole that came along — `pruneActiveView`
+> Since `activeViewId` had effectively been `null` until now, the store had nothing to clean up a **dead active view id** (`pruneHidden` only sweeps `hidden`·`sessionCollapsed`). #75 makes it **non-null as soon as a document opens**, turning this into a common path: if you change the `id` of the active view in the source panel or delete that item, no chip in the toolbar looks active and the status bar shows the name of a view that does not exist (a symptom already measured for `view.remove`). It was added next to `pruneHidden` in `recompute`.
 >
-> **되돌리는 값은 `null` 이지 "새 default" 가 아니다** — rename 과 delete 를 구별할 수 없어서 rename 을 따라가려다 delete 에서 사용자를 엉뚱한 뷰로 끌고 갈 수 있다. `App.tsx` 의 `deleteView` 가 이미 고른 판례를 따랐고, 그 명시적 리셋은 **남겼다**: prune 이 `recompute` 안에 있어서 문서가 blocking error 면 파이프라인과 함께 건너뛰어진다.
+> **The value it falls back to is `null`, not "the new default"**: rename and delete cannot be told apart, so trying to follow a rename could drag the user to an unrelated view on delete. It follows the precedent `deleteView` in `App.tsx` had already chosen, and that explicit reset was **kept**: the prune is inside `recompute`, so it is skipped along with the pipeline when the document has a blocking error.
 
-**기존 테스트 하나가 이 결함을 기준선으로 쓰고 있었다** — `editorStore.test.ts` 의 *"setActiveView 는 Scene 투영만 바꾼다"* 가 `load` 직후 `dimmed` 없음을 공짜로 얻고 있었다. 그건 그 테스트의 주제가 아니라 그때의 결함이라, `setActiveView(null)` 로 `전체` 기준선을 명시하게 고쳤다. #60 이 남긴 `folded()` 헬퍼의 `setActiveView` 우회도 지우고, 대신 **열기만으로 뷰가 붙는다는 것을 `expect` 로 못 박았다**(#75 가 되돌아가면 그 헬퍼를 쓰는 테스트 전부가 병합을 잃는다).
+**One existing test was using this defect as its baseline**: *"setActiveView changes only the Scene projection"* in `editorStore.test.ts` was getting "no `dimmed`" for free right after `load`. That was not the subject of the test but the defect of the time, so it was changed to state the `All` baseline explicitly with `setActiveView(null)`. The `setActiveView` workaround in the `folded()` helper left by #60 was also removed, and instead **the fact that merely opening attaches the view was nailed down with `expect`** (if #75 regresses, every test using that helper loses its merge).
 
-테스트 +17(총 **1283**) · mutant 7종 전부 검출(`all` 예외 하나는 처음에 안 잡혀 R21 대칭 테스트를 추가했다) · 실브라우저: 열자마자 `인증` 칩 활성 · `뷰: 인증` · `저장됨`(비-dirty) · 비포커스 dim · `전체` 를 누르면 해제되고 리로드하면 다시 `인증`(초기값이 강제가 아니다) · 콘솔 오류 0.
+Tests +17 (**1283** total) · all 7 mutants detected (one, the `all` exception, slipped through at first, so an R21 symmetry test was added) · real browser: on opening, the `Auth` chip is active · `View: Auth` · `Saved` (not dirty) · out-of-focus items dimmed · pressing `All` clears it and reloading brings back `Auth` (the initial value is not forced) · 0 console errors.
 
-### ~~#60 다중 엣지 kind 일괄 변경 + `EdgeInspector` 대표-비교 버그~~ ✅ 2026-08-04
+### ~~#60 Bulk kind change for multiple edges + `EdgeInspector` representative-comparison bug~~ ✅ 2026-08-04
 
-`edgeEdits.ts`(순수 정책) · `KindPicker.tsx`(§8.1 팔레트 칩에서 뽑은 공용 위젯) 신설. `EdgeInspector` 는 kind 행이 붙고 **모든 필드**가 대상마다 따로 판정하는 경로로 옮겼다. `MultiInspector` 에는 `선 kind` 섹션이 노드 섹션과 **독립으로** 붙는다 — 엣지만 골라도 나온다.
+New `edgeEdits.ts` (pure policy) · `KindPicker.tsx` (shared widget extracted from the §8.1 palette chip). `EdgeInspector` gained a kind row, and **every field** moved to a path that judges each target separately. `MultiInspector` gets an `Edge kind` section **independent** of the node section: it appears even when only edges are selected.
 
-**결함은 실재했고 스펙보다 나빴다.** 백로그에 적은 "대표가 이미 그 값이면 0 op" 는 맞았지만 반대 방향이 하나 더 있었다: 대표만 다른 경우 **필요 없는 대상까지 다시 쓴다**(실측 `fromSide`: `top` → 0 ops, `auto` → 1개면 될 것이 2개). 지금은 `planEdgeFieldForAll` 이 대상마다 판정해 이미 그 값인 대상만 건너뛴다.
+**The defect was real and worse than the spec.** "0 ops if the representative already has the value", as the backlog recorded, was right, but there was also the opposite direction: if only the representative differs, **targets that do not need it are rewritten too** (measured with `fromSide`: `top` → 0 ops, `auto` → 2 where 1 would do). Now `planEdgeFieldForAll` judges each target and skips only those that already have the value.
 
-> [!warning] 이 항목이 **io 결함 둘**을 끌어냈다 — 둘 다 이미 출하된 버튼이 밟는 경로였다
-> **(1) 값 재직렬화가 손으로 맞춘 정렬을 부순다.** `setEdgeField` 는 EdgeString 을 통째로 다시 써서 `"user -> vpn       : access"` 가 `"user -> vpn : data"` 가 됐다 — 픽스처 14줄이 컬럼을 맞춰 놓은 문서라 kind 한 번 바꾸면 그 줄만 정렬이 깨지고, **undo 는 값·부모를 되돌리지만 공백은 안 돌아온다**(§10.2 diff 안정성이 `vec2` 표기에 대해 이미 같은 근거를 든다). `core.edgeStringFieldSpan` 을 새로 만들어 **필드 자리만 splice** 한다 — 후보를 다시 파싱해 의도한 필드만 의도한 값으로 바뀌었을 때에만 채택하고(`verified`), 아니면 `null` 을 돌려 재직렬화로 떨어진다(삽입·삭제·문법을 깨는 값은 전부 여기로 간다).
+> [!warning] This item dragged out **two io defects** — both on paths that already shipped buttons take
+> **(1) Value reserialization destroys hand-made alignment.** `setEdgeField` rewrote the whole EdgeString, so `"user -> vpn       : access"` became `"user -> vpn : data"`. The fixture is a document with 14 lines of aligned columns, so changing a kind once broke the alignment of that line only, and **undo restores values and parents but not the whitespace** (§10.2 diff stability already gives the same reason for `vec2` notation). A new `core.edgeStringFieldSpan` **splices only the field's slot**: the candidate is reparsed and adopted only if exactly the intended field changed to the intended value (`verified`); otherwise it returns `null` and falls back to reserialization (insertions, deletions and grammar-breaking values all go there).
 >
-> **(2) 앵커 붙은 EdgeString 이 ADR 0006 을 통째로 우회했다.** `setValueRange` 가 스칼라에 대해 `null` 을 돌려 `planAnchorWrite` 가 `PLAIN` 으로 판정했고, 그래서 **별칭 사이트가 안 전개된 채** core 는 한 곳, io 는 다른 곳을 바꿨다 — 두 장부가 **진단 0건으로** 갈렸다(실측: core `call` / io `auth`). 스칼라 분기를 넣어 고쳤다(`expandedAliases: 1` + 해시 일치 확인). #9 가 닫은 것은 **맵 값** 표면이었고, EdgeString 은 그 그물 밖에 있었다.
+> **(2) An anchored EdgeString bypassed ADR 0006 entirely.** `setValueRange` returned `null` for a scalar, so `planAnchorWrite` judged it `PLAIN`, and so **with the alias sites not expanded**, core changed one place and io another: the two ledgers diverged **with 0 diagnostics** (measured: core `call` / io `auth`). Fixed by adding a scalar branch (`expandedAliases: 1` + hash agreement confirmed). What #9 closed was the **map value** surface; EdgeString lay outside that net.
 
-**실브라우저 확인** — 단일 변경 · 다중 일괄(혼합 표시 · `describeEdgeKind` 배너 · 이미 같은 값일 때의 거부 문구) · **병합 엣지**. 픽스처는 병합이 생기지 않아(어느 컨테이너를 접어도 같은 `visFrom/visTo/kind` 쌍이 둘이 안 된다) 연결 도구로 `chat -> rds : data` 를 그린 뒤 `svcs` 를 접어 `sources` 2개를 만들었다 — `auth` 적용에 **문서 두 줄이 함께** 바뀌고 기존 줄의 컬럼 정렬이 보존됐다. 전부 `Mod+Z` 로 픽스처 바이트까지 원복.
+**Real-browser check**: single change · bulk change (mixed display · `describeEdgeKind` banner · refusal message when the value is already the same) · **merged edge**. The fixture produces no merge (collapsing any container never yields two of the same `visFrom/visTo/kind` pair), so `chat -> rds : data` was drawn with the connect tool and `svcs` collapsed to make 2 `sources`: applying `auth` changed **both document lines together** and preserved the column alignment of the existing line. Everything was restored to the fixture bytes with `Mod+Z`.
 
-여기서 갈라져 나온 것: **#75**(`default: true` 뷰 미적용) · **#76**(맵 표기 엣지의 값 편집이 표기를 강등한다).
+What branched off from here: **#75** (`default: true` view not applied) · **#76** (editing a value of a map-notation edge downgrades the notation).
 
-### ~~탭B 아웃라인 + 개별 숨김(§1.3 · §5.6)~~ ✅ 2026-07-31
+### ~~Tab B outline + individual hide (§1.3 · §5.6)~~ ✅ 2026-07-31
 
-`outline.ts`(순수 트리 모델) · `reparent.ts`(재부모화 정책 플래너) · `OutlineTab.tsx`(UI) · `canvasApi.ts`(명령 통로) 신설. `ViewState.hidden?` + `computeManualHidden` 으로 수동 숨김 설비를 만들고 상태바 카운터·`H`/`Shift+H` 를 붙였다.
+New `outline.ts` (pure tree model) · `reparent.ts` (reparenting policy planner) · `OutlineTab.tsx` (UI) · `canvasApi.ts` (command channel). Built the manual hide facility with `ViewState.hidden?` + `computeManualHidden`, and added the status bar counter and `H`/`Shift+H`.
 
-**착수 전 전제가 또 틀렸다** — 내가 위에 적어 둔 *"`dropTargetAt`/`insertionAt` 을 그대로 재사용"* 은 사실이 아니었다. 그 파일의 9개 export 는 전부 기하를 계약에 들고 있다. 결론(기하 작업 없음)은 맞았지만 이유가 달랐고, 실제로 필요했던 것은 private 함수 둘의 export 였다. 정찰을 먼저 돌려서 착수 전에 잡았다.
+**The premise before starting was wrong again**: what I had written above, *"reuse `dropTargetAt`/`insertionAt` as they are"*, was not true. All 9 exports of that file carry geometry in their contract. The conclusion (no geometry work) was right, but for a different reason, and what was actually needed was exporting two private functions. Running reconnaissance first caught it before starting.
 
-**정책 중복을 없앴다**: 재부모화 정책이 `Canvas.handleNodeDragStop` 안에만 있어서 두 번째 소비자가 생기는 순간 두 벌이 될 자리였다. `planReparent` 로 빼고 캔버스도 그것을 쓴다 — 차이는 앵커 하나(마우스 자리 vs 지금 자리)다.
+**Removed duplicated policy**: the reparenting policy lived only inside `Canvas.handleNodeDragStop`, a spot that would become two copies as soon as a second consumer appeared. It was extracted into `planReparent`, which the canvas uses too. The only difference is the anchor (mouse position vs current position).
 
-상세는 [[03-ux]] §1.3 탭B · §5.6 구현 현황 · [[IMPLEMENTATION_STATUS]].
+Details in the implementation status of §1.3 tab B and §5.6 in [[03-ux]] · [[IMPLEMENTATION_STATUS]].
 
-### ~~연결 도구(E) — 캔버스에서 엣지를 만들 방법이 없었다~~ ✅ 2026-07-31
+### ~~Connect tool (E) — there was no way to create edges on the canvas~~ ✅ 2026-07-31
 
-`planEdgeCreation`(`apps/studio/src/components/edgeCreation.ts`) 신설 + 캔버스·팔레트·키 배선. 노드 쪽은 갖춰져 있었는데(#34·#37·#42·#47) **관계를 잇는 유일한 경로가 소스 타이핑**이었다 — `onConnect` 도 UI 의 `edge.add` 도 없었다.
+New `planEdgeCreation` (`apps/studio/src/components/edgeCreation.ts`) + canvas, palette and key wiring. The node side was in place (#34·#37·#42·#47), but **the only way to connect a relationship was typing source**: there was neither `onConnect` nor `edge.add` in the UI.
 
-거부 사유가 스펙보다 하나 많다(조상↔자손 = **E211**). 사유마다 "통과시켰다면 어떤 진단이 떴을지" 를 실제 라이터에 태워 확인한다 — 정책과 검증이 어긋나면 그 짝이 깨지는 것으로 잡힌다. 상세는 [[03-ux]] §8.1 구현 현황 · [[IMPLEMENTATION_STATUS]].
+There is one more rejection reason than in the spec (ancestor↔descendant = **E211**). For each reason, "what diagnostic would have appeared had it been let through" is checked by running it through the actual writer: if policy and validation diverge, the pair breaks and it gets caught. Details in the §8.1 implementation status of [[03-ux]] · [[IMPLEMENTATION_STATUS]].
 
-**자체 리뷰가 커밋 전에 내 결함 2건을 잡았다** — `E` 가 한글 입력 소스에서 죽었다(`Mod+\` 가 이미 걸린 함정인데 교훈이 `panels.ts` private 함수에 갇혀 있었다 → `keys.ts` 로 공유) · 연결 도구 중에도 리사이즈 핸들이 살아 있어 테두리 클릭이 리사이즈가 됐다. 이 세션의 실패 양식이 또 맞았다(아래 tip).
+**Self-review caught 2 of my defects before the commit**: `E` was dead with a Korean input source (a trap `Mod+\` had already hit, but the lesson was locked inside a private function of `panels.ts` → shared via `keys.ts`) · resize handles stayed live during the connect tool, so a border click became a resize. This session's failure pattern held again (tip below).
 
-남은 것은 **드래그(포트 점) 경로**뿐이고 결정이 필요해 #49 로 세웠다.
+What remains is only the **drag (port dot) path**, which needs a decision, so it was filed as #49.
 
-### ~~#34 자동배치 컨테이너 드롭은 좌표가 아니라 삽입 인덱스여야 한다~~ ✅ 2026-07-30
+### ~~#34 A drop into an auto-laid-out container must be an insertion index, not coordinates~~ ✅ 2026-07-30
 
-`autoInsertionIndex`(`apps/studio/src/components/insertionIndex.ts`) 신설 + `planNodeCreation` 배선. 주축 중점 비교(row=x / column=y / grid=행 밴드 후 x). 회귀 기준 두 개 모두 테스트로 고정(첫 자식 왼쪽 → 0, 마지막 자식 오른쪽 → 자식 수). 상세는 [[IMPLEMENTATION_STATUS]].
+New `autoInsertionIndex` (`apps/studio/src/components/insertionIndex.ts`) + `planNodeCreation` wiring. Compares midpoints along the main axis (row=x / column=y / grid=row band, then x). Both regression criteria are pinned by tests (left of the first child → 0, right of the last child → number of children). Details in [[IMPLEMENTATION_STATUS]].
 
-이번에 **드러난 것**들을 아래 항목으로 승격했다 — #37(삽입선 UI) · #38·#39(io 중간삽입 결함 2건, #34 가 처음 활성화한 경로) · #11 에 음수 index 실측 추가.
+What this **exposed** was promoted to the items below: #37 (insertion line UI) · #38·#39 (2 io mid-insertion defects, on a path #34 activated for the first time) · a negative index measurement added to #11.
 
-> [!note] 예상이 틀렸던 것 두 가지
-> - "#34 를 하다 보면 좌표 변환을 또 만진다"(#35 를 묶는 근거) — **아니었다.** 관측 rect 중점만 비교하면 `contentOffset` 이 필요 없다. 두 항목은 독립이다.
-> - "`planNodeCreation` 옆 순수 함수" — 같은 디렉터리의 **형제 모듈**로 뺐다. 후속 소비자 4곳이 팔레트와 무관해서, 팔레트 정책 모듈 안에 두면 그쪽이 팔레트 카탈로그를 import 그래프에 끌고 들어온다.
+> [!note] Two expectations that were wrong
+> - "Doing #34 means touching coordinate conversion again" (the reason for bundling #35): **it did not.** Comparing only observed rect midpoints needs no `contentOffset`. The two items are independent.
+> - "A pure function next to `planNodeCreation`": it was split into a **sibling module** in the same directory. The 4 later consumers have nothing to do with the palette, so keeping it inside the palette policy module would drag the palette catalog into their import graph.
 
-> [!warning] 이 함수의 첫 소비자(캔버스 드래그 reparent)가 밟을 함정 — 파라미터로 막지 않고 주석으로만 남겼다
-> `node.move` 의 `index` 는 **제거 후** 리스트 기준이다(`core.applyOps` 가 remove → insert 로 처리). 같은 부모 안에서 자식을 **뒤로** 옮길 때 `autoInsertionIndex` 반환값을 그대로 실으면 **한 칸 앞에 꽂힌다** — 드래그 중인 노드가 아직 형제 목록에 있기 때문이다. 드래그 중 노드를 형제에서 빼고 세거나(`exclude`) 반환값을 보정해야 한다.
+> [!warning] A trap the first consumer of this function (canvas drag reparent) will step into — not blocked by a parameter, only left as a comment
+> The `index` of `node.move` is relative to the list **after removal** (`core.applyOps` processes it as remove → insert). When moving a child **later** within the same parent, passing the `autoInsertionIndex` return value as is **inserts it one slot early**, because the dragged node is still in the sibling list. Either count with the dragged node removed from the siblings (`exclude`) or correct the return value.
 >
-> `exclude` 파라미터를 **일부러 넣지 않았다** — #34 에 호출자가 없어서 아무도 안 쓰는 계약을 테스트로 미리 고정하게 된다. 소비자가 착지할 때 함께 설계할 것. 그때 `containerAt` 에 **자기 서브트리 제외**(02-boxmodel §36, 사이클 차단)도 함께 필요하다 — 그건 `autoInsertionIndex` 의 책임이 아니고, 이 함수가 대신 해 줄 것으로 착각하면 자기 자손 안으로 드롭해 사이클을 만든다.
+> The `exclude` parameter was **deliberately not added**: #34 has no caller, so a test would pin in advance a contract nobody uses. Design it together when the consumer lands. At that point `containerAt` also needs to **exclude its own subtree** (02-boxmodel §36, cycle prevention): that is not the responsibility of `autoInsertionIndex`, and assuming this function will do it leads to dropping into one's own descendant and creating a cycle.
 >
-> 함께 볼 것: `node.move` 왕복이 소스를 **바이트 보존하지 않는다**(P6 위반)는 관찰이 있다 — `node.add`+index 는 보존 확인됐으므로 #34 자체는 안전하지만, reparent 착지 전에 확인·수정이 필요하다.
+> Look at this too: there is an observation that a `node.move` round trip **does not preserve the source byte for byte** (violates P6). `node.add`+index was confirmed to preserve it, so #34 itself is safe, but this needs checking and fixing before reparent lands.
 
-## 등록 당시 분류: 스펙 구현 (기능이 없는 것)
+## Classification at filing: Spec implementation (missing features)
 
-### ~~#37 드롭 피드백 — 파란 인셋 하이라이트 + 삽입선~~ ✅ 2026-07-30
+### ~~#37 Drop feedback — blue inset highlight + insertion line~~ ✅ 2026-07-30
 
-`dropPreviewAt`(`insertionIndex.ts`) + `DropPreviewOverlay`(`Canvas.tsx`, `ViewportPortal`). 드래그 중 드롭 대상 컨테이너에 **파란 인셋 하이라이트**(03-ux §1.3)를, auto 부모면 삽입 위치에 **2px 바**(02-boxmodel §132)를 그린다. 상세는 [[IMPLEMENTATION_STATUS]].
+`dropPreviewAt` (`insertionIndex.ts`) + `DropPreviewOverlay` (`Canvas.tsx`, `ViewportPortal`). During a drag, it draws a **blue inset highlight** (03-ux §1.3) on the drop target container and, for an auto parent, a **2px bar** (02-boxmodel §132) at the insertion position. Details in [[IMPLEMENTATION_STATUS]].
 
-> [!note] 항목을 등록할 때 내가 두 가지를 섞어 놨다
-> 스펙을 다시 읽으니 갈린다: **03-ux §1.3(93행)** 이 팔레트 경로에 요구하는 것은 *"드롭 대상 컨테이너는 파란 인셋 하이라이트"* 이고, **§3.4(466행)** 의 *2px 세로/가로 바*는 **기존 자식을 드래그할 때**(순서 변경 모드 = #42) 규정된 것이다. 스펙 작성 시점엔 팔레트 드롭이 인덱스 의미를 갖지 않았으니 당연하다 — #34 가 그것을 바꿨다.
+> [!note] I had mixed two things when filing the item
+> Rereading the spec, they are distinct: what **03-ux §1.3 (line 93)** requires of the palette path is *"the drop target container gets a blue inset highlight"*, while the *2px vertical/horizontal bar* of **§3.4 (line 466)** is specified **for dragging an existing child** (reorder mode = #42). Naturally so, since at the time the spec was written a palette drop had no index meaning: #34 changed that.
 >
-> 그래서 **둘 다** 넣었다. 상보적이기 때문이다: 하이라이트는 "이 컨테이너 안으로", 선은 "이 위치에" 를 말한다. 선 기하는 §3.4/#42 가 그대로 재사용할 순수 함수(`InsertionLine`)로 뒀다.
+> So **both** were added, because they complement each other: the highlight says "into this container", the line says "at this position". The line geometry was made a pure function (`InsertionLine`) that §3.4/#42 will reuse as is.
 
-### ~~#40 컨테이너 sublabel — layout 은 44 를 예약하는데 아무 렌더러도 그리지 않는다~~ ✅ 2026-07-30
+### ~~#40 Container sublabel — layout reserves 44 but no renderer draws it~~ ✅ 2026-07-30
 
-**렌더러가 스펙 미준수였다** — layout 의 +16 이 옳다. 헤더 밴드가 헤더 전체를 그리게 하고 sublabel 텍스트를 출력한다(캔버스·export 양쪽). 상세는 [[IMPLEMENTATION_STATUS]].
+**The renderers did not comply with the spec**: layout's +16 is right. The header band now draws the whole header and outputs the sublabel text (both canvas and export). Details in [[IMPLEMENTATION_STATUS]].
 
-> [!note] "어느 쪽도 스펙에 근거가 없다" 는 내 등록 문구가 틀렸다 — 근거가 네 갈래로 있었다
-> | 근거 | 내용 |
+> [!note] My filing text "neither side has a basis in the spec" was wrong — there were four lines of basis
+> | Basis | Content |
 > |---|---|
-> | 스키마 | `sublabel` 은 노드 공통 필드 — 컨테이너+sublabel 은 **유효한 문서**(진단 0건 실측) |
-> | 02-boxmodel §8 | `headerH = ... (+sublabel 시 가산)` — 컨테이너/리프를 구분하지 않는다 |
-> | 02-boxmodel §8 | *"헤더가 **2줄로 늘면** contentOffset만 커지고 자식 상대좌표는 불변"* — 좌표계가 2줄 헤더를 **위해 설계됐다** |
-> | 03-ux §1.5 | 컨테이너 인스펙터 = **"리프와 동일 + `레이아웃`"** → sublabel 편집 가능. 구현도 그렇다(`NodeIdentitySection` 이 무조건 렌더된다) |
+> | Schema | `sublabel` is a field common to nodes: container + sublabel is a **valid document** (measured 0 diagnostics) |
+> | 02-boxmodel §8 | `headerH = ... (+added for sublabel)`: makes no distinction between containers and leaves |
+> | 02-boxmodel §8 | *"when the header **grows to 2 lines**, only contentOffset grows and the children's relative positions are unchanged"*: the coordinate system was **designed for** a 2-line header |
+> | 03-ux §1.5 | Container inspector = **"same as leaf + `layout`"** → sublabel is editable. The implementation agrees (`NodeIdentitySection` renders unconditionally) |
 >
-> 즉 "안 그린다" 를 택하려면 §8 의 좌표계 설계와 §1.5 의 인스펙터 계약을 **둘 다** 바꿔야 했다. 그리고 사용자가 인스펙터로 이미 입력할 수 있는데 텍스트가 어디에도 안 나오고 진단도 0건이었다 — 입력한 것이 조용히 사라지는 상태였다.
+> In other words, choosing "do not draw it" would have required changing **both** the coordinate system design of §8 and the inspector contract of §1.5. And the user could already enter it in the inspector, yet the text appeared nowhere with 0 diagnostics: what they entered silently vanished.
 
-**부수 효과 — #35 의 "합치지 말라" 가 여기서 풀렸다.** 그 판단의 근거는 "렌더러가 sublabel 가산을 무시하고 28 을 그린다" 였고, 그래서 렌더용 28 과 좌표용 44 가 실제로 다른 양이었다. 이제 셋이 **같은 양**을 쓰므로 `headerHeight` 를 `@archflow/core` 로 올렸다(모두가 core 를 의존하고, layout 을 의존하면 elkjs 가 elk-free 번들로 들어온다). 남는 차이는 좌표계가 `padding.t` 를 더한다는 것뿐이고 그건 layout 이 소유한다.
+**Side effect: #35's "do not merge them" was lifted here.** The basis for that judgment was "the renderer ignores the sublabel addition and draws 28", so the 28 for rendering and the 44 for coordinates really were different quantities. Now all three use **the same quantity**, so `headerHeight` was moved up to `@archflow/core` (everyone depends on core, and depending on layout would pull elkjs into the elk-free bundle). The only remaining difference is that the coordinate system adds `padding.t`, and layout owns that.
 
-### ~~#41 outside 헤더 레이블이 export 경계에 union 되지 않는다 (S8-C)~~ ✅ 2026-07-30 — **세로만**
+### ~~#41 Outside header labels are not unioned into the export bounds (S8-C)~~ ✅ 2026-07-30 — **vertical only**
 
-`compile` 의 bounds 가 outside 헤더 밴드를 union 한다. 상세는 [[IMPLEMENTATION_STATUS]].
+The bounds in `compile` now union the outside header band. Details in [[IMPLEMENTATION_STATUS]].
 
-> [!note] "텍스트 폭 측정 수단 평가가 선행" 이라는 내 등록 문구는 절반만 맞았다
-> **세로 넘침은 측정이 필요 없다.** export 는 outside 레이블을 `baseline = rect.y − 6` 에 그리고 x 는 `[rect.x, rect.x + rect.w]` 안에 정렬한다 — 즉 **세로는 항상 넘치고(측정 불필요) 가로는 레이블이 박스보다 넓을 때만 넘친다(측정 필요)**. 세로 몫은 `headerHeight`(#40 이 core 로 올린 함수)가 정확히 준다.
+> [!note] My filing text "evaluating a way to measure text width comes first" was only half right
+> **Vertical overflow needs no measurement.** export draws an outside label at `baseline = rect.y − 6` and aligns x within `[rect.x, rect.x + rect.w]`: that is, **it always overflows vertically (no measurement needed) and overflows horizontally only when the label is wider than the box (measurement needed)**. `headerHeight` (the function #40 moved up to core) gives the vertical share exactly.
 >
-> 실측 재현: `bounds.y === box.rect.y`(밴드 몫 0) · `padding: 24` 면 잉크 상단 −16.4 vs viewBox −24 → 안 잘림 · `padding: 0` 이면 viewBox 0 → **잘림**. 기본 여백에 의존한 우연이었다.
+> Measured reproduction: `bounds.y === box.rect.y` (band share 0) · with `padding: 24` the ink top is −16.4 vs viewBox −24 → not clipped · with `padding: 0` the viewBox is 0 → **clipped**. It was a coincidence that depended on the default padding.
 
-**픽스처로는 재현되지 않는다** — `cloud` 의 밴드 상단(574)이 이미 다른 노드로 넓어진 경계 안이다(bounds.y 470). 그래서 골든이 침묵했고, 회귀 테스트는 합성 문서를 쓴다.
+**It does not reproduce with the fixtures**: the top of `cloud`'s band (574) is already inside bounds widened by other nodes (bounds.y 470). So the golden stayed silent, and the regression test uses a synthetic document.
 
-### ~~#48 레이블 가로 넘침~~ ✅ 2026-08-01 — 캔버스는 clip+툴팁, export 는 `textLength` 압축
+### ~~#48 Horizontal label overflow~~ ✅ 2026-08-01 — canvas uses clip + tooltip, export compresses with `textLength`
 
-캔버스 부분을 고쳤다: 컨테이너 헤더 라벨을 한 줄로 **잘라 낸다**(`LeafNode` 가 리프 라벨에 하는 것과 같다) + 전문은 `title` 툴팁. 그래서 캔버스에서는 라벨이 밴드도 박스도 넘지 않는다. 상세는 [[IMPLEMENTATION_STATUS]].
+Fixed the canvas part: the container header label is **truncated** to one line (same as what `LeafNode` does for leaf labels) + the full text in a `title` tooltip. So on the canvas a label exceeds neither the band nor the box. Details in [[IMPLEMENTATION_STATUS]].
 
-> [!warning] 내가 적어 둔 "유력안" 이 채택되지 않은 규칙에 기대고 있었다
-> *"§8 이 auto 폭에 대해 이미 `maxAutoWidth` + ellipsis 를 규정한다 — 그 규칙을 outside 헤더에도 적용하면 넘침 자체가 사라진다"* 고 적었는데, **02-boxmodel:182 가 스스로 못박아 뒀다**: *"`sizeMode` · `minSize` · `maxAutoWidth` 는 최종 스키마에 존재하지 않고 … 코드상으로는 `types.ts` 가 이긴다"*. §8:174 의 그 문장은 폐기된 제안이고 `headerMinW`·`maxAutoWidth` 는 구현도 스키마도 없다.
+> [!warning] The "leading option" I had written leaned on a rule that was never adopted
+> I wrote *"§8 already specifies `maxAutoWidth` + ellipsis for auto width: applying that rule to outside headers too would remove the overflow itself"*, but **02-boxmodel:182 had nailed it down itself**: *"`sizeMode` · `minSize` · `maxAutoWidth` do not exist in the final schema … in code, `types.ts` wins"*. That sentence at §8:174 is a discarded proposal, and `headerMinW`·`maxAutoWidth` exist in neither the implementation nor the schema.
 
-> [!note] 남은 것은 **export 뿐이고, clip 은 export 에서 틀린 답이다**
-> 같은 넘침이 두 렌더러에서 다른 처방을 받는다 — **한쪽은 인터랙티브하고 한쪽은 정적**이기 때문이다.
-> - **캔버스**: clip 이 맞다. 툴팁으로 전문을 읽을 수 있고, 안 자르면 라벨이 줄바꿈해 밴드를 넘어 **자식 영역을 침범**한다(실측: 긴 라벨에서 헤더 `scrollHeight` 28 → 42, 밴드 28 을 14 넘어 부모 패딩으로. 3줄이면 첫 자식(44)에 닿는다). §8 이 "좌표계상 불가능" 하다는 S8-A 를 렌더러가 깨고 있었다.
-> - **export**: clip 이면 잘린 글자를 읽을 방법이 **없다**(정적 SVG 에 툴팁이 없다). 정적 산출물에서는 살짝 넘치는 라벨이 잘린 라벨보다 낫다 → **경계를 넓히는 것이 맞고 그건 측정이 필요하다**.
+> [!note] What remains is **export only, and clip is the wrong answer in export**
+> The same overflow gets different treatment in the two renderers, because **one is interactive and the other static**.
+> - **Canvas**: clip is right. The full text can be read in the tooltip, and without truncation the label wraps, goes past the band and **invades the child area** (measured: with a long label, header `scrollHeight` 28 → 42, 14 past the 28 band into the parent padding. At 3 lines it reaches the first child (44)). The renderer was breaking S8-A, which §8 calls "impossible in this coordinate system".
+> - **export**: with clip there is **no way** to read the cut characters (a static SVG has no tooltip). In static output, a label that overflows slightly is better than a truncated one → **widening the bounds is right, and that needs measurement**.
 >
-> 그래서 결정은 "clip 이냐 측정이냐" 가 아니라 **"텍스트 폭 측정 수단을 넣느냐"** 하나로 좁혀졌다.
+> So the decision narrowed from "clip or measure" to one question: **"do we add a way to measure text width?"**
 
-> [!note] **결정: (c) 렌더러에 위임 — 측정을 넣지 않는다** (2026-08-01)
-> 단, `(c)` 에는 갈래가 둘이고 **위 노트가 그중 하나를 이미 기각했다**:
-> - **clip / `clip-path`** — ✗. 정적 SVG 에는 툴팁이 없어 잘린 글자를 **읽을 방법이 없다**. 위 노트의 논거 그대로다.
-> - **`textLength` + `lengthAdjust="spacingAndGlyphs"`** — ✓ 채택. 렌더러가 글자를 **주어진 폭에 맞춰 압축**한다. 아무것도 잘리지 않아 전문을 읽을 수 있고, 우리가 폭을 재지 않으므로 **결정성이 유지된다**(같은 입력 → 같은 SVG 바이트). `packages/export/src/svg.ts` 의 `text()` 한 함수에 속성 둘을 더하는 일이다.
+> [!note] **Decision: (c) delegate to the renderer — no measurement is added** (2026-08-01)
+> However, `(c)` has two branches, and **the note above already rejected one of them**:
+> - **clip / `clip-path`** — ✗. A static SVG has no tooltip, so there is **no way to read** the cut characters. Exactly the argument of the note above.
+> - **`textLength` + `lengthAdjust="spacingAndGlyphs"`** — ✓ adopted. The renderer **compresses the glyphs to fit the given width**. Nothing is cut, so the full text can be read, and since we do not measure the width, **determinism is kept** (same input → same SVG bytes). It means adding two attributes to the single `text()` function in `packages/export/src/svg.ts`.
 >
-> **대가**: 라벨이 상자보다 훨씬 길면 글자가 눌려 보기 나빠진다. 잘려서 못 읽는 것보다는 낫다는 판단이고, "얼마나 눌렸는지" 로 자동 분기하려면 결국 측정이 필요하므로 그 선은 긋지 않는다. 캔버스는 지금처럼 clip + 툴팁을 유지한다 — **두 렌더러의 처방이 다른 것이 맞다**(하나는 인터랙티브, 하나는 정적).
+> **Cost**: if a label is much longer than its box, the glyphs get squashed and look bad. The judgment is that this beats being cut off and unreadable, and branching automatically on "how squashed" would need measurement after all, so that line is not drawn. The canvas keeps clip + tooltip as now: **it is right for the two renderers to have different treatments** (one interactive, one static).
 >
-> 구현 시 확인할 것: `textLength` 는 폭을 **알아야** 쓸 수 있는데 헤더는 `r.w`(레이아웃이 정한 상자 폭)를 이미 갖고 있다 — 재는 것이 아니라 **주어진 값을 쓰는 것**이라 측정 도입이 아니다. 골든 SVG 스냅샷이 바뀌므로 함께 갱신한다.
+> To check during implementation: `textLength` can only be used if the width is **known**, and the header already has `r.w` (the box width set by layout). This is **using a given value**, not measuring, so it does not introduce measurement. The golden SVG snapshots change, so update them along with it.
 
-> [!note] ✅ **완료 2026-08-01 — 다만 (c)에 갈래가 하나 더 있었다**
-> `textLength` 는 **정확한** 진행 폭을 강제한다 — 조건 없이 붙이면 짧은 라벨이 상자 가득 **늘어난다**.
-> 그래서 "넘치는가" 판정이 필요한데, 그것이 바로 안 넣기로 한 측정이다.
+> [!note] ✅ **Done 2026-08-01 — but (c) had one more branch**
+> `textLength` forces an **exact** advance width: attached unconditionally, short labels **stretch** to fill the box.
+> So an "does it overflow" decision is needed, which is exactly the measurement we had decided not to add.
 >
-> 해법: **상수표 어림**(`estimateTextWidth`). 폰트 메트릭을 읽지 않으므로 결정성이 유지되고(같은
-> 입력 → 같은 바이트), 어림이 틀려도 대가는 "간당간당한 라벨을 압축하거나 안 하거나" 뿐이다 —
-> 잘리거나 깨지지 않는다. **한글·CJK 를 전각으로** 세는 것이 핵심이다: `0.6` 균일 어림이었다면
-> 이 리포의 한국어 라벨을 40% 좁게 봐서 **정작 넘치는 것을 못 잡는다**. 같은 파일에 이미
-> `label.length * fontSize * 0.6`(엣지 라벨 배경)이 있었으니 어림 자체는 새 관행이 아니다.
+> Solution: a **constant-table estimate** (`estimateTextWidth`). It reads no font metrics, so determinism is kept (same
+> input → same bytes), and if the estimate is wrong, the only cost is "compressing or not compressing a borderline label":
+> nothing is cut or broken. The key is counting **Hangul and CJK as full width**: a uniform `0.6` estimate would
+> have seen this repo's Korean labels as 40% narrower and **missed the very ones that overflow**. The same file already
+> had `label.length * fontSize * 0.6` (edge label background), so estimating is not a new practice in itself.
 >
-> **헤더만 고치지 않았다** — 리프도 같은 문제다(layout 이 텍스트를 안 재서 리프 auto 폭이
-> `defaultSize` 상수다). label·sublabel·endpoint 모두 같은 판정을 받는다.
+> **Not only headers were fixed**: leaves have the same problem (layout does not measure text, so leaf auto width is
+> the `defaultSize` constant). label, sublabel and endpoint all get the same decision.
 >
-> 실측(실브라우저 `getBBox`): 픽스처의 `Bedrock LLM 경로 (AWS 관리형)` 은 자연 폭 **189.4px**,
-> 가용 폭 **172px** — 17px 넘치고 있었다. 지금은 정확히 172px 로 그려지고 **글자는 하나도 잘리지
-> 않는다**. 나머지 라벨은 손대지 않는다(골든 스냅샷 바이트 무변경). 04-architecture 가 설계한 `MeasureContext`/`createMetricMeasure(FontMetricsTable)` 는 미구현이다. `<clipPath>` 로 우회하는 길도 있지만 export 는 `<marker>` 를 피해 좌표에 직접 그리는 compatMode 관행이 있어(06-export §4.1) 같은 부류의 기능을 새로 들이는 판단이 필요하다.
+> Measured (real-browser `getBBox`): the fixture's `Bedrock LLM path (AWS managed)` label, then written in Korean, had a natural width of **189.4px**
+> against an available width of **172px**: it overflowed by 17px. Now it is drawn at exactly 172px and **not a single character
+> is cut**. Other labels are untouched (golden snapshot bytes unchanged). The `MeasureContext`/`createMetricMeasure(FontMetricsTable)` designed in 04-architecture is not implemented. Going around with `<clipPath>` is also possible, but export has a compatMode practice of avoiding `<marker>` and drawing directly in coordinates (06-export §4.1), so bringing in a feature of the same class would need a judgment.
 
-### ~~#22 `layout.justify` 구현 (주축 분배)~~ ✅ 2026-07-31
+### ~~#22 Implement `layout.justify` (main-axis distribution)~~ ✅ 2026-07-31
 
-`placeManual` 이 `justify` 를 읽어 주축의 남는 공간을 분배한다(`start`/`center`/`end`/`space-between`). 인스펙터에도 노출했다 — 감춰 둔 이유가 "엔진이 안 읽는다" 하나였다(03-ux §1.5). 01-schema·03-ux 의 **미구현 표기를 걷어냈다**. 상세는 [[IMPLEMENTATION_STATUS]].
+`placeManual` reads `justify` and distributes the free space on the main axis (`start`/`center`/`end`/`space-between`). It is also exposed in the inspector: the only reason it was hidden was "the engine does not read it" (03-ux §1.5). The **unimplemented marks were removed** from 01-schema and 03-ux. Details in [[IMPLEMENTATION_STATUS]].
 
-**경계 두 개**: `size` 고정일 때만 적용된다(auto 는 남는 공간이 정의상 0이고, 크기가 배치 결과에서 파생되어 순환이다 — 그래서 auto 에서는 **구조적으로** 무시되고 인스펙터가 그 사실을 표기한다). 그리고 **row/column 전용**이다 — grid 는 `align` 과 같은 경계다.
+**Two boundaries**: it applies only when `size` is fixed (with auto the free space is 0 by definition, and the size is derived from the placement result, which is circular, so it is **structurally** ignored under auto and the inspector says so). And it is **row/column only**: grid has the same boundary as with `align`.
 
-### ~~#18 badges 렌더 경로 신설 (또는 스펙에서 제거 결정)~~ ✅ 2026-07-31 — **둘 다 하지 않았다**
+### ~~#18 New render path for badges (or decide to remove it from the spec)~~ ✅ 2026-07-31 — **neither was done**
 
-결정: 렌더 경로를 만들지도, 스키마에서 지우지도 않고 **W309 로 알린다**. 근거 전문은 [[01-schema]] §3.1 의 결정 note 에 있다.
+Decision: neither build a render path nor remove it from the schema, but **report it with W309**. The full reasoning is in the decision note in §3.1 of [[01-schema]].
 
-**결정을 뒤집은 정찰 결과 두 개.** 내가 세운 가설은 *"layout 이 badges 를 위해 공간을 예약하는데 아무도 안 그린다면 sublabel(#40) 과 같은 상황"* 이었는데 **둘 다 틀렸다**: (a) 02-boxmodel 은 badges 에 기하를 **예약하지 않는다**(§8 헤더 높이는 `sublabel` 만 보고, 리프 auto 크기는 variant `defaultSize` 그대로). 그 파일의 유일한 badges 언급은 *"이 스케치는 계약이 아니다"* 라고 스스로 못박은 블록 안에 있다. (b) **03-ux §1.5 가 이미 이 결정을 적어 뒀다** — *"badges 는 의도적으로 제외했다 … 렌더 경로가 생기면 그때 붙인다"*.
+**Two reconnaissance findings overturned the decision.** My hypothesis was *"if layout reserves space for badges and nobody draws them, it is the same situation as sublabel (#40)"*, but **both halves were wrong**: (a) 02-boxmodel **reserves no** geometry for badges (§8 header height looks only at `sublabel`, and leaf auto size is just the variant's `defaultSize`). The only mention of badges in that file is inside a block that states itself *"this sketch is not a contract"*. (b) **03-ux §1.5 had already written this decision down**: *"badges are deliberately excluded … they will be added when a render path exists"*.
 
-그래서 sublabel 과 상황이 다르다. 그때는 근거가 네 갈래였고(스키마 · §8 좌표계 설계 · §8 헤더 줄 수 · §1.5 인스펙터 계약) 판정이 "렌더러가 스펙 미준수" 로 났다. 여기서는 근거가 **필드 표 한 줄**이고, v1 범위를 정하는 문서 어디도 badges 를 넣지 않았다(00-DESIGN §3 포함/제외 · R1~R40 · 09-verification 수용 기준에 한 줄도 없다). 06-export 이 참조하는 `PlacedBadge` 는 리포·문서 어디에도 정의가 없다.
+So the situation differs from sublabel. There the basis had four lines (schema · §8 coordinate system design · §8 header line count · §1.5 inspector contract) and the verdict was "the renderers do not comply with the spec". Here the basis is **one row in a field table**, and no document that defines the v1 scope includes badges (not a single line in 00-DESIGN §3 include/exclude · R1~R40 · the 09-verification acceptance criteria). The `PlacedBadge` that 06-export references has no definition anywhere in the repo or docs.
 
-**남은 진짜 문제는 조용함이었다** — 스키마·타입·`KNOWN_KEYS`·`node.set` 필드 유니온에 다 있어서 깨끗하게 검증을 통과하는데 화면에는 아무것도 안 나온다. 사람이든 에이전트든 적어 넣으면 진단 0건으로 사라진다. 이 리포는 "적었지만 효과가 없다" 를 이미 경고로 알린다(W302·W303·W304) — 그 부류에 넣었다.
+**The real remaining problem was the silence**: it is in the schema, types, `KNOWN_KEYS` and the `node.set` field union, so it passes validation cleanly while nothing appears on screen. Whether a person or an agent writes it, it vanishes with 0 diagnostics. This repo already reports "written but has no effect" with warnings (W302·W303·W304), so it was put in that class.
 
-**같은 부류가 하나 더 있었다**: `icons.inline` 도 타입·스키마에만 있고 소비자가 0이다. 그래서 W309 는 필드 하나가 아니라 **부류**를 가리킨다.
+**There was one more of the same class**: `icons.inline` also exists only in types and schema with 0 consumers. So W309 points at a **class**, not a single field.
 
-### ~~#15 엣지 라우팅 세그먼트에 기본값 복귀 칸 추가~~ ✅ 2026-07-31
+### ~~#15 Add a reset-to-default slot to the edge routing segments~~ ✅ 2026-07-31
 
-`기본값` 칸을 세그먼트 앞에 붙였다. 그 칸은 **세그먼트에만 있는 센티널**이고 문서에는 `routing` **필드 삭제**로 나간다(`inheritAsAbsent`).
+A `Default` slot was added in front of the segments. That slot is a **sentinel that exists only in the segments**, and it goes to the document as **deletion of the `routing` field** (`inheritAsAbsent`).
 
-부착변의 `자동` 과 다른 이유: `auto` 는 스키마에 있는 실제 값이라 문서에 적어도 유효하지만(투영이 "적지 않는 편이 낫다" 를 표현한다), 라우팅에는 "kind 에 맡김" 을 뜻하는 값이 **없다** — 부재만이 그 의미다.
+Why it differs from `Auto` for attachment sides: `auto` is a real value in the schema, so writing it in the document is still valid (the projection expresses "better not to write it"), but routing has **no value** that means "leave it to the kind": only absence means that.
 
-**막고 있던 것은 UI 가 아니라 모델이었다.** 세그먼트가 `def.style.routing` 을 읽고 있었는데 그것은 kind 기본값이 덮인 **실효 값**이라 언제나 채워져 있어서 "문서가 안 적었다" 를 표현할 수 없다. `ResolvedEdge` 에 **문서 값** `routing?` 을 옵션 필드로 실어 둘을 구분했다(R9 비파괴). 라벨이 부재일 때 `— kind 기본값: orthogonal` 을 함께 보여 준다.
+**What was blocking it was the model, not the UI.** The segments read `def.style.routing`, but that is the **effective value** with the kind default overlaid, so it is always filled and cannot express "the document did not write it". The two were separated by carrying the **document value** `routing?` as an optional field on `ResolvedEdge` (R9, non-destructive). When absent, the label also shows `(kind default: orthogonal)`.
 
-실측: `기본값` → `직선` → `기본값` 왕복에서 io 가 문자열 엣지를 객체로 승격했다가 **다시 EdgeString 으로 강등**했다(§10.1 승격/강등 대칭) — `"svcs -> rds : data"` 원문으로 정확히 돌아온다.
+Measured: in the `Default` → `Straight` → `Default` round trip, io promoted the string edge to an object and then **downgraded it back to an EdgeString** (§10.1 promotion/downgrade symmetry): it returns exactly to the source `"svcs -> rds : data"`.
 
-## 등록 당시 분류: 결정이 먼저 필요한 것
+## Classification at filing: needs a decision first
 
-### ~~#32 CRLF 소스에서 편집기↔스토어 동일성 가정이 깨진다~~ ✅ 2026-07-30 — **안 B(왕복 보존) 채택**
+### ~~#32 The editor↔store identity assumption breaks on CRLF sources~~ ✅ 2026-07-30 — **option B (preserve on round trip) adopted**
 
-CodeMirror 는 문서 생성 시 `\r\n` → `\n` 로 정규화한다(`Text` 의 DefaultSplit, 실측: `"a\r\nb\r\nc"` 7자 → doc 5자). 그래서 CRLF 파일을 열면 **에디터 텍스트가 스토어 소스와 영구히 다르다**(픽스처 실측: 스토어 4267 / doc 4167, CR 100개). `SourcePanel` 은 그 둘의 문자열 동일성을 여러 판단의 기준으로 쓴다:
+CodeMirror normalizes `\r\n` → `\n` when creating a document (DefaultSplit of `Text`, measured: `"a\r\nb\r\nc"` 7 characters → doc 5 characters). So opening a CRLF file leaves **the editor text permanently different from the store source** (measured on the fixture: store 4267 / doc 4167, 100 CRs). `SourcePanel` uses string identity between the two as the basis for several decisions:
 
-1. `syncCaret` 의 후보 가드가 항상 참 → **§2.2 역방향(소스 캐럿 → 캔버스 선택)이 완전히 죽는다**
-2. `candidateRef` 가 항상 true → **dirty 영구 true**(저장 안 됨이 안 사라짐) + 외부 변경마다 충돌 배너
-3. `[source]` effect 의 조기 반환이 발동하지 않아 스토어 변경마다 전문 교체
-4. `appliedRef` 비교도 영구 불일치 → "내 커밋이 돌아옴" 스킵 무효
+1. The candidate guard of `syncCaret` is always true → **§2.2 reverse direction (source caret → canvas selection) is completely dead**
+2. `candidateRef` is always true → **dirty stays true forever** ("Unsaved" never goes away) + a conflict banner on every external change
+3. The early return of the `[source]` effect never fires, so the full text is replaced on every store change
+4. The `appliedRef` comparison also mismatches forever → the "my own commit came back" skip is void
 
-> [!note] 크래시는 이미 고쳤다
-> 캐럿 clamp 을 스토어 길이로 하던 것이 문서 밖 anchor 를 만들어 `checkSelection` 이 동기 RangeError → 빈 `#root` + 미저장 소실이었다(`b4bcd73`). `83ece81` 에서 최소 구간 교체로 바꿔 그 클래스를 뿌리째 없앴다.
+> [!note] The crash was already fixed
+> Clamping the caret to the store length created an anchor outside the document, so `checkSelection` threw a synchronous RangeError → empty `#root` + loss of unsaved work (`b4bcd73`). `83ece81` switched to minimal range replacement and removed that class at the root.
 
-**채택: 안 B(왕복 보존).** A(비교만 정규화)는 P6 를 정면 위반하고 C(CRLF 읽기전용)는 Windows 파일에서 기능을 죽인다. B 는 디스크 바이트를 그대로 지키는 가장 보수적인 선택이기도 하다.
+**Adopted: option B (preserve on round trip).** A (normalize comparisons only) violates P6 head on, and C (CRLF read-only) kills the feature for Windows files. B is also the most conservative choice, keeping the bytes on disk as they are.
 
-**경계 = `EditorStore` 의 디스크 대면 지점.** 앱 **내부는 LF 만 존재한다** — 디스크에서 들어올 때(`load`·`externalChange`) `detectEol` 로 EOL 을 문서 속성으로 떼고 `toLf` 로 접는다. 나가는 길은 `save()` 하나뿐이라 거기서 `restoreEol` 로 되돌린다. EOL 지식은 `packages/io/src/eol.ts` 하나 + 스토어의 `eol` 필드 하나에만 있다.
+**Boundary = the point where `EditorStore` faces the disk.** **Inside the app only LF exists**: on the way in from disk (`load`·`externalChange`), `detectEol` takes the EOL off as a document property and `toLf` folds the text. The only way out is `save()`, where `restoreEol` turns it back. Knowledge of EOL lives only in `packages/io/src/eol.ts` + one `eol` field in the store.
 
-**경계를 안쪽(SourcePanel)이 아니라 바깥에 둔 이유**: 그러면 `SourcePanel` 의 네 동일성 비교를 **한 줄도 고치지 않고** 결함이 사라진다(스토어 소스 == 에디터 doc 이 다시 참이 되므로). 안쪽에 두면 오프셋 두 도메인을 크래시 이력이 있는 그 파일 안에 제도화하게 되고, io 삽입 결함도 따로 고쳐야 해서 EOL 정책 소유자가 둘이 된다 — #35 의 실패 양식이다.
+**Why the boundary is on the outside rather than inside (SourcePanel)**: that way the defect disappears **without changing a single line** of the four identity comparisons in `SourcePanel` (because store source == editor doc is true again). Putting it inside would institutionalize two offset domains in the very file with a crash history, and the io insertion defect would have to be fixed separately, giving the EOL policy two owners: the failure pattern of #35.
 
-> [!note] 실측으로 교정한 것 5건 — 위 결함 목록도 정확하지 않았다
-> 1. **결함 1 은 "완전히 죽는" 게 아니었다.** 오프셋 오차가 CR 누적이라 **줄 번호에 비례**한다 — 파일 앞쪽 정의는 여전히 맞고 뒤쪽이 이웃 span 으로 밀린다(18개 중 6개 오답).
-> 2. **결함 2 의 재현 문구가 틀렸다.** `load(CRLF)` 직후 `dirty === false` 다(상태바가 즉시 "저장 안 됨" 이 되지 않는다). 정확한 증상은 "CM undo 로 스토어와 똑같이 되돌려도 후보가 안 사라진다".
-> 3. **아무도 안 적은 다섯 번째 결함.** CRLF 파일에서 `[source]` effect 의 `minimalChange` 가 문서의 **98.3%** 를 교체하는데, 공통 접미가 마지막 개행을 가져가 **insert 가 단독 `\r` 로 끝난다** → CodeMirror 가 그 CR 을 줄바꿈으로 쪼개 **에디터에 빈 줄 하나가 늘어난다**(3667→3668자, 101→**102줄**). 즉 CRLF 파일을 열면 에디터 내용이 파일과 "CRLF 만 다른" 게 아니라 **한 문자 더 붙어 있고**, 첫 소스 편집이 그 텍스트를 커밋한다.
-> 4. **기각된 안 A 가 이미 조용히 실행 중이었다.** 오늘 첫 소스 편집이 스토어 소스의 CR 100개를 0으로 만들고, 저장하면 디스크가 LF 가 된다. (자동저장이 없어서 사용자 편집 없이 망가지지는 않았다.)
-> 5. **CR-only 파일은 조용히 죽지 않고 크게 실패한다** — `load` 가 `doc === null` + `E000` 이다. `Eol` 에 `"\r"` 을 넣어 이제 **진단 0건으로 정상 로드되고 저장 시 바이트까지 복원**된다. 넣지 않으면 스토어 소스가 LF 로 접힌 채 남아 Mod+S 한 번에 오늘은 보존되던 바이트가 파괴된다.
+> [!note] 5 corrections from measurement — the defect list above was not accurate either
+> 1. **Defect 1 was not "completely dead".** The offset error is the accumulated CR count, so it is **proportional to the line number**: definitions near the start of the file are still right and later ones slide into neighboring spans (6 of 18 wrong).
+> 2. **The reproduction text of defect 2 was wrong.** Right after `load(CRLF)`, `dirty === false` (the status bar does not immediately read "Unsaved"). The exact symptom is "the candidate does not disappear even after reverting with CM undo to be identical to the store".
+> 3. **A fifth defect nobody had written down.** On a CRLF file, `minimalChange` in the `[source]` effect replaces **98.3%** of the document, but the common suffix takes the last newline, so **the insert ends in a lone `\r`** → CodeMirror splits on that CR as a line break and **the editor gains one blank line** (3667→3668 characters, 101→**102 lines**). That is, after opening a CRLF file the editor content does not differ from the file "only in CRLF" but **has one extra character**, and the first source edit commits that text.
+> 4. **The rejected option A was already running silently.** Today the first source edit takes the 100 CRs in the store source to 0, and saving turns the disk into LF. (With no auto save, nothing broke without a user edit.)
+> 5. **A CR-only file does not die silently but fails loudly**: `load` gives `doc === null` + `E000`. With `"\r"` added to `Eol`, it now **loads normally with 0 diagnostics and is restored byte for byte on save**. Without it, the store source stays folded to LF and a single Mod+S destroys bytes that are preserved today.
 
-**정직한 대가 2건**: 혼합 줄바꿈 파일은 첫 저장에서 지배 EOL 로 **치유**된다(P6 의 유일한 의도된 예외 — archflow 자신이 유일한 생산자였고 이 변경이 그 생산을 멈춘다). 그리고 export HTML embed 의 YAML 은 항상 LF 다.
+**2 honest costs**: a file with mixed line endings is **healed** to the dominant EOL on first save (the only intended exception to P6: archflow itself was the only producer, and this change stops that production). And the YAML in the export HTML embed is always LF.
 
-**테스트 픽스처 주의**: 리포에 `.gitattributes` 가 **없다**. CRLF 픽스처 파일을 커밋하면 체크아웃에서 줄바꿈이 바뀔 수 있으므로, 테스트는 LF 픽스처를 읽어 **런타임에** 파생한다(먼저 `toLf` 로 접은 뒤 변형해 체크아웃 상태와 무관하게 만든다).
+**Note on test fixtures**: the repo has **no** `.gitattributes`. Committing a CRLF fixture file could let line endings change on checkout, so tests read an LF fixture and derive the variant **at runtime** (first folding with `toLf`, then transforming, so it is independent of the checkout state).
 
-재현: `perl -pe 's/\r?\n/\r\n/' fixtures/platform.arch.yaml > /tmp/crlf.arch.yaml` → 파일 열기로 열면 상태바가 즉시 "저장 안 됨" 이고 소스에서 캐럿을 옮겨도 캔버스 선택이 안 바뀐다.
+Reproduction: `perl -pe 's/\r?\n/\r\n/' fixtures/platform.arch.yaml > /tmp/crlf.arch.yaml` → opening it with Open file, the status bar immediately reads "Unsaved", and moving the caret in the source does not change the canvas selection.
 
-### ~~#50 io 가 `position: [x, y]` 단축 표기를 맵으로 바꿔 쓴다~~ ✅ 2026-07-31
+### ~~#50 io rewrites the `position: [x, y]` shorthand as a map~~ ✅ 2026-07-31
 
-`styledValue`(`packages/io/src/document.ts`)가 치환 시 **원문의 컬렉션 종류를 유지**한다 — 시퀀스로 적혀 있으면 시퀀스로, 맵이면 맵으로, 배열 안쪽(`waypoints`)까지. 새로 추가하는 키에는 지킬 원문이 없으므로 flow 맵 그대로다.
+`styledValue` (`packages/io/src/document.ts`) **keeps the source's collection kind** on replacement: a sequence stays a sequence and a map stays a map, down into arrays (`waypoints`). A newly added key has no source to preserve, so it is a flow map as before.
 
-> [!warning] 내가 이 항목에 적어 둔 근거 두 개가 틀렸다 — 착수하고 나서 알았다
-> 1. **"P1 위반"** 이 아니다. P1 은 "소스가 정본" 이고, 표기 정규화를 금지하는 조항은 §10.2 의 `컬렉션 스타일을 따른다`(= 사람이 고른 표기를 편집이 바꾸지 않는다)인데 그것은 ADR 0004 가 명시하듯 **시퀀스 항목 편집의 block/flow 축**을 다룬다. 값 표기와는 다른 층이다.
-> 2. **"undo 가 바이트를 되돌리지 못한다"** 를 계약 위반처럼 적었지만, undo 의 바이트 동일성을 요구하는 조항은 스펙에 없다. 실제 근거는 §10.2 가 두 번 내세우는 **diff 안정성**이다 — 표기를 정규화하면 값만 바뀌어야 할 diff 에 구두점 변경이 섞인다.
+> [!warning] Two of the grounds I wrote for this item were wrong — found out after starting
+> 1. It is not a **"P1 violation"**. P1 says "the source is the source of truth", and the clause forbidding notation normalization is §10.2's `follow the collection style` (= an edit does not change the notation a person chose), but that, as ADR 0004 states, deals with **the block/flow axis of sequence item edits**. It is a different layer from value notation.
+> 2. I wrote **"undo does not restore bytes"** as if it were a contract violation, but no clause in the spec requires byte identity on undo. The actual ground is **diff stability**, which §10.2 puts forward twice: normalizing notation mixes punctuation changes into a diff where only values should change.
 >
-> 그리고 **§10.1 이 이미 무언가를 정해 두고 있었다**: *"노드 드래그 … flow 스타일 `{x: 120, y: 340}`"*. 이것을 "맵으로 쓰라" 로 읽으면 이 수정은 스펙 위반이 된다. `tests/goal.test.ts` 의 게이트가 정확히 그렇게 읽어 `position: {x: 300, y: 40}` 를 고정하고 주석에 `io 는 flow map 으로 기록, §10.1` 이라고 적어 뒀다.
+> And **§10.1 had already settled something**: *"node drag … flow style `{x: 120, y: 340}`"*. Reading this as "write a map" would make this fix a spec violation. The gate in `tests/goal.test.ts` read it exactly that way, pinning `position: {x: 300, y: 40}` with the comment `io writes a flow map, §10.1`.
 >
-> **읽기를 다시 했다**: YAML 에서 `flow` 는 **인라인/블록 축**이고 단축 표기 `[120, 340]` 도 flow 다. 이 문서는 컬렉션 종류를 말할 때 `flow 맵`·`flow 시퀀스` 라고 따로 적으며(§10.1 엣지 승격 행, §10.2 `컬렉션 스타일` 항목), 드래그 행에는 `flow 스타일` 만 적고 맵을 **예시로** 들었다. 그래서 인라인 요구는 그대로 지키고 예시가 남긴 모호함만 해소하는 **명확화**로 처리했다 — §10.1·§10.2 에 그 판단과 근거를 적었다. 게이트의 `flow map` 주석은 스펙 문구를 넘어선 해석이었다.
+> **I reread it**: in YAML, `flow` is the **inline/block axis**, and the shorthand `[120, 340]` is flow too. When this document means the collection kind, it writes `flow map`·`flow sequence` separately (the §10.1 edge promotion row, the §10.2 `collection style` entry), while the drag row says only `flow style` and gives a map **as an example**. So the inline requirement is kept as is, and it was handled as a **clarification** that resolves only the ambiguity left by the example: that judgment and its grounds are written in §10.1 and §10.2. The `flow map` comment in the gate was an interpretation that went beyond the spec wording.
 >
-> 판단이 갈릴 수 있는 지점이라 명시해 둔다: "표기를 하나로 정규화하는 편이 단순하다" 는 반대 논거도 성립한다. 되돌리려면 `styledValue` 배선 한 줄과 테스트 3곳이다.
+> This is a point where judgment can differ, so to state it: the counterargument "normalizing to one notation is simpler" also holds. Reverting takes one line of `styledValue` wiring and 3 places in tests.
 
-부수로 드러난 것: 같은 결함이 `size`, 그리고 **`waypoints` 배열 안쪽**에도 있었다(내 항목은 `position` 만 적었다). 여러 줄로 적힌 값이 인라인으로 접히는 것은 남겼다 — #51.
+Exposed along the way: the same defect existed in `size`, and also **inside the `waypoints` array** (my item mentioned only `position`). Values written across several lines being folded inline was left: #51.
 
-테스트: `packages/io/src/valuestyle.test.ts`(22건) — 표기 보존 6종 + size 4종 + waypoints 4종 + **가드 5종**(3키 객체·좌표 아닌 객체·비유한 수·2원소 아닌 시퀀스·숫자 아닌 시퀀스) + 픽스처 전체 diff 2종. mutant 8종 전부 검출 — 처음 스윕에서는 **1종만** 잡혀서 가드 테스트를 그때 추가했다.
+Tests: `packages/io/src/valuestyle.test.ts` (22 cases): 6 notation preservation + 4 size + 4 waypoints + **5 guards** (3-key object · non-coordinate object · non-finite number · sequence that is not 2 elements · non-numeric sequence) + 2 whole-fixture diffs. All 8 mutants detected: the first sweep caught **only 1**, so the guard tests were added then.
 
-### ~~#51 여러 줄로 적힌 값이 인라인으로 접힌다~~ ✅ 2026-08-06
+### ~~#51 Values written across several lines are folded inline~~ ✅ 2026-08-06
 
-`blockLines`(순수) + `replacePairValueEdit` 의 블록 분기. 테스트 +19(총 **1490**) · mutant 17종 중 **12종 검출**(생존 넷은 아래).
+`blockLines` (pure) + a block branch in `replacePairValueEdit`. Tests +19 (**1490** total) · **12 of 17 mutants detected** (four survivors below).
 
-> [!warning] 이것은 표기 취향이 아니라 **조용한 정보 손실**이었다 — 항목 성격이 틀렸다
-> 옛 경로는 `[colon+1, valR[1])` 를 갈아끼워 값을 키 줄로 끌어올렸고, 그러면서 콜론과 값 사이의 것을
-> 함께 지웠다. 실측: `position: # 손으로 맞춘 값`(줄끝 주석) · `position: &p`(앵커) · `position: !!map`
-> (태그)이 **전부 소멸**했고 재파싱 오류 0건이라 손상 가드가 침묵했다. 같은 줄의 flow 값은 제자리
-> 치환이라 멀쩡했으므로 **손실은 블록 값에서만 나는 비대칭**이었다. 블록을 블록으로 쓰면 키 줄을
-> 아예 안 건드리므로 셋 다 산다 — 그것이 이 커밋의 실제 성과다.
+> [!warning] This was not a matter of notation taste but **silent information loss** — the item was mischaracterized
+> The old path replaced `[colon+1, valR[1])` to pull the value up onto the key line, and in doing so also erased
+> what was between the colon and the value. Measured: `position: # hand-tuned value` (end-of-line comment) · `position: &p` (anchor) · `position: !!map`
+> (tag) **all vanished**, with 0 reparse errors, so the corruption guard stayed silent. A flow value on the same line was replaced in
+> place and was fine, so **the loss was asymmetric, occurring only with block values**. Writing a block as a block leaves the key line
+> completely untouched, so all three survive: that is the real achievement of this commit.
 
-**"픽스처에 블록 좌표가 없어 후순위" 도 틀렸다** — grep 상 손으로 적은 것은 0건이 맞지만 **우리가 만든다**: 노드 생성(§10.1)이 block 으로 append 하므로 새 노드의 `position` 이 블록이고, 그 노드를 한 번 끌면 접혔다(실브라우저 확인: 팔레트 생성 → `position:` 3줄 → 드래그 후에도 3줄 유지, 숫자만 `300,306 → 339,332`). 같은 문서에서 라이터 둘이 반대 극성을 갖고 있었다.
+**"Low priority because the fixtures have no block positions" was also wrong**: by grep there are indeed 0 hand-written ones, but **we create them**: node creation (§10.1) appends in block style, so a new node's `position` is a block, and dragging that node once folded it (confirmed in a real browser: create from palette → `position:` on 3 lines → still 3 lines after drag, only the numbers change `300,306 → 339,332`). Two writers in the same document had opposite polarity.
 
-**mutant 생존 넷은 서로 중복인 가드다** — `!sameLine` · `!isAlias` · 판정 출처(`pair.value` vs `old`). 하나만 지우면 나머지가 덮어서 테스트가 못 잡고, **셋을 함께** 지우면 별칭 자리에 블록 본문이 박혀 테스트가 잡는다(확인). 실패가 조용한 경로라 중복을 남겼다.
+**The four surviving mutants are mutually redundant guards**: `!sameLine` · `!isAlias` · the source of the decision (`pair.value` vs `old`). Deleting just one is covered by the rest, so tests cannot catch it; deleting **three together** plants the block body at an alias position and the tests catch it (confirmed). The redundancy was kept because the failure path is silent.
 
-**안 한 것**: 블록 값 **안**의 주석·앵커(재직렬화하는 한 불가능 — 지금까지도 사라졌다, #52 계열) · 원문 **키 순서**(flow 도 원래 안 지켰다, 테스트로 고정) · 아래 #80.
+**Not done**: comments and anchors **inside** a block value (impossible as long as it is reserialized; they vanished before too, the #52 family) · source **key order** (flow never preserved it either, pinned by a test) · #80 below.
 
-### ~~#81 드래그가 문서를 통째로 재배치한다 — 위치 제스처를 draw.io 모델로~~ ✅ 2026-08-06
+### ~~#81 A drag rearranges the whole document — position gestures moved to the draw.io model~~ ✅ 2026-08-06
 
-**사용자 보고**: *"컴포넌트 하나를 움직이면 나머지가 너무 크게 따라 재배치된다. 내 의도와 무관하고, 그렇다고 결과가 조화롭지도 않다."* 실측(`platform`, 20px 드래그): `app-server` → 11개 흔들림, `llm-path` 서브트리 **902px** 이동. 원인은 이 픽스처의 18개 중 **15개가 좌표 없는 ELK 배치분**인데 드래그 커밋이 **끈 노드 하나에만** `position` 을 써서 ELK 입력이 통째로 바뀌는 것.
+**User report**: *"When I move one component, the rest rearrange along with it far too much. It has nothing to do with my intent, and the result is not harmonious either."* Measured (`platform`, 20px drag): `app-server` → 11 nodes shift, the `llm-path` subtree moves **902px**. The cause: **15 of the 18** nodes in this fixture are placed by ELK with no position, and the drag commit writes `position` to **only the one dragged node**, changing the ELK input wholesale.
 
-**채택 모델(draw.io)**: 피그마·draw.io 에는 "자동 재배치" 가 없다 — 엔진은 시킬 때 한 번 계산해 좌표를 넘기고 물러난다. 그래서 **위치 의도가 있는 제스처는 좌표를 쓰기 전에 흔들릴 형제를 지금 자리에 고정(bake)한다**. 텍스트 경로(YAML 저작·에이전트·소스 패널)는 절대 bake 하지 않아 자동배치의 이점을 유지한다. auto(row/column/grid) 부모 안 드래그는 이미 순서 이동이라 무관 — 피그마 Auto Layout 프레임과 같다.
+**Adopted model (draw.io)**: Figma and draw.io have no "automatic rearrangement": the engine computes once when asked, hands over positions and steps back. So **a gesture with position intent fixes (bakes) the siblings that would shift at their current spots before writing its position**. The text path (YAML authoring, agents, source panel) never bakes, keeping the benefit of auto layout. A drag inside an auto (row/column/grid) parent is already a reorder and unaffected, like a Figma Auto Layout frame.
 
-> [!note] 이 리포는 이미 절반 넘게 이 모델이었다
-> 좌표를 쓰는 경로 중 정렬·분산(#58)·간격(#62)·그룹(#59)·배치 변환(#63)·경유점(#65) **다섯이 이미 bake 한다**. 빠져 있던 것은 **가장 빈도 높은 제스처**(드래그·리사이즈·생성·재부모화)뿐이었다. 새 아키텍처가 아니라 기존 원칙의 완성이다.
+> [!note] This repo was already more than halfway to this model
+> Of the paths that write positions, **five already bake**: align/distribute (#58), spacing (#62), group (#59), layout conversion (#63) and waypoints (#65). What was missing was only **the most frequent gestures** (drag, resize, create, reparent). This is not a new architecture but the completion of an existing principle.
 
-**적대 검토(15 에이전트)가 회귀 3건을 잡았다** — 그대로 구현했으면 출하될 뻔한 것들:
+**Adversarial review (15 agents) caught 3 regressions** — things that would have shipped had it been implemented as planned:
 
-| 확인된 결함 | 실측 |
+| Confirmed defect | Measured |
 |---|---|
-| **별칭 항목 노드가 제스처를 영구 무효화** | 스펙이 허용하는 `x-tpl: &n` + `nodes: [*n]` 노드는 소스맵에 없어(#57) bake 가 쓰려는 순간 던지고 **원자성으로 배열 전체 취소**. 재시도도 계속 실패. **기존 5개 소비자에 이미 잠복** |
-| **숨은 형제가 bake 에서 빠짐** | `rectOf` 의 `!n.hidden` 필터. 숨김(H) 중 드래그 → 숨은 형제가 화면 밖에서 재배치 |
-| **리사이즈한 노드 자신이 점프** | 제외 규칙을 "끌던 노드" 로 쓰면 리사이즈에선 자신이 유일한 auto 가 되어 192px 점프 |
+| **An alias item node permanently voids the gesture** | The spec-permitted `x-tpl: &n` + `nodes: [*n]` node is not in the source map (#57), so the moment bake tries to write it, it throws and **atomicity cancels the whole array**. Retries keep failing. **Already latent in the 5 existing consumers** |
+| **Hidden siblings are left out of the bake** | The `!n.hidden` filter in `rectOf`. Dragging while something is hidden (H) → the hidden sibling is rearranged out of sight |
+| **The resized node itself jumps** | With the exclusion rule written as "the dragged node", in a resize the node itself becomes the only auto one and jumps 192px |
 
-기각된 우려: 세션 접기 중 드래그(접기는 layout 재실행이 없어 좌표가 펼친 값 그대로) · N-op 오프셋 충돌 · 앵커 훼손 · #63 변환 충돌 · 성능(첫 드래그 후 상각).
+Dismissed concerns: drag during session collapse (collapse does not rerun layout, so positions are the expanded values) · N-op offset collision · anchor damage · #63 conversion conflict · performance (amortized after the first drag).
 
-**완료** ✅ 2026-08-06 — A(R32 coords 병합 한정) · B(공용 술어 수리) · C(드래그·리사이즈·생성·reparent 배선) · D(자동배치 복귀 토글 + 겹침 예보). 커밋 셋: `8d8cf30` · `a2edf6d` · D.
+**Done** ✅ 2026-08-06 — A (R32, coords merge only) · B (shared predicate repair) · C (drag, resize, create, reparent wiring) · D (back-to-auto-layout toggle + overlap forecast). Three commits: `8d8cf30` · `a2edf6d` · D.
 
-**C 결과**(실브라우저): `app-server` 를 27px 끌었을 때 **서브트리 밖 이탈 0**(이전 902px) · 배너 "주변 노드가 밀리지 않게 좌표 4개를 문서에 고정했습니다 — Mod+Z 로 되돌리기" · **두 번째 드래그는 배너 없음**(이미 굳어 있다 — 문서당 사실상 1회) · `Mod+Z` 두 번에 완전 원복(`저장됨` · 굳은 좌표도 사라짐) · 콘솔 0.
+**C result** (real browser): dragging `app-server` 27px gave **0 displacements outside the subtree** (previously 902px) · banner "Fixed 4 positions in the document so that nearby nodes stay in place — Mod+Z to undo" · **no banner on the second drag** (already frozen: effectively once per document) · two `Mod+Z` presses restore everything (`Saved` · the frozen positions are gone too) · console 0.
 
-**D 결과**: 인스펙터 `배치` 섹션이 읽기 전용을 벗었다 — 좌표 행의 `자동배치로`(그 노드)와 컨테이너의 `자식 고정 좌표 N개 · 모두 지우기`. 규칙은 `size` 의 `자동/지정` 과 같다("자동" = 필드를 **지운다"). 실측: 드래그로 굳은 문서를 되돌리면 **원본 바이트와 정확히 같아진다**. 그리고 굳은 레벨이 잃은 겹침 회피는 **늘었을 때만** 예보한다(`countSiblingOverlaps` 전후 비교 — 원래 겹쳐 있던 것은 이 제스처 탓이 아니다).
+**D result**: the inspector's `Placement` section is no longer read-only: `Back to auto layout` on the position row (that node) and `Children with a fixed position: N · Clear all` on containers. The rule is the same as `Auto/Custom` for `size` ("auto" = **delete** the field). Measured: reverting a document frozen by dragging makes it **exactly equal to the original bytes**. And the overlap avoidance a frozen level loses is forecast **only when overlap increases** (before/after comparison of `countSiblingOverlaps`: pre-existing overlap is not this gesture's fault).
 
-**남은 것**: 없다 — `#79`(카메라 셋)도 닫혔다. `#82` 는 **반증**됐다(아래) — bake 된 레벨이 오히려 더 안정적이었다.
+**Left**: nothing. `#79` (the camera trio) is closed too. `#82` was **refuted** (below): a baked level turned out to be more stable.
 
-### ~~#82 전부 핀이 된 레벨에 텍스트로 노드를 추가하면 갈 곳이 없다~~ ❌ 반증 2026-08-06
+### ~~#82 A node added by text to a fully pinned level has nowhere to go~~ ❌ Refuted 2026-08-06
 
-**추정이었고 틀렸다.** 적대 검토가 낸 시나리오를 그대로 적어 뒀는데(원문: *"자유 노드가 그것 하나뿐이라
-원점 근처에 놓이고 … 구석에 떨어지거나 엣지를 무시한 자리에 앉는다"*), 재현해 보니 **반대**였다.
+**It was a guess, and it was wrong.** I had written down the scenario from the adversarial review as is (original: *"it is the only free node, so it is
+placed near the origin … falls into a corner or sits somewhere that ignores the edges"*), but on reproducing it, the **opposite** happened.
 
-**실측**(`platform`, `cloud` 레벨을 4/4 전부 bake 한 뒤 `node.add` 로 좌표 없는 노드 추가):
+**Measured** (`platform`, after baking 4/4 of the `cloud` level, adding a node without a position via `node.add`):
 
-| 상황 | 새 노드 자리 | 겹침 | 기존 형제 밀림 |
+| Situation | New node position | Overlap | Existing siblings pushed |
 |---|---|---|---|
-| **전부 핀** | `(16, 750)` — `rds`(16,618) 바로 아래, 간격 48px | **0쌍** | **없음** |
-| 대조군(핀 0개) | `(196, 618)` | 0쌍 | **2개가 180px** |
+| **All pinned** | `(16, 750)`: right below `rds` (16,618), 48px gap | **0 pairs** | **none** |
+| Control (0 pins) | `(196, 618)` | 0 pairs | **2 by 180px** |
 
-즉 **bake 된 레벨이 오히려 더 안정적이다** — 핀이 장애물로 서 있어 R36 밀어내기가 그 옆 빈자리에
-붙여 놓고, 기존 형제는 하나도 안 움직인다. 진단 0건.
+That is, **a baked level is actually more stable**: the pins stand as obstacles, so R36 push-apart puts the node in the empty
+spot beside them, and not one existing sibling moves. 0 diagnostics.
 
-**남은 사실 하나**(고칠 필요는 없다): 엣지(`rds -> newbie`)를 함께 추가해도 **자리가 같다** — 그
-레벨의 자유 노드가 하나뿐이면 ELK 의 엣지 기반 레이어링이 개입할 여지가 없다. 다만 결과가 이미
-합리적이라(마침 엣지 상대인 `rds` 바로 아래) 문제로 보기 어렵다.
+**One fact remains** (no fix needed): adding an edge (`rds -> newbie`) along with it gives **the same position**: with only
+one free node at that level, ELK's edge-based layering has no room to intervene. The result is already
+reasonable, though (it happens to be right below `rds`, the other end of the edge), so it is hard to see it as a problem.
 
-### ~~#80 `view.upsert` 가 원문 표기를 안 보고 통째로 재직렬화한다~~ ✅ 2026-08-07
+### ~~#80 `view.upsert` reserializes the whole thing without looking at the source notation~~ ✅ 2026-08-07
 
-기존 뷰 항목을 **필드 단위 최소 편집**으로 바꿨다(`upsertViewFields`). 테스트 +7(총 **1537**) ·
-mutant 8종 전부 검출 · core·studio 무변경.
+Existing view items now get **minimal field-level edits** (`upsertViewFields`). Tests +7 (**1537** total) ·
+all 8 mutants detected · core and studio unchanged.
 
-**실측**: 값을 **한 글자도 안 바꾼** `view.upsert` 가 세 뷰 전부에서 **바이트 동일**이 됐다(이전:
-101줄 → 106/103/103). 한 줄 flow 뷰는 한 줄로 남고, 항목 안 줄끝 주석(`match: {} # 전부 포커스`,
-`collapse: [...] # 저장된 collapse 상태`)이 산다. flow 항목 안 주석도 마찬가지다.
+**Measured**: a `view.upsert` that **changes not a single character** of any value is now **byte-identical** for all three views (before:
+101 lines → 106/103/103). A one-line flow view stays one line, and end-of-line comments inside an item (`match: {} # focus everything`,
+`collapse: [...] # saved collapse state`) survive. So do comments inside flow items.
 
-> [!warning] "결정이 필요 없다" 고 적어 뒀던 것이 틀렸다 — **이미 "하지 마라" 결정이 있었다**
-> `comments.test.ts` 가 이 동작을 **현행 고정**으로 잠그고 근거 셋을 적어 뒀다(적대 검증 2/2 수렴).
-> 착수 전 확인에서 그것을 발견했고, 셋 중 **둘이 이미 닫혀 있었다**:
-> - 필드 단위는 앵커를 **보존**하게 되어 **#9** 에 정면으로 들어간다 → #9 는 #56 Phase 2 가 닫았다
-> - 주석 "소실" → "낡음" 판단은 **#52** 미결 → #52 는 (a) 로 확정
+> [!warning] What I had written, "no decision needed", was wrong — **there already was a "do not do it" decision**
+> `comments.test.ts` locked this behavior as **pinned current behavior** and recorded three reasons (converged 2/2 in adversarial review).
+> The check before starting found it, and **two of the three were already closed**:
+> - Field-level editing **preserves** anchors and so goes straight into **#9** → #9 was closed by #56 Phase 2
+> - The "lost" → "stale" comment judgment was pending in **#52** → #52 was settled as (a)
 >
-> 셋째("core 는 통째 교체라 필드 단위는 op 의미의 재정의다")는 살아 있어서 **결과 문서 동일성**으로
-> 답했다 — `hashValue(io) === hashValue(core)` 를 테스트가 고정한다. 그 독블록이 *"동작이 바뀌면
-> 여기서 신호가 온다"* 고 적어 뒀고 실제로 두 검사가 정확히 그 신호를 보냈다.
+> The third ("core replaces the whole thing, so field level is a redefinition of the op's meaning") was still alive, so it was answered with
+> **identity of the resulting document**: a test pins `hashValue(io) === hashValue(core)`. That docblock had said *"if the behavior changes,
+> the signal comes from here"*, and the two checks did send exactly that signal.
 
-### ~~#83 스펙은 `view.focus`, 구현은 `view.highlight` — 픽스처의 강조가 무동작이었다~~ ✅ 2026-08-11
+### ~~#83 The spec says `view.focus`, the implementation `view.highlight` — the fixture's emphasis did nothing~~ ✅ 2026-08-11
 
-**(a) 로 결정** — `focus` 를 정본으로 하고 `highlight` 는 읽기만 유지(W305). 테스트 +12(총 **1588**) ·
-mutant 6종 전부 검출.
+**Decided on (a)**: `focus` is canonical and `highlight` is kept for reading only (W305). Tests +12 (**1588** total) ·
+all 6 mutants detected.
 
-**실측**(착수 전 재현): `bedrock-view`(픽스처)를 켜면 highlighted **0개** · dimmed 9개. `compile.ts` 가
-`viewDef?.highlight === true` 만 봤고 픽스처는 `focus: highlight` 를 썼다. 스키마가 두 이름을 다
-허용해서 **진단조차 없었다** — 출하 문서가 조용히 거짓말을 하고 있었다.
+**Measured** (reproduced before starting): turning on `bedrock-view` (fixture) gave **0** highlighted · 9 dimmed. `compile.ts` looked
+only at `viewDef?.highlight === true`, while the fixture used `focus: highlight`. The schema allows both names, so **there
+was not even a diagnostic**: a shipped document was quietly lying.
 
-> [!warning] **착수 전 확인이 내 추천의 근거를 반박했다**
-> "스펙이 먼저 정한 이름이 `focus` 다" 라고 (a) 를 권했는데, 규범 R-표의 **R19 는 반대로 결정해 뒀다**
-> — *"doc 뷰의 강조 플래그 = `highlight`"*, 세션 N-hop 포커스와 글자를 가르려는 의도였다. 즉 이
-> 항목은 "스펙 vs 구현" 이 아니라 **스펙 두 곳이 서로 반대** 였다(§5.1 = `focus`, R19 = `highlight`).
+> [!warning] **The check before starting refuted the grounds of my recommendation**
+> I recommended (a) saying "the name the spec settled first is `focus`", but **R19** in the normative R table **had decided the opposite**:
+> *"the emphasis flag of a doc view = `highlight`"*, meant to distinguish the word from session N-hop focus. So this
+> item was not "spec vs implementation" but **two places in the spec contradicting each other** (§5.1 = `focus`, R19 = `highlight`).
 >
-> (a) 로 가되 R19 의 **이름 조항만** 번복하고 근거를 그 자리에 적었다. R19 의 실질 규칙(세션 N-hop 을
-> doc 에 저장하지 않는다)은 건드리지 않는다 — `focus` 는 `match` 가 고른 집합의 렌더 방식일 뿐이라
-> 두 개념이 섞이지 않는다. §5.1·JSON Schema·픽스처가 이미 `focus` 쪽이라 파일 변경도 그쪽이 적다.
+> Going with (a), only **the naming clause** of R19 was reversed and the grounds written there. R19's substantive rule (session N-hop is not
+> stored in the doc) is untouched: `focus` is only how the set chosen by `match` is rendered, so
+> the two concepts do not mix. §5.1, the JSON Schema and the fixtures were already on the `focus` side, so that side also changes fewer files.
 
-**곁에서 진단 카탈로그 드리프트 하나를 고쳤다**: W305 는 카탈로그에 *"deprecated 필드 사용"* 으로
-적혀 있으면서 **한 번도 쓰이지 않았고**, 코드는 그 번호를 `view match` 글롭 0건에 빌려 쓰고 있었다
-(그 용도는 카탈로그에 아예 없었다). W305 를 문서된 뜻으로 되돌리고 글롭은 **W310** 으로 옮겨
-카탈로그에 넣었다. `deletion.ts` 의 주석 참조도 함께 고쳤다.
+**One diagnostic catalog drift was fixed nearby**: W305 was listed in the catalog as *"use of a deprecated field"*
+yet **had never been used**, and the code borrowed that number for a `view match` glob with 0 matches
+(that use was not in the catalog at all). W305 was returned to its documented meaning, and the glob moved to **W310** and
+was added to the catalog. The comment reference in `deletion.ts` was fixed too.
 
-회귀 가드는 **픽스처로** 잠갔다(`tests/pipeline.test.ts`) — 이 결함의 본질이 "합성 문서로는 안 보이고
-실제 문서에서만 보였다" 는 것이라 유닛 테스트만으로는 같은 일이 또 생긴다.
+The regression guard was locked **with the fixtures** (`tests/pipeline.test.ts`): the essence of this defect is that "it was invisible in
+synthetic documents and visible only in real ones", so unit tests alone would let the same thing happen again.
 
-### ~~#84 io 가 쓰는 문자열은 ASCII 가 아니면 항상 인용된다~~ ✅ 2026-08-10
+### ~~#84 Strings written by io are always quoted unless they are ASCII~~ ✅ 2026-08-10
 
-**정규식을 완화한 게 아니라 지웠다.** `isPlainSafe` 는 이제 왕복 하나다 — `YAML.parse(\`{k: ${s}}\`).k === s`.
-테스트 +6(총 **1543**) · mutant 5종 중 4종 검출.
+**The regex was not relaxed but deleted.** `isPlainSafe` is now a single round trip: `YAML.parse(\`{k: ${s}}\`).k === s`.
+Tests +6 (**1543** total) · 4 of 5 mutants detected.
 
-**실측**(착수 전): `node.set label` 로 한글 라벨을 고치면 `label: 조감도` → `label: "새 이름"` 이 됐다.
-픽스처가 인용 없이 적은 `label`/`sublabel`/`endpoint` **32개 중 25개**가 그 규칙이면 인용된다
-(`리버스 프록시` · `AWS 운영망` · `앱 서버 (EC2)` · `/auth/session` …). 즉 출하된 라벨 편집(#66)이
-한글 문서에서 매번 그 줄에 따옴표를 더하고 있었다. 실브라우저 확인: 컨테이너 라벨을
-`platform 운영망 (AS-IS)` 로 고치면 이제 `label: platform 운영망 (AS-IS)` 로 나가고, `위험: 값 #주석` 은
-`label: "위험: 값 #주석"` 으로 나가며 스키마를 통과한다.
+**Measured** (before starting): editing a Korean label with `node.set label` turned an unquoted `label:` value into a quoted `label: "…"`.
+Of the **32** `label`/`sublabel`/`endpoint` values the fixture wrote without quotes, **25** would be quoted by that rule
+(Korean names such as the reverse proxy, the AWS production and the app server (EC2), as well as `/auth/session` …). That is, the shipped label editing (#66) was
+adding quotes to that line every time in Korean documents. Confirmed in a real browser: changing a container label to
+a new one mixing `platform`, Korean and `(AS-IS)` now writes it unquoted, while a value containing `: ` and ` #`
+is written quoted and passes the schema.
 
-> [!note] **판정을 flow 자리에서 한다** — 실측이 정한 결정이다
-> plain 규칙은 자리마다 다르다: block 값에서는 `a, b`·`a [b]`·`a {b}` 가 유효한데 flow 컬렉션
-> 안(`{k: a, b}`)에서는 구분자라 깨진다. 같은 `yamlFlow` 출력이 **두 자리 모두**로 가므로 더 엄격한
-> flow 로 묻는다. 실측: flow 통과분은 block 도 전부 통과한다(역은 거짓). 대가는 `a, b` 가 block
-> 자리에서도 인용되는 것뿐인데 **예전과 같은 동작**이라 나빠지는 경우가 없다. 키 자리도 같은 판정으로
-> 안전하다(`한글키`·`a b`·`a#b` plain / `a,b`·`a: b`·`12`·`true`·`- a` 인용).
+> [!note] **The decision is made at the flow position** — settled by measurement
+> Plain rules differ by position: in a block value `a, b`·`a [b]`·`a {b}` are valid, but inside a flow collection
+> (`{k: a, b}`) the characters are delimiters and it breaks. The same `yamlFlow` output goes to **both positions**, so the stricter
+> flow is asked. Measured: everything that passes flow also passes block (the converse is false). The only cost is that `a, b` is quoted
+> in block position too, which is **the same as before**, so no case gets worse. Key position is safe with the same
+> decision (Korean keys·`a b`·`a#b` plain / `a,b`·`a: b`·`12`·`true`·`- a` quoted).
 
-> [!warning] 스펙이 이미 옳았고 **구현만 몰래 좁았다**
-> §10.2 는 처음부터 *"판정은 예약어 목록 대신 파서에 직접 질의한다"* 고 적혀 있었다. 구현은 그 질의
-> **앞에** `/^[A-Za-z][A-Za-z0-9_-]*$/` 빠른 경로를 두었고, 그 경로가 통과시키지 못한 것을 전부
-> 인용으로 보냈다. 빠른 경로는 성능이 아니라 **정확도**를 바꾸고 있었다 — 스펙 문장과 코드가 같은
-> 말을 하는지 읽을 때, 앞단의 우회로도 함께 봐야 한다.
+> [!warning] The spec was right all along, and **only the implementation was quietly narrower**
+> §10.2 said from the start *"the decision asks the parser directly instead of using a reserved word list"*. The implementation put
+> a `/^[A-Za-z][A-Za-z0-9_-]*$/` fast path **in front of** that query and sent everything the path did not pass
+> to quoting. The fast path was changing not performance but **accuracy**: when reading whether the spec sentence and the code say the same
+> thing, bypasses in front must be looked at too.
 
-R4(엣지 문자열)는 영향받지 않는다 — `addEdge`·`renameNode` 의 엣지 경로는 `plainOrQuoted` 가 아니라
-`JSON.stringify` 를 직접 쓴다(`#tag` 소실 방지). 노드 id 는 R3 라 두 규칙 모두에서 plain 이다.
+R4 (edge strings) is not affected: the edge paths of `addEdge`·`renameNode` use `JSON.stringify` directly, not
+`plainOrQuoted` (to avoid losing `#tag`). Node ids follow R3, so they are plain under both rules.
 
-### ~~다중 선택 (§3.1 · §1.5 다중 행 · §3.3)~~ ✅ 2026-08-02
+### ~~Multi-selection (§3.1 · §1.5 multi-rows · §3.3)~~ ✅ 2026-08-02
 
-앱 선택을 **집합**으로 넓히고(`SelectionTarget[]`) Shift 토글 · `Mod+A` · 러버밴드 · 다중 링 + bbox
-점선 프레임 · 상태바 · 아웃라인 · 소스 다중 하이라이트 · **다중 삭제 합집합 플래너** · 다중 인스펙터를
-붙였다. 테스트 +46(총 **1109**) · **mutant 13종 전부 검출**.
+Widened app selection to a **set** (`SelectionTarget[]`) and added Shift toggle · `Mod+A` · rubber band · multiple rings + a dashed bbox
+frame · status bar · outline · multi-highlight in the source · a **multi-delete union planner** · a multi
+inspector. Tests +46 (**1109** total) · **all 13 mutants detected**.
 
-> [!warning] 착수 전 실측이 전제 8개를 반박했다 — 그중 셋이 범위를 바꿨다
-> 1. **`core.ViewState.selection` 은 완전한 죽은 필드였다.** 읽는 곳 **0곳**(빈 Set 과 5개 Set 으로
->    `compile` 한 결과 JSON 바이트 동일). "코어에 이미 집합 선택이 있으니 되살리면 scene 이 링을
->    그려 준다" 는 내 전제가 정확히 그 죽은 필드 때문에 생겼다 — **지웠다**(7곳 1줄 편집, 비파괴).
-> 2. **오늘의 단일 선택이 이미 어긋나 있었다.** 상태바는 **가드 안 된 원본**을, 인스펙터는 가드된
->    값을 받고, 엣지는 가드 자체가 없었다. 선택한 노드가 접히면 상태바 "노드 1개 선택" + 인스펙터
->    "선택된 요소 없음" 이 동시에 떴다. 다중은 이것을 N배로 키우므로 **정본 일원화가 먼저**였다.
-> 3. **`visibleTarget` 에 map 하면 N→1 로 붕괴한다** — 접힌 `svcs` 의 자식 넷이 대리자 하나로
->    뭉개진다. 보유 정리는 승격이 아니라 **필터**여야 한다(`pruneSelection` 신설).
+> [!warning] Measurement before starting refuted 8 premises — three of them changed the scope
+> 1. **`core.ViewState.selection` was a completely dead field.** It was read in **0** places (`compile` with an empty Set and with a
+>    Set of 5 gave byte-identical result JSON). My premise that "the core already has set selection, so reviving it will make the scene
+>    draw rings" arose precisely from that dead field: **it was deleted** (1-line edits in 7 places, non-destructive).
+> 2. **Today's single selection was already inconsistent.** The status bar received the **unguarded original**, the inspector the guarded
+>    value, and edges had no guard at all. When a selected node was collapsed, the status bar's "1 node selected" + the inspector's
+>    "Nothing selected" showed at once. Multi-selection multiplies this N times, so **unifying the source of truth came first**.
+> 3. **Mapping over `visibleTarget` collapses N→1**: the four children of a collapsed `svcs` are crushed into one
+>    proxy. Cleaning up held items must be a **filter**, not a lift (new `pruneSelection`).
 
-**정렬(#58)과 Mod+G(#59)를 뺐다** — §1.5 는 다중 인스펙터에 그 둘을 포함하지만 **버튼을 두면
-문서가 망가지거나 아무 일도 안 일어난다**:
-- 정렬 가능한 형제 18개 중 **15개가 좌표 없는 ELK 배치분**이다. 일부만 골라 정렬하면 비선택 형제가
-  최대 **(-392, +792)px** 날아간다. 비선택 노드를 먼저 굳히는 `bake` 가 필요하고 그 정보원
-  (`LayoutResult.autoPositioned`)은 소비자가 0개다.
-- `node.wrap` 은 io 문전에서 **던진다**(`structuralFallback`) — `dispatch` 가 `false` + `E999 소스
-  레벨 미지원 op`. 죽은 op 다.
-인스펙터가 그 사실을 한 줄로 적어 사용자가 없는 기능을 찾지 않게 했다.
+**Align (#58) and Mod+G (#59) were left out**: §1.5 includes both in the multi inspector, but **with the buttons there, the
+document gets broken or nothing happens**:
+- **15** of the 18 alignable siblings are placed by ELK with no position. Picking only some and aligning sends unselected siblings
+  flying by up to **(-392, +792)px**. A `bake` that freezes unselected nodes first is needed, and its information source
+  (`LayoutResult.autoPositioned`) has 0 consumers.
+- `node.wrap` **throws** at the io door (`structuralFallback`): `dispatch` gives `false` + an `E999` "op not supported at source
+  level" error. It is a dead op.
+The inspector states that fact in one line so the user does not look for a feature that is not there.
 
-**`Mod+A` 는 루트 컨텍스트로 축소했다** — §3.1 은 *"현재 컨텍스트의 직계 자식 전체"* 인데 **선택
-컨텍스트 스택(§3.3)이 미구현**이다(`grep breadcrumb` 0건). 축소라는 사실을 코드 주석에 남겼다(#61).
+**`Mod+A` was reduced to the root context**: §3.1 says *"all direct children of the current context"*, but **the selection
+context stack (§3.3) is unimplemented** (`grep breadcrumb` 0 hits). The reduction is noted in a code comment (#61).
 
-**러버밴드는 RF 가 제어형이라는 것이 관건이었다** — `select` 변경을 자기 스토어에 적용하지 않으므로
-`onSelectionEnd` 에서 `getNodes()` 를 읽으면 비어 있다. 밴드가 도는 동안(`onSelectionStart`~`End`)
-변경을 **누적**해야 한다. 그리고 평클릭에도 `select` 가 오므로 무조건 흡수하면 Shift 토글이 죽는다.
+**The crux of the rubber band was that RF is controlled**: it does not apply `select` changes to its own store, so
+reading `getNodes()` in `onSelectionEnd` returns nothing. Changes must be **accumulated** while the band is active
+(`onSelectionStart`~`End`). And `select` also arrives on a plain click, so absorbing unconditionally kills Shift toggle.
 
-> [!note] 실브라우저가 잡은 것 셋 — 전부 유닛 테스트를 통과한 코드였다
-> - **빈 캔버스 클릭이 앱을 백지로 만들었다.** `applyClick` 이 `null` 을 못 받았다. 그 분기를
->   호출부(React 콜백)에만 두었던 것이 원인이라 **순수 함수로 내리고** 테스트를 붙였다.
-> - **Shift 토글이 마지막 하나만 남겼다** — 러버밴드 흡수기가 평클릭의 `select` 변경까지 먹었다.
-> - **RF 내부 링이 지워지지 않았다** — 비선택 노드에 같은 참조를 돌려주면 RF 가 자기 `selected` 를
->   유지한다(제어형이 아니라 **병합형**이다). `selected: false` 를 명시해야 우리 장부가 이긴다.
+> [!note] Three things a real browser caught — all in code that passed unit tests
+> - **Clicking the empty canvas turned the app blank.** `applyClick` could not take `null`. The cause was having that branch only at
+>   the call site (a React callback), so it was **moved down into the pure function** and given a test.
+> - **Shift toggle kept only the last one**: the rubber band absorber also swallowed the `select` changes of plain clicks.
+> - **RF's internal ring was not cleared**: returning the same reference for an unselected node makes RF keep its own `selected`
+>   (it is **merged**, not controlled). `selected: false` has to be explicit for our ledger to win.
 >
-> 실측: Shift 로 셋 선택 → **1px 얇은 링** 3개 + bbox 점선 프레임 + `노드 3개 선택` + 인스펙터
-> `3개 선택됨` / 토글 해제 3→2 / 빈 캔버스 클릭 → `선택 없음` / `Mod+A` → 루트 3개 / 러버밴드 →
-> 18개(교차 판정) / variant 일괄 `service`→`aws` 3개만 바뀌고 **정렬 공백 보존** / 다중 삭제 →
-> 18→15 + 배너 `노드 3개 삭제` + ✓ 스키마 통과.
+> Measured: Shift-selecting three → 3 **thin 1px rings** + dashed bbox frame + `3 nodes selected` + inspector
+> `3 selected` / toggling off 3→2 / click on empty canvas → `No selection` / `Mod+A` → 3 at root / rubber band →
+> 18 (intersection test) / bulk variant `service`→`aws` changes only 3 and **preserves alignment whitespace** / multi-delete →
+> 18→15 + banner `Deleted 3 nodes` + ✓ Schema valid.
 
-### ~~#58 정렬·분산 도구(§4.2 툴바 + §1.5 그리드)~~ ✅ 2026-08-02
+### ~~#58 Align and distribute tools (§4.2 toolbar + §1.5 grid)~~ ✅ 2026-08-02
 
-순수 플래너 `alignment.ts`(대상 판정 + 6방향 정렬 + 분산 + bake) + `AlignGrid.tsx`(툴바·인스펙터
-**공용**) + 캔버스 플로팅 툴바 + `Alt` 단축키 8종. 테스트 +30(총 **1139**) · **mutant 14종 전부 검출**.
+Pure planner `alignment.ts` (target decision + 6-way align + distribute + bake) + `AlignGrid.tsx` (**shared** by toolbar and
+inspector) + floating canvas toolbar + 8 `Alt` shortcuts. Tests +30 (**1139** total) · **all 14 mutants detected**.
 
-> [!warning] 이 항목에 내가 적어 둔 숫자가 두 겹으로 틀렸다
-> *"정렬 가능한 형제 18개 중 15개가 좌표 없는 ELK 배치분"* — **18은 문서 전체 노드 수**이고 15는
-> `position` 없는 노드 수다. 그중 7개는 row/column 밴드의 자식이라 `placeManual` 소관이고 **정렬
-> 대상도 bake 대상도 아니다**(굳히면 W303 죽은 필드가 된다). 실제 ELK 배치분은 **8개**, 정렬 가능
-> 형제 그룹은 platform 3그룹/10노드다.
+> [!warning] The numbers I had written for this item were wrong twice over
+> *"15 of the 18 alignable siblings are placed by ELK with no position"*: **18 is the number of nodes in the whole document**, and 15 is
+> the number of nodes without `position`. Seven of them are children of row/column bands, which belong to `placeManual` and are
+> **neither align targets nor bake targets** (freezing them would make W303 dead fields). The real ELK-placed count is **8**, and the
+> alignable sibling groups are 3 groups/10 nodes in platform.
 >
-> 그리고 *"`LayoutResult.autoPositioned` 의 소비자가 0개라 스토어 노출이 선행"* 도 **선행이 아니었다**.
-> 그 값은 정의상 `{부모가 free ∧ position 없음}` 이고 스튜디오는 두 조각을 이미 갖고 있다
-> (`isAutoParent` + `def.position`). **`editorStore` 는 한 줄도 안 바꿨다.**
+> And *"`LayoutResult.autoPositioned` has 0 consumers, so exposing it in the store comes first"* was **not a prerequisite** either.
+> That value is by definition `{parent is free ∧ no position}`, and the studio already has both pieces
+> (`isAutoParent` + `def.position`). **Not one line of `editorStore` changed.**
 
-**버그는 '정렬' 이 아니라 '부분 핀' 이었다.** free 컨테이너는 좌표 **없는** 자식만 ELK 에 넘기고
-좌표 있는 형제는 장애물로 seed 한다. 그래서 형제 하나를 **지금 있는 자리 그대로** 굳혀도 ELK 입력
-그래프가 달라져 비선택 `llm-path` 가 `(-392,+792)px` 이탈한다 — 좌표를 1px 도 안 바꾸는 정렬조차
-그림을 부순다.
+**The bug was not 'align' but 'partial pinning'.** A free container passes only children **without** positions to ELK and
+seeds positioned siblings as obstacles. So freezing one sibling **exactly where it is now** still changes the ELK input
+graph, and the unselected `llm-path` strays by `(-392,+792)px`: even an alignment that changes no position by 1px
+breaks the picture.
 
-**bake 범위가 이 작업에서 가장 틀리기 쉬운 부분이었다.** "부모의 free 형제" 로는 부족하다:
+**The bake scope was the easiest part of this work to get wrong.** "The free siblings of the parent" is not enough:
 
-| bake 범위 | 선택 밖 이탈 |
+| Bake scope | Strays outside the selection |
 |---|---|
-| 없음 | `app-server (604,-388)` + 그 자손 전부 |
-| 부모의 free 형제만 | **여전히** `app-server (604,-388)` |
-| + 부모 자신 | `llm-path (0, 2808)` |
-| **+ 조상 각 층의 free 형제 전부** | **(없음)** |
+| None | `app-server (604,-388)` + all its descendants |
+| Parent's free siblings only | **still** `app-server (604,-388)` |
+| + the parent itself | `llm-path (0, 2808)` |
+| **+ all free siblings at every ancestor level** | **(none)** |
 
-ELK 는 컨테이너 스코프로 돌지만 **auto 크기가 위로 번져** 각 조상 층의 입력을 바꾸기 때문이다
-(합성 실측: 자식 높이 400→1200 에서 조부모 형제가 `(0,104)`→`(360,0)`). bake 자체는 무손실·멱등이다.
+That is because ELK runs per container scope but **auto size spreads upward** and changes the input of each ancestor level
+(synthetic measurement: child height 400→1200 moves a grandparent sibling `(0,104)`→`(360,0)`). Bake itself is lossless and idempotent.
 
-**602px 점프도 bake 가 없앴다** — 그것은 정렬의 성질이 아니라 루트 AABB 밀어내기 1회분
-(`470+84+nodeSpacing 48`)이고 **1px 임계 불연속**이라 카메라 보정으로는 흡수할 수 없다. 6방향 중
-상단 정렬에서만 발동했다.
+**Bake also removed the 602px jump**: it was not a property of alignment but one round of root AABB push-apart
+(`470+84+nodeSpacing 48`), a **discontinuity at a 1px threshold** that camera compensation cannot absorb. Of the 6 directions it
+triggered only for top align.
 
-**정직한 대가 하나**: 정렬은 그 그룹과 조상 체인을 **영구히 핀으로 바꾼다** — 자동 배치의 AABB
-겹침 회피를 잃는다. 대안이 "정렬을 안 내보내는 것" 뿐이라 수용하고, 배너가
-`좌표 N개가 문서에 고정됨` 으로 알린다. 그리고 정렬은 한 축만 맞추므로 **겹침이 정상 결과**다 —
-`겹친 쌍 N개` 를 함께 세고 자동 해소는 #64 로 뺐다.
+**One honest cost**: alignment **permanently turns** the group and its ancestor chain into pins, losing auto layout's AABB
+overlap avoidance. The only alternative is "not shipping alignment", so this is accepted, and the banner reports it with
+`N positions fixed in the document`. And since alignment matches only one axis, **overlap is a normal result**:
+`N pairs overlap` is counted along with it, and automatic resolution was moved out to #64.
 
-**거부 넷**: 2개 미만 · 부모 혼합(스펙 원문 *"같은 컨테이너의 요소만 정렬할 수 있습니다"*) ·
-row/column/grid 부모(막지 않으면 dispatch 는 성공하고 소스에 `position` 이 써지는데 화면은 그대로다
-— dirty·undo 만 남는 "먹지 않는 버튼") · 접힘 컨테이너는 **크기를 쓰는 동작만**(좌·상은 x·y 만 보므로 통과).
+**Four refusals**: fewer than 2 · mixed parents (spec text *"only elements in the same container can be aligned"*) ·
+row/column/grid parent (if not blocked, dispatch succeeds and `position` is written to the source while the screen stays the same:
+a "button that does nothing" leaving only dirty and undo) · collapsed containers **only for actions that use size** (left and top look only at x and y, so they pass).
 
-**분산은 픽스처 4그룹 전부에서 비활성이다** — gap 이 음수다(cloud −181.3 · app-server −40 · root −160).
-통과시키면 겹치는 정도가 아니라 **순서가 뒤집힌다**. 구제책 `간격 균등`(§4.2)은 #62 로 뺐고 툴팁이
-그렇게 적는다.
+**Distribute is disabled in all 4 fixture groups**: the gap is negative (cloud −181.3 · app-server −40 · root −160).
+Letting it through would not merely overlap but **reverse the order**. The remedy, `even spacing` (§4.2), was moved out to #62, and the tooltip
+says so.
 
-**실측(실브라우저)**: 툴바가 bbox 상단 중앙에 뜨고 분산만 사유와 함께 비활성 / 좌측 정렬 →
-`1개 이동 · 좌표 3개가 문서에 고정됨 · 겹친 쌍 1개` + **선택 밖 이동 0** + ✓ 스키마 통과 /
-`Mod+Z` → 전 rect 복원 + dirty 해제 / row 밴드 자식 선택 → 8버튼 전부 비활성 + W303 사유 툴팁 /
-`Alt+W`(macOS 에서 `∑` 로 온다) → 물리 키 폴백으로 동작.
+**Measured (real browser)**: the toolbar appears at the top center of the bbox, with only distribute disabled and the reason shown / left align →
+`Moved 1 item · 3 positions fixed in the document · 1 pair overlaps` + **0 moves outside the selection** + ✓ Schema valid /
+`Mod+Z` → all rects restored + dirty cleared / selecting children of a row band → all 8 buttons disabled + W303 reason tooltip /
+`Alt+W` (arrives as `∑` on macOS) → works through the physical key fallback.
 
-> [!note] mutant 스윕이 **내 테스트의 구멍 둘**을 드러냈다
-> `bakeTargets` 의 밴드 가드와 rect 가드를 지워도 초록이었다 — 두 테스트가 `parentId: "cloud"`
-> 로 불러서 **그 가드에 도달하는 레벨이 조상 사슬에 없었다**. 합성 문서(free > row 밴드 > free)와
-> `othersOverride: "hide"` 로 실제로 도달하게 고쳤다. 그 과정에서 픽스처 전제도 하나 더 틀렸다 —
-> 뷰 `match` 밖 노드의 기본은 **흐리게**(dim)지 숨김이 아니다.
+> [!note] The mutant sweep revealed **two holes in my tests**
+> Deleting the band guard and the rect guard of `bakeTargets` stayed green: the two tests called it with `parentId: "cloud"`,
+> so **no level in the ancestor chain reached those guards**. Fixed with a synthetic document (free > row band > free) and
+> `othersOverride: "hide"` so they are actually reached. In the process one more fixture premise turned out wrong:
+> the default for nodes outside a view's `match` is **dimmed**, not hidden.
 
-### ~~#62 `간격 균등 ▾` — 분산이 축퇴하는 그룹의 유일한 구제책~~ ✅ 2026-08-04
+### ~~#62 `Even spacing ▾` — the only remedy for groups where distribute degenerates~~ ✅ 2026-08-04
 
-`alignment.ts` 에 `spacingScope`·`suggestGap`·`planEvenSpacing`·`describeSpacing` 추가 + 툴바
-드롭다운 `SpacingMenu.tsx` + 다중 인스펙터. 테스트 +14(총 **1213**) · **mutant 8종 전부 검출**.
+Added `spacingScope`·`suggestGap`·`planEvenSpacing`·`describeSpacing` to `alignment.ts` + the toolbar
+dropdown `SpacingMenu.tsx` + multi inspector. Tests +14 (**1213** total) · **all 8 mutants detected**.
 
-**전제가 맞았고 실측이 더 강했다** — 분산이 거부되는 것은 "4그룹" 이 아니라 **픽스처의 free 그룹
-전부·양축 전부**다(minimal 루트 -109/-54 · platform 루트 -160/-18 · `cloud` -181/-69 ·
-`app-server` -160/-32). gap 이 양수인 `svcs`(H)·`llm-path`(V)는 관리 배치라 `managed` 로 거부된다 —
-즉 **분산은 픽스처 어디에서도 쓸 수 없고** 이것이 유일한 구제책이라는 백로그의 판단이 정확했다.
+**The premise was right and measurement made it stronger**: distribute is refused not in "4 groups" but in **every free group of the
+fixtures, on both axes** (minimal root -109/-54 · platform root -160/-18 · `cloud` -181/-69 ·
+`app-server` -160/-32). `svcs` (H) and `llm-path` (V), where the gap is positive, are managed layouts and are refused as `managed`:
+that is, **distribute cannot be used anywhere in the fixtures**, and the backlog's judgment that this is the only remedy was accurate.
 
-**두 전제는 달랐다.** ① *"새 UI 부품 하나가 몸통"* — #63 이 `LayoutModeMenu` 로 드롭다운 골격을
-먼저 만들어(바깥 클릭·Escape·캡처 리스너·`zIndex: 5000`) 그 패턴을 그대로 썼다. ② *"산술은
-`distributeOrigins` 를 gap 고정판으로 일반화"* — 일반화하지 않았다. 분산은 **양끝 고정 + 남는 공간
-분배**이고 이것은 **첫 요소 고정 + 순차 밀어내기**라 공유할 몸통이 정렬 순서뿐이다. 대신
-`alignScope` 에서 **공통 가드를 `coordScope` 로 추출**해 셋이 나눠 쓴다(좌표를 쓰는 도구는 거부
-조건이 같아야 한다 — 두 벌이면 한쪽만 고쳐진다).
+**Two premises were different.** ① *"One new UI part is the bulk"*: #63 had already built the dropdown skeleton with `LayoutModeMenu`
+(outside click, Escape, capture listener, `zIndex: 5000`), and the pattern was used as is. ② *"For the arithmetic, generalize
+`distributeOrigins` into a fixed-gap version"*: it was not generalized. Distribute **fixes both ends and divides the free
+space**, while this **fixes the first element and pushes the rest in sequence**, so the only shared body is the sort order. Instead,
+the **common guard was extracted from `alignScope` into `coordScope`** and shared by the three (tools that write positions must have the same
+refusal conditions: with two copies only one gets fixed).
 
-기본값은 §4.2 문장(*"현재 평균 간격"*)이 아니라 **양수 인접 간격의 median** 이다 — #63 이 같은
-문제를 먼저 만났고 근거가 같다(2차원 배치에서 평균이 음수로 끌려가고, 음수 gap 은 진단 0건으로
-통과하며 자식을 겹친다). 축마다 값이 달라(`cloud` H 20 · platform 루트 H 10/V 48) **입력칸도 축마다**
-둔다. `gap ≥ 0` 순차 배치라 **겹침이 구조적으로 불가능**해서 `planAlign` 의 `overlapPairs` 가 없다.
+The default is not the §4.2 sentence (*"the current average gap"*) but the **median of the positive adjacent gaps**: #63 had met the same
+problem first, with the same grounds (in a 2D arrangement the average is dragged negative, and a negative gap passes with
+0 diagnostics while overlapping children). The value differs per axis (`cloud` H 20 · platform root H 10/V 48), so there is also **one input field
+per axis**. Sequential placement with `gap ≥ 0` makes **overlap structurally impossible**, so there is no `overlapPairs` as in `planAlign`.
 
-실측(실브라우저): `cloud` 네 자식 선택 → 분산 버튼 **비활성 + 툴팁이 `간격 ▾` 로 안내** ·
-`간격 ▾` 활성 · 제안값 H 20 자동 채움 → 적용 → **flow 좌표 간격 정확히 20·20·20** · 스키마 통과 ·
-undo 로 완전 복원(`저장됨`).
+Measured (real browser): select the four children of `cloud` → distribute buttons **disabled + tooltip points to `Spacing ▾`** ·
+`Spacing ▾` enabled · suggested H 20 filled in automatically → apply → **flow coordinate gaps exactly 20·20·20** · schema passes ·
+fully restored by undo (`Saved`).
 
-### ~~#63 §4.3 `row로 ▾` — free→row/column/grid 변환~~ ✅ 2026-08-04
+### ~~#63 §4.3 `Convert to row ▾` — free→row/column/grid conversion~~ ✅ 2026-08-04
 
-순수 플래너 `layoutMode.ts`(`layoutModeScope`·`planLayoutMode`·`detectCols`·`describeLayoutMode`) +
-툴바 드롭다운 `LayoutModeMenu.tsx`(이 리포의 첫 드롭다운) + 인스펙터 세그먼트 재배선 + 다중 인스펙터.
-테스트 +38(총 **1198**) · **mutant 11종 전부 검출**. 상세는 [[03-ux]] §4.3 구현 현황 note.
+Pure planner `layoutMode.ts` (`layoutModeScope`·`planLayoutMode`·`detectCols`·`describeLayoutMode`) +
+toolbar dropdown `LayoutModeMenu.tsx` (the first dropdown in this repo) + rewired inspector segments + multi inspector.
+Tests +38 (**1198** total) · **all 11 mutants detected**. Details in the §4.3 implementation status note of [[03-ux]].
 
-> [!warning] 착수 전 전제 검증(에이전트 8명 실측)에서 **7건이 틀린 것으로 드러났다**
-> 이 항목에 적어 둔 것 대부분이 부정확했다:
+> [!warning] Premise verification before starting (measured by 8 agents) showed **7 to be wrong**
+> Most of what was written for this item was inaccurate:
 >
-> 1. **"진입점 셋 중 툴바 드롭다운"** — 인스펙터 세그먼트가 **이미 있었다**(`NodeLayoutSection.pickMode`).
->    그리고 그것이 §4.3 규칙 넷을 빠뜨린 채 문서를 고치고 있었다. 이 항목은 신규 기능이 아니라
->    **반쪽 구현을 고치는 일**이었다.
-> 2. **"컨테이너 선택 상태면 mode 만 전환이라 더 간단하다"** — 툴바는 단일 선택을 **절대 못 본다**
->    (`MultiSelectFrame` 이 `ids.length < 2` 에서 `null`). 컨테이너 1개 변환과 역변환 전체는 인스펙터의 몫이다.
-> 3. **"`planGroup` 뒤에 `node.set(layout)` 을 붙이면 된다"** — 불충분하다. `planGroup` 은 바이트 보존을
->    위해 `inDocOrder` 로 넣으므로 **좌우가 뒤집힌다**(실브라우저 실측). `node.move` 재정렬이 필수다.
-> 4. **"gap = 현재 평균 간격"** — 변환 대상 전부에서 음수다. 양수만 모아 median 을 써야 한다.
-> 5. **"cols = 클러스터링 또는 √N"** — "또는" 이 미정의. 1차원 배치에서 감지값이 지금 그림을 재현해
->    **격자가 무동작**이 된다.
-> 6. **"역변환은 #58 의 bake 와 같은 코드라 공짜"** — `bakeTargets` 는 `isAutoParent` 레벨을 건너뛰어
->    row 컨테이너의 자식을 **구조적으로 절대 반환하지 않는다**(실측 0/4). 동결 코드는 신규다.
-> 7. **`layout` 을 통째로 지우면 된다**(인스펙터의 기존 판단) — `padding`·`gap` 이 free 에서도 실효해서
->    자식이 움직인다. `mode` 키만 빼야 한다.
+> 1. **"The toolbar dropdown among the three entry points"**: the inspector segment **already existed** (`NodeLayoutSection.pickMode`).
+>    And it was editing documents while missing the four §4.3 rules. This item was not a new feature but
+>    **fixing a half implementation**.
+> 2. **"With a container selected only the mode changes, so it is simpler"**: the toolbar **never sees** a single selection
+>    (`MultiSelectFrame` returns `null` at `ids.length < 2`). Converting one container and all reverse conversion are the inspector's job.
+> 3. **"Just append `node.set(layout)` after `planGroup`"**: insufficient. `planGroup` inserts with `inDocOrder` to preserve
+>    bytes, so **left and right get swapped** (measured in a real browser). A `node.move` reorder is mandatory.
+> 4. **"gap = current average gap"**: negative for every conversion target. The median of positive values only must be used.
+> 5. **"cols = clustering or √N"**: the "or" is undefined. For a 1D arrangement the detected value reproduces the current picture,
+>    so **grid does nothing**.
+> 6. **"Reverse conversion is free because it is the same code as #58's bake"**: `bakeTargets` skips `isAutoParent` levels, so it
+>    **structurally never returns** the children of a row container (measured 0/4). The freeze code is new.
+> 7. **"Just delete `layout` entirely"** (the inspector's existing judgment): `padding`·`gap` take effect under free too, so
+>    children move. Only the `mode` key must be removed.
 >
-> 여덟 번째는 스펙 쪽이다: §4.3 의 **커맨드 팔레트** 진입점은 `Mod+K` 자체가 미구현이라 범위 밖이다.
+> The eighth is on the spec side: the **command palette** entry point of §4.3 is out of scope because `Mod+K` itself is unimplemented.
 
-**알려진 손실 하나** — 자식 `position` 을 지우고 undo 하면 단축 표기(`[x, y]`)가 `{x, y}` 로 정규화된다.
-원인은 `validate.ts:165` 의 `normalizeNode` 가 스토어 진입 전에 표기를 접는 것이라 **어떤 op 의 역연산도
-원문 표기를 들고 있지 않다**(io 의 재삽입 경로는 없는 pair 를 맵으로 쓴다). `size: [w, h]` 도 같은 줄에서
-접히므로 **인스펙터에서 크기를 비우고 undo 해도** 같다 — 출하된 UI 에 이미 있는 성질이고 #63 은 두 번째
-소비자다. 의미 해시 동일·진단 0건. `layoutMode.test.ts` 가 현재 동작을 고정해 뒀다 → **#74** 로 세웠다.
+**One known loss**: deleting a child's `position` and undoing normalizes the shorthand (`[x, y]`) to `{x, y}`.
+The cause is that `normalizeNode` at `validate.ts:165` folds the notation before it enters the store, so **no op's inverse
+holds the source notation** (io's reinsertion path writes a missing pair as a map). `size: [w, h]` is folded on the same line,
+so **clearing the size in the inspector and undoing** does the same: a property already present in shipped UI, with #63 as the second
+consumer. Semantic hashes are identical and there are 0 diagnostics. `layoutMode.test.ts` pinned the current behavior → filed as **#74**.
 
-### ~~#73 §4.3 변환 애니메이션~~ ✅ 2026-08-06
+### ~~#73 §4.3 conversion animation~~ ✅ 2026-08-06
 
-순수 정책 `layoutAnimation.ts`(`capturePlacements`·`planLayoutAnimation` + 무장 슬롯) + `Canvas` 의
-`useLayoutEffect` 적용부. 테스트 +23(총 **1471**) · **mutant 13종 전부 검출** · 실브라우저 검증.
+Pure policy `layoutAnimation.ts` (`capturePlacements`·`planLayoutAnimation` + an arming slot) + the
+`useLayoutEffect` application in `Canvas`. Tests +23 (**1471** total) · **all 13 mutants detected** · verified in a real browser.
 
-> [!warning] 첫 실험의 답이 "쓸 수 없다" 였다 — CSS transition 은 **14개 중 4개만** 걸린다
-> `.react-flow__node { transition: transform 200ms }` 를 걸고 변환하니 한 배치에서 transform 14개가
-> 바뀌었는데 `getAnimations()` 에 잡힌 건 4개(`llm-path`·`apigw`·`lambda`·`bedrock`)뿐이었다 — 2회 재현.
-> 같은 엘리먼트에 스크립트로 직접 쓰면 18개 전부 걸리므로 엘리먼트가 아니라 **React 커밋 도중 스타일이
-> 플러시되는 순서**의 문제다(scene 마다 도는 `updateNodeInternals` 가 `getBoundingClientRect` 를 부른다).
-> 원인을 끝까지는 못 밝혔다. **WAAPI**(`el.animate`)는 키프레임을 우리가 명시하니 그 비교에 의존하지
-> 않는다 — 그리고 노드에 상시 transition 이 없으니 드래그가 200ms 뒤처지는 문제도 구조적으로 없다.
+> [!warning] The answer of the first experiment was "unusable" — CSS transition applies to **only 4 of 14**
+> With `.react-flow__node { transition: transform 200ms }` set, a conversion changed 14 transforms in one batch,
+> but `getAnimations()` caught only 4 (`llm-path`·`apigw`·`lambda`·`bedrock`): reproduced twice.
+> Writing directly to the same elements from a script applies to all 18, so the problem is not the elements but **the order in which styles are
+> flushed during a React commit** (`updateNodeInternals`, which runs for every scene, calls `getBoundingClientRect`).
+> The cause was not fully identified. **WAAPI** (`el.animate`) has us specify the keyframes, so it does not depend on that
+> comparison. And with no permanent transition on nodes, the problem of drag lagging by 200ms structurally cannot occur.
 
-이 항목의 전제 셋 중 **둘이 틀렸다**(위 원문 보관: 자식 990~1382px · 컨테이너 1652x400 · 문서 전체가 흐름):
+Of the three premises of this item, **two were wrong** (the original above is kept: children 990~1382px · container 1652x400 · the whole document reflows):
 
-| 적어 뒀던 것 | 실측 |
+| What had been written | Measured |
 |---|---|
-| 자식이 990~1382px 이동 | **후손 전부 14/18**, 428px·1024px 두 무리 |
-| 컨테이너 1036x776 → 1652x400 | **1640x400**, 자리는 불변 — **크기만** 변한다 |
-| 루트 ELK 가 다시 흘려 bounds y 470 → −28 | **재현 안 됨** — 컨테이너 밖은 1px 도 안 움직인다 |
+| Children move 990~1382px | **14/18 of all descendants**, in two clusters at 428px and 1024px |
+| Container 1036x776 → 1652x400 | **1640x400**, position unchanged: **only the size** changes |
+| Root ELK reflows and bounds y goes 470 → −28 | **Not reproduced**: nothing outside the container moves even 1px |
 
-"서브트리를 걸어다녀야 한다" 도 불필요했다 — **RF 노드는 DOM 상 전부 형제**(각자 절대 transform)라
-움직인 노드마다 독립 애니메이션 하나면 컨테이너·후손이 함께 움직인다. `prefers-reduced-motion` 은
-전부 건너뛰고, 양 끝 중 하나가 움직인 엣지(14개 중 13개)는 미리 계산된 path 가 어긋나므로 페이드한다.
+"Need to walk the subtree" was also unnecessary: **RF nodes are all siblings in the DOM** (each with its own absolute transform), so
+one independent animation per moved node moves the container and descendants together. `prefers-reduced-motion`
+skips everything, and edges with a moved end (13 of 14) fade because their precomputed paths would not line up.
 
-### ~~연타한 명령이 옛 상태로 계획된다 — 명령형 편집 전반~~ ✅ 2026-09-30
+### ~~Rapid-fire commands are planned against stale state — command-style editing in general~~ ✅ 2026-09-30
 
-복제·미세 이동 배선을 복구하며 찾은 결함(위 복제 항목)이 **다른 명령에도** 있었다. 원인은 하나다 —
-`dispatch` 는 문서를 즉시 바꾸지만 계획이 읽는 model·scene 은 `recompute` 뒤에 바뀌어서, 한 레이아웃 창
-안의 두 번째 입력이 옛 상태로 계획한다. 같은 태스크 안의 두 번 입력으로 실측했다:
+The defect found while restoring the duplicate and nudge wiring (the duplicate item above) existed **in other commands too**. There is one cause:
+`dispatch` changes the document immediately, but the model and scene that planning reads change after `recompute`, so the second
+input within one layout window plans against stale state. Measured with two inputs within the same task:
 
-| 두 번 | 수정 전 | 수정 후 |
+| Twice | Before fix | After fix |
 |---|---|---|
-| `Mod+G` | `[E202] 노드 id 중복: "group"` — **문서가 깨짐** | 그룹 하나 · 두 번째는 이름 편집에 양보 |
-| 팔레트 클릭 | `[E202] 노드 id 중복: "leaf"` — **문서가 깨짐** | `leaf` · `leaf-2` |
-| `Delete` | `[E999] 엣지 없음: user->vpn~0` | 한 번만 삭제 |
-| `Mod+Shift+G` | `[E999] 엣지 없음: svcs->apigw~0` | 한 번만 해제 |
-| `Alt+A` 정렬 | 빈 undo 엔트리 — 되돌리기 한 번에 원위치 안 됨 | 되돌리기 한 번에 원위치 |
-| 뷰 삭제 ✕ | (같은 부류) | 한 번만 삭제 |
-| 배치 변환 '열' | (같은 부류) | 한 번만 적용 |
+| `Mod+G` | `[E202]` duplicate node id `"group"`: **document broken** | one group · the second yields to name editing |
+| Palette click | `[E202]` duplicate node id `"leaf"`: **document broken** | `leaf` · `leaf-2` |
+| `Delete` | `[E999]` no such edge `user->vpn~0` | deleted only once |
+| `Mod+Shift+G` | `[E999]` no such edge `svcs->apigw~0` | ungrouped only once |
+| `Alt+A` align | empty undo entry: one undo does not restore positions | one undo restores positions |
+| View delete ✕ | (same class) | deleted only once |
+| Layout conversion 'Column' | (same class) | applied only once |
 
-키보드와 툴바·인스펙터 버튼이 **같은 콜백**을 쓰므로 콜백을 줄에 세워 두 경로를 함께 고쳤다. 본체는
-`…Once`(실행 시점의 상태로 계획, dispatch 를 `await`), 진입점은 `useQueued` 로 만든 얇은 래퍼다.
+The keyboard and the toolbar/inspector buttons use **the same callbacks**, so queuing the callbacks fixed both paths together. The body is
+`…Once` (plans from the state at execution time, `await`s dispatch), and the entry point is a thin wrapper made with `useQueued`.
 
-> [!note] 규칙 하나 — "연타의 두 번째는 간격을 두고 누른 두 번째와 똑같이 동작한다"
-> 줄에 세우기만 하면 모자랐다. 두 번째 `Delete` 는 누를 때 잡은 대상(이미 지워진 노드)을 들고 있어서 줄
-> 뒤에서도 E999 가 난다. 그래서 대상을 **실행 시점에 다시 확인**한다(`pruneSelection` — 선택의 정본과 같은
-> 함수) — 남는 것이 없으면 조용히 끝난다(간격을 두고 눌렀다면 선택이 비어 아무 일도 없었을 것이다).
-> `Mod+G` 는 간격을 두면 두 번째 키가 방금 열린 이름 입력칸으로 가므로, 줄 뒤의 두 번째도 **누른 뒤에
-> 이름 편집이 열렸으면** 양보한다. 팔레트는 간격을 두면 노드가 둘 생기므로 줄 뒤에서도 새 id 로 둘을 만든다.
+> [!note] One rule — "the second of a rapid pair behaves exactly like a second press made after a pause"
+> Queuing alone was not enough. The second `Delete` holds the target captured when pressed (an already deleted node), so even behind
+> the queue it raises E999. So the target is **rechecked at execution time** (`pruneSelection`, the same function as the source of truth
+> for selection): if nothing is left it ends quietly (had it been pressed after a pause, the selection would be empty and nothing would happen).
+> With a pause, the second `Mod+G` key goes to the name input that just opened, so the queued second one also yields **if
+> name editing opened after it was pressed**. The palette creates two nodes when clicked with a pause, so behind the queue it also creates two with new ids.
 
-**줄 밖에 둔 것**: 제스처 끝(드래그·리사이즈·경유점·아웃라인 끌기)과 타이핑 커밋(인스펙터 필드·라벨·
-id 변경·소스 패널) — 한 동작에 한 번이라 연타 조건이 생기지 않는다. 연결 도구의 엣지 생성도 둘째 클릭이
-React 가 소스를 비운 뒤에 오므로(이산 이벤트는 사이에 렌더가 끝난다) 새 소스 선택이 된다.
+**Left out of the queue**: gesture ends (drag, resize, waypoint, outline drag) and typing commits (inspector fields, labels,
+id changes, source panel): they happen once per action, so the rapid-fire condition cannot arise. Edge creation by the connect tool also becomes a new source selection,
+since the second click arrives after React has cleared the source (a render completes between discrete events).
 
-테스트 +2(총 **1739**) — 실제 스토어와 실제 생성 정책으로 전제를 고정했다: 줄 없이 연달아 계획하면
-같은 id 가 두 번 쓰여 E202, 줄로 세우면 서로 다른 id. 이 테스트가 줄 제거 변조를 잡는다. 스토어가 언젠가
-model 을 동기로 갱신하면 첫 테스트가 운다 — 그때 이 줄의 존재 이유를 다시 따진다.
+Tests +2 (**1739** total): the premise was pinned with the real store and the real creation policy: planning back to back without the queue
+uses the same id twice and gives E202, and queuing gives different ids. This test catches a mutation that removes the queue. If the store someday
+updates the model synchronously, the first test will fail: at that point, reconsider why this queue exists.
 
-### ~~엣지가 무관한 노드를 가로지른다 — 장애물 회피 라우팅~~ ✅ 2026-09-29
+### ~~Edges run across unrelated nodes — obstacle avoidance routing~~ ✅ 2026-09-29
 
-사용자 보고: *"선들이 막 컴포넌트들을 가로질러 가는 경우가 많네."* 원인은 세 층에 걸쳐 있었다 —
-`RouteInput` 에 장애물 필드가 **없고**(계약), `getSmoothStepPath` 는 애초에 회피를 못 하며(구현),
-04-architecture 는 floating 직교까지만 약속했다(스펙, v1 의 의도된 한계). 테스트 +21(총 **1721**).
+User report: *"Quite often the lines just cut right across the components."* The cause spanned three layers:
+`RouteInput` had **no** obstacle field (contract), `getSmoothStepPath` cannot avoid anything at all (implementation), and
+04-architecture promised only floating orthogonal routing (spec, an intended limitation of v1). Tests +21 (**1721** total).
 
-**ELK 위임 스파이크 — 기각.** elkjs 직접 실험 셋: `fixed` 는 라우팅을 계산하지 않고("sections 0"
-에러), `INTERACTIVE` 는 좌표를 힌트로만 쓰고 재배치하며(R37 전역 재배치 금지 위반),
-`INCLUDE_CHILDREN` 은 cross-hierarchy sections 를 주지만 전 계층 재배치가 전제라 스코프 실행과
-비호환. 캔버스 드래그가 핵심 UX 인 이상 **배치와 분리된 라우터**가 필요하다.
+**ELK delegation spike — rejected.** Three direct elkjs experiments: `fixed` computes no routing ("sections 0"
+error), `INTERACTIVE` uses positions only as hints and rearranges (violating R37's ban on global rearrangement), and
+`INCLUDE_CHILDREN` gives cross-hierarchy sections but presumes rearranging every level, which is incompatible with
+scoped runs. As long as canvas drag is core UX, a **router separate from layout** is needed.
 
-**구현**: `RouteInput.obstacles?`(R9 비파괴) + `routing/avoid.ts`(부풀린 경계 좌표 격자 + A*,
-꺾임 페널티) + scene 의 장애물 수집(가시 rect − 양 끝 자신·조상·자손). 세 겹의 보수성 —
-깨끗하면 기존 경로 그대로 · 회피 실패면 관통 경로로 폴백 · waypoints 우선. 상세는
-04-architecture §1.4 구현 현황.
+**Implementation**: `RouteInput.obstacles?` (R9, non-destructive) + `routing/avoid.ts` (grid of inflated boundary coordinates + A*,
+bend penalty) + obstacle collection in scene (visible rects − the two ends themselves, their ancestors and descendants). Three layers of conservatism:
+if clean, the existing path is kept · if avoidance fails, fall back to the run-through path · waypoints take priority. Details in
+the implementation status of 04-architecture §1.4.
 
-> [!warning] 정면 정렬 직선 분기가 회피를 **우회**했다
-> 회피 검사를 함수 끝 반환부에만 달았더니, "마주보는 변 + 수직축 정렬 → 곧은 직선" 분기가 그
-> 앞에서 조기 반환해 직선이 장애물을 정통으로 관통했다(실측: internet→igw). 조기 반환을 base
-> 후보로 바꿔 모든 경로가 회피 검사를 거치게 했다 — 최적화 분기를 추가할 때 **공통 후처리를
-> 우회하는 return 이 생기는지** 봐야 한다.
+> [!warning] The head-on aligned straight branch **bypassed** avoidance
+> With the avoidance check only at the return at the end of the function, the "facing sides + aligned on the perpendicular axis → straight line" branch returned
+> early before it, and the straight line ran squarely through an obstacle (measured: internet→igw). The early return was turned into a base
+> candidate so that every path goes through the avoidance check: when adding an optimization branch, check **whether it creates a return
+> that bypasses common post-processing**.
 
-> [!note] mutant 스윕이 가른 것 — 죽은 방어와 무딘 테스트
-> ① 격자점 차단(`blocked`)을 꺼도 전부 통과 → 내부 점에 닿는 세그먼트는 반드시 내부를 지나므로
-> `segClear` 가 어차피 막는다. **정확성엔 중복, 성능 컷** — 근거 주석을 달고 유지, 진출점 재검증은
-> 반감 루프가 보장하므로 삭제. ② 부풀림 반감 루프를 제거해도 통과 → 테스트의 "삼킴" 배치가 계산
-> 착오로 간격 10(진출량 12 미만)이라 **원본 침투 영역**이었고, 거기서는 정상 코드도 이웃을
-> 포기한다(관통 허용이 미도달보다 낫다). 간격 16으로 고쳐 이빨을 만들고, 원본 침투는 별도
-> 테스트로 의도된 한계임을 고정했다.
+> [!note] What the mutant sweep sorted out — dead defense and blunt tests
+> ① Turning off grid point blocking (`blocked`) still passed everything → a segment touching an interior point necessarily passes through the interior,
+> so `segClear` blocks it anyway. **Redundant for correctness, a performance cut**: kept with a comment giving the reason; the exit point re-verification
+> is guaranteed by the halving loop, so it was deleted. ② Removing the inflation halving loop still passed → the "swallowing" arrangement in the test had,
+> through a calculation error, a gap of 10 (under the exit length 12), so it was an **original penetration region**, where even correct code gives up
+> on the neighbor (allowing a run-through beats not arriving). Fixing the gap to 16 gave the test teeth, and original penetration is pinned in a
+> separate test as an intended limitation.
 
-**실측**: AWS 개발환경 문서 관통 25→0 · platform 8→0 · compile 평균 2.4ms(39노드·17엣지,
-회피 포함 — 드래그 프리뷰 프레임 예산 안). 관통 측정기는 export SVG 를 파싱해 세그먼트-rect
-교차를 센다(곡선은 베지어 t=0.5 근사 — 현 근사는 스침을 관통으로 오보한다).
+**Measured**: AWS development environment documents run-throughs 25→0 · platform 8→0 · compile averages 2.4ms (39 nodes, 17 edges,
+avoidance included: within the frame budget of drag preview). The run-through meter parses the export SVG and counts segment-rect
+intersections (curves approximate the Bezier at t=0.5: a chord approximation misreports a graze as a run-through).
 
-### ~~컨테이너 모서리 이중 라운드 · 배치 여백~~ ✅ 2026-09-17
+### ~~Doubled rounding on container corners · layout padding~~ ✅ 2026-09-17
 
-사용자 보고: *"각 컴포넌트의 타이틀 부분이랑 본문 부분의 위쪽에 라운드가 각각 있어서 안 이쁘다.
-그리고 컴포넌트들 간격이 너무 가깝고 전반적으로 답답한 느낌"*. 둘 다 원인이 코드에 명확히 있었다.
-테스트 +7(총 **1661**) · 기존 테스트 31건 조정.
+User report: *"The title part of each component and the top of the body part each have rounding, and it looks bad.
+Also, the components are too close together and it feels cramped overall."* Both had clear causes in the code.
+Tests +7 (**1661** total) · 31 existing tests adjusted.
 
-**① 모서리가 두 겹으로 보인 이유 — 두 렌더러에 각각 있었다.**
+**① Why the corners looked doubled — there was a cause in each of the two renderers.**
 
-- 캔버스: 보더 프레임과 헤더가 **형제**인데 둘 다 같은 자리에서 시작했다. 프레임은 `border-box`
-  라 `radius 10` 이 **바깥쪽** 곡선이고 테두리 안쪽 곡선은 `10 − 1.5 = 8.5` 인데, 헤더가 10 을
-  그대로 썼다. 곡률이 다른 곡선 둘이 1.5px 어긋난 채 겹쳐 모서리에 초승달이 남았다.
-- export: `<rect rx>` 는 **네 모서리 전부**에 걸린다. 헤더 밴드를 `rect` 로 그려 아래쪽까지
-  둥글었고, 그래서 본문 위쪽에 곡선이 하나 더 생긴 것처럼 보였다. 위쪽 두 모서리만 둥근
-  `path` 로 바꿨다(`topRoundedPath`).
+- Canvas: the border frame and the header are **siblings**, and both started at the same spot. The frame is `border-box`,
+  so `radius 10` is the **outer** curve and the inner curve of the border is `10 − 1.5 = 8.5`, but the header used 10
+  as is. Two curves of different curvature overlapped 1.5px out of line, leaving a crescent in the corner.
+- export: `<rect rx>` applies to **all four corners**. The header band was drawn as a `rect`, so the bottom was rounded
+  too, which looked like one more curve at the top of the body. Changed to a `path` that rounds only the top two
+  corners (`topRoundedPath`).
 
-> [!warning] 그 수정이 **#40 의 회귀 가드를 무력화**할 뻔했다
-> 밴드 높이 테스트가 `<rect … height="28">` 의 속성을 정규식으로 봤는데, `path` 로 바꾸니 그
-> 속성이 사라져 테스트가 조용히 통과할 수 있었다. 검증 **수단**이 아니라 **성질**을 다시 적었다 —
-> #40 이 지키려던 것은 "밴드가 layout 예약분과 같다" 이고, 경로의 아래 끝 y 로 읽는다.
+> [!warning] That fix nearly **neutralized the #40 regression guard**
+> The band height test read an attribute of `<rect … height="28">` with a regex, and after switching to `path` that
+> attribute is gone, so the test could pass silently. What was rewritten is the **property**, not the **means** of verification:
+> what #40 meant to protect is "the band equals the space layout reserves", read from the bottom y of the path.
 
-**② 답답함의 출처는 `padding: 16` 이었다.** 카드가 160×84 인데 컨테이너 안쪽 여백이 16 이다 —
-카드 높이의 5분의 1도 안 되어 카드가 벽에 눌린 것처럼 보인다. 네 값을 **비율을 유지한 채** 함께
-키웠다: `padding` 16→24 · `gap` 24→32 · `nodeSpacing` 48→64 · `layerSpacing` 80→104.
-하나만 키우면 위계가 무너진다 — `padding` 만 키우면 컨테이너가 자식 사이보다 헐거워져 묶음이
-흩어져 보인다.
+**② The stuffy feel came from `padding: 16`.** A card is 160×84 and the container's inner padding was 16:
+less than a fifth of the card height, so cards looked squashed against the wall. Four values were raised
+together **with their ratios kept**: `padding` 16→24 · `gap` 24→32 · `nodeSpacing` 48→64 ·
+`layerSpacing` 80→104. Raising only one breaks the hierarchy: with only `padding` raised, a container is
+looser at its edge than between its children, and the group looks scattered.
 
-> [!warning] `padding` 은 **좌표계 원점**이다 — 기존 문서의 렌더 위치가 바뀐다
-> `contentOffset` 이 자식 `position` 의 원점을 padding 으로 잡는다. 기본값을 바꾸면 좌표를 적어
-> 둔 자식이 전부 같은 방향으로 8px 이동한다. **문서는 안 바뀌고 렌더만 바뀐다**(P6 유지)이고
-> 상대 관계도 그대로지만, 고정 크기 컨테이너는 내용이 조금 더 찬다.
+> [!warning] `padding` is the **coordinate origin**: existing documents render in different places
+> `contentOffset` takes padding as the origin of a child's `position`. Changing the default moves every
+> child with written coordinates by 8px in the same direction. **The document does not change, only the
+> render does** (P6 holds) and relative placement is the same, but a fixed-size container fills up a
+> little more.
 
-> [!note] 기본값 하나를 바꾸자 **31개 테스트가 한꺼번에 울었다**
-> 전부 기본값 위에서 좌표를 하드코딩한 것이었고 정책은 하나도 안 깨졌다(정확히 ±8 / ±48 이동).
-> 두 가지로 대응했다: 그 테스트들이 **명시값**을 쓰게 고치고(`layout(model, { padding: 16 })`),
-> 기본값 자체는 `defaults.test.ts` **한 곳**이 고정하게 했다. 다음에 누가 기본값을 건드리면 그
-> 파일만 운다 — 31개가 우는 것과 1개가 우는 것은 신호의 질이 다르다.
+> [!note] Changing one default made **31 tests fail at once**
+> All of them had hard-coded coordinates on top of the default, and no policy was broken (each moved by
+> exactly ±8 / ±48). Two things were done: those tests now pass **explicit values**
+> (`layout(model, { padding: 16 })`), and the defaults themselves are pinned in **one place**,
+> `defaults.test.ts`. The next time someone touches a default, only that file fails: 31 failures and 1
+> failure are signals of very different quality.
 >
-> 그 파일은 값뿐 아니라 **위계**(레이어 > 노드 > 자식 사이 > 안쪽 여백)와 **8의 배수**도 잠근다.
+> That file locks not only the values but also the **hierarchy** (layer > node > between children > inner
+> padding) and the **multiples of 8**.
 
-`/design` 캔버스로 전후 비교 시안을 함께 만들었다(모서리 8배 확대 · 여백 대조).
+Before-and-after mockups were also built on the `/design` canvas (corners magnified 8× and padding compared).
 
-### ~~사용성 피드백 2건 — 테마 발견성 · 휠 줌 감도~~ ✅ 2026-08-13
+### ~~Two usability reports: theme discoverability and wheel zoom sensitivity~~ ✅ 2026-08-13
 
-실사용 피드백에서 나왔다. 둘 다 **스펙이 이미 답을 갖고 있었거나 미구현이었던** 자리다.
-테스트 +17(총 **1694**).
+Both came from real use, and in both **the spec already had the answer or the feature was not implemented**.
++17 tests (**1694** total).
 
-**① 테마 설정을 못 찾았다.** *"다크테마 on/off 가 가능했으면"* → *"아 설정 어딨나 내가 못 찾아서"*.
-드롭다운이라 접힌 상태에서는 존재를 알 수 없었고 켜는 데 두 번 클릭이었다. **세그먼트**로 바꿨다 —
-세 상태가 항상 보이고 한 번 클릭이다. 인스펙터의 `seg` 스타일을 공유하게 내보내서 이 앱에서 "배타
-선택" 이 한 모양으로 읽힌다(디자인 토큰 정리의 배당금이다).
+**① The theme setting could not be found.** *"It would be nice to turn dark theme on and off"* →
+*"Oh, where is the setting, I couldn't find it."* It was a dropdown, so while closed there was no way to
+know it existed, and switching took two clicks. It is now a **segmented control**: all three states are
+always visible and one click is enough. The inspector's `seg` style was exported and shared, so
+"exclusive choice" reads the same way across the app (a dividend from the design token cleanup).
 
-**② 휠 줌 감도가 너무 셌다.** 실측이 원인을 정확히 짚었다:
+**② Wheel zoom was far too sensitive.** Measurement pinpointed the cause:
 
-| 입력 | 이전 | 지금 |
+| Input | Before | Now |
 |---|---|---|
-| 휠 | **×1.149**(15%/틱) | ×1.05 |
-| `Mod`+휠 | ×1.149 — **일반 휠과 동일** | ×1.015 |
-| 트랙패드 핀치 | ×1.516 — d3 가 `ctrlKey` 에 10배 | ×1.1 |
+| Wheel | **×1.149** (15%/tick) | ×1.05 |
+| `Mod`+wheel | ×1.149 (**same as the plain wheel**) | ×1.015 |
+| Trackpad pinch | ×1.516 (d3 multiplies by 10 on `ctrlKey`) | ×1.1 |
 
-**§9.1 이 `Mod+휠 = 정밀 줌` 을 약속했는데 미구현이었다** — 사용자 불편과 스펙 gap 이 같은 원인이다.
-RF v12 에 줌 속도 prop 이 없어 d3-zoom 기본값을 그대로 쓰고 있었고, d3 는 수식키로 갈라 주지 않아
-그 경로로는 정밀 줌을 표현할 수도 없다. `zoomOnScroll` 을 끄고 휠을 직접 받는다.
+**§9.1 promised `Mod+wheel = precise zoom`, but it was not implemented**: the user's complaint and the
+spec gap had the same cause. RF v12 has no zoom speed prop, so the d3-zoom default was in use, and d3 does
+not distinguish modifier keys, so precise zoom cannot even be expressed that way. `zoomOnScroll` is now
+off and the wheel is handled directly.
 
-곡선은 `exp(-deltaY × k)` 다 — 곱셈이라 어느 배율에서든 같은 비율이고 **왕복이 정확히 제자리**다
-(d3 기본은 1.0007 로 미세하게 어긋났다). 줌 기준은 화면 중심이 아니라 **포인터**이고, 한계(min/max)에
-붙으면 translate 도 안 건드린다 — 자른 배율로 커서 보정을 하면 계속 굴릴 때 화면이 옆으로 민다.
+The curve is `exp(-deltaY × k)`. It is multiplicative, so the ratio is the same at any scale and **a round
+trip returns exactly to the start** (the d3 default was off slightly, at 1.0007). Zoom is anchored at the
+**pointer**, not the screen center, and at the limits (min/max) translate is left alone too: correcting
+for the cursor with a clamped scale makes the screen slide sideways as you keep scrolling.
 
-Windows 는 `Mod` 가 `ctrlKey` 라 트랙패드 핀치와 겹친다. 겹치면 `precise` 를 택했다 — 의도한
-수식키가 우연한 제스처보다 우선이고, 핀치가 정밀해지는 것은 나빠지는 방향이 아니다.
+On Windows `Mod` is `ctrlKey`, which overlaps with trackpad pinch. In that case `precise` wins: an
+intentional modifier takes priority over an incidental gesture, and a more precise pinch is not a change
+for the worse.
 
-**실브라우저**: 휠 ×1.05 · `Mod`+휠 ×1.015 · 왕복 1.05 × 0.9524 = 1.000 · 커서 고정 전부 참.
+**Real browser**: wheel ×1.05 · `Mod`+wheel ×1.015 · round trip 1.05 × 0.9524 = 1.000 · cursor stays fixed,
+all true.
 
-### ~~디자인 토큰 + 다크 테마~~ ✅ 2026-08-13
+### ~~Design tokens + dark theme~~ ✅ 2026-08-13
 
-사용자 요청("전체 디자인을 다듬어줘 / 디자인 시스템을 지금 쓰고 있나"). 테스트 +21(총 **1677**) ·
-하드코딩 색 **176 → 0**.
+The user asked for it ("polish the whole design / are we using a design system at the moment?").
++21 tests (**1677** total) · hard-coded colors **176 → 0**.
 
-> [!warning] **디자인 시스템은 이미 반쪽 있었다** — 착수 전 실측이 질문을 바꿨다
-> `core/constants.ts` 의 `DEFAULT_THEME`·`BUILTIN_VARIANTS` 가 **문서 콘텐츠**의 정본이고
-> `export`·`scene` 이 그것만 본다. 없는 것은 **앱 크롬** 쪽이었다(툴바·패널·인스펙터·상태바).
-> 즉 "만들까 말까" 가 아니라 "있는 절반에 나머지를 붙이고 경계를 그을까" 였다.
+> [!warning] **Half a design system already existed**: measuring before starting changed the question
+> `DEFAULT_THEME` and `BUILTIN_VARIANTS` in `core/constants.ts` are the source of truth for **document
+> content**, and `export` and `scene` look only at them. What was missing was the **app chrome** side
+> (toolbar, panels, inspector, status bar). So the question was not "build one or not" but "add the rest to
+> the existing half and draw the boundary".
 
-**측정된 모순 4건 — 둘 다 권위를 주장하는 소스 사이**
+**Four measured contradictions, all between sources that claim authority**
 
-| 개념 | core(문서/export) | studio(크롬) | 스펙 |
+| Concept | core (document/export) | studio (chrome) | Spec |
 |---|---|---|---|
-| 캔버스 배경 | `#f8fafc` | `#f7f8fa` | `#f7f8fa` |
-| 선택·강조색 | `#3b82f6` | `#2563eb` | `#2563eb` |
-| 본문 글자 | `#1e293b` | `#0f172a` | — |
-| 폰트 | `"Segoe UI", system-ui` | `Inter, Pretendard`(미로드) | Inter/Pretendard |
+| Canvas background | `#f8fafc` | `#f7f8fa` | `#f7f8fa` |
+| Selection and accent color | `#3b82f6` | `#2563eb` | `#2563eb` |
+| Body text | `#1e293b` | `#0f172a` | — |
+| Font | `"Segoe UI", system-ui` | `Inter, Pretendard` (not loaded) | Inter/Pretendard |
 
-가장 나쁜 둘: **강조 링이 캔버스와 export 에서 색도 모양도 달랐다**(방금 닫은 #83 의 다음 단계다 —
-두 렌더러가 "강조" 에 합의하지 않았다). 그리고 **스펙이 고른 서체가 한 번도 렌더된 적이 없었다**
-(`index.html` 에 `<link>`·`@font-face` 0건 → 조용히 시스템 폴백, 그 사이 export 는 Segoe UI).
+The two worst: **the highlight ring differed in both color and shape between canvas and export** (the next
+stage of #83, just closed: the two renderers had not agreed on "highlight"). And **the typeface the spec
+chose had never once been rendered** (no `<link>` or `@font-face` in `index.html`, so it silently fell
+back to the system font, while export used Segoe UI).
 
-**우연한 편차 12건을 접었다**: 강조 배경 2값 · 주의 램프 3값 · 주의 글자 2값 · 중간 글자 2값 ·
-초록 2값 · 위험 글자 2값. 거기에 **그림자 8값이 3개 위계**를 표현하고 있어 `elevation` 으로 묶었다.
+**12 accidental variations were folded**: 2 highlight backgrounds · a caution ramp of 3 values · 2 caution
+text colors · 2 medium text colors · 2 greens · 2 danger text colors. In addition, **8 shadow values were
+expressing 3 levels of hierarchy**, so they were grouped into `elevation`.
 
-> [!warning] **첫 마이그레이션이 틀렸다** — 리터럴을 직접 import 했다
-> 176곳을 `ACCENT.base` 같은 리터럴 상수로 옮겼는데, 다크 테마를 붙이는 순간 그 값들이 컴포넌트에
-> **굳어서** 테마를 바꿀 수 없다는 것을 발견했다. 구조를 바로잡았다: 리터럴 램프(`LIGHT`·`DARK`)는
-> export·CSS 변수 생성용이고, **DOM 크롬은 `var(--af-…)` 문자열을 쓴다**. 지금은 `:root` 를 갈아
-> 끼우면 끝나고 컴포넌트를 한 줄도 안 고친다.
+> [!warning] **The first migration was wrong**: it imported the literals directly
+> 176 places were moved to literal constants such as `ACCENT.base`, and the moment dark theme was added it
+> turned out that those values were **frozen** into the components, so the theme could not be switched.
+> The structure was fixed: the literal ramps (`LIGHT`, `DARK`) are for export and CSS variable generation,
+> and **the DOM chrome uses `var(--af-…)` strings**. Now swapping `:root` is all it takes, without touching
+> a single line of any component.
 
-> [!warning] 웹폰트를 **싣지 않기로** 했다 — 전제가 반박됐다
-> Google Fonts 링크를 넣었다가 04-architecture:523 이 *"내부망 아무 정적 서버/파일공유에 폴더 복사로
-> 배포"* 라고 못 박은 것을 발견했다(리포에 외부 URL 0건). CDN 은 그 환경에서 조용히 실패해 **고치려던
-> 문제를 그대로 재발**시킨다. 번들링도 한글 커버리지 때문에 메가바이트가 붙는다(Inter 에 한글이 없다).
-> 대신 스택을 한글까지 명시했다 — 로컬에 있으면 쓰고 없으면 OS 서체로 간다. export 도 같은 스택이다.
+> [!warning] We decided **not to ship** web fonts: the premise was disproved
+> A Google Fonts link was added, and then 04-architecture:523 turned out to state firmly *"deploy by copying
+> the folder to any static server or file share on the internal network"* (0 external URLs in the repo). A
+> CDN fails silently in that environment and **brings back the very problem it was meant to fix**. Bundling
+> would add megabytes because of Hangul coverage (Inter has no Hangul). Instead the font stack was spelled
+> out down to Korean fonts: use them if installed locally, otherwise the OS font. Export uses the same stack.
 
-**대비를 실측했고 두 곳이 미달이었다.** 라이트의 `ink.faint` 가 흰 패널 대비 **2.56**(UI 하한 3.0
-미달), `ink.muted` 는 흰 패널에서 4.76 인데 **약간 회색인 캔버스에서 4.478** 로 간신히 미달이었다
-(후자는 대비 테스트를 쓰고 나서야 드러났다 — 표면이 둘이면 둘 다에서 통과해야 한다). 둘 다 한 단
-진하게 내리면서 위계는 지켰다. 하한을 테스트로 잠갔다.
+**Contrast was measured and two places fell short.** In light theme, `ink.faint` had a contrast of **2.56**
+against a white panel (below the UI floor of 3.0), and `ink.muted` was 4.76 on a white panel but
+**4.478 on the slightly gray canvas**, just short (the latter showed up only after the contrast test was
+written: with two surfaces, it has to pass on both). Both were darkened by one step while keeping the
+hierarchy. The floors are locked by tests.
 
-**다크는 반전이 아니다.** 표면을 순수 검정으로 잡지 않았고(카드가 떠 보여야 한다), 글자 최상단을
-흰색보다 한 단 낮췄고, 강조를 한 단 밝게 올렸고(`#2563eb` → `#60a5fa`, blue-600 은 어두운 배경에서
-가라앉는다), 상태 램프는 `bg`/`text` 관계를 뒤집었고, 그림자를 훨씬 세게 했다.
+**Dark is not an inversion.** Surfaces are not pure black (cards need to appear to float), the brightest
+text is one step below white, the accent is one step brighter (`#2563eb` → `#60a5fa`, since blue-600 sinks
+into a dark background), the status ramps have their `bg`/`text` relationship flipped, and shadows are much
+stronger.
 
-**다이어그램 내용은 앱 테마를 따르지 않는다** — export 산출물이고 배경은 문서가 정한다(YAML
-`theme:`). 결과적으로 다크에서 **어두운 작업대 위의 밝은 산출물**로 읽히는데, 이 제품의 주제와
-맞아떨어진다. RF 자체 크롬(미니맵·컨트롤)은 우리 토큰이 못 닿아 RF v12 의 `colorMode` 를 넘긴다.
+**Diagram content does not follow the app theme**: it is the export output, and the document sets its
+background (YAML `theme:`). As a result, in dark theme it reads as **a bright artifact on a dark
+workbench**, which fits the subject of this product. Our tokens cannot reach RF's own chrome (minimap,
+controls), so RF v12's `colorMode` is passed through.
 
-**드리프트 가드 21개**: 라이트·다크 키 집합 동일 · 다크가 라이트의 복사 아님 · CSS 변수 이름 규칙 ·
-**하드코딩 hex·rgba 0건 강제** · `styles.css` FOUC 폴백이 토큰과 일치 · 대비 하한.
+**21 drift guards**: light and dark have the same key set · dark is not a copy of light · CSS variable
+naming rules · **0 hard-coded hex or rgba enforced** · the `styles.css` FOUC fallback matches the tokens ·
+contrast floors.
 
-**실브라우저**: 라이트 ↔ 다크 전환이 `:root` 30개 변수·`color-scheme`·RF 크롬까지 따라가고,
-다이어그램 노드는 두 테마에서 `rgb(255,255,255)`/`rgb(15,23,42)` 로 동일하다. localStorage 에
-남아 새로고침을 넘긴다.
+**Real browser**: switching light ↔ dark carries through to 30 `:root` variables, `color-scheme` and the RF
+chrome, and diagram nodes are identical in both themes at `rgb(255,255,255)`/`rgb(15,23,42)`. The choice is
+kept in localStorage and survives a reload.
 
-### ~~복제(`Mod+D` · `Alt+드래그`) + 키보드 미세 이동(§4.4)~~ ✅ 2026-08-12
+### ~~Duplicate (`Mod+D` · `Alt+drag`) + keyboard nudge (§4.4)~~ ✅ 2026-08-12
 
-`Alt` 재배정으로 비워 둔 자리를 실제로 채웠다 — 예약만 남으면 재배정을 절반만 한 셈이다.
-테스트 +39(총 **1656**) · mutant 13종 중 12종 검출 · core·io 무변경.
+The slot left empty by reassigning `Alt` was actually filled: leaving it only reserved would have been half
+a reassignment. +39 tests (**1656** total) · 12 of 13 mutants caught · core and io unchanged.
 
-**복제는 원본 `def` 를 복사한다.** `ResolvedNode.def` 가 **파일에 적힌 그대로**라(실측: `nginx` 의
-def 에는 `variant` 가 없고 `blog` 에는 `label` 이 없다 — 둘 다 상속으로 채워진다) 해석된 쪽을
-쓰면 기본값이 전부 파일에 박혀 P5 를 어긴다. `def.children` 이 원본 서브트리라 **깊은 복사 한 번으로
-자손까지** 오고, 모든 id 를 새로 딴다(`svcs` → `svcs-2`, 자손도 각자).
+**Duplication copies the original `def`.** `ResolvedNode.def` is **exactly as written in the file**
+(measured: the def of `nginx` has no `variant` and `blog` has no `label`; both are filled in by
+inheritance), so using the resolved side would bake every default into the file and break P5.
+`def.children` is the original subtree, so **one deep copy brings all descendants**, and every id is newly
+assigned (`svcs` → `svcs-2`, and each descendant gets its own).
 
-**엣지는 복제하지 않는다** — 사본의 선을 어디로 이을지가 모호하다(원본의 상대로? 사본끼리?).
-draw.io·Figma 도 그렇다. 선택에 섞여 있으면 조용히 건너뛰고 개수를 문구에 적는다.
+**Edges are not duplicated**: where the copy's lines should connect is ambiguous (to the original's
+counterpart? between copies?). draw.io and Figma do the same. Edges mixed into the selection are skipped
+silently and their count is stated in the message.
 
-> [!warning] 테스트가 실물 버그를 잡았다 — **물려온 좌표**
-> `def` 를 그대로 복사하니 free 부모의 `position` 이 사본에 따라왔다. auto 부모로 복제하면 그것이
-> 죽은 필드(W303)로 파일에 남는다(재현: `user` 를 `svcs` 로 복제하면 `position: [40, 470]`).
-> "이 갈래가 좌표를 *더하지* 않는다" 만으로는 부족했다 — 물려온 것을 **지워야** 했다.
-> 양방향(free→auto, auto→free)을 테스트로 잠갔다.
+> [!warning] A test caught a real bug: **inherited coordinates**
+> Copying `def` as is carried a free parent's `position` over to the copy. Duplicating into an auto parent
+> left it in the file as a dead field (W303) (reproduction: duplicating `user` into `svcs` gives
+> `position: [40, 470]`). "This path does not *add* coordinates" was not enough: the inherited ones had to
+> be **removed**. Both directions (free→auto, auto→free) are locked by tests.
 
-> [!warning] 자체 리뷰가 실물 결함 셋을 더 잡았다
-> 1. **bake 레벨이 늘 루트였다.** 사본 id 로 `levelOf` 를 불렀는데 그 노드는 아직 문서에 없어
->    `undefined ?? null` 이 됐다. 플래너가 `level` 을 들고 오게 바꿨다(원본의 부모다).
-> 2. **배너 하나가 사라졌다.** `announce` 는 슬롯이 **하나**인데 두 번 불렀다. `bakeAnnouncer` 가
->    추가 문구를 함께 실어 한 줄로 합치게 했다.
-> 3. **편집 중 `Mod+D` 가 문서 구조를 바꿨다.** 같은 핸들러가 `g`(그룹)를 편집기에 양보하는 이유가
->    *"타이핑 중에 문서 구조가 바뀌면 안 된다"* 인데 `d` 는 그러지 않았다. 그렇다고 양보하면
->    브라우저 북마크 대화상자가 열린다(`Mod+S` 의 선례) — **막기만 하고 아무 일도 안 하는** 쪽으로.
+> [!warning] Self-review caught three more real defects
+> 1. **The bake level was always the root.** `levelOf` was called with the copy's id, but that node was not
+>    yet in the document, so it became `undefined ?? null`. The planner now brings `level` with it (the
+>    original's parent).
+> 2. **One banner disappeared.** `announce` has **one** slot but was called twice. `bakeAnnouncer` now
+>    carries the extra text so that both are merged into one line.
+> 3. **`Mod+D` while editing changed the document structure.** The reason the same handler yields `g`
+>    (group) to the editor is *"the document structure must not change while typing"*, yet `d` did not.
+>    But yielding it opens the browser's bookmark dialog (`Mod+S` is the precedent), so it now
+>    **only blocks and does nothing**.
 
-**미세 이동의 스펙 문장은 초안 자기수정을 담고 있었다**: *"...아니, 단순화: 화살표 1px /
-Shift+화살표 10px"*. 뒤쪽을 확정 독법으로 읽었다. 부모의 layout 모드가 갈래를 결정한다 — free 는
-좌표, auto 는 **순서**다. `row` 에서 ↑ 가 무동작인 것은 의도이고 사유를 배너로 말한다.
+**The spec sentence for nudge contained a draft correcting itself**: *"...no, simplify: arrow 1px /
+Shift+arrow 10px"*. The latter part was read as the final reading. The parent's layout mode decides the
+path: in free it is coordinates, in auto it is **order**. ↑ doing nothing in `row` is intentional, and a
+banner states why.
 
-> [!note] `describeNudge` 가 사유를 **추측**하고 있었다
-> 처음에는 "교차축이거나 목록 끝" 이라고 뭉쳐 말했는데, 다중 선택으로 막힌 경우에도 그 문장이
-> 나갔다(테스트가 잡았다). 이 리포의 다른 플래너들(`planDeletion`·`planRename`·`planReparent`)처럼
-> 계획이 **사유를 들고 오게** 고쳤다(`NudgeBlock` 5종).
+> [!note] `describeNudge` was **guessing** the reason
+> At first it lumped things together as "cross axis, or end of the list", and that sentence also appeared
+> when a multiple selection was what blocked it (a test caught this). Like the other planners in this repo
+> (`planDeletion`, `planRename`, `planReparent`), the plan now **carries the reason** (5 kinds of
+> `NudgeBlock`).
 
-**`Alt+드래그` 는 드롭 시점에 갈린다** — 원본을 제자리로 돌리고 드롭 지점에 사본을 만든다.
-draw.io·Figma 는 드래그 **중에** 사본이 커서를 따라오는데, 그 배선은 RF 가 잡고 있는 드래그 대상을
-새 노드로 갈아 끼워야 하고 이 환경에서 시각 검증이 불가능해(히든 탭) 눈으로 못 본 채 넣지 않았다.
-끝 상태는 같다.
+**`Alt+drag` branches at drop time**: the original goes back to its place and a copy is created at the drop
+point. In draw.io and Figma the copy follows the cursor **during** the drag, but that wiring would require
+swapping the drag target held by RF for a new node, and it cannot be visually verified in this environment
+(hidden tab), so it was not added unseen. The end state is the same.
 
-**mutant 하나는 근거를 적고 남겼다**: `cloneDef` 의 `taken.add(id)` 가 현재 호출 패턴에서는 관측되지
-않는다(문서 전체 id 로 씨딩하므로 서로 다른 base 의 접미사가 겹칠 수 없다). 그래도 지우지 않았다 —
-옳은 이유가 국소 논리가 아니라 *호출자가 넓게 씨딩한다* 는 전제에 걸려 있고, 씨딩을 좁히면 즉시
-깨진다(실측). 앞서 지운 죽은 가드들은 국소 논리만으로 도달 불가였다 — 범주가 다르다.
+**One mutant was kept, with the reason written down**: `taken.add(id)` in `cloneDef` is not observable
+under the current call pattern (it is seeded with every id in the document, so suffixes of different bases
+cannot collide). It was still not removed: the reason it is right hangs not on local logic but on the
+premise that *the caller seeds widely*, and narrowing the seed breaks it immediately (measured). The dead
+guards removed earlier were unreachable by local logic alone: a different category.
 
-**실브라우저**(줌 62%, flow 좌표로 측정):
+**Real browser** (zoom 62%, measured in flow coordinates):
 
 ```
 user      Shift+→  x 40 → 50   (+10)      ·  →  50 → 51  (+1)
-blog  →        wiki 와 자리 교환 (468 ↔ 648)
-blog  ↑        무동작 + "이 방향으로는 순서가 없습니다 — 자동배치 컨테이너의 교차축입니다"
-blog  Mod+D    blog-2 생성 · 선택이 사본으로 · 스키마 통과 · 18→19 노드
-                   배너 한 줄: "복제: blog-2  주변 노드가 밀리지 않게 좌표 6개를 …"
+blog  →        swaps places with wiki (468 ↔ 648)
+blog  ↑        no-op + "There is no order in this direction; it is the cross axis of an auto layout container"
+blog  Mod+D    blog-2 created · selection moves to the copy · schema passes · 18→19 nodes
+                   one-line banner: "Duplicated: blog-2  Fixed 6 positions …"
 ```
 
-`Alt+드래그` 만 시각 검증을 못 했다(드래그는 rAF 가 멈춘 히든 탭에서 프레임이 안 돈다).
+Only `Alt+drag` could not be visually verified (a drag gets no frames in a hidden tab where rAF is paused).
 
-> [!warning] 배선이 유실됐다가 2026-09-30 에 복구됐다 — 그 사이 이 항목은 사실이 아니었다
-> 위 구현 뒤 같은 세션에서 디자인 토큰 마이그레이션을 다시 하려고 `git checkout -- apps/studio/src`
-> 를 실행했고, 커밋 전이던 App.tsx·Canvas.tsx 배선(편집 9건)이 함께 되돌려졌다. 정책 모듈은 추적
-> 안 된 새 파일이라 살아남았고 이 문서는 그 디렉터리 밖이라 "✅" 가 남았다 — **테스트 1721개가
-> 전부 통과하는데도 세 동작 모두 앱에서 반응하지 않았다**(테스트는 정책 모듈만 본다). 세션 기록에
-> 남은 편집의 최종형(자체 리뷰 수정 포함)을 현재 코드에 다시 적용했고, 실브라우저로 세 동작을 확인했다.
-> 교훈: 미커밋 갈래가 섞인 디렉터리를 통째로 되돌리지 않는다 — 파일 단위로 되돌리거나 stash 한다.
+> [!warning] The wiring was lost and was restored on 2026-09-30: in between, this item was not true
+> After the implementation above, in the same session, `git checkout -- apps/studio/src` was run to redo the
+> design token migration, and it also reverted the not-yet-committed wiring in App.tsx and Canvas.tsx (9
+> edits). The policy modules were new untracked files so they survived, and this document is outside that
+> directory so the "✅" remained: **all 1721 tests passed while none of the three actions responded in the
+> app** (the tests only look at the policy modules). The final form of the edits left in the session record
+> (including the self-review fixes) was reapplied to the current code, and the three actions were confirmed
+> in a real browser. Lesson: do not revert a whole directory that mixes in uncommitted work; revert file by
+> file or stash.
 
-> [!warning] 복구 검증에서 **연타가 사라지는 결함**이 드러났다 — 원래 배선에도 있었다
-> 계획이 읽는 model·scene 은 `dispatch` 뒤 비동기 `recompute` 가 끝나야 갱신되는데, 연타는 그 전에
-> 계획한다. 실측: 화살표 3번 → 1px · **`Mod+D` 2번 → 같은 사본 id 두 번 → 문서가 E202(id 중복)로
-> 깨짐**. 원래 검증은 한 번씩 눌러서 못 봤다. `editQueue.ts` 로 두 기능을 한 줄로 세우고(다음 계획은
-> 앞 편집이 반영된 뒤), 미세 이동은 아직 시작 안 한 입력을 하나로 합친다(누르고 있어도 대기 작업 ≤ 1,
-> 손을 떼면 즉시 멈춤). 합친 입력의 순서 걸음은 `planNudge` 의 `times` 가 받되 grid 는 **온전한
-> 행 단위로만** 줄인다(끝에서 자르면 '위로' 가 '왼쪽으로' 가 된다). 테스트 +16(총 **1737**) · mutant
-> 6종 전부 검출.
+> [!warning] Verifying the restore exposed a **defect where rapid presses got lost**: it was in the original wiring too
+> The model and scene a plan reads are updated only after the asynchronous `recompute` following `dispatch`
+> finishes, but rapid presses plan before that. Measured: 3 arrow presses → 1px · **2 × `Mod+D` → the same
+> copy id twice → the document breaks with E202 (duplicate id)**. The original verification pressed one at
+> a time and missed it. `editQueue.ts` lines up both features in one queue (the next plan runs after the
+> previous edit is applied), and nudge merges inputs that have not started yet into one (pending work ≤ 1
+> even while a key is held, and it stops as soon as you let go). `times` in `planNudge` takes the order
+> steps of the merged input, but in a grid they are reduced **only by whole rows** (cutting at the end would
+> turn 'up' into 'left'). +16 tests (**1737** total) · all 6 mutants caught.
 >
-> 실측(수정 후): 실제 키 3번 40→43 · 같은 태스크 연타 10번+Shift 1번 +20 · 태스크마다 5번 +5 ·
-> `Mod+D` 3번 → 계단식 사본 3개(+16px씩, 오류 0) · 되돌리기 3번 → 사본 하나씩 · row 연타 2번 →
-> 순서 1→3 · 입력칸의 `Mod+D` → 기본 동작만 막고 사본 없음 · `Alt+드래그` → 원본 제자리, 드롭
-> 지점(컨테이너 안이면 그 자식으로)에 사본. `Alt+드래그` 는 이번에 처음 실브라우저로 확인했다 — 다만
-> 스크린샷 좌표가 페이지 좌표와 어긋나 실제 마우스 대신 d3-drag 가 받는 마우스 이벤트를 페이지에서
-> 발생시켰다.
+> Measured (after the fix): 3 real key presses 40→43 · 10 presses in one task plus 1 with Shift +20 · 5
+> times, one per task, +5 · 3 × `Mod+D` → 3 copies in a staircase (+16px each, 0 errors) · 3 undos → one
+> copy at a time · 2 rapid presses in row → order 1→3 · `Mod+D` in an input field → only the default action
+> is blocked, no copy · `Alt+drag` → original stays, copy at the drop point (as a child if inside a
+> container). `Alt+drag` was confirmed in a real browser for the first time here, although screenshot
+> coordinates were off from page coordinates, so instead of a real mouse, the mouse events that d3-drag
+> receives were dispatched from the page.
 >
-> **같은 부류가 남아 있었다** — `Delete` 연타의 `[E999]` 등. 같은 날 명령형 편집 전반을 같은 줄로
-> 옮겨 해소했다(아래 "연타한 명령이 옛 상태로 계획된다" 항목).
+> **The same class of defect remained**, such as `[E999]` on rapid `Delete`. The same day it was resolved by
+> moving imperative edits in general onto the same queue (see the item below, "Rapidly repeated commands are
+> planned against stale state").
 
-### ~~`Alt` 드래그 충돌 — R25 재배정 집행~~ ✅ 2026-08-11
+### ~~`Alt` drag conflict: applying the R25 reassignment~~ ✅ 2026-08-11
 
-드래그 중 `Alt` 가 **스냅 해제**(§4.1)와 **부모 고정**(구현)을 겸하고 있었고, R25 는 그 키를
-**복제**에 예약해 뒀다. 복제를 구현하는 순간 같은 제스처에서 정면으로 부딪히는 자리였다.
+During a drag, `Alt` served both as **snap off** (§4.1) and as **parent lock** (implementation), while R25
+had reserved that key for **duplicate**. Implementing duplication would have collided head-on in the same
+gesture.
 
-> [!warning] "결정 선행" 이라고 적었던 것이 틀렸다 — **규범이 이미 답을 갖고 있었다**
-> R25 의 제목이 "Alt 키 재배정" 이고 본문이 셋을 서로 다른 키에 배정해 뒀다:
-> `Alt+드래그 = 복제` · `Ctrl(드래그 중) = 스냅 해제` · reparent 억제는 모디파이어 없이.
-> 즉 충돌이 아니라 **§4.1 과 구현이 각자 R25 를 어긴 드리프트**였다(#83·#84 와 같은 모양).
-> 규범을 새로 만들기 전에 **끝까지 읽어야 한다** — 이 세션에서 세 번째다.
+> [!warning] Writing "needs a decision first" was wrong: **the norm already had the answer**
+> The title of R25 is "Alt key reassignment", and its body had assigned the three to different keys:
+> `Alt+drag = duplicate` · `Ctrl (during drag) = snap off` · reparent suppression without a modifier.
+> So it was not a conflict but **drift where §4.1 and the implementation each broke R25** (the same shape as
+> #83 and #84). **Read to the end** before creating a new norm: third time in this session.
 
-집행하면서 R25 의 두 조항을 다듬었다:
+While applying it, two clauses of R25 were refined:
 
-- **`Ctrl` → `Mod`**: macOS 에서 `Ctrl`+클릭은 우클릭이라 드래그 시작이 컨텍스트 메뉴로 샌다.
-  확인: 드래그 중 `Mod` 는 비어 있다(RF 의 `selectionKeyCode`·`multiSelectionKeyCode` 를 `null` 로
-  닫아 뒀고 `zoomActivationKeyCode` 는 미설정, 캔버스 선택도 `Mod` 를 안 본다).
-- **부모 고정을 같은 `Mod` 에 합쳤다**: R25 의 "하이라이트 + Esc" 로는 *다른 컨테이너 위를 지나되
-  부모는 유지* 를 표현할 수 없다(이미 구현·테스트된 능력). 둘 다 "자동 보정 끄기" 라 한 키가 맞다.
+- **`Ctrl` → `Mod`**: on macOS, `Ctrl`+click is a right click, so starting a drag leaks into the context
+  menu. Checked: `Mod` is free during a drag (RF's `selectionKeyCode` and `multiSelectionKeyCode` are
+  closed with `null`, `zoomActivationKeyCode` is unset, and canvas selection does not look at `Mod` either).
+- **Parent lock was merged into the same `Mod`**: R25's "highlight + Esc" cannot express *passing over
+  another container while keeping the parent* (a capability already implemented and tested). Both are
+  "turn off automatic assistance", so one key is right.
 
-`Alt+클릭`(딥 셀렉트 §3.1)·`Alt+더블클릭`(collapse R24)은 **제스처가 달라** 그대로 뒀다 — 충돌은
-드래그 한 자리뿐이었다.
+`Alt+click` (deep select §3.1) and `Alt+double-click` (collapse R24) are **different gestures** and were
+left as they are: the conflict was only in the one place, drag.
 
-**정책 이름에서 키를 뺐다**: `dropTargetAt` 의 `altKey` → `lockParent`, 가이드의 인자 → `noAssist`.
-키가 한 번 옮겨 갔다는 것은 또 옮겨 갈 수 있다는 뜻이고, 그때 정책 코드까지 따라 흔들리면 안 된다.
-키 판정은 `Canvas` 의 `noAssistFrom` 한 곳에만 있다.
+**The key was taken out of the policy names**: the `altKey` of `dropTargetAt` → `lockParent`, and the
+guide argument → `noAssist`. That the key moved once means it can move again, and the policy code should not
+be shaken along with it. The key check lives in one place only, `noAssistFrom` in `Canvas`.
 
-테스트 조정 2건(총 **1617** 유지) · mutant 2종 전부 검출 · core·io 무변경.
+2 test adjustments (total stays **1617**) · both mutants caught · core and io unchanged.
 
-### ~~스마트 가이드 (§4.1 드래그) — 정렬선 · 등간격 · 스냅~~ ✅ 2026-08-11
+### ~~Smart guides (§4.1 drag): alignment lines, equal spacing, snap~~ ✅ 2026-08-11
 
-사용자 요청. #81 이 좌표 소유권을 draw.io 와 같게 만든 뒤 남아 있던 절반이다 — **드래그 중에 "지금
-무엇과 맞고 있는지" 를 알려 주는 것이 없었다**(실측: `smartGuide`/`snapLine` 관련 코드 0 파일).
-테스트 +29(총 **1617**) · mutant 9종 전부 검출(그중 2종은 죽은 코드로 판명돼 삭제) · core·io 무변경.
+A user request. This was the half left after #81 made coordinate ownership the same as draw.io:
+**nothing told you, during a drag, what you were currently aligned with** (measured: 0 files of code
+related to `smartGuide`/`snapLine`). +29 tests (**1617** total) · all 9 mutants caught (2 of them turned out
+to be dead code and were removed) · core and io unchanged.
 
-순수 계층 `smartGuides.ts`: 정렬선 6종(좌/중/우·상/중/하) + 등간격(양옆 이웃 사이) + **스냅**.
+Pure layer `smartGuides.ts`: 6 alignment lines (left/center/right · top/middle/bottom) + equal spacing
+(between the neighbours on both sides) + **snap**.
 
-**가이드는 스냅한다.** 스펙 문장은 "정렬선" 과 "감지" 만 적었는데, 선만 그리면 사용자가 여전히 손으로
-픽셀을 맞춰야 해서 이 기능이 없애려던 문제가 그대로 남는다. 사용자가 요청한 것도 *"draw.io·피그마와
-유사하게"* 였고 그 둘은 스냅한다.
+**Guides snap.** The spec sentence only said "alignment lines" and "detection", but drawing lines alone
+leaves the user still matching pixels by hand, so the problem this feature was meant to remove remains.
+What the user asked for was also *"similar to draw.io and Figma"*, and both of those snap.
 
-**실측**(픽스처 `svcs` 밴드에 실제 좌표 투입): `wiki` 를 3px·4px 어긋난 자리에서 끌면 원좌표로 정확히
-복귀하고, y축 정렬선 3개(같은 높이라 좌·중·우가 동시에 맞는다) + **x축 등간격 라벨 `20`**(서비스 카드의
-실제 간격)이 나온다.
+**Measured** (real coordinates fed into the fixture's `svcs` band): dragging `wiki` from a spot 3px and 4px
+off returns it exactly to its original coordinates, showing 3 y-axis alignment lines (same height, so left,
+center and right match at once) + **an x-axis equal spacing label `20`** (the actual spacing of the service
+cards).
 
-> [!warning] **자체 리뷰가 커밋 전에 실물 결함을 잡았다** — 재부모화 중 스냅
-> 초안은 항상 스냅했다. 그러면 (a) 옛 부모의 형제로 그린 선이 거짓 안내이고, (b) 더 나쁘게는 스냅이
-> center 를 threshold 만큼 밀어 **드롭 대상 자체를 바꿀 수** 있다. 순서를 뒤집어 고쳤다 — 드롭 대상을
-> **스냅 전** 좌표로 먼저 정하고, "머무는 경우" 에만 스냅한다. 드래그 프레임과 커밋이 같은 순서를 쓴다.
+> [!warning] **Self-review caught a real defect before commit**: snapping during reparenting
+> The draft always snapped. Then (a) lines drawn against siblings of the old parent were false guidance,
+> and (b) worse, snapping pushed the center by up to the threshold and **could change the drop target
+> itself**. Fixed by reversing the order: the drop target is decided first from the **pre-snap**
+> coordinates, and snapping happens only "when staying". Drag frames and commit use the same order.
 
-> [!note] mutant 스윕이 **죽은 가드 둘**을 찾았다
-> `gap <= 0` 과 `band.length < 2` 가 어떤 테스트에도 안 걸렸다. 따져 보니 도달 불가다 — 등간격 계산은
-> 정렬 스냅이 실패한 뒤에만 불리고, 그것은 두 간격이 모두 threshold 초과라는 뜻이므로 `gap > 0` 이
-> 보장되고 `band.length < 2` 는 뒤의 `before/after undefined` 검사에 포섭된다. 지우고 근거를 적었다.
-> 살아남은 나머지 셋(동거리 타이·정렬+등간격 합산·반쪽 픽셀 반올림)은 테스트를 더해 검출로 돌렸다.
+> [!note] The mutant sweep found **two dead guards**
+> `gap <= 0` and `band.length < 2` were not hit by any test. On inspection they are unreachable: the equal
+> spacing calculation is only called after the alignment snap fails, which means both gaps exceed the
+> threshold, so `gap > 0` is guaranteed, and `band.length < 2` is subsumed by the later
+> `before/after undefined` check. They were removed with the reasoning written down. The other three survivors (equal
+> distance tie, combined alignment and equal spacing, half-pixel rounding) were turned into caught ones by
+> adding tests.
 
-**미구현으로 남긴 것**: **그리드 스냅 8px**(§4.1 의 첫 불릿) — 전역 스냅 설정과 상태바 토글이 없고,
-그 토글은 §1.6 이 *"뒤에 실체가 없어서"* 일부러 뺀 자리다. 설정 UI(§1.2 기어)가 선행이다. **리사이즈 중
-동일 W/H 매칭 가이드**(§3.2) — 위치가 아니라 치수를 비교하는 다른 계산이라 함께 넣지 않았다.
+**Left unimplemented**: **8px grid snap** (the first bullet of §4.1): there is no global snap setting or
+status bar toggle, and that toggle is a spot §1.6 deliberately left out *"because there is nothing behind
+it"*. The settings UI (§1.2 gear) comes first. **Matching W/H guides during resize** (§3.2): a different
+calculation that compares dimensions rather than positions, so it was not included.
 
-> [!note] **`Alt` 충돌은 R25 집행으로 닫혔다**(2026-08-11, 아래 항목)
-> 처음에는 "결정 선행" 으로 적었는데 **R25 를 끝까지 읽으니 이미 답이 있었다** — 제목 그대로
-> "Alt 키 재배정" 이고 셋을 서로 다른 키에 배정해 뒀다. 충돌이 아니라 §4.1 과 구현이 각자 어긴
-> **드리프트**였다. `Mod` = 스냅 해제 + 부모 고정, `Alt+드래그` 는 복제(미구현)에 예약.
+> [!note] **The `Alt` conflict was closed by applying R25** (2026-08-11, item below)
+> It was first written down as "needs a decision first", but **reading R25 to the end showed the answer was
+> already there**: as its title says, "Alt key reassignment", with the three assigned to different keys. It
+> was not a conflict but **drift** broken separately by §4.1 and the implementation. `Mod` = snap off +
+> parent lock, `Alt+drag` reserved for duplicate (not implemented).
 
-### ~~저장 안전망 — `beforeunload` 가드 + 탭 제목(§7.2)~~ ✅ 2026-08-11
+### ~~Save safety net: `beforeunload` guard + tab title (§7.2)~~ ✅ 2026-08-11
 
-**실측**: 리포 전체에 `beforeunload` **0건** · `document.title` 설정 **0건**. 자동 저장도 크래시
-스냅샷도 미구현이라(§7.2 의 나머지 두 항목) **저장 안 된 문서가 탭을 닫는 순간 경고 없이 사라졌다**.
-지금 유일한 안전망이다. 테스트 +4(총 **1565**).
+**Measured**: **0** `beforeunload` and **0** `document.title` settings in the whole repo. Neither autosave
+nor crash snapshots are implemented (the other two items of §7.2), so **an unsaved document vanished
+without warning the moment the tab was closed**. This is currently the only safety net. +4 tests (**1565**
+total).
 
-판정은 `snapshot.dirty` 하나다(미커밋 소스 후보·doc 해시·소스 문자열을 이미 합산한다) — 문구만 순수
-모듈로 뺐다(`unsaved.ts`). **dirty 일 때만 리스너를 단다**: 항상 달아 두면 브라우저가 "이 페이지는
-이탈을 붙잡는다" 상태를 유지해 bfcache 복원을 막는다.
+The decision is just `snapshot.dirty` (it already adds up the uncommitted source candidate, the doc hash
+and the source string); only the wording was pulled into a pure module (`unsaved.ts`). **The listener is
+attached only while dirty**: keeping it always attached leaves the browser thinking "this page holds up
+leaving", which blocks bfcache restore.
 
-탭 제목은 `● platform.arch.yaml — archflow`. 파일명이 앞인 것은 탭이 좁을 때 뒤가 잘려서고,
-`●` 는 그보다 앞이라 가장 늦게 잘린다. **다른 탭에 가 있을 때 dirty 를 아는 유일한 자리다.**
+The tab title is `● platform.arch.yaml — archflow`. The file name comes first because the end is cut off
+when tabs are narrow, and `●` is even further forward, so it is cut last. **It is the only place to learn
+about dirty state while you are on another tab.**
 
-남은 §7.2 는 자동 저장(설정 UI 선행)과 30초 IndexedDB 크래시 스냅샷이다.
+What remains of §7.2 is autosave (the settings UI comes first) and the 30-second IndexedDB crash snapshot.
 
-### ~~빠른 승리 4건 — 미니맵 · id 수정 · 삭제 라벨 · 낡은 문구~~ ✅ 2026-08-11
+### ~~Four quick wins: minimap, id editing, delete label, outdated text~~ ✅ 2026-08-11
 
-사용자 요청("UI 개선할 만한 사항 조사")에서 나온 것 중 **결정이 필요 없고 작은 것들**이다.
-테스트 +11(총 **1576**) · mutant 5종 전부 검출 · core·io 무변경.
+Out of the user's request ("look into UI improvements"), these are the ones that are **small and need no
+decision**. +11 tests (**1576** total) · all 5 mutants caught · core and io unchanged.
 
-**① 미니맵이 좁은 캔버스를 덮었다** — 200×150 고정인데 소스 패널을 열면 pane 435px 의 **46%**를
-차지한다(실측). pane < 560px 이면 접는다. 기준을 창 폭이 아니라 pane 폭으로 잡은 이유는 넓은
-화면에서도 세 패널을 다 열면 같은 일이 생기기 때문이다.
+**① The minimap covered a narrow canvas**: it is fixed at 200×150, so with the source panel open it takes
+up **46%** of the 435px pane (measured). It is now collapsed when the pane is < 560px. The criterion is the
+pane width, not the window width, because the same thing happens on a wide screen with all three panels
+open.
 
-**② `id` 수정 UI(§1.5)** — op(`node.rename`)과 io 의 참조 재작성은 **처음부터 있었고 누르는 자리만
-없었다**. `planRename` 이 누르기 전에 R3·충돌을 판정한다(`core` 는 충돌을 던져서 막는데, 던지면
-무엇을 고쳐야 하는지 안 알려 준다). 성공하면 선택이 새 id 를 따라간다 — 안 그러면 인스펙터가 백지다.
+**② UI for editing `id` (§1.5)**: the op (`node.rename`) and io's reference rewriting **existed from the
+start; only a place to press was missing**. `planRename` checks R3 and conflicts before you press (`core`
+blocks a conflict by throwing, and a throw does not tell you what to fix). On success the selection follows
+the new id; otherwise the inspector goes blank.
 
-**③ 삭제 버튼이 지목한 엣지를 곁다리로 불렀다** — 선 하나를 고르면 `삭제 (엣지 1개 함께)` 였다.
-`DeletionPlan.explicitEdges` 로 지목분과 부수분을 갈랐다. 지목분이 둘 이상이면(접힘 병합) `문서 엣지
-N줄` 로 따로 알린다 — 한 번의 삭제가 N줄을 지운다는 사실이 눌리기 전에 보여야 한다.
+**③ The delete button referred to the targeted edge as a side effect**: selecting one edge showed
+`Delete (also 1 edge)`. `DeletionPlan.explicitEdges` now separates the targeted ones from the incidental
+ones. When two or more are targeted (collapse merge), they are reported separately as `N document edges`:
+the fact that one delete removes N lines must be visible before pressing.
 
-**④ 낡은 거부 문구** — `selectionContext` 가 *"라벨 편집은 미구현입니다"* 라고 말했는데 #66 이
-2026-08-05 에 닫혔다. 게다가 그 갈래는 **도달 불가**다(호출자 둘 다 `isContainer` 확인 후 부른다).
-가드는 남기고 문장을 사실로 고쳤다.
+**④ Outdated refusal text**: `selectionContext` said *"Label editing is not implemented"*, but #66 was
+closed on 2026-08-05. Moreover, that branch is **unreachable** (both callers check `isContainer` before
+calling). The guard was kept and the sentence corrected to match the facts.
 
-> [!tip] 사라지는 UI 는 **사라진 뒤에 찾으면 없다**
-> `announce` 배너(7초)를 `innerText` 로 확인하다 두 번 "안 뜬다" 고 오판했다. `MutationObserver` 를
-> **먼저 걸고** 행동해야 한다. 실브라우저 검증의 일반 교훈이라 여기 적어 둔다.
+> [!tip] UI that disappears **is not there if you look after it is gone**
+> Checking the `announce` banner (7 seconds) with `innerText`, I twice wrongly concluded "it does not
+> show". You have to **attach a `MutationObserver` first** and then act. It is written down here as a
+> general lesson for real browser verification.
 
-### ~~#79 변환 결과가 뷰포트에 안 들어온다 — 카메라 명령 셋(`Shift+1`/`2`/`0`)이 없다~~ ✅ 2026-08-11
+### ~~#79 The converted result does not fit in the viewport: the three camera commands (`Shift+1`/`2`/`0`) are missing~~ ✅ 2026-08-11
 
-`camera.ts`(순수 정책) + `canvasApi` 3종(`fitAll`·`resetZoom`·`focusRect(rect, "zoom")`) + 상태바
-`줌 %` 메뉴(§1.6). 테스트 +18(총 **1561**) · mutant 7종 전부 검출 · core·io 무변경.
+`camera.ts` (pure policy) + 3 `canvasApi` methods (`fitAll`, `resetZoom`, `focusRect(rect, "zoom")`) +
+the `zoom %` menu in the status bar (§1.6). +18 tests (**1561** total) · all 7 mutants caught · core and io
+unchanged.
 
-**착수 전 재현**(소스 패널 연 435px pane): `cloud` free→row 뒤 노드 18개 중 **6개가 화면에서 완전히
-사라진다**(`crm-server`·`crm`·`llm-path`·`apigw`·`lambda`·`bedrock`, 폭의 32%가 밖). #73 이 원래 잰
-44%/719px 은 pane 이 1177px 이던 때의 값이라 숫자는 pane 에 따라 움직이지만 **현상은 그대로 재현된다**.
+**Reproduced before starting** (435px pane with the source panel open): after `cloud` free→row, **6 of the
+18 nodes disappear completely from the screen** (`crm-server`, `crm`, `llm-path`, `apigw`, `lambda`,
+`bedrock`, 32% of the width outside). The 44%/719px originally measured in #73 was from when the pane was
+1177px, so the numbers move with the pane, but **the symptom still reproduces**.
 
-> [!note] **`Shift+1` 은 `!` 로 온다** — 이 리포가 다섯 번째로 걸린 자판 함정
-> US 배열에서 `e.key === "!"`(`code === "Digit1"`), AZERTY 는 수식 없이도 `Digit1` 이 `&` 다.
-> `normalizeKey` 에 `Digit([0-9])` 갈래를 더해 해결했다 — `Mod+\`·`E`·`H`·`Alt+A` 가 앞선 넷이다.
-> 기존 테스트 하나가 `normalizeKey("Dead", "Digit1") === "dead"` 로 **옛 계약을 고정**하고 있어서
-> 함께 고쳤다. #80 때와 달리 이것은 "하지 마라" 결정이 아니라 *"모르는 code 를 지어내지 않는다"* 는
-> 가드의 **임의 예시**였다(커밋 메시지에도 숫자에 대한 근거가 없다) — 확인하고 계약을 넓혔다.
+> [!note] **`Shift+1` arrives as `!`**: the fifth keyboard trap this repo has fallen into
+> On a US layout `e.key === "!"` (`code === "Digit1"`), and on AZERTY `Digit1` is `&` even without a
+> modifier. Solved by adding a `Digit([0-9])` branch to `normalizeKey`; the previous four were `Mod+\`,
+> `E`, `H` and `Alt+A`. One existing test **pinned the old contract** with
+> `normalizeKey("Dead", "Digit1") === "dead"`, so it was fixed too. Unlike with #80, this was not a "don't
+> do it" decision but an **arbitrary example** for the guard *"do not make up unknown codes"* (the commit
+> message has no grounds about digits either): checked, then widened the contract.
 
-> [!warning] 자체 리뷰가 **#77 이 없앤 버그의 재발**을 잡았다
-> 상태바 메뉴 초안이 자기 `window` `Esc` 리스너를 달고 `stopPropagation` 으로 중재자를 막으려 했다.
-> 그것이 정확히 #77 이 규정한 결함 패턴이고(드롭다운마다 리스너 + 아무도 안 멈춤), 게다가 **동작하지도
-> 않는다** — 중재자가 App 마운트 때 먼저 등록되므로 캡처 단계에서 항상 먼저 돈다. `useDismissable`
-> (오버레이 신고만) 로 바꿨다. 실브라우저 확인: 메뉴 열고 `Esc` → **메뉴만 닫히고 선택은 남는다**.
+> [!warning] Self-review caught a **recurrence of the bug #77 removed**
+> The draft of the status bar menu attached its own `window` `Esc` listener and tried to block the arbiter
+> with `stopPropagation`. That is exactly the defect pattern #77 defined (a listener per dropdown + nobody
+> stopping), and it **does not even work**: the arbiter is registered first at App mount, so it always runs
+> first in the capture phase. Changed to `useDismissable` (only reports the overlay). Confirmed in a real
+> browser: open the menu and press `Esc` → **only the menu closes and the selection stays**.
 
-> [!warning] 이 기능은 **인앱 프리뷰에서 절반만 검증된다** — 환경 제약이다
-> 프리뷰 창은 `document.hidden === true`(문서화된 ENVIRONMENT-BLOCKED)라 rAF 가 멈춰 있다. 그래서
-> `duration` 이 붙은 카메라 호출과 `fitView`(RF 가 `fitViewQueued` 로 큐에 넣고 측정 사이클을 기다린다)가
-> **움직이지 않는다**. Controls 의 fit 버튼도 같은 이유로 이 창에서는 무반응이다 — **제품 결함이 아니다**
-> (줌 ±버튼은 duration 없이 즉시라 작동한다). 조사 중 이것을 "fit 이 죽었다" 로 오판했다가 RF 스토어를
-> 읽어 `fitViewQueued: true` 를 보고 정정했다.
+> [!warning] This feature is **only half verified in the in-app preview**: an environment limitation
+> The preview window has `document.hidden === true` (documented as ENVIRONMENT-BLOCKED), so rAF is paused.
+> So camera calls with a `duration`, and `fitView` (RF queues it with `fitViewQueued` and waits for a
+> measurement cycle), **do not move**. The fit button in Controls is unresponsive in this window for the
+> same reason: **not a product defect** (the zoom ± buttons are immediate, without duration, so they work).
+> During the investigation this was misjudged as "fit is dead", then corrected after reading the RF store
+> and seeing `fitViewQueued: true`.
 >
-> 검증은 `prefers-reduced-motion` 을 참으로 위장해 `cameraMs()` 를 0 으로 만들어(즉시 이동) 했다 —
-> 감소된 모션 갈래를 덤으로 함께 검증한 셈이다. 실측: `Shift+0` 줌 49%→**100%** · `Shift+2` 로 선택한
-> `cloud` 가 pane 폭의 **87%**를 채우며 완전히 들어옴(패딩 0.15 와 일치) · `Shift+1` 은 `fitView`
-> 경로라 이 창에서 확인 불가(단위 테스트 + `preventDefault` 도달로 대체).
+> Verification was done by faking `prefers-reduced-motion` to true so that `cameraMs()` is 0 (instant
+> move), which also verified the reduced motion branch as a bonus. Measured: `Shift+0` zoom 49%→**100%** ·
+> with `cloud` selected, `Shift+2` brings it fully into view filling **87%** of the pane width (matching
+> padding 0.15) · `Shift+1` goes through `fitView` and cannot be checked in this window (covered by unit
+> tests + reaching `preventDefault`).
 
-§5.3 포커스 진입 fit(300ms)이 같은 통로를 쓸 수 있게 됐다 — 그쪽은 N-hop 포커스 자체가 미구현이다.
+The §5.3 fit on entering focus (300ms) can now use the same path; there, N-hop focus itself is not
+implemented.
 
-### ~~#59 `Mod+G` / `Mod+Shift+G` 그룹 묶기·해제~~ ✅ 2026-08-02
+### ~~#59 `Mod+G` / `Mod+Shift+G` group and ungroup~~ ✅ 2026-08-02
 
-순수 플래너 `grouping.ts`(`groupScope`·`planGroup`·`planUngroup`) + 툴바 버튼 + 다중 인스펙터 버튼
-+ 단일 인스펙터 해제 버튼 + `Mod+G`·`Mod+Shift+G`. 테스트 +19(총 **1158**) · **mutant 11종 전부 검출**.
-**io·core 를 한 줄도 안 바꿨다.**
+Pure planner `grouping.ts` (`groupScope`, `planGroup`, `planUngroup`) + toolbar buttons + multi-inspector
+button + single inspector ungroup button + `Mod+G` and `Mod+Shift+G`. +19 tests (**1158** total) ·
+**all 11 mutants caught**. **Not a single line of io or core changed.**
 
-**`node.wrap` 은 끝까지 쓰지 않았다** — io 의 `structuralFallback` 이 던지는 죽은 op 이고, 되살리려면
-io 150~200줄 + core 의 비연속 undo 버그 수정이 선행이다. 기존 op 로 **합성**한다:
+**`node.wrap` was never used**: it is a dead op thrown to io's `structuralFallback`, and reviving it needs
+150 to 200 lines of io plus a fix for the non-contiguous undo bug in core first. It is **composed** from
+existing ops instead:
 
 ```
-node.add(부모, index=최소, {id: gid, children: [{id: gid-tmp}]})
-node.move(선택 → gid) × n          ← 문서 순서로
+node.add(parent, index=min, {id: gid, children: [{id: gid-tmp}]})
+node.move(selection → gid) × n          ← in document order
 node.remove(gid-tmp)
-node.set(gid, position) · node.set(자식, position) × n
+node.set(gid, position) · node.set(child, position) × n
 ```
 
-> [!warning] **플레이스홀더 자식이 핵심이다** — 없으면 주석이 날아간다
-> io 의 `relocateNode` 는 목적지 시퀀스가 flow 이거나 비어 있으면 null 을 돌려 **재직렬화 폴백**으로
-> 떨어진다. 세 방식을 다 재 봤다:
+> [!warning] **The placeholder child is the key**: without it, comments are lost
+> io's `relocateNode` returns null when the destination sequence is flow style or empty, falling back to
+> **reserialization**. All three approaches were measured:
 >
-> | 컨테이너 생성 | 결과 |
+> | Container creation | Result |
 > |---|---|
-> | `children: []` | 이동 항목이 flow 한 줄로 평탄화 + **재인용**(`Amazon RDS` → `"Amazon RDS"`) |
-> | `children` 키 없음 | 첫 이동이 5줄 block 으로 재직렬화 |
-> | **`children: [{id: gid-tmp}]`** | **원문 그대로** — 주석 컬럼 정렬까지 보존 |
+> | `children: []` | moved items are flattened into one flow line and **requoted** (`Amazon RDS` → `"Amazon RDS"`) |
+> | no `children` key | the first move reserializes as a 5-line block |
+> | **`children: [{id: gid-tmp}]`** | **source text unchanged**: even comment column alignment is preserved |
 >
-> 그리고 **좌표는 `node.add` payload 가 아니라 별도 `node.set`** 이어야 한다 — payload 에 넣으면
-> 블록 표기(`position:\n  x: -16`)로 쓰인다.
+> Also, **coordinates must be a separate `node.set`**, not part of the `node.add` payload: put in the
+> payload, they are written in block style (`position:\n  x: -16`).
 
-> [!warning] 합성 우회는 core 의 가드를 **하나도** 물려받지 않는다
-> `core.node.wrap` 은 형제 동일성·id 충돌을 거부하는데 합성 경로는 그 코드를 지나가지 않는다.
-> 전부 **조용히 통과**하는 것을 실측했다: 조상+자손을 묶으면 조상이 `children: []` 가 되고 자손이
-> 형제로 승격된다(진단 0건) · 다른 부모를 섞으면 남의 컨테이너에서 노드를 뽑아 온다(진단 0건) ·
-> 선택 순서가 문서 순서와 다르면 형제가 재정렬되어 왕복 바이트가 깨진다.
-> 그래서 다섯 가드(형제 동일 · 조상↔자손 · 신선한 id · **문서 순서 정렬** · `index = min`)가
-> 이 파일의 본체다.
+> [!warning] The composed workaround inherits **none** of core's guards
+> `core.node.wrap` refuses non-siblings and id collisions, but the composed path does not go through that
+> code. All of these were measured to **pass silently**: grouping an ancestor with a descendant leaves the
+> ancestor with `children: []` and promotes the descendant to a sibling (0 diagnostics) · mixing in another
+> parent pulls a node out of someone else's container (0 diagnostics) · a selection order that differs from
+> document order reorders siblings and breaks the byte round trip. So the five guards (same siblings ·
+> ancestor↔descendant · fresh id · **sorting into document order** · `index = min`) are the body of this
+> file.
 
-**해제는 그림자 모델이 필요했다** — 컨테이너 제거 연쇄를 `planDeletion` 에 맡기려면 *자식이 이미
-빠져나간* 모델이어야 한다. 원래 모델로 부르면 자손까지 doomed 에 들어가 **자식을 가리키던 엣지까지
-지워진다**(스톡 픽스처는 우연히 통과하고, 자식에 엣지를 하나 더한 변형에서 `shop->rds~0` 이
-조용히 사라진다 — mutant 스윕이 그 테스트를 요구했다).
+**Ungroup needed a shadow model**: for `planDeletion` to handle the container removal cascade, it needs a
+model in which *the children have already left*. Called with the original model, the descendants end up in
+doomed too and **even edges that point at the children are deleted** (the stock fixture passes by luck, and
+in a variant with one more edge on a child, `shop->rds~0` silently disappears; the mutant sweep demanded
+that test).
 
-**전제 정정 둘**: 백로그가 적은 *"새 스토어 메서드가 필요하다(`toRelativePositionIn` 이 새 컨테이너를
-못 찾는다)"* 는 **틀렸다** — 새 컨테이너를 조회할 일이 없다. 컨테이너 좌표는 *기존 부모* 기준이고
-자식 좌표는 `childAbs − bbox` 순수 뺄셈이다(contentOffset 이 상쇄). 필요한 것은 `contentOffset` 을
-**주입**받는 것뿐이고, 리터럴 16 을 쓰면 `padding: 40` 문서에서 (24,24) 어긋난다(#35 회귀).
-그리고 core 의 비연속 undo 버그는 실제로 `[p,r,q,s]` 지 백로그가 적은 `[p,q,s,r]` 이 아니다.
+**Two premises corrected**: what the backlog said, *"a new store method is needed
+(`toRelativePositionIn` cannot find the new container)"*, was **wrong**: the new container never needs to
+be looked up. The container position is relative to the *existing parent*, and child positions are a pure
+`childAbs − bbox` subtraction (contentOffset cancels out). All that is needed is to have `contentOffset`
+**injected**; using a literal 16 would be off by (24,24) in a document with `padding: 40` (#35
+regression). Also, the non-contiguous undo bug in core actually yields `[p,r,q,s]`, not the `[p,q,s,r]`
+the backlog said.
 
-**"라벨 인라인 편집 즉시 진입"(§4.2)은 못 한다** — 리포에 인라인 편집 프리미티브가 **하나도 없다**
-(#66). 대신 묶은 컨테이너를 **선택하고 인스펙터를 연다**(03-ux §1.3 이 이미 같은 결을 관례로
-적어 뒀다). **라벨 입력에 포커스까지 주지는 않았다** — 그러면 바로 이어지는 `Mod+Z` 가 스토어가
-아니라 브라우저 입력 undo 로 가서 **배너가 그 자리에서 하는 `Mod+Z 로 되돌리기` 안내가 거짓이 된다**.
+**"Enter inline label editing immediately" (§4.2) cannot be done**: the repo has **not a single** inline
+editing primitive (#66). Instead the new container is **selected and the inspector opened** (03-ux §1.3
+already records the same approach as a convention). **The label input is deliberately not focused**: the
+`Mod+Z` that follows right away would go to the browser's input undo rather than the store, and **the
+`Mod+Z to undo` hint the banner gives at that moment would be false**.
 
-**실측(실브라우저)**: `Mod+G` → `defaultPrevented: true`(브라우저 찾기 차단) · 배너
-`2개를 묶었습니다 · 좌표 3개가 문서에 고정됨` · **기존 노드 이동 0** · 주석 보존 · `-tmp` 흔적 0 ·
-✓ 스키마 통과 / 해제 버튼 라벨이 `그룹 해제 (자식 2개 승격)` 로 연쇄를 미리 밝힘 /
-`Mod+Shift+G` → 18노드 복귀.
+**Measured (real browser)**: `Mod+G` → `defaultPrevented: true` (blocks the browser's find) · banner
+`Grouped 2 items · 3 positions fixed in the document` · **0 existing nodes moved** · comments preserved ·
+0 traces of `-tmp` · ✓ Schema valid / the ungroup button label states the cascade in advance,
+`Ungroup (2 children moved up)` / `Mod+Shift+G` → back to 18 nodes.
 
-**스펙 정정**: 09-verification 항목 10 의 수용 기준이 `node.wrap` **op 이름**을 못박고 있었다 —
-수단이 아니라 **결과**(자식 절대좌표 유지 · 조부모 승격 · undo 1회)로 바꿨다. `types.ts` 의
-*"자식 좌표 re-base 포함"* 주석도 사실과 달라 고쳤다(그 분기에 좌표 산술이 0줄이다).
+**Spec correction**: the acceptance criterion of item 10 in 09-verification pinned the **op name**
+`node.wrap`; it was changed from the means to the **result** (children keep absolute coordinates · promoted
+to the grandparent · one undo). The comment *"includes re-basing child coordinates"* in `types.ts` was also
+untrue and was fixed (that branch has 0 lines of coordinate arithmetic).
 
-### ~~#69 삽입점 앞 주석 런의 소속이 삽입으로 뒤바뀐다~~ ✅ 2026-11-30 (사용자 표면은 #74 가 닫았다)
+### ~~#69 Insertion changes which item owns the comment run before the insertion point~~ ✅ 2026-11-30 (the user-facing surface was closed by #74)
 
-> [!note] 정리 메모 (2026-11-30): 실측
-> 1. **뒤집히는 왕복은 "삽입 → undo" 가 아니라 "이동 → 역연산" 이었다.** io 에서 주석 런 앞에 `node.add` 한 뒤 역연산으로 되돌린 세 형상(형제 사이 주석 · 첫 항목 위 주석 · 중첩 `children` 안 주석)이 전부 바이트 동일이었고, 다른 항목을 주석 런 앞으로 옮긴 `node.move` 도 동일했다. 바이트가 갈린 것은 주석이 붙은 항목 자신을 `node.move` 한 뒤 역연산으로 되돌린 경우 하나다. 이동이 출발하면서 주석을 남기고(#52), 돌아올 때 `insertPointBefore` 가 다음 항목의 주석 런 앞에 놓아서 `# b 설명` 이 `- {id: b}` 아래로 간다.
-> 2. **스튜디오의 undo 는 그 역연산을 쓰지 않는다.** #74 이후 patch 엔트리는 편집 직전 소스(`backwardSource`)로 되돌린다. 같은 이동을 스튜디오 스토어에서 되돌리면 바이트 동일이다. 역연산 경로를 지나는 것은 이제 `patch.test.ts`·`document.test.ts` 의 의미 동치성 property 뿐이고, 의미 비교라서 주석 위치를 보지 않는다.
-> 3. 남는 것은 정방향 편집의 주석 소속이다. #52 (a) 가 의도한 동작이고, 묶기(#59) 합성 우회에서 생기는 몫은 #67 이 없앤다.
+> [!note] Cleanup memo (2026-11-30): measurements
+> 1. **The round trip that flips is not "insert → undo" but "move → inverse".** In io, three shapes reverted by the inverse after a `node.add` before a comment run (a comment between siblings · a comment above the first item · a comment inside nested `children`) were all byte identical, and so was `node.move` of another item to before a comment run. The only case where bytes differed was reverting with the inverse after a `node.move` of the item that carries the comment. The move leaves the comment behind when it departs (#52), and on the way back `insertPointBefore` places it before the next item's comment run, so `# b description` goes below `- {id: b}`.
+> 2. **Studio's undo does not use that inverse.** Since #74 a patch entry reverts to the source right before the edit (`backwardSource`). Reverting the same move in the studio store is byte identical. The only things that still go through the inverse path are the semantic equivalence properties in `patch.test.ts` and `document.test.ts`, and as they compare meaning, they do not look at comment positions.
+> 3. What remains is comment ownership in forward edits. That is the intended behavior of #52 (a), and the share arising from the composed workaround for grouping (#59) is removed by #67.
 >
-> 재현은 `tsx` 일회성 스크립트로 했고 리포에 남기지 않았다.
+> The reproduction was done with a one-off `tsx` script that was not kept in the repo.
 
-`insertPointBefore` 는 삽입을 주석 런 **앞**에 놓는데, 제거(#52)는 일부러 주석을 **남긴다**. 그
-비대칭 때문에 "삽입 → undo" 왕복에서 주석 한 줄의 소속이 바뀐다:
-`# 구역 헤더` / `- {id: a}` → undo 후 `- {id: a}` / `# 구역 헤더`.
+`insertPointBefore` places an insertion **before** the comment run, while removal (#52) deliberately
+**keeps** comments. Because of that asymmetry, the ownership of one comment line changes over an
+"insert → undo" round trip: `# section header` / `- {id: a}` → after undo,
+`- {id: a}` / `# section header`.
 
-doc·hash 는 언제나 복원되고 바이트 차이는 주석 1줄뿐이라 diff 에 보인다. #38·#52 가 만든 표면이고
-#59 가 그것을 밟는 두 번째 소비자다.
+The doc and hash are always restored, and the byte difference is just 1 comment line, so it shows in a
+diff. It is a surface created by #38 and #52, and #59 is the second consumer to step on it.
 
-### ~~#26 좁은 화면에서 크롬이 자동으로 접히지 않는다 (§1.1)~~ ❌ 반증 2026-11-30 (2026-07-30 에 이미 구현돼 있었다)
+### ~~#26 Chrome does not collapse automatically on a narrow screen (§1.1)~~ ❌ disproved 2026-11-30 (already implemented on 2026-07-30)
 
-> [!warning] 정리 메모 (2026-11-30): 이 항목은 등록할 때 이미 사실이 아니었다
-> `d8b62ca`(2026-07-30) "1280 미만 팔레트 자동 접힘 (§1.1)" 이 구현했다. `App.tsx` 의 `matchMedia` effect 가 폭을 알리고, `panels.ts:143` 이 보이는 값을 `사용자 의도 && !(좁음 && 자동접힘 대상 && 사용자가 제약을 무시함)` 으로 파생한다. 아래 본문이 "결정이 선행" 이라고 적은 질문(넓어질 때 되돌릴지)도 이 파생이 답했다. 넓어지면 되돌아오고, 좁은 폭에서 사용자가 직접 연 패널은 지킨다. 03-ux §1.1 의 구현 현황 note(2026-07-30)에 실측이 있다(1279px 에서 팔레트 접힘, 1280px 에서 열림).
+> [!warning] Cleanup memo (2026-11-30): this item was already untrue when it was filed
+> `d8b62ca` (2026-07-30), "collapse the palette automatically below 1280 (§1.1)", implemented it. A `matchMedia` effect in `App.tsx` reports the width, and `panels.ts:143` derives the visible value as `user intent && !(narrow && subject to auto collapse && user overrode the constraint)`. The question the body below calls "decision first" (whether to restore when the window widens) is answered by this derivation too. Widening restores it, and a panel the user opened by hand at a narrow width is kept. The implementation status note of 03-ux §1.1 (2026-07-30) has measurements (palette collapsed at 1279px, open at 1280px).
 >
-> 본문의 실측(733px 에서 캔버스 191px)과 "미구현" 문장은 03-ux §1.6 의 `[!warning] 좁은 폭에서 캔버스가 눌린다 (§1.1 미구현)` note(`03-ux.md:336`~`:339`)를 옮긴 것인데, 그 note 가 구현 이전의 기록이었다. 남는 질문 하나(넓은 화면에서 세 패널을 다 열 때 pane 폭을 기준으로 접을지)는 스펙에 없는 새 요구라 항목으로 세우지 않았다. (코드 확인)
+> The measurement in the body (191px of canvas at 733px) and the "not implemented" sentence were copied from the 03-ux §1.6 note `[!warning] The canvas is squeezed at narrow widths (§1.1 not implemented)` (`03-ux.md:336` to `:339`), and that note was a record from before the implementation. The one remaining question (whether to collapse by pane width when all three panels are open on a wide screen) is a new requirement not in the spec, so no item was filed. (checked in code)
 
-**실측**: 733px 뷰포트에서 팔레트+소스+인스펙터가 다 열리면 캔버스 pane 이 **191px**(줌 16%)까지
-눌린다. `minWidth: 320` 하한으로 완화했을 뿐 §1.1 의 *"1280 미만이면 크롬 자동 접힘"* 은 미구현이다.
+**Measured**: in a 733px viewport with palette, source and inspector all open, the canvas pane is squeezed
+to **191px** (zoom 16%). The `minWidth: 320` floor only softened it; §1.1's *"chrome collapses
+automatically below 1280"* is not implemented.
 
-**`#26` 은 이미 세 곳에서 참조되고 있었는데 항목이 없었다**(IMPLEMENTATION_STATUS `:205`·`:297`·
-`:737` — 고아 참조). 그 자리들이 근거를 이미 적어 두었으므로 여기로 모은다:
+**`#26` was already referenced in three places but had no item** (IMPLEMENTATION_STATUS `:205`, `:297`,
+`:737`: orphan references). Those places had already recorded the grounds, so they are gathered here:
 
-- 접을 대상(팔레트)이 실제로 존재한다(`:737`)
-- 패널 상태 uiStore 통합(#36)이 선행조건이었고 그것은 닫혔다(`:297`)
-- 미니맵은 **pane 폭 560px** 기준으로 이미 접힌다(2026-08-11 빠른 승리) — 같은 부류의 첫 사례이고,
-  그때 배운 것은 **기준이 창 폭이 아니라 pane 폭**이어야 한다는 것이다(넓은 화면에서도 세 패널을
-  다 열면 같은 일이 생긴다).
+- The thing to collapse (the palette) actually exists (`:737`)
+- Unifying panel state into uiStore (#36) was the precondition, and it is closed (`:297`)
+- The minimap already collapses based on a **pane width of 560px** (quick wins, 2026-08-11): the first
+  case of the same kind, and the lesson learned there was that **the criterion should be the pane width,
+  not the window width** (the same thing happens on a wide screen with all three panels open).
 
-**결정이 선행**: 자동으로 접은 패널을 넓어질 때 **되돌릴지**가 스펙에 없다(`panels.ts:19` 가 그
-질문을 적어 뒀다). 되돌리면 사용자가 일부러 접어 둔 것을 앱이 되살리는 셈이고, 안 되돌리면 넓은
-화면에서 팔레트가 사라진 채로 남는다.
+**A decision comes first**: the spec does not say whether a panel collapsed automatically is **restored**
+when the window widens (`panels.ts:19` records that question). Restoring means the app brings back
+something the user may have collapsed on purpose, and not restoring leaves the palette missing on a wide
+screen.
 
-### ~~#71 `Toolbar` 가 광고하는 `Mod+.` 이 어디에도 바인딩돼 있지 않다~~ ✅ 2026-08-04
+### ~~#71 `Mod+.`, which `Toolbar` advertises, is not bound anywhere~~ ✅ 2026-08-04
 
-Mod 핸들러에 `key === "."` 분기 추가(`App.tsx`) — 툴바 `접기/펼치기` 버튼과 **같은 동작**
-(`store.toggleSessionCollapse(soleNodeId)`)이라 정책이 한 벌이다. 실측: `llm-path` 선택 후
-`Mod+.` → 자식 3개 숨김 + 컨테이너가 프리셋 카드(78×41)로 축소, 다시 누르면 원복(94×180).
-**`저장됨` 유지** — 세션 collapse 는 문서를 건드리지 않는다(§10.1).
+Added a `key === "."` branch to the Mod handler (`App.tsx`). It does **the same thing** as the toolbar's
+`Collapse/expand` button (`store.toggleSessionCollapse(soleNodeId)`), so there is one policy. Measured:
+select `llm-path` then `Mod+.` → 3 children hidden + the container shrinks to a preset card (78×41), press
+again to restore (94×180). **`Saved` stays**: session collapse does not touch the document (§10.1).
 
-소스 패널(contenteditable)에 **양보하지 않는다**. 같은 핸들러의 `z`·`a`·`g` 양보는 각각 CM 자체
-히스토리·텍스트 선택·문서 구조 변경이 근거인데, 세션 collapse 는 dirty 를 만들지 않는 **뷰 상태**라
-패널 토글과 같은 부류다. `keys.test.ts` 에 `.` 통과 계약을 고정했다(`Mod+Shift+.` 은 `>` 라 안 걸린다).
+It **does not yield** to the source panel (contenteditable). The yields of `z`, `a` and `g` in the same
+handler are grounded in CM's own history, text selection and document structure changes respectively,
+whereas session collapse is **view state** that does not make the document dirty, the same category as
+panel toggles. `keys.test.ts` pins the contract that `.` passes through (`Mod+Shift+.` is `>`, so it does
+not match).
 
-### ~~#9 앵커/별칭 시 doc↔source 의미 분기~~ ✅ 2026-08-02 — #56 Phase 2 가 닫았다
+### ~~#9 Doc and source diverge in meaning with anchors/aliases~~ ✅ 2026-08-02: closed by #56 Phase 2
 
-앵커(`&a`)가 값 range 밖이라 치환 후 살아남아 **별칭(`*a`) 사이트까지 값이 바뀌는데** `core.applyOps` 는 한 곳만 바꿔서 두 장부가 **진단 0건으로** 갈렸다. 상세는 [[0006-anchor-graph]] 「구현 결과 (Phase 2)」.
+The anchor (`&a`) is outside the value range, so it survives the substitution and **even the alias (`*a`) sites change value**, while `core.applyOps` changes only one place, so the two ledgers diverged **with 0 diagnostics**. Details in [[0006-anchor-graph]], "Implementation result (Phase 2)".
 
-**결정은 "금지 vs 허용" 이 아니었다** — 01-schema §7.3 이 이미 *"인라인 전개 + 편집 로그 경고"* 를 v1 관례로 적어 뒀고 구현만 없었다. 그것을 **io 기본 정책**으로 넣고(전개-후-편집), 관례에 없던 **두 번째 선택지**([공유 N곳 전부])를 인스펙터 토글로 얹었다.
+**The decision was not "forbid vs allow"**: 01-schema §7.3 had already recorded *"inline expansion + warning in the edit log"* as the v1 convention, and only the implementation was missing. That was put in as **io's default policy** (expand, then edit), and the **second choice** that was not in the convention ([all N shared places]) was added as an inspector toggle.
 
-> [!warning] ADR 의 Phase 2 설계 여덟 줄 중 **다섯이 틀렸다** — 착수 전 실측이 넷을, 실브라우저가 하나를 잡았다
-> 가장 큰 것: *"[전부] = N개 op 팬아웃"* 이 **앵커를 죽인다**. 별칭 사이트의 값 range 가 곧 `*v` 라 치환이 그것을 리터럴로 덮고 `&v` 가 별칭 0개 고아로 남는다 — **문서 해시는 맞아서 아무 검사도 안 운다**. 옳은 구현은 **core 에는 팬아웃, io 에는 정의 사이트 하나만** 이다(다섯 형상 전부 해시 일치 + `*v` 보존 + undo 바이트 왕복).
+> [!warning] **Five** of the eight lines of the ADR's Phase 2 design were wrong: measuring before starting caught four, and the real browser caught one
+> The biggest: *"[all] = fan out into N ops"* **kills the anchor**. The value range of an alias site is `*v` itself, so the substitution overwrites it with a literal and `&v` is left an orphan with 0 aliases, and **the document hash matches, so no check complains**. The correct implementation is **fan out to core, but only the definition site to io** (hashes match for all five shapes + `*v` preserved + undo round trip is byte exact).
 >
-> 그리고 *"편집 시점의 사이트 선택"* 이 전역 정책을 대체하지 못한다 — `anchorprop.test.ts` 는 UI 없이 io 를 직접 때리고, `node.set` 생산자 11곳 중 **6곳이 인스펙터 밖**이다(캔버스·재부모화·waypoint). 그래서 **본체는 io 기본 정책**이고 토글은 그 위의 opt-in 이다. 인스펙터 없는 여섯 경로가 공짜로 고쳐졌다.
+> Also, *"choosing the site at edit time"* cannot replace a global policy: `anchorprop.test.ts` hits io directly without UI, and **6 of the 11** producers of `node.set` are outside the inspector (canvas, reparenting, waypoints). So **the body is io's default policy**, and the toggle is an opt-in on top of it. The six paths without an inspector were fixed for free.
 
-**전개는 재직렬화가 아니라 바이트 복사다** — 정의 값의 소스 바이트를 별칭 자리에 그대로 넣는다. 표기 보존이 공짜고 앵커 토큰을 건드릴 필요가 없다(별칭 0개 고아 `&v` 는 **유효**하므로 P6 대로 남긴다). 대가는 **여러 줄 값을 전개할 수 없다**는 것 — 그런 정의의 편집은 앵커 이름을 밝혀 거부한다.
+**Expansion is a byte copy, not reserialization**: the source bytes of the definition value are put as they are in the alias spot. Notation is preserved for free and the anchor token does not need touching (an orphan `&v` with 0 aliases is **valid**, so it is left per P6). The price is that **multi-line values cannot be expanded**: editing such a definition is refused, naming the anchor.
 
-**§2.2 선택 동기화 잔여는 남는다** — `buildSourceMap` 의 walk 가 `YAML.isMap(item)` 만 받아 `- *alias` **항목**(값이 아니라 노드 자체가 별칭)은 source map 에 없다. 값 편집과 다른 표면이라 별건으로 뺀다(#57).
+**The rest of §2.2 selection sync remains**: the walk in `buildSourceMap` only accepts `YAML.isMap(item)`, so a `- *alias` **item** (where the node itself, not a value, is an alias) is not in the source map. This is a different surface from value editing, so it was split out (#57).
 
-**닫은 사각지대**: `anchorprop.test.ts` 의 `allowDiverge` 예외 둘을 없애고 **필드 자체를 지웠다** — 남겨 두면 다음 결함의 은신처가 된다. 도달 불가 별칭(kinds·meta·x-ref) 3종 등 문서 5종과 팬아웃 커맨드를 추가했다. 계약이 이제 절대적이다: **조용한 분기 0건**.
+**Blind spot closed**: the two `allowDiverge` exceptions in `anchorprop.test.ts` were removed and **the field itself deleted**, since leaving it would give the next defect a hiding place. 5 kinds of documents, including 3 unreachable aliases (kinds, meta, x-ref), and a fan-out command were added. The contract is now absolute: **0 silent divergences**.
 
-테스트 +43(총 1063) · **mutant 13종 전부 검출**. 실브라우저: `[이 자리만]` → 별칭 2곳이 리터럴로 굳고 배너 `앵커 공유를 끊었습니다 — 다른 2곳은 옛 값으로 남습니다` / `[공유 2곳 전부]` → `*t` 둘이 살아남고 셋 다 바뀐다(배너 없음 — 놀랍지 않으므로) / `meta` 별칭이 있으면 **그 칸만** 비활성.
++43 tests (1063 total) · **all 13 mutants caught**. Real browser: `[This place only]` → the 2 alias sites harden into literals, with banner `YAML anchor sharing was broken; 2 other places keep the old value` / `[All 2 shared places]` → both `*t` survive and all three change (no banner, since nothing is surprising) / when there is a `meta` alias, **only that cell** is disabled.
 
-> [!note] 실브라우저가 잡은 내 결함
-> `SegmentGroup` 의 `disabled` 가 **그룹 전체**를 꺼서, 언제나 가능한 `[이 자리만]` 까지 회색이 됐다 — "아무것도 못 고른다" 로 보인다. `SegmentOption.disabled`(칸별)를 더해 고쳤다. **선택지가 줄어든 것과 컨트롤이 죽은 것은 다른 상태다.** 리포에 React 렌더 테스트 인프라가 없어(`environment: "node"`) 이것은 실브라우저 실측만이 증거다.
+> [!note] My defect, caught by the real browser
+> `disabled` on `SegmentGroup` turned off **the whole group**, so even `[This place only]`, which is always possible, was greyed out: it looks like "nothing can be chosen". Fixed by adding `SegmentOption.disabled` (per cell). **Fewer choices and a dead control are different states.** The repo has no React render test infrastructure (`environment: "node"`), so a real browser measurement is the only evidence for this.
 
-> [!warning] 커밋 직전 전체 검증에서 property 테스트가 **진짜 반례**를 하나 더 찾았다 (2026-08-03)
-> `npm run verify` 를 마지막으로 한 번 더 돌렸을 때 `seqShorthandAnchor` 에서 1/1000 미만 확률로
-> 분기가 났다. fast-check 는 무작위 시드를 쓰므로 실행마다 다른 입력을 보는데, 이번에 우연히 걸린
-> 것이다 — **커밋하지 않고 반례부터 추적했다.**
+> [!warning] In the full verification right before commit, a property test found one more **real counterexample** (2026-08-03)
+> When `npm run verify` was run one last time, `seqShorthandAnchor` diverged with a probability under
+> 1/1000. fast-check uses a random seed, so every run sees different input, and this one was hit by chance:
+> **the counterexample was traced before committing.**
 >
-> 원인은 `isFullFanout` 의 판정 방식이었다: "이 op 가 쓰려는 값이 배치 어딘가에 있는가" 를 `some()`
-> 으로 물었는데, **같은 자리를 배치 안에서 여러 번 쓰면** 그 질문 자체가 틀렸다. op 는 순서대로
-> 적용되므로 화면에 남는 것은 **마지막 쓰기**뿐이다. 실제 반례:
-> `set(a,L140) → set(box,SHARED0) → set(a,SHARED0) → set(b,SHARED0) → set(b,L140)` —
-> a 의 **중간값**(L140)이 b 의 **최종값**(L140)과 우연히 같아서 옛 판정이 이것을 팬아웃으로
-> 오인하고 b 를 건너뛰었다(앵커에 맡김). 그런데 a 의 **최종값은 SHARED0** 이라 core(a=SHARED0,
-> b=L140) 와 io(앵커를 통해 b 도 SHARED0 로 끌려감)가 진단 0건으로 갈렸다.
+> The cause was how `isFullFanout` decided: it asked with `some()` whether "the value this op is about to
+> write is somewhere in the batch", but **when the same spot is written several times within a batch**, the
+> question itself is wrong. Ops apply in order, so only the **last write** remains on screen. The actual
+> counterexample:
+> `set(a,L140) → set(box,SHARED0) → set(a,SHARED0) → set(b,SHARED0) → set(b,L140)`:
+> the **intermediate value** of a (L140) happened to equal the **final value** of b (L140), so the old check
+> mistook this for a fan-out and skipped b (leaving it to the anchor). But the **final value of a is
+> SHARED0**, so core (a=SHARED0, b=L140) and io (b dragged to SHARED0 too through the anchor) diverged with
+> 0 diagnostics.
 >
-> **고침**: `finalValueAt(batch, range)` — 그 range 를 겨냥한 op 중 **배열에서 가장 나중 것**의
-> 값만 본다. 정의·별칭 양쪽 다 "최종값" 기준으로 비교해야 팬아웃 판정이 맞는다. 역방향(중간값이
-> 갈려도 최종값이 같으면 팬아웃이어야 한다)도 테스트로 고정했다 — 편도로만 고치면 과잉 전개로
-> 후퇴해 앵커를 불필요하게 깨는 반대쪽 결함이 생긴다.
+> **Fix**: `finalValueAt(batch, range)` looks only at the value of the **latest op in the array** that
+> targets that range. Both the definition and the aliases must be compared on their "final value" for the
+> fan-out decision to be right. The reverse direction (intermediate values differ but final values are the
+> same, so it should be a fan-out) is also pinned by a test: fixing only one direction would regress into
+> over-expansion, the opposite defect that breaks anchors needlessly.
 >
-> **검증**: 11개 문서 × 8~50 시드 × 2000~4000 회 = 최대 176,000~550,000 회 무작위 재현 시도에서
-> 재발 0. mutant 3종(최초값으로 되돌리기·삭제도 팬아웃 허용·별칭 삭제도 팬아웃 허용) 전부 새
-> 회귀 테스트가 검출. `anchorwrite.test.ts` 에 정방향·역방향 회귀 테스트 2건을 영구히 남겼다.
+> **Verification**: in up to 176,000 to 550,000 random reproduction attempts (11 documents × 8 to 50 seeds
+> × 2000 to 4000 runs), 0 recurrences. All 3 mutants (reverting to the first value · allowing fan-out for
+> deletes too · allowing fan-out for alias deletes too) are caught by the new regression tests. 2
+> regression tests, forward and reverse, were left permanently in `anchorwrite.test.ts`.
 >
-> 이 결함은 **Phase 2 코드에 항상 있었다** — 이번 세션에서 만든 property 테스트가 그동안 이 조건을
-> 우연히 안 만들었을 뿐이다(#54 때의 "픽스처가 그 조건을 한 번도 통과시키지 않아 골든이 침묵했다"
-> 와 같은 부류, 대상이 픽스처가 아니라 난수 시드였다는 점만 다르다). **커밋 직전에 전체 게이트를
-> 다시 돌리는 습관이 이번에 실제로 결함을 잡았다** — 이 세션의 다른 어떤 기능 작업보다 늦게, 병합
-> 직전에 발견됐다.
+> This defect **was always in the Phase 2 code**: the property test made in this session had simply never
+> happened to produce this condition (the same kind as in #54, "the fixture never passed through that
+> condition, so the golden stayed silent", differing only in that the subject was the random seed rather
+> than a fixture). **The habit of rerunning the full gate right before commit actually caught a defect this
+> time**: it was found later than any other feature work in this session, just before the merge.
 
-## 등록 당시 분류: 정리 (동작은 하지만 구조가 나쁜 것)
+## Category at filing: cleanup (works, but badly structured)
 
-### ~~#35 layout 의 `contentOffset` 을 export 하고 studio 미러를 없앤다~~ ✅ 2026-07-30 — **결함 수정이었다**
+### ~~#35 Export layout's `contentOffset` and remove the studio mirror~~ ✅ 2026-07-30: **it was a defect fix**
 
-> [!warning] 이건 "동작은 하지만 구조가 나쁜 것" 이 아니다 — **실측된 좌표 결함**이다
-> studio 미러가 padding 기본값을 **16으로 하드코딩**하고 문서 `defaults.layout.padding` 을 **읽지 않는다**. 반면 layout 은 `editorStore.ts:325` 가 넘기는 `toLayoutOptions(this.doc.defaults?.layout)` 로 그 값을 **쓴다**. 실측(자유배치 컨테이너 + 자식 `position: {x:0,y:0}` 왕복):
+> [!warning] This is not "works but badly structured": it is a **measured coordinate defect**
+> The studio mirror **hard-codes the padding default as 16** and **does not read** the document's `defaults.layout.padding`. layout, on the other hand, **uses** that value through `toLayoutOptions(this.doc.defaults?.layout)` passed in at `editorStore.ts:325`. Measured (a free-layout container + child `position: {x:0,y:0}` round trip):
 >
-> | `defaults.layout.padding` | layout 실제 offset | `toRelativePositionIn` 왕복 |
+> | `defaults.layout.padding` | actual layout offset | `toRelativePositionIn` round trip |
 > |---|---|---|
-> | 미지정 / 16 | (16, 44) | (0, 0) ✓ |
+> | unset / 16 | (16, 44) | (0, 0) ✓ |
 > | **40** | (40, 68) | **(24, 24)** ✗ |
 >
-> 정확히 `padding − 16` 만큼 어긋난다. 그런 문서에서 자유배치 컨테이너 안 노드를 드래그하거나 팔레트로 드롭하면 **틀린 좌표가 파일에 쓰이고 다음 컴파일에 노드가 튄다**(02-boxmodel §6 S6-A 부류). 코드 주석은 이걸 "drift 될 수 있음 — 알려진 한계" 로 적어 뒀지만 미래 위험이 아니라 현재 결함이다. 픽스처가 `defaults.layout` 에 `direction` 만 줘서 기존 테스트가 전부 통과한다.
+> It is off by exactly `padding − 16`. In such a document, dragging a node inside a free-layout container, or dropping one from the palette, **writes wrong coordinates to the file and the node jumps on the next compile** (the 02-boxmodel §6 S6-A kind). A code comment recorded this as "may drift: known limitation", but it is a present defect, not a future risk. The fixtures give `defaults.layout` only `direction`, so all existing tests pass.
 
-> [!note] `HEADER 28` 4중 중복은 실은 **두 부류**다 — 그리고 layout 이 export 해서는 절반에 닿지 못한다
-> - **좌표계용**(진짜 중복): `layout.ts` 의 `HEADER_LINE_H` + studio 미러. 자식이 어디서 시작하는지를 정한다.
-> - **렌더용**: `packages/export/src/util.ts` 의 `HEADER_H`(SVG 헤더 스트립 rect·아이콘 중심·텍스트 baseline) + `packages/react` `ContainerNode.tsx` 의 `HEADER_HEIGHT`(헤더 밴드 div 높이). 둘 다 `contentOffset` 을 계산하지 않고, **sublabel 가산(+16)을 의도적으로 반영하지 않는다**(`ContainerNode.tsx:15-19` 주석이 그 판단을 적어 뒀다).
+> [!note] The four copies of `HEADER 28` are really **two kinds**, and exporting from layout cannot reach half of them
+> - **For the coordinate system** (true duplicates): `HEADER_LINE_H` in `layout.ts` + the studio mirror. They decide where children start.
+> - **For rendering**: `HEADER_H` in `packages/export/src/util.ts` (SVG header strip rect, icon center, text baseline) + `HEADER_HEIGHT` in `ContainerNode.tsx` of `packages/react` (height of the header band div). Neither computes `contentOffset`, and both **intentionally do not include the sublabel addition (+16)** (the comment at `ContainerNode.tsx:15-19` records that judgement).
 >
-> 그리고 **`@archflow/export` 도 `@archflow/react` 도 `@archflow/layout` 을 의존하지 않는다**(둘 다 core 경유, layout 은 `elkjs` 를 끌고 온다). 백로그가 적은 "layout 이 export 한다" 전제로는 렌더 두 곳에 닿을 수 없다 — 상수를 진짜 한 곳으로 모으려면 **모두가 이미 의존하는 `@archflow/core`** 가 후보다(`normalizePadding`·`Sides`·`Padding` 이 이미 거기 있고 `contentOffset` 은 layout 의 무엇도 필요하지 않다).
+> And **neither `@archflow/export` nor `@archflow/react` depends on `@archflow/layout`** (both go through core, and layout drags in `elkjs`). The backlog's premise "layout exports it" cannot reach the two rendering places. To truly gather the constants in one place, the candidate is **`@archflow/core`, which everyone already depends on** (`normalizePadding`, `Sides` and `Padding` are already there, and `contentOffset` needs nothing from layout).
 
-> [!note] #34 와 묶을 이유는 없었다
-> "#34 를 하다 보면 좌표 변환을 또 만진다" 는 예상은 **틀렸다** — `autoInsertionIndex` 는 배치된 형제 rect 의 중점만 비교해서 `contentOffset` 을 전혀 쓰지 않는다(free 경로는 기존 코드 그대로). 두 항목은 독립이다. #35 의 근거는 위 결함과 아래 미구현 소비처 4곳이다.
+> [!note] There was no reason to bundle it with #34
+> The expectation that "doing #34 means touching the coordinate conversion again" was **wrong**: `autoInsertionIndex` only compares the midpoints of laid-out sibling rects and does not use `contentOffset` at all (the free path is the existing code as is). The two items are independent. The grounds for #35 are the defect above and the 4 unimplemented consumers below.
 
-`packages/layout/src/boxmodel.ts` 신설 — 02-boxmodel §8·§40 의 유일한 구현. `contentOffset(def, opts)` 와 `toParentRelative(parent, absolute, opts)` 를 export 하고 studio 미러(상수 3개 + `headerHeight` + `contentOffset`)를 **삭제**했다. `layoutCache` 가 `opts` 를 rects 와 **짝지어** 보관해 역변환이 그 rects 를 만든 것과 같은 옵션을 쓴다 — 그게 결함 수정의 본체다.
+Created `packages/layout/src/boxmodel.ts`: the only implementation of 02-boxmodel §8 and §40. It exports `contentOffset(def, opts)` and `toParentRelative(parent, absolute, opts)`, and the studio mirror (3 constants + `headerHeight` + `contentOffset`) was **deleted**. `layoutCache` keeps `opts` **paired** with the rects, so the inverse conversion uses the same options that produced those rects: that is the substance of the defect fix.
 
-**의도적으로 남긴 것**: `paddingOf`·`headerHeight`·`Sides`·헤더 상수는 비공개다(헤더 높이 단독을 공개하면 렌더 밴드 높이와 혼용될 길이 열린다). `contentOffset(def, opts)` 는 **기본값을 받지 않는다** — 기본값이 있으면 이 결함의 실패 모드가 새 API 안에 그대로 남는다.
+**Intentionally left out**: `paddingOf`, `headerHeight`, `Sides` and the header constants are private (exposing the header height alone would open the way to mixing it up with the rendered band height). `contentOffset(def, opts)` **takes no default**: with a default, the failure mode of this defect would remain inside the new API.
 
-**거처는 layout 으로 정했다**(core 가 아니라). 함수가 `NodeDef` + `normalizePadding` 밖을 안 써서 코드 사실은 core 를 가리키지만, core 가 이기는 것은 렌더 패키지들이 이 함수를 쓸 때뿐이고 그들은 **다른 양**을 쓴다(아래). 실제 소비자는 {layout, studio} 이고 layout 이 이 함수가 뒤집는 배치를 소유한다. `boxmodel.ts` 를 elkjs 무의존 · `LayoutOptions` type-only 로 둬서 나중에 core 로 옮기고 싶어지면 파일 이동으로 끝난다.
+**Its home is layout** (not core). The function uses nothing beyond `NodeDef` + `normalizePadding`, so the code facts point to core, but core only wins if the rendering packages use this function, and they use **different quantities** (below). The actual consumers are {layout, studio}, and layout owns the placement this function inverts. `boxmodel.ts` has no elkjs dependency and imports `LayoutOptions` type-only, so if moving it to core is wanted later, it is just a file move.
 
-> [!note] 이미 사용자 파일에 들어간 잘못된 좌표는 마이그레이션하지 않았다
-> 수정 후 그 값들은 **더 큰** 올바른 offset 으로 해석되므로 `padding ≠ 16` 문서의 노드가 한 번 눈에 보이게 이동한다(24px 급). `resolveConflict("coords")` 는 좌표를 무변환 재적용하므로 충돌 해소로도 되돌지 않는다. 저장소 픽스처에 `padding` 키가 0건이라 노출면이 사실상 0이어서 마이그레이션을 만들지 않았다.
+> [!note] Wrong coordinates already written into user files were not migrated
+> After the fix those values are read with a **larger**, correct offset, so nodes in documents with `padding ≠ 16` move visibly once (around 24px). `resolveConflict("coords")` reapplies coordinates without conversion, so conflict resolution does not bring them back either. The repository fixtures have 0 `padding` keys, so the exposure is effectively zero and no migration was written.
 
-02-boxmodel §40 이 reparent 수학을 `newRel = childAbs − newParentAbs − contentOffset(newParent)` 로 **문서 계약**에 박아 뒀는데 `packages/layout/src/index.ts` 는 그것을 export 하지 않는다.
+02-boxmodel §40 writes the reparent math into the **document contract** as `newRel = childAbs − newParentAbs − contentOffset(newParent)`, but `packages/layout/src/index.ts` does not export it.
 
-1. `@archflow/layout` 이 `contentOffset(def)` 를 export (04 §2 표에서 studio → layout 의존은 허용)
-2. studio 미러 삭제(HEADER_LINE_H·SUBLABEL_EXTRA_H·DEFAULT_PADDING_FALLBACK·headerHeight·contentOffset)
-3. `toParentRelative(parentDef, parentRect, absolute)` 순수 함수로 빼서 **수치 단위 테스트** — 지금은 좌표 정확성이 픽스처 통합 테스트의 부등호로만 검증된다
+1. `@archflow/layout` exports `contentOffset(def)` (the studio → layout dependency is allowed in the 04 §2 table)
+2. Delete the studio mirror (HEADER_LINE_H, SUBLABEL_EXTRA_H, DEFAULT_PADDING_FALLBACK, headerHeight, contentOffset)
+3. Pull out a pure function `toParentRelative(parentDef, parentRect, absolute)` and add **numeric unit tests**: at the moment coordinate accuracy is verified only by inequalities in fixture integration tests
 
-미구현 소비처 4곳이 같은 변환을 요구한다: reparent(02-boxmodel §40), 아웃라인 재부모화(§1.3), `Mod+G` 그룹으로 묶기(§4.2), free 역변환(§4.3). 부수: `HEADER 28` 이 layout.ts / editorStore.ts / packages/export/src/util.ts / packages/react ContainerNode.tsx **4곳**에 있다.
+4 unimplemented consumers need the same conversion: reparent (02-boxmodel §40), outline reparenting (§1.3), `Mod+G` grouping (§4.2), free inverse conversion (§4.3). Side note: `HEADER 28` is in **4 places**: layout.ts / editorStore.ts / packages/export/src/util.ts / packages/react ContainerNode.tsx.
 
-### ~~#30 `core.validate` 방어성 — 임의 데이터에 던진다~~ ✅ 2026-08-01
+### ~~#30 `core.validate` robustness: it throws on arbitrary data~~ ✅ 2026-08-01
 
-`validate(input: unknown)` 이 계약인데 타입이 어긋난 잎에서 `TypeError` 를 던졌다. 던지면 `io.checkSource` 의 try/catch 가 **위치 없는** E000 "검증 불가 상태" 하나로 뭉개서 사용자는 어느 줄이 문제인지 알 수 없다.
+The contract is `validate(input: unknown)`, yet it threw `TypeError` at leaves with mismatched types. When it throws, the try/catch in `io.checkSource` collapses it into a single **location-less** E000 "Could not validate", and the user cannot tell which line is the problem.
 
-**케이스를 손으로 열거하지 않고 fuzz 로 찾았다**(`packages/core/src/validate.fuzz.test.ts`, fast-check). 손 열거는 내가 상상한 모양만 덮는데 이 함수의 위험은 정확히 "상상하지 못한 모양" 이다. 구조는 스키마를 흉내내고 **잎만 적대적으로** 만드는 arbitrary 라야 깊은 경로가 열린다 — 완전 무작위 JSON 은 `version` 검사에서 조기 탈락한다.
+**The cases were found by fuzzing rather than listed by hand** (`packages/core/src/validate.fuzz.test.ts`, fast-check). A hand-made list only covers the shapes I imagined, and the danger of this function is exactly "shapes not imagined". The arbitrary has to mimic the schema's structure and make **only the leaves adversarial** to open deep paths: fully random JSON drops out early at the `version` check.
 
-fuzz 가 백로그에 적어 둔 3건 말고 **네 번째·다섯 번째**를 찾았다: `views: [null]`(`v.id` 접근) · `icons: {inline: null}`(`Object.keys(null)`) · `children` 이 문자열일 때 `walk2` 의 `forEach`.
+Besides the 3 cases recorded in the backlog, the fuzzer found a **fourth and fifth**: `views: [null]` (accessing `v.id`) · `icons: {inline: null}` (`Object.keys(null)`) · `forEach` in `walk2` when `children` is a string.
 
-**가장 큰 발견은 그 다음이었다 — 잎 하나의 타입 오류가 의미검사 전체를 껐다.** `fatal` 이 경로의 **첫 조각만** 봐서 `nodes[0].z` 도 "nodes 붕괴" 로 취급했다. 노드 하나에 `z: "x"` 를 적어 두면 id 중복(E202)·미존재 참조(E201)·조상↔자손(E211) 진단이 **통째로 사라졌다**(실측). 주석이 *"version/nodes 누락, 타입 붕괴"* 라고 적어 둔 의도와 코드가 어긋난 것이다. `path.length === 1` 로 좁혔다. 이 좁힘과 잎 가드는 **한 쌍**이다 — 좁히면 의미검사가 깨진 문서에 실제로 도달하므로, 가드 없이는 크래시가 늘어난다. 되돌릴 때도 함께 되돌려야 한다.
+**The biggest finding came after that: a type error in one leaf turned off all semantic checks.** `fatal` looked only at the **first segment** of the path, so `nodes[0].z` was also treated as "nodes collapsed". Writing `z: "x"` on one node made the diagnostics for duplicate ids (E202), nonexistent references (E201) and ancestor↔descendant (E211) **vanish entirely** (measured). The code disagreed with the intent the comment recorded, *"version/nodes missing, type collapse"*. Narrowed to `path.length === 1`. This narrowing and the leaf guards are **a pair**: once narrowed, semantic checks actually reach broken documents, so without the guards crashes would increase. They must also be reverted together.
 
-**설계**: 잎을 만지는 자리마다 `strOf`/`arrOf`/`objOf` 를 통과시키고, 타입이 어긋나면 **조용히 건너뛴다**. 스키마가 이미 그 경로에 E101/E104 를 냈기 때문이다(관련 필드 전부 스키마에 타입이 있다). 겹쳐 내면 같은 줄에 중복 마커가 쌓이고, 더 나쁘게는 **원인을 잘못 지목하는 진단**이 된다 — `from`/`to` 가 둘 다 없으면 `undefined === undefined` 라서 `E206 from == to ("undefined")` 가 나왔다. 유령 진단 네 종류를 없앴다(E206 자기 루프 · E201 `"undefined"` · 스칼라 `kinds` 의 미사용 kind `"0"` · 배열로 적힌 엣지의 미지 키 `"0"`).
+**Design**: every spot that touches a leaf goes through `strOf`/`arrOf`/`objOf`, and on a type mismatch it is **silently skipped**, because the schema has already raised E101/E104 on that path (all the related fields have types in the schema). Raising both stacks duplicate markers on one line, and worse, gives **diagnostics that point to the wrong cause**: with both `from` and `to` missing, `undefined === undefined` produced `E206 from == to ("undefined")`. Four kinds of phantom diagnostics were eliminated (E206 self loop · E201 `"undefined"` · the unused kind `"0"` of a scalar `kinds` · the unknown key `"0"` of an edge written as an array).
 
-**정규화 층에서는 자리를 지킨다.** 객체가 아닌 노드 항목을 걸러내면 뒤 형제들의 진단 경로가 전부 한 칸씩 밀린다 — 빈 노드로 대신 채운다.
+**The normalization layer keeps positions.** Filtering out node items that are not objects would shift the diagnostic paths of all later siblings by one, so they are replaced with an empty node.
 
-**#30-3(엣지 경로 인덱스)**: `edgeAt[i]` = 정규화된 `doc.edges[i]` 의 원문 인덱스. 파스 실패한 EdgeString 이 앞에 있으면 뒤 엣지의 마커가 **그 실패한 줄**에 찍혔다. 실측(실브라우저): `- "쓰레기"` / `- a -> nope` 두 줄에 각각 E106·E201 마커가 제 줄에 찍힌다(전에는 둘 다 4번째 줄).
+**#30-3 (edge path index)**: `edgeAt[i]` = the source index of the normalized `doc.edges[i]`. If an EdgeString that failed to parse came first, the markers of later edges landed **on the failed line**. Measured (real browser): on the two lines `- "garbage"` / `- a -> nope`, the E106 and E201 markers each land on their own line (before, both landed on line 4).
 
-**mutant 스윕 26종 중 22종 검출.** 살아남은 4종은 전부 **관측 불가**임을 확인했다 — `isContainer` 의 undefined 키 · `ancestry` 의 undefined 원소 · `detectVariantCycles` 의 `extends` · `layout.mode`. 이들은 크래시를 막는 가드가 아니라 `!`(non-null 단정)를 쓰지 않기 위한 **타입 정직성**이라 테스트로 지킬 대상이 아니다. 반대로 `doc.nodes` 에 씌웠던 `arrOf` 는 **지웠다** — 바로 위 `normalizeDoc` 이 만든 배열이어서 불변식이 같은 파일에서 증명되고, 남겨 두면 "배열이 아닐 수도 있다" 는 거짓 신호가 된다.
+**22 of 26 mutants in the sweep were caught.** The 4 survivors were all confirmed **unobservable**: the undefined key of `isContainer` · the undefined element of `ancestry` · `extends` in `detectVariantCycles` · `layout.mode`. These are not guards against crashes but **type honesty**, there to avoid `!` (non-null assertion), so tests have nothing to protect. Conversely, the `arrOf` that had been put around `doc.nodes` was **removed**: the array is made by `normalizeDoc` right above, so the invariant is proven in the same file, and leaving it would be a false signal that "it might not be an array".
 
-실측(실브라우저, 소스 패널): `- {id: a, z: "x"}` / `- {id: a}` / `- a -> nope` 세 줄에 각각 마커 3개 + 상태바 `오류 3`. 전에는 첫 줄 하나만 나왔다.
+Measured (real browser, source panel): 3 markers, one on each of the lines `- {id: a, z: "x"}` / `- {id: a}` / `- a -> nope`, + status bar `3 errors`. Before, only the one on the first line appeared.
 
-### ~~#20 io — 새 키 삽입 위치가 §10.2 정준 순서를 안 지킨다~~ ✅ 2026-07-31
+### ~~#20 io: the insert position of a new key does not follow the §10.2 canonical order~~ ✅ 2026-07-31
 
-block 맵은 무조건 **첫 pair 뒤**, flow 맵은 맨 뒤에 넣고 있었다. 이제 `KNOWN_KEYS` 순서표에서 자리를 찾는다(block·flow 양쪽).
+Block maps always inserted after the **first pair**, and flow maps at the end. Now the position is found from the `KNOWN_KEYS` order table (for both block and flow).
 
-**순서의 SSOT 를 새로 만들지 않았다.** 같은 순서가 이미 코드에 네 번 있다(스키마 `properties` 선언 순서 · `KNOWN_KEYS` · `NodeDef` 인터페이스 · 01-schema §3.1 표) — 다섯 번째를 만들면 드리프트 지점만 늘어난다. `KNOWN_KEYS` 를 순서 계약으로도 쓰고, **KNOWN_KEYS ↔ 스키마 선언 순서**를 묶는 가드를 `keyorder.test.ts` 에 뒀다(원래 did-you-mean 용이라고 적혀 있던 상수라 그 역할 확장을 명시적으로 잠글 필요가 있었다).
+**No new SSOT for the order was created.** The same order already appears four times in the code (schema `properties` declaration order · `KNOWN_KEYS` · the `NodeDef` interface · the table in 01-schema §3.1), and making a fifth would only add a drift point. `KNOWN_KEYS` also serves as the order contract, and a guard tying **KNOWN_KEYS ↔ schema declaration order** was put in `keyorder.test.ts` (the constant was originally described as being for did-you-mean, so the extension of its role needed to be locked explicitly).
 
-**앵커는 다음 키가 아니라 이전 키다.** 다음 키의 줄 앞에 삽입하면 그 키에 달린 **앞 주석이 새 키 위로 올라간다** — #38 이 시퀀스 항목에서 겪고 있는 그 결함을 새로 만드는 셈이다. 테스트로 고정했다.
+**The anchor point is the previous key, not the next key.** Inserting before the next key's line would **move the leading comment of that key above the new key**, which would create anew the defect that #38 has with sequence items. Pinned by a test.
 
-**이 계약을 잠그는 테스트가 리포에 하나도 없었다.** `valuestyle.test.ts` 의 신규 키 케이스는 헬퍼가 줄을 정규식으로 모아 순서 비민감이고, 의미 동치성·property 테스트는 `hashValue`(키 정렬) 비교라 원리적으로 면역이다. 그래서 **가드를 먼저 쓰고**(9/16 실패) 구현했다.
+**The repo had not a single test locking this contract.** In the new-key case of `valuestyle.test.ts` the helper collects lines by regex and is order insensitive, and the semantic equivalence and property tests compare by `hashValue` (keys sorted), so they are immune in principle. So **the guard was written first** (9/16 failing) and then implemented.
 
-mutant 스윕이 결함 하나를 더 드러냈다 — 앵커 비교를 `<` 로 두면 순서표에 없는 키를 둘 넣을 때 **두 번째가 첫 번째 앞에 꽂힌다**(둘 다 랭크 `Infinity` 라 마지막 유한 랭크 키 뒤로 간다). `<=` 로 고치고 테스트를 추가했다.
+The mutant sweep exposed one more defect: with `<` in the anchor comparison, inserting two keys that are not in the order table **puts the second before the first** (both rank `Infinity`, so each goes after the last key with a finite rank). Fixed to `<=` and a test added.
 
-별건으로 남긴 것: `serializeSeqItem`(node.add 가 쓰는 신규 객체 직렬화)이 중첩 값을 block 맵 여러 줄로 쓴다 — §10.2 의 "새 키는 flow 맵" 과 어긋난다. #20 과 다른 결함이라 손대지 않았다.
+Left as a separate item: `serializeSeqItem` (serialization of new objects, used by node.add) writes nested values as multi-line block maps, which disagrees with §10.2's "new keys are flow maps". It is a different defect from #20, so it was not touched.
 
-### ~~#38 block 시퀀스 중간 삽입이 앞 항목의 주석을 새 노드에 재귀속시킨다~~ ✅ 2026-08-01
+### ~~#38 Inserting into the middle of a block sequence reassigns the previous item's comment to the new node~~ ✅ 2026-08-01
 
-`insertPointBefore`(`packages/io/src/document.ts`)가 대상 항목의 **앞줄 주석 블록보다 앞**을 삽입점으로 준다. 세 경로가 그것을 쓴다 — `node.add`(index) · `edge.add`(index) · `node.move`(목적지).
+`insertPointBefore` (`packages/io/src/document.ts`) gives an insertion point **before the comment block on the lines preceding** the target item. Three paths use it: `node.add` (index) · `edge.add` (index) · `node.move` (destination).
 
-뒤에서 앞으로 연속된 **주석·빈 줄**을 훑고, 그 런에 주석이 하나라도 있으면 런 시작을 준다. 빈 줄을 함께 넘기는 이유는 `빈 줄 + 주석 + 항목` 이 하나의 시각적 묶음이라서다. **주석이 없으면 예전 동작 그대로** — 빈 줄만 있는 런은 의미를 옮기지 않으므로 고칠 결함이 없고, 건드리면 기존 바이트 단정들이 흔들린다.
+It scans backwards over consecutive **comment and blank lines**, and if the run contains at least one comment, gives the start of the run. Blank lines are included because `blank line + comment + item` is one visual group. **Without a comment, behavior is as before**: a run of only blank lines carries no meaning across, so there is no defect to fix, and touching it would disturb the existing byte assertions.
 
-가드를 먼저 썼다(7/14 실패 → 구현 → 17/17). 합성 문서만으로 끝내지 않고 **실제 픽스처의 구역 헤더**(`# ── 외부 ──`, `# ── AWS 운영망 ──`)로도 고정했다 — 그것이 이 결함이 위험한 이유 그 자체다. mutant 7종 전부 검출.
+The guard was written first (7/14 failing → implementation → 17/17). It does not stop at synthetic documents: it is also pinned with **section headers of a real fixture** (`# ── External ──`, `# ── AWS production ──`), which is the very reason this defect is dangerous. All 7 mutants caught.
 
-실측(실브라우저, 실제 픽스처): 아웃라인에서 `nginx` 를 `cloud` 위쪽 띠에 놓으면 최상위로 옮겨지면서 **`# ── AWS 운영망 ──` 헤더 앞**에 놓이고, 헤더는 그대로 `cloud` 를 설명한다. 예전에는 헤더와 `cloud` 사이에 끼어 헤더가 `nginx` 것이 됐다.
+Measured (real browser, real fixture): placing `nginx` in the band above `cloud` in the outline moves it to the top level, **before the `# ── AWS production ──` header**, and the header still describes `cloud`. Before, it was wedged between the header and `cloud`, and the header became `nginx`'s.
 
-**제거·이동-출발 쪽은 일부러 대칭으로 만들지 않았다** — #52 로 세웠다.
+**The removal and move-departure side was deliberately not made symmetric**: filed as #52.
 
-### #39 flow 시퀀스 중간 삽입이 앵커를 가로채고 그 undo 가 막힌다 — **#56 Phase 1 에 포함**
+### #39 Inserting into the middle of a flow sequence hijacks an anchor, and its undo is blocked: **included in #56 Phase 1**
 
-`nodes: [&an {id: a}, {id: c}]` 에 index 0 삽입 시 삽입점이 항목 `range[0]` 앞이고 앵커는 range 밖이라 **앵커가 새 항목을 가리키게 된다** → 별칭 의미가 조용히 바뀐다. 더 나쁜 것은 역연산(`node.remove`)이 *"앵커·태그가 붙은 flow 시퀀스 항목은 제거를 지원하지 않습니다"* 로 거부돼 **`Mod+Z` 가 아무 일도 하지 않는 막다른 길**이 된다 — 제거 쪽엔 가드가 있는데 삽입 쪽엔 없다.
+When inserting at index 0 into `nodes: [&an {id: a}, {id: c}]`, the insertion point is before the item's `range[0]` and the anchor is outside the range, so **the anchor comes to point at the new item** → the meaning of aliases changes silently. Worse, the inverse op (`node.remove`) is refused with *"removing a flow sequence item with an anchor or tag is not supported"*, a **dead end where `Mod+Z` does nothing**: the removal side has a guard but the insertion side does not.
 
-앵커를 쓰는 픽스처가 현재 없어 실사용 노출은 0이지만, index 경로만의 신규 노출면이다. #9(앵커/별칭 의미 분기)와 함께 결정할 것.
+No fixture currently uses anchors, so real exposure is 0, but it is a new exposure surface on the index path only. Decide it together with #9 (anchor/alias meaning divergence).
 
-### ~~#52 제거·이동-출발이 주석을 남긴다~~ ✅ 결정 2026-08-01 — **(a) 현행 유지**
+### ~~#52 Removal and move-departure leave comments behind~~ ✅ decided 2026-08-01: **(a) keep the current behavior**
 
-#38 의 반대쪽이다. 항목을 지우거나 다른 자리로 옮기면 그 항목의 앞줄 주석이 **제자리에 남아** 다음 항목을 설명하는 것처럼 된다.
+The other side of #38. Deleting an item or moving it elsewhere leaves the comment lines preceding it **in place**, so they appear to describe the next item.
 
 ```yaml
 children:
   - {id: a}
-  # b 설명          ← b 를 지우면 이 주석이 c 를 설명하는 것처럼 남는다
+  # b description   ← delete b and this comment stays, as if it described c
   - {id: b}
   - {id: c}
 ```
 
-**#38 과 함께 고치지 않은 이유**를 남긴다. ADR 0004 가 *"삽입만 고치면 그 상태를 만드는 제거 경로가 남는다"* 는 교훈을 주지만, 그 사례는 제거가 **무효 YAML** 을 쓰는 정확성 결함이었다. 여기는 양쪽 다 유효한 YAML 이고 *"주석을 누가 소유하는가"* 라는 **판단**이다. 그리고 파서는 구역 헤더와 항목 설명을 구분할 수 없다 — 픽스처의 `# ── 외부 ──` 는 `user` 의 설명이 아니라 그 아래 묶음의 헤더인데, `user` 를 지울 때 함께 지우면 **눈에 보이지 않는 데이터 손실**이 된다. 남기면 diff 에 보이고 되돌릴 수 있다. 되돌릴 수 있는 쪽을 골랐다.
+**The reason it was not fixed together with #38** is recorded here. ADR 0004 teaches that *"fixing only insertion leaves the removal path that creates that state"*, but in that case removal wrote **invalid YAML**, a correctness defect. Here both sides are valid YAML, and it is a **judgement** about *"who owns the comment"*. Moreover, a parser cannot tell section headers from item descriptions: `# ── External ──` in the fixture is not a description of `user` but the header of the group below it, and deleting it along with `user` would be **invisible data loss**. Keeping it shows in the diff and can be undone. The reversible side was chosen.
 
-닫으려면 결정이 필요하다: (a) 지금처럼 남긴다(현행, 테스트로 고정됨) / (b) 항목과 함께 지운다 — 구역 헤더 손실을 감수 / (c) 휴리스틱으로 가른다(예: 구분선 문자 `──` 가 들어간 주석은 헤더로 보고 남긴다) — 규칙이 문서에 없으면 임의적이다.
+Closing it needs a decision: (a) keep them as now (current behavior, pinned by tests) / (b) delete them with the item, accepting the loss of section headers / (c) split by heuristic (for example, keep comments containing the divider characters `──` as headers); without a rule in the document this is arbitrary.
 
-**결정: (a) 남긴다.** 코드 변경 없음 — 현행이 그대로 정답이다.
+**Decision: (a) keep them.** No code change: the current behavior is the right answer.
 
-근거 셋: ① 파서는 **구역 헤더와 항목 설명을 구분할 수 없다**. 픽스처의 `# ── 외부 ──` 는 `user` 의 설명이 아니라 그 아래 묶음의 헤더인데, 함께 지우면 **눈에 보이지 않는 데이터 손실**이 된다. ② 남기면 잘못 귀속돼도 **diff 에 보이고 되돌릴 수 있다** — 이 리포가 반복해서 고른 "되돌릴 수 있는 쪽" 기준이다. ③ (c) 휴리스틱은 규칙이 문서에 없어 임의적이고, 그 임의성이 나중에 "왜 이 주석만 지워졌나" 를 만든다.
+Three grounds: ① the parser **cannot tell section headers from item descriptions**. `# ── External ──` in the fixture is not a description of `user` but the header of the group below it, and deleting it along with `user` would be **invisible data loss**. ② If kept, even a wrong attribution **shows in the diff and can be undone**: the "reversible side" criterion this repo has chosen repeatedly. ③ The (c) heuristic has no rule in the documents, so it is arbitrary, and that arbitrariness later produces "why was only this comment deleted?".
 
-현재 동작은 `packages/io/src/comments.test.ts` 의 마지막 describe 가 바이트로 고정한다 — 이 결정을 뒤집으면 그 검사가 신호를 준다.
+The current behavior is pinned byte for byte by the last describe in `packages/io/src/comments.test.ts`: if this decision is reversed, that check will signal it.
 
-**연쇄**: #11 의 "flow 뷰 치환 주석" 잔여가 걸고 있던 두 결정 중 하나가 이것으로 풀렸다. 남은 하나는 #9 다.
+**Knock-on effect**: of the two decisions that the "flow view substitution comment" remainder of #11 depended on, one is now settled. The other is #9.
 
-### ~~#11 io 잔여 소품 — 음수 index · 빈 맵 · `removeFlowSeqItem` 중복 · flow 뷰 주석~~ ✅ 2026-08-01
+### ~~#11 Small io leftovers: negative index, empty map, duplicated `removeFlowSeqItem`, flow view comments~~ ✅ 2026-08-01
 
-네 줄로 적혀 있던 목록(= ADR 0004 「남은 위험」의 네 불릿)을 항목별로 **실측 조사 + 적대 검증**했다. 결과가 네 갈래로 갈렸다 — 그리고 **한 줄짜리 리팩터 메모가 정확성 결함 둘을 감추고 있었다.**
+The list written as four lines (= the four bullets of "Remaining risks" in ADR 0004) was **investigated by measurement and adversarially reviewed** item by item. The results split four ways, and **a one-line refactoring memo had been hiding two correctness defects.**
 
-**1. 음수·소수 `index` — 실재. `core.isValidInsertIndex` 로 닫았다.**
-백로그가 인용한 01-schema §10 에는 **이 계약이 없다**(전문에 문자열 `index` 가 0회). 실제로 적혀 있는 곳은 03-ux §1.3 이고, 거기서 계약은 *"그 정의역에 아예 들어가지 않는 것"* 이라는 **생산자 규율**이다 — 즉 **어느 층도 검증 의무를 지지 않았다**. 규율을 강제로 바꿨다: core·io 가 **같은 술어**로 0 이상의 정수만 받는다. clamp 가 아니라 거부인 이유는 clamp 가 음수를 "중간 삽입" 경로로 넣어 앵커(#9·#39)·주석 런(#38·#52) 표면을 건드리기 때문이다 — 미결 결정을 끌어온다.
-`node.move` 는 백로그에 없던 별개 분기였다(io 가 `relocateNode` 에서 이미 clamp 해 core 와 **다르게** 갈렸고, flow 표기에서는 `relocateNode` 가 발동하지 않아 io 안에서도 두 결과를 냈다). 함께 닫혔다.
-**별건으로 하나 더 나왔다** — `patch.ts` 의 `edge.add` 역연산이 `ids[op.index]` 를 써서 `index > len` 에서도 `id: undefined` 를 만들었다. **undo 가 영구히 실패**하고 studio 는 실패한 엔트리를 스택에 되돌리므로 `Mod+Z` 가 계속 막힌다. 삽입된 항목의 실효 위치로 고쳤다.
+**1. Negative and fractional `index`: real. Closed with `core.isValidInsertIndex`.**
+01-schema §10, which the backlog cites, **does not contain this contract** (the string `index` appears 0 times in the whole text). Where it is actually written is 03-ux §1.3, and there the contract is a **producer discipline**, *"it never enters that domain at all"*, meaning **no layer was obliged to validate**. The discipline was turned into enforcement: core and io accept only integers of 0 or more, using **the same predicate**. It rejects rather than clamps because a clamp would send negatives down the "insert in the middle" path and touch the anchor (#9, #39) and comment run (#38, #52) surfaces, dragging in open decisions.
+`node.move` was a separate branch not in the backlog (io already clamped in `relocateNode`, diverging **differently** from core, and with flow notation `relocateNode` does not fire, so io itself gave two results). Closed together.
+**One more separate item turned up**: the inverse of `edge.add` in `patch.ts` used `ids[op.index]`, producing `id: undefined` even when `index > len`. **Undo fails forever**, and since studio puts the failed entry back on the stack, `Mod+Z` stays blocked. Fixed to use the effective position of the inserted item.
 
-**2. 빈 맵 — 결함 없음.** ADR 0003 의 실패 양식(형제가 없어 `seqItemIndent` 가 0)이 맵에는 성립하지 않는다. 중첩 맵에 키를 삽입하는 op 자체가 없고(`NodeField`/`EdgeField` 가 평면), 빈 flow 맵 치환은 정상이다. **확인이 없었을 뿐**이라 확인을 테스트로 남겼다. 함께: `setMapField` 의 "빈 block 맵" 분기는 **도달 불가**여서(YAML 은 빈 block 맵을 표기할 수 없다) 지웠다.
-조사 과정에서 **다른 결함**이 나왔다 — 값이 없는 키에 줄끝 주석이 있으면(`label: # todo`) 파서가 주는 null 값의 range 시작이 `#` 위치라, 값 치환이 그 사이 공백을 먹어 **주석이 값에 흡수**된다(`label: L# todo` → 값이 `"L# todo"`). YAML 오류 0건·손상 가드 통과·core 와 의미 분기 = 조용한 값 오염. 폭 0 값이면 콜론 뒤에 **삽입만** 하도록 고쳤다(주석은 원문 자리·원문 공백 그대로). 블록 값 위의 키 줄끝 주석은 **안 고쳤다** — §10.2 가 승인한 인라인 접힘(#51)에 걸려 있고 주석 이주는 #52 판단이다.
+**2. Empty map: no defect.** The failure mode of ADR 0003 (`seqItemIndent` being 0 because there is no sibling) does not hold for maps. There is no op that inserts a key into a nested map at all (`NodeField`/`EdgeField` are flat), and substituting into an empty flow map works. **Only the check was missing**, so the check was left as a test. Also: the "empty block map" branch of `setMapField` was **unreachable** (YAML cannot express an empty block map) and was removed.
+The investigation turned up **a different defect**: when a key without a value has an end-of-line comment (`label: # todo`), the range start of the null value the parser gives is the `#` position, so substituting the value eats the whitespace in between and **the comment is absorbed into the value** (`label: L# todo` → the value is `"L# todo"`). 0 YAML errors, passes the corruption guard, diverges in meaning from core = silent value contamination. For zero-width values it now **only inserts** after the colon (the comment keeps its original place and whitespace). The end-of-line comment on a key above a block value was **not fixed**: it involves the inline collapse approved by §10.2 (#51), and moving comments is a #52 judgement.
 
-**3. `removeFlowSeqItem` 중복 — "중복" 이 아니라 정확성 결함 둘이었다.** ADR 0004 는 *"로직이 거의 같다"* 고 적었고 백로그는 그것을 `- removeFlowSeqItem 중복` 한 줄로 줄였다. 그 "거의" 가 결함이었다: 구분자 흡수 스캔이 `/\s/` 라 **주석에 눈이 멀어** (i) 구분자 뒤 같은 줄 주석에서 보호 공백을 먹어 `[#` → `MISSING_CHAR`, (ii) 구분자가 주석 다음 줄에 있으면 쉼표를 못 먹어 `[ ,` → `UNEXPECTED_TOKEN`. (i) 은 시퀀스 전용, (ii) 는 시퀀스·맵 **양쪽**. 손상 가드가 잡아 파일은 안 망가지지만 studio 에서는 op 가 취소되고 E999 만 떠서 **그 노드를 지울 수도 옮길 수도 없었다**.
-`flowSeparatorSpan` 하나로 고친 뒤 두 호출자가 공유한다. **순서가 중요하다** — 먼저 고치고 그 다음 추출. 반대로 하면 결함을 공통부로 승격한다(적대 검증이 이것을 지적했다: 조사자는 "정상" 이라고 본 `removePair` 를 통합 기준선으로 삼자고 했는데 그쪽에도 (ii) 가 있었다).
+**3. Duplicated `removeFlowSeqItem`: not "duplication" but two correctness defects.** ADR 0004 said *"the logic is almost the same"*, and the backlog reduced it to the single line `- removeFlowSeqItem duplication`. That "almost" was the defect: the separator absorbing scan was `/\s/`, **blind to comments**, so (i) with a comment on the same line after the separator, it ate the protective space → `[#` → `MISSING_CHAR`, and (ii) with the separator on the line after a comment, it did not eat the comma → `[ ,` → `UNEXPECTED_TOKEN`. (i) is sequence only; (ii) affects **both** sequences and maps. The corruption guard caught it so the file was not damaged, but in studio the op was cancelled and only E999 appeared, so **that node could be neither deleted nor moved**.
+It was fixed in a single `flowSeparatorSpan`, now shared by both callers. **Order matters**: fix first, then extract. The other way round promotes the defect into the shared part (the adversarial review pointed this out: the investigator proposed using `removePair`, which they considered "fine", as the consolidation baseline, but it had (ii) too).
 
-**4. flow 뷰 치환 주석 — 결정 대기로 이관(#9·#52).** 적대 검증 **2/2 가 반박했다**. 백로그 문장은 문자 그대로 참이지만 ADR 0004(accepted)가 「남은 위험」으로 **수용한** 한계이고, 닫으려면 코드가 아니라 결정이 먼저다: 필드 단위 편집으로 바꾸면 앵커를 **보존**하게 되어 #9(별칭 사이트 의미 분기)에 정면으로 들어가고, 주석 소실이 **주석 낡음**으로 바뀌어 #52 판단을 요구한다. `view.upsert` 는 core 도 통째 교체라 필드 단위 편집은 최적화가 아니라 **op 의미의 재정의**다.
-대신 **현행을 바이트로 고정**하고 ADR 0004 의 문장을 바로잡았다 — "flow 뷰" 가 아니라 **블록 경로가 더 넓다**(한 줄로 적힌 항목이 여러 줄로 펼쳐지고 `collapse: [a, b]` 도 block 으로 바뀐다).
+**4. Flow view substitution comments: moved to pending decision (#9, #52).** **2/2 adversarial reviews refuted it.** The backlog sentence is literally true, but it is a limit that ADR 0004 (accepted) **accepts** under "Remaining risks", and closing it needs a decision before code: switching to field-level editing would **preserve** anchors and walk straight into #9 (meaning divergence at alias sites), and comment loss would turn into **comment staleness**, requiring a #52 judgement. `view.upsert` replaces wholesale in core too, so field-level editing is not an optimization but a **redefinition of the op's meaning**.
+Instead, the **current behavior is pinned byte for byte** and the sentence in ADR 0004 corrected: it is not "flow views" but **the block path that is wider** (an item written on one line is expanded into several lines, and `collapse: [a, b]` also changes to block).
 
-**조사가 스튜디오 결함 하나를 더 드러냈다 — 패치 실패가 캔버스를 영구히 얼렸다.** `applyOpsAtomically`·`recompute` 의 catch 가 E999 를 `this.diagnostics` 에 **누적**하고, `recompute` 는 error 가 하나라도 있으면 조기 반환하므로(§2.1), **한 번 실패하면 이후 성공한 모든 편집이 캔버스에 닿지 않았다** — 문서·소스는 옳게 바뀌는데 화면만 멈춰 "편집이 먹지 않는 에디터" 가 된다. 탈출구는 소스 패널 타이핑·리로드·파일 열기뿐. 범주 오류였다: 패치 실패는 doc·source 를 건드리지 않으므로 문서는 직전과 똑같이 유효하다. **문서 진단과 연산 진단을 분리**하고 시도마다 소거한다(화면에는 그대로 보여준다 — 사라지는 것은 "차단" 자격뿐).
+**The investigation exposed one more studio defect: a failed patch froze the canvas permanently.** The catches of `applyOpsAtomically` and `recompute` **accumulated** E999 in `this.diagnostics`, and `recompute` returns early if there is any error (§2.1), so **after one failure, no later successful edit ever reached the canvas**: the document and source changed correctly but the screen stopped, making it "an editor where edits do not take". The only ways out were typing in the source panel, reloading or opening a file. It was a category error: a failed patch does not touch doc or source, so the document is exactly as valid as before. **Document diagnostics and operation diagnostics are now separated**, and the latter are cleared on every attempt (they are still shown on screen; what disappears is only the right to "block").
 
-**§10.1 의 무손실 조건이 반만 구현돼 있었다.** 객체 엣지의 문자열 강등은 *"무손실 왕복이 확인될 때만"* 인데 `edgeStringIfExpressible` 은 **필드 표현 가능성만** 보고 주석을 안 셌다. **출하된 버튼 둘**(엣지 인스펙터 waypoints "모두 제거" · 마지막 waypoint 더블클릭)이 항목 내부 주석을 조용히 지웠다. 주석·앵커·태그가 있으면 강등하지 않고 객체 표기를 유지한다 — 스펙 문장을 글자 그대로 구현하는 것이고, 주석을 옮기지 않으니 #52 판단을 새로 만들지 않는다.
+**The lossless condition of §10.1 was only half implemented.** Demoting an object edge to a string is allowed *"only when a lossless round trip is confirmed"*, but `edgeStringIfExpressible` checked **only whether the fields were expressible** and did not count comments. **Two shipped buttons** (the edge inspector's waypoints "Remove all" · double-clicking the last waypoint) silently deleted comments inside the item. With a comment, anchor or tag, it now keeps the object notation instead of demoting: this implements the spec sentence literally, and since no comment moves, it creates no new #52 judgement.
 
-**실측(실브라우저, 출하된 버튼)**: `to: b            # 목적지는 손으로 골랐다` + `waypoints` 를 가진 엣지에서 인스펙터 "모두 제거" 를 누르면 `waypoints` 만 사라지고 **주석과 그 열 정렬이 그대로 남는다**. 예전에는 항목 전체가 `- "a -> b"` 로 바뀌며 주석이 사라졌다.
+**Measured (real browser, shipped button)**: on an edge with `to: b            # destination picked by hand` + `waypoints`, pressing "Remove all" in the inspector removes only `waypoints`, and **the comment and its column alignment stay**. Before, the whole item turned into `- "a -> b"` and the comment vanished.
 
-테스트 +45(총 914). mutant 22종 중 **19종 검출**. 남은 3종은 (a) 도달 불가한 빈 block 맵 단정, (b) `compute` 종 오류 소거(엔진을 던지게 만드는 문서를 만들 수 없어 미검증 — 방어적 대칭으로 남겼다), (c) 강등 차단에서 **앵커·태그** 부분(앵커는 항목 range 밖이라 강등해도 살아남아 그 자체로는 결함이 아니다 — `edges: [&e1 {...}, *e1]` 처럼 별칭이 항목을 가리키는 문서에서 doc↔source 분기를 피하려는 보수적 선택이고, #9 가 정해지면 다시 볼 자리다).
++45 tests (914 total). **19 of 22 mutants caught.** The 3 survivors are (a) the unreachable empty block map assertion, (b) clearing of `compute` kind errors (not verified because no document that makes the engine throw can be built; kept as defensive symmetry), and (c) the **anchor/tag** part of the demotion block (an anchor is outside the item range and survives demotion, so it is not a defect in itself: it is a conservative choice to avoid doc↔source divergence in documents where an alias points at the item, such as `edges: [&e1 {...}, *e1]`, to be revisited once #9 is settled).
 
-### ~~#56 앵커 그래프 Phase 1~~ ✅ 2026-08-01 — 상세는 [[0006-anchor-graph]]
+### ~~#56 Anchor graph Phase 1~~ ✅ 2026-08-01: details in [[0006-anchor-graph]]
 
-앵커·별칭을 CST 에서 한 번에 뽑은 **명시적 곁테이블**을 io 가 소유한다. "이 앵커에 별칭이 몇 개, 어디에" 를 아는 순간 여섯 곳의 임시 규칙이 하나가 됐다 — *"별칭이 편집 스팬 밖에 남는 정의는 지우지도 대체하지도 않는다."* **#39·#53 이 그 안에서 닫혔다.**
+io now owns an **explicit side table** of anchors and aliases extracted from the CST in one pass. The moment it knew "how many aliases this anchor has, and where", the ad hoc rules in six places became one: *"a definition whose alias remains outside the edit span is neither deleted nor replaced."* **#39 and #53 closed within it.**
 
-**설계 다섯 군데가 실측과 달랐고 전부 구현 중에 잡혔다** — 그중 둘은 내가 방금 쓴 코드의 결함이었다: 역스캔이 **주석 안의 같은 이름 앵커**를 집어 조용한 손상을 만들었고(주석 선마스킹으로 수정), **이름 하나에 항목 하나** 모델이 같은 이름 재정의에서 판정을 틀리게 했다(문서 순서 배열 + 최근접 정의 바인딩). 그리고 **태그도 앵커처럼 재바인딩한다**는 것(`[!!map {id: x}, {id: y}]` → x 를 지우면 y 가 타입을 물려받는다)을 테스트가 드러내 대상을 props 전체로 넓혔다.
+**Five places in the design differed from measurement and all were caught during implementation**, two of them defects in code I had just written: the backward scan picked up **an anchor of the same name inside a comment**, creating silent corruption (fixed by masking comments first), and the **one entry per name** model misjudged redefinitions of the same name (document-order array + binding to the nearest definition). Also, tests revealed that **tags rebind just like anchors** (`[!!map {id: x}, {id: y}]` → delete x and y inherits the type), so the target was widened to all props.
 
-**#54 가 심은 결함도 드러났다** — 앵커 가드가 거부해도 삭제 UI 가 "삭제됨" 배너를 띄웠다(실브라우저). `dispatch` 를 `Promise<boolean>` 으로 바꿔 호출자가 적용 여부를 알게 했다.
+**A defect planted by #54 also surfaced**: even when the anchor guard refused, the delete UI showed a "Deleted" banner (real browser). `dispatch` was changed to `Promise<boolean>` so the caller knows whether it was applied.
 
-**오래된 사각지대를 닫았다**: *"fast-check property 가 앵커를 생성하지 않아 못 잡는다"*(IMPLEMENTATION_STATUS 의 남은 위험). `anchorprop.test.ts` 가 앵커 문서 7종에 기대값 표를 달아 돌린다 — 계약은 **(성공 ∧ core≡io) ∨ 명확한 거부**이고, 거부만 잔뜩 나오면 실패하도록 통계로 막았다(가드가 전부 거부로 후퇴하는 자기기만 방지).
+**An old blind spot was closed**: *"the fast-check properties do not generate anchors, so they cannot catch it"* (a remaining risk in IMPLEMENTATION_STATUS). `anchorprop.test.ts` runs 7 kinds of anchor documents with an expected value table: the contract is **(success ∧ core≡io) ∨ a clear refusal**, and statistics make it fail if it produces nothing but refusals (guarding against the self-deception where the guard retreats to refusing everything).
 
-**Phase 2 (2026-08-02) 가 그 표를 뒤집었다** — 위 #9 항목 참조. 남은 자투리 둘: 삭제 UI 가 앵커 거부를 **사전에** 알리지 못한다(플래너가 그래프를 안 본다 — 눌러야 E999 로 안다) · 엣지 인스펙터에는 범위 토글이 없다(`EdgeInspector` 에 `key` 가 없어 로컬 상태를 못 갖고, 파생 id(R26) 서수 문제가 팬아웃에 얹힌다). **분기는 없다** — io 기본 정책이 엣지도 수렴시키므로 선택지만 없는 것이다.
+**Phase 2 (2026-08-02) reversed that table**: see item #9 above. Two loose ends remain: the delete UI cannot report an anchor refusal **in advance** (the planner does not look at the graph; you only learn it from E999 after pressing) · the edge inspector has no scope toggle (`EdgeInspector` has no `key` so it cannot hold local state, and the ordinal problem of derived ids (R26) piles onto fan-out). **There is no divergence**: the io default policy makes edges converge too, so only the choice is missing.
 
-### #53 앵커 붙은 맵 pair 제거가 없던 `""` 키를 만든다 — **#56 Phase 1 에 포함**
+### #53 Removing a map pair with an anchor creates a `""` key that was not there: **included in #56 Phase 1**
 
-`{id: a, &k label: L}` 에서 `label` 을 지우면 `&k` 가 **pair range 밖**이라 남아 `{id: a, &k }` 가 되고, 없던 `""` 키가 생겨 E102 가 난다. 별칭 `*k` 는 다음 pair 로 재바인딩된다.
+Deleting `label` from `{id: a, &k label: L}` leaves `&k` behind because it is **outside the pair range**, giving `{id: a, &k }`, a `""` key that did not exist appears, and E102 is raised. The alias `*k` rebinds to the next pair.
 
-`removeFlowSeqItem` 은 같은 상황을 **거부**한다(ADR 0004:61) — 그런데 그 거부는 항목이 2개 이상일 때만 걸린다(단일 항목은 `emptySeqValueEdit` 가 가로채 앵커를 조용히 지운다). 맵 pair 쪽에는 거부도 없다.
+`removeFlowSeqItem` **refuses** the same situation (ADR 0004:61), but that refusal only applies when there are 2 or more items (a single item is intercepted by `emptySeqValueEdit`, which silently deletes the anchor). The map pair side has no refusal at all.
 
-**#9 와 함께 정할 것**: 거부할지(ADR 0004 대칭) · 앵커를 스팬에 넣어 함께 지울지(별칭이 있으면 손상 가드가 `UNREADABLE` 로 잡는다) · §7.3 이 적어 둔 "인라인 전개 + 편집 로그 경고" 를 구현할지. 세 선택이 seq·map·단일항목 세 경로에 **한 규칙**으로 적용돼야 한다.
+**To be decided together with #9**: whether to refuse (symmetry with ADR 0004) · whether to include the anchor in the span and delete it too (with an alias, the corruption guard catches it as `UNREADABLE`) · whether to implement the "inline expansion + warning in the edit log" that §7.3 records. The three choices must apply as **one rule** to the three paths: seq, map and single item.
 
-### ~~#54 삭제 UI — 노드·엣지·뷰~~ ✅ 2026-08-01
+### ~~#54 Delete UI: nodes, edges, views~~ ✅ 2026-08-01
 
-op 층(`node.remove`·`edge.remove`·`view.remove`)은 완비인데 **UI 생산자가 0곳**이라 노드 하나를 지우려면 소스 패널에서 YAML 을 직접 고쳐야 했다. 플래너(`deletion.ts`) + 트리거 넷(Delete/Backspace · 인스펙터 버튼 · 뷰 칩 ✕ · RF 기본키 차단)으로 채웠다.
+The op layer (`node.remove`, `edge.remove`, `view.remove`) was complete but had **0 UI producers**, so deleting a single node meant editing the YAML in the source panel by hand. Filled with a planner (`deletion.ts`) + four triggers (Delete/Backspace · inspector button · view chip ✕ · blocking RF's default key).
 
-**착수 전 설계 전제를 검증했더니 여섯 개가 틀렸다.** 그중 둘은 #54 보다 컸다.
+**Verifying the design premises before starting showed that six were wrong.** Two of them were bigger than #54.
 
-**1. "안 지우면 E201 로 캔버스가 멈춘다" — 안전망이 아예 없었다.** `dispatch` 는 문서를 **재검증하지 않았다**(`diagnostics` 는 `ingestSource` 전용). 그래서 연쇄를 빠뜨리면: 진단 0건 · `compile` 이 끊긴 엣지를 조용히 버려 화면상 정상 · `save()` 가 무효 문서를 디스크에 쓰고 dirty 해제 · 그 뒤 소스 패널 편집이 영구 거부(`checkSource` 의 기준선 강등은 **문법** 오류에만 있다) · 다음 열기에 `scene: null`. 03-ux §2.1 은 **소스 패널** 파이프라인 규칙이라 dispatch 경로에 적용되지 않았다.
-→ **`applyOpsAtomically` 성공 후 재검증**을 넣었다(롤백은 하지 않는다 — 이미 오류를 품은 문서를 여는 경로가 있고, 롤백하면 그런 문서를 아무것도 못 고친다). 리포가 이 침묵을 **테스트로 적어 두고 있었다** — `editorStore.test.ts` 의 *"커밋 순간에는 조용하다(dispatch 가 validate 를 돌리지 않는다)"*.
+**1. "If not deleted, E201 stops the canvas": there was no safety net at all.** `dispatch` **did not revalidate** the document (`diagnostics` was only for `ingestSource`). So if the cascade was missed: 0 diagnostics · `compile` silently dropped the broken edge so the screen looked fine · `save()` wrote an invalid document to disk and cleared dirty · afterwards source panel edits were refused forever (the baseline demotion in `checkSource` existed only for **syntax** errors) · and the next open gave `scene: null`. 03-ux §2.1 is a rule of the **source panel** pipeline, so it did not apply to the dispatch path.
+→ **Revalidation after a successful `applyOpsAtomically`** was added (no rollback: there is a path that opens a document already holding errors, and rolling back would mean nothing could fix such a document). The repo had **written this silence down as a test**: *"quiet at the moment of commit (dispatch does not run validate)"* in `editorStore.test.ts`.
 
-**2. 그 재검증이 `planReparent` 의 구멍을 즉시 드러냈다.** 픽스처에서 `nginx` 를 `svcs` 로 옮기면 기존 `nginx -> svcs` 엣지가 포함 관계가 되어 **E211**(R12)이다. `planEdgeCreation` 은 엣지를 **만드는** 쪽에서 같은 규칙을 이미 막고 있었는데(`hierarchy` 거부) **옮기는** 쪽에는 없었다 — 같은 위반을 반대 방향에서 만들 수 있었고, 침묵 때문에 통과했다. 이동 서브트리와 새 조상 사슬을 대조해 거부한다(엣지를 자동으로 지우지 않는다 — 드래그 한 번에 사용자의 엣지를 없애는 것이 거부보다 나쁘다. 지우려면 이제 삭제 UI 가 있다).
+**2. That revalidation immediately exposed a hole in `planReparent`.** Moving `nginx` into `svcs` in the fixture turns the existing `nginx -> svcs` edge into a containment relationship, which is **E211** (R12). `planEdgeCreation` already blocked the same rule on the side that **creates** edges (a `hierarchy` refusal), but the side that **moves** had none: the same violation could be created from the opposite direction, and passed because of the silence. It now compares the moved subtree against the new ancestor chain and refuses (edges are not deleted automatically: removing the user's edge with a single drag is worse than refusing. There is now a delete UI for that).
 
-**3. 파생 엣지 id 의 서수가 밀린다 — 내림차순이 계약이다.** `{from}->{to}~{n}` 의 `n` 은 그 쌍의 등장 순번이고 core·io 가 **op 마다 다시 센다**. 같은 쌍의 평행 엣지를 오름차순으로 지우면 앞의 것을 지운 순간 뒤 서수가 당겨져 **조용히 엉뚱한 엣지가 지워진다**(실측: `[~0, ~1]` → 첫째와 **셋째**가 사라진다. 진단 0건). 부수 엣지는 문서 인덱스 **내림차순**으로 낸다.
+**3. Ordinals of derived edge ids shift: descending order is the contract.** The `n` of `{from}->{to}~{n}` is the occurrence order of that pair, and core and io **recount it for every op**. Deleting parallel edges of the same pair in ascending order pulls the later ordinals forward the moment the first is deleted, and **the wrong edge is silently deleted** (measured: `[~0, ~1]` → the first and the **third** disappear. 0 diagnostics). Incidental edges are emitted in **descending** document index order.
 
-**4. 병합 엣지 — 화면의 선 하나가 문서 엣지 N개다.** 접힌 컨테이너로 승격되면 여러 엣지가 하나로 병합되고 선택 id 는 대표다. 대표만 지우면 선이 안 사라지고 `×N` 뱃지만 준다. `EdgeInspector` 가 편집을 `sources` 전체에 전파하는 선례를 그대로 따랐다(설계에 없던 항목 — 스스로 찾았다).
+**4. Merged edges: one line on screen is N document edges.** When lifted to a collapsed container, several edges merge into one and the selection id is the representative. Deleting only the representative does not remove the line, only reduces the `×N` badge. It follows the precedent of `EdgeInspector` propagating edits to all of `sources` (an item not in the design: found on my own).
 
-**5. 확인 모달을 만들지 않았다.** 리포에 modal·dialog·confirm·컨텍스트 메뉴 프리미티브가 **하나도 없다**(§4.2 경고 모달·§5.1 칩 우클릭 메뉴는 스펙에만 있다). 삭제 하나를 위해 그것을 새로 만드는 대신 (a) **버튼 라벨이 누르기 전에 연쇄를 밝히고**(`삭제 (자손 4개 · 엣지 5개 · 뷰 1개 재작성 함께)`) (b) 사후 배너가 결과를 요약한다(`ConflictBanner` 와 같은 결). 되돌리기가 원자적 1엔트리라는 이 리포의 기준("되돌릴 수 있는 쪽")에 맞다. **예외 하나** — 뷰를 다시 쓰면 그 주석은 undo 로도 안 돌아오므로 배너가 그렇게 적는다.
+**5. No confirmation modal was built.** The repo has **not one** modal, dialog, confirm or context menu primitive (the §4.2 warning modal and the §5.1 chip context menu exist only in the spec). Instead of creating one just for delete, (a) **the button label states the cascade before pressing** (`Delete (also 4 descendants · 5 edges · rewriting 1 view)`) and (b) a banner afterwards summarizes the result (the same approach as `ConflictBanner`). This fits the repo's criterion of undo being one atomic entry (the "reversible side"). **One exception**: when a view is rewritten, its comments do not come back even with undo, so the banner says so.
 
-**6. 활성 뷰 `전체` 폴백은 "기존 동작" 이 아니라 새 코드였다.** `view.remove` 는 문서 op 라 `viewState.activeViewId` 를 안 건드리고 정리 장치도 없어서, 죽은 id 가 남으면 어떤 칩도 활성으로 안 보이고 상태바가 없는 뷰 이름을 표시했다. 삭제한 뷰가 활성이면 `setActiveView(null)` 을 함께 호출한다(뷰 상태는 히스토리에 없으므로 **undo 로 활성 뷰는 안 돌아온다** — 칩을 다시 누르면 된다).
+**6. The fallback of the active view to `All` was not "existing behavior" but new code.** `view.remove` is a document op, so it does not touch `viewState.activeViewId`, and there was no cleanup mechanism: if a dead id remained, no chip looked active and the status bar showed the name of a nonexistent view. When the deleted view is the active one, `setActiveView(null)` is now called too (view state is not in history, so **undo does not bring back the active view**: just press the chip again).
 
-**함께 고친 것**: `pruneHidden` 이 `hidden` 만 걷고 `sessionCollapsed` 는 남겨서, 지운 노드를 **undo 로 되살리면 죽은 세션 오버라이드가 부활해** 문서 값을 덮었다.
+**Fixed along with it**: `pruneHidden` cleared only `hidden` and left `sessionCollapsed`, so **reviving a deleted node with undo resurrected the dead session override**, which overwrote the document value.
 
-**안 한 것**: 다중 선택 삭제(다중 선택 자체가 미구현) · 아웃라인 행 컨텍스트 메뉴(프리미티브 신규) · 05-ai-bridge 의 `cascade?` 플래그 의미(MCP 를 만들 때 결정).
+**Not done**: multi-selection delete (multi-selection itself is not implemented) · outline row context menu (a new primitive) · the meaning of the `cascade?` flag in 05-ai-bridge (to be decided when building MCP).
 
-> [!note] `cascade?` 결정 (2026-12-06)
-> MCP 는 **항상 cascade** 로 결정했다 — 플래그를 두지 않는다. cascade 를 하지 않으면 결과가 언제나 E201/E205 로 거부되므로 플래그를 둘 의미가 없다. `diagram_patch` 가 `node.remove` 를 이 플래너와 같은 정책(엣지 내림차순 · 정확 일치만 · 글롭 보존)으로 전개한다(`packages/mcp/src/expand.ts`, spec ai-feedback-loop §6).
+> [!note] `cascade?` decision (2026-12-06)
+> MCP **always cascades**: there is no flag. Without cascade the result is always refused with E201/E205, so a flag would be meaningless. `diagram_patch` expands `node.remove` with the same policy as this planner (edges in descending order · exact matches only · globs preserved) (`packages/mcp/src/expand.ts`, spec ai-feedback-loop §6).
 
-테스트 +24(총 938). mutant 14종 중 **13종 검출** — 남은 하나(`match.nodes` 글롭 보존 절)는 **도달 불가**임을 확인하고 지웠다(글롭 문자열은 id 패턴에 `*` 가 없어 애초에 `doomed` 집합에 없다). 실측(실브라우저): 인스펙터 버튼이 연쇄를 미리 밝히고 → 18→13 노드 · `svcs` 엣지 5개 소멸 · 스키마 통과 · 배너에 뷰 재작성 경고 / `Delete` 키 삭제 → `Mod+Z` 복원 / **소스 패널 포커스에서는 무반응** / 뷰 칩 ✕ → 칩 소멸 + 상태바 `뷰: 전체`.
++24 tests (938 total). **13 of 14 mutants caught**; the remaining one (the glob-preserving clause of `match.nodes`) was confirmed **unreachable** and removed (a glob string is never in the `doomed` set since the id pattern has no `*`). Measured (real browser): the inspector button states the cascade in advance → 18→13 nodes · 5 `svcs` edges gone · schema passes · view rewrite warning in the banner / delete with the `Delete` key → `Mod+Z` restores / **no response when the source panel has focus** / view chip ✕ → chip gone + status bar `View: All`.
 
-### ~~#55 `save()` 에 유효성 가드가 없다~~ ✅ 2026-08-01
+### ~~#55 `save()` has no validity guard~~ ✅ 2026-08-01
 
-`save()` 가 `this.source` 를 검사 없이 디스크에 쓰고 `dirty` 를 풀었다. #54 의 dispatch 재검증으로 무효 문서가 **보이게** 됐으니 이제 나가는 문을 닫았다.
+`save()` wrote `this.source` to disk without any check and cleared `dirty`. With the dispatch revalidation of #54 making invalid documents **visible**, the exit door is now closed.
 
-**규칙은 소스 패널과 같다 — 기준선 대비 새 오류만 막는다.** 전부 막으면 **이미 오류를 품은 파일을 열어 고치는 중인 사용자가 중간 저장을 못 한다**. 문법 오류에서 이미 한 번 배운 실패 양식이라(그쪽엔 강등이 있었다) 같은 규칙을 쓴다. 기준선은 `savedSource`(마지막으로 디스크와 일치했던 소스)다.
+**The rule is the same as for the source panel: block only errors new relative to the baseline.** Blocking all of them would mean **a user who opened a file already holding errors and is fixing it cannot save in between**. This failure mode was already learned once with syntax errors (that side had the demotion), so the same rule is used. The baseline is `savedSource` (the source that last matched the disk).
 
-**그 김에 `checkSource` 의 비대칭을 없앴다 — 이쪽이 더 큰 수정이다.** 기준선 강등이 **문법 오류에만** 있어서, E201 하나를 품은 채 열리는 파일은 소스 패널에서 **주석 한 글자도 못 고치는 문서**였다(`checkData` 의 `ok` 는 baseline 을 아예 안 봤다). 의미 오류에도 같은 예산 방식을 적용했다 — 코드별 **개수**로 세는 것까지 문법 쪽과 같다(path 로 대조하면 항목이 하나 밀리기만 해도 "새 오류" 로 오판한다). 강등된 진단은 **경고로 계속 보인다** — 숨기면 사용자가 고칠 대상을 잃는다.
+**While there, the asymmetry in `checkSource` was removed: this is the bigger fix.** The baseline demotion existed **only for syntax errors**, so a file opened while holding one E201 was **a document in which not one character of a comment could be edited** in the source panel (the `ok` of `checkData` did not look at the baseline at all). The same budget approach is now applied to semantic errors, including counting by **number** per code, as on the syntax side (matching by path would misjudge a "new error" if an item shifted by even one). Demoted diagnostics **remain visible as warnings**: hiding them would lose the user's target to fix.
 
-실패는 문서 진단이 아니라 **연산 진단**(`opError`, #11 에서 만든 채널)으로 나간다 — 저장이 실패해도 문서는 직전과 똑같이 유효하기 때문이다. `kind: "save"` 는 다음 저장 시도가 지운다. **성공한 저장은 직전 패치 실패 메시지도 지운다**(잔상을 남기지 않는다 — mutant 스윕이 이 케이스를 요구했다).
+A failure is reported as an **operation diagnostic** rather than a document diagnostic (`opError`, the channel made in #11), because the document is exactly as valid as before even when the save fails. `kind: "save"` is cleared by the next save attempt. **A successful save also clears the previous patch failure message** (no leftovers: the mutant sweep demanded this case).
 
-테스트 +11(총 949). mutant 8종 전부 검출(그중 둘은 처음에 **내가 등가 mutant 를 썼다** — `null ?? X` 와 주석만 바꾸는 것. 고쳐서 다시 돌렸다).
++11 tests (949 total). All 8 mutants caught (two of them at first were **equivalent mutants I wrote**: changing only `null ?? X` and a comment. Fixed and rerun).
 
-실측(실브라우저): 소스 패널에 끊긴 엣지를 붙여넣으면 `미적용 소스 오류 3` 으로 커밋이 거부되고 캔버스는 18노드 그대로, 커밋된 문서는 `✓ 스키마 통과`. **"이미 오류를 품은 파일은 계속 편집·저장할 수 있다" 쪽은 브라우저로 확인하지 못했다** — 그 상태에 도달하려면 오류가 든 파일을 파일 피커로 열어야 하는데 스크립트로 구동할 수 없다. 유닛 테스트가 덮는다(`checksource.test.ts` 5종 · `editorStore.test.ts` 3종).
+Measured (real browser): pasting a broken edge into the source panel gets the commit refused with `Unapplied source errors: 3`, the canvas stays at 18 nodes, and the committed document is `✓ Schema valid`. **The side of "a file already holding errors can still be edited and saved" could not be verified in the browser**: reaching that state requires opening a file with errors through the file picker, which cannot be driven by script. Unit tests cover it (5 in `checksource.test.ts` · 3 in `editorStore.test.ts`).
 
 ---
 
-## 옮기기 전의 표지 (2026-08-11 무렵)
+## Markers from before the move (around 2026-08-11)
 
-정리 전 backlog.md 의 앞부분과 끝부분을 그대로 옮겼다. 표의 상태 칸은 그 시점 기준이라, #51 처럼 이미 닫힌 항목이 "착수 가능" 으로 남아 있는 곳이 있다.
+The beginning and end of backlog.md as it was before the cleanup, moved as is. The status column of the table reflects that point in time, so some already closed items, such as #51, are still listed as "ready to start".
 
-### 당시의 기준 줄
+### Baseline line at the time
 
-**기준**: `d8b62ca`(2026-07-30) 483 테스트 → **1158 테스트**(2026-08-02) · `verify` 전체 + `verify:build` + `verify:goal` 9/9·4/4 · 골든·픽스처 무변경
+**Baseline**: `d8b62ca` (2026-07-30) 483 tests → **1158 tests** (2026-08-02) · full `verify` + `verify:build` + `verify:goal` 9/9 and 4/4 · golden and fixtures unchanged
 
-### 당시의 한눈에 표
+### The at-a-glance table at the time
 
-| # | 항목 | 상태 | 막고 있는 것 |
+| # | Item | Status | Blocker |
 |---|------|------|--------------|
-| **#18** | badges 렌더 경로 (또는 스펙에서 제거) | ✅ 완료 | 결정: **둘 다 안 하고 W309 로 알린다** |
-| **#9** | 앵커/별칭 시 doc↔source 의미 분기 | ✅ 완료 | #56 Phase 2 가 닫았다 — io 기본 = 인라인 전개, 토글로 [공유 전부] |
-| **#48** | export 라벨 **가로** 넘침 | ✅ 완료 | (c) `textLength` 위임 — 폰트 측정 없이(2026-08-01) |
-| **#40** 잔여 | 컨테이너 sublabel 렌더 정책 | 없음 — 닫혔다 | — |
-| **#43** | io 삽입 경로 LF 하드코딩 | **보류** | 살아 있는 생산자 0 — 첫 직접 소비자와 같은 커밋에 |
-| **#15** | 엣지 routing 세그먼트에 "기본값으로" 칸 | ✅ 완료 | — |
-| **#20** | 새 키 삽입이 §10.2 정준 순서를 안 지킨다 | ✅ 완료 | — |
-| **#30** | `core.validate` 방어성(임의 데이터에 던진다) | ✅ 완료 | — |
-| **#11** | io 잔여 소품(음수 index·빈 맵·중복·주석) | ✅ 완료 | 넷 중 셋 해결·하나는 #9·#52 로 이관 |
-| **#53** | 앵커 붙은 맵 pair 제거가 없던 `""` 키를 만든다 | ✅ 완료(#56 Phase 1) | — |
-| **#54** | 삭제 UI (노드·엣지·뷰) | ✅ 완료 | — |
-| **#55** | `save()` 에 유효성 가드가 없다 | ✅ 완료 | — |
-| **#56** | 앵커 그래프 [[0006-anchor-graph]] | ✅ **Phase 1·2 완료** | — |
-| **#38** | block seq 중간 삽입이 앞 주석을 재귀속 | ✅ 완료 | — |
-| **#52** | 제거·이동-출발이 주석을 남긴다 | ✅ 닫힘 | 결정: **(a) 현행 유지** — 남긴다(2026-08-01) |
-| **#39** | flow seq 중간 삽입이 앵커를 가로채고 undo 가 막힌다 | ✅ 완료(#56 Phase 1) | — |
-| **#44** | 혼합 EOL 고지 | ✅ #46 으로 흡수 | — |
-| **#22** | `layout.justify` | ✅ 완료 | — |
-| **다중 선택** | §3.1 · §1.5 다중 행 · §3.3 bbox 프레임 | ✅ 완료 | 정렬(#58)·Mod+G(#59)는 분리 |
-| **#58** | 정렬·분산 도구(§4.2 툴바 + §1.5 그리드) | ✅ 완료 | bake 가 조상 체인까지 |
-| **#62** | `간격 균등 ▾` — 분산이 축퇴하는 그룹의 유일한 구제책 | ✅ 완료 | 분산은 픽스처 어디서도 못 쓴다(실측) |
-| **#63** | §4.3 `row로 ▾` free→row/column/grid 변환 | ✅ 완료 | 전제 7건이 틀렸다 — 상세는 아래 항목 |
-| ~~#73~~ | §4.3 변환 애니메이션 | ✅ 2026-08-06 | 이 리포의 첫 노드 위치 애니메이션(WAAPI FLIP) |
-| **#74** | 필드 삭제→undo 가 표기·인용·키 자리를 잃는다 | ✅ 완료 | **손실이 셋이었다** — patch undo 를 소스 스냅샷으로 |
-| **#64** | 정렬 후 겹침 | ✅ 완료 | **둘 다 아니었다** — 누르기 전 예보 + 이미 있던 구제책을 이름으로 |
-| **#65** | W308 + 자동배치 엔드포인트의 waypoints | ✅ 완료 | **경고·무시 둘 다 없었다** — 커밋이 좌표를 고정해 전제를 만든다 |
-| **#59** | `Mod+G`/`Mod+Shift+G` 그룹 묶기·해제 | ✅ 완료 | 합성 우회 — 플레이스홀더 자식이 핵심 |
-| **#66** | 노드 라벨 인라인 편집 | ✅ 완료 | 진입점 4곳 + `Mod+S` 선재 결함 동반 수정 |
-| **#67** | io 소스 레벨 `node.wrap`/`unwrap` | 착수 가능 | 합성 우회의 플레이스홀더·주석 소속을 없앤다 |
-| **#68** | core `node.wrap` 비연속 형제 undo 순서 | 착수 가능 | 오늘은 죽은 op — #67 의 선행 |
-| **#69** | 삽입점 앞 주석 런의 소속이 삽입으로 뒤바뀐다 | 착수 가능 | #38/#52 의 비대칭 |
-| **#70** | 앵커 가드가 **이동**을 삭제로 판정한다 | 착수 가능 | 앞쪽 삽입 시 `UNREADABLE` 만 뱉는다 |
-| **#71** | `Toolbar` 가 광고하는 `Mod+.` 이 미바인딩 | ✅ 완료 | 툴바 버튼과 같은 동작 한 벌 |
-| **#72** | auto 부모에서의 `Mod+G` 정책 | 착수 가능 | 지금은 거부 |
-| **#60** | 다중 엣지 kind 일괄 변경 + EdgeInspector 대표-비교 버그 | ✅ 완료 | 결함은 **양방향**이었다 + io 결함 2건을 끌어냈다 |
-| **#75** | `default: true` 뷰가 문서를 열 때 적용되지 않는다 | ✅ 완료 | 경계는 `load` — 리로드는 사용자가 고른 뷰를 지킨다 |
-| **#76** | 맵 표기 엣지의 **값** 편집이 표기를 강등한다 | ✅ 완료 | **(a)** 채택 — 강등은 제거가 촉발한다 |
-| **#61** | 선택 컨텍스트(§3.1 클릭 규칙 · §3.3 진입 · §1.4 브레드크럼) | ✅ **Phase 1 완료** | 스크림·ESC 체인은 #77 로 분리 |
-| **#77** | ESC 체인 ✅ / **6% 스크림 잔여** | 부분 완료 | 체인은 중앙화됨(버그 수정). 스크림은 합성 규칙 결정 선행 |
-| **#78** | 캔버스 키보드 포커스 모델(로빙 tabindex) | ✅ 완료 | 탭 스톱 18→0→**1**, 포커스가 선택을 따라간다 |
-| **#57** | `- *alias` **항목**이 source map 에 없다(§2.2 선택 동기화) | 착수 가능 | #9 에서 분리 — 값이 아니라 항목이 별칭인 표면 |
-| **#49** | 엣지 **드래그** 생성(포트 점) | **결정 대기** | 테두리 8px 링을 리사이즈·보더 그립과 어떻게 나누느냐 |
-| **#50** | io 가 `position: [x, y]` 단축 표기를 맵으로 바꿔 쓴다 | ✅ 완료 | — |
-| **#51** | 여러 줄로 적힌 값이 인라인으로 접힌다 | 착수 가능 | 리포·픽스처에 그렇게 적힌 좌표가 없어 후순위 |
-| 연결 도구 `E` | §8.1 엣지 생성 | ✅ 완료 | — |
-| 탭B 아웃라인 | §1.3 트리·재부모화·엣지 목록 | ✅ 완료 | `Mod/Shift` 클릭 다중선택 포함 |
-| 개별 숨김 `H` | §5.6 | ✅ 완료 | 카운터 팝업만 미구현 |
+| **#18** | badges render path (or removal from the spec) | ✅ Done | Decision: **neither; report it with W309** |
+| **#9** | Doc↔source meaning divergence with anchors/aliases | ✅ Done | Closed by #56 Phase 2: io default = inline expansion, [all shared] via toggle |
+| **#48** | Export label **horizontal** overflow | ✅ Done | (c) delegated to `textLength`, without font measurement (2026-08-01) |
+| **#40** remainder | Container sublabel render policy | None: closed | — |
+| **#43** | LF hard-coded in io insertion paths | **On hold** | 0 live producers: in the same commit as the first direct consumer |
+| **#15** | A "back to default" cell in the edge routing segments | ✅ Done | — |
+| **#20** | Inserting a new key does not follow the §10.2 canonical order | ✅ Done | — |
+| **#30** | `core.validate` robustness (throws on arbitrary data) | ✅ Done | — |
+| **#11** | Small io leftovers (negative index, empty map, duplication, comments) | ✅ Done | Three of four resolved, one moved to #9/#52 |
+| **#53** | Removing a map pair with an anchor creates a `""` key that was not there | ✅ Done (#56 Phase 1) | — |
+| **#54** | Delete UI (nodes, edges, views) | ✅ Done | — |
+| **#55** | `save()` has no validity guard | ✅ Done | — |
+| **#56** | Anchor graph [[0006-anchor-graph]] | ✅ **Phase 1 and 2 done** | — |
+| **#38** | Inserting mid block seq reassigns the leading comment | ✅ Done | — |
+| **#52** | Removal and move-departure leave comments behind | ✅ Closed | Decision: **(a) keep current behavior**, leave them (2026-08-01) |
+| **#39** | Inserting mid flow seq hijacks an anchor and undo is blocked | ✅ Done (#56 Phase 1) | — |
+| **#44** | Mixed EOL notice | ✅ Absorbed into #46 | — |
+| **#22** | `layout.justify` | ✅ Done | — |
+| **Multi-selection** | §3.1 · §1.5 multiple rows · §3.3 bbox frame | ✅ Done | Alignment (#58) and Mod+G (#59) split off |
+| **#58** | Align and distribute tools (§4.2 toolbar + §1.5 grid) | ✅ Done | Bake covers the ancestor chain |
+| **#62** | `Spacing ▾`: the only remedy for groups where distribution degenerates | ✅ Done | Distribution cannot be used anywhere in the fixture (measured) |
+| **#63** | §4.3 `to row ▾` free→row/column/grid conversion | ✅ Done | 7 premises were wrong: details in the item below |
+| ~~#73~~ | §4.3 conversion animation | ✅ 2026-08-06 | The first node position animation in this repo (WAAPI FLIP) |
+| **#74** | Field delete → undo loses notation, quoting and key position | ✅ Done | **There were three losses**: patch undo is now a source snapshot |
+| **#64** | Overlap after alignment | ✅ Done | **Neither**: a forecast before pressing + naming the existing remedy |
+| **#65** | W308 + waypoints on auto layout endpoints | ✅ Done | **Neither a warning nor ignoring existed**: commit pins coordinates to establish the premise |
+| **#59** | `Mod+G`/`Mod+Shift+G` group and ungroup | ✅ Done | Composed workaround: the placeholder child is the key |
+| **#66** | Inline editing of node labels | ✅ Done | 4 entry points + fixed a pre-existing `Mod+S` defect |
+| **#67** | io source level `node.wrap`/`unwrap` | Ready to start | Removes the workaround's placeholder and comment ownership |
+| **#68** | core `node.wrap` undo order of non-contiguous siblings | Ready to start | A dead op today: precedes #67 |
+| **#69** | Insertion changes which item owns the comment run before it | Ready to start | Asymmetry of #38/#52 |
+| **#70** | Anchor guard judges a **move** as a delete | Ready to start | On insert in front, only emits `UNREADABLE` |
+| **#71** | `Mod+.` advertised by `Toolbar` is unbound | ✅ Done | Same single behavior as the toolbar button |
+| **#72** | `Mod+G` policy under an auto parent | Ready to start | Currently refused |
+| **#60** | Bulk kind change of multiple edges + EdgeInspector representative comparison bug | ✅ Done | The defect was **two-way** + dragged out 2 io defects |
+| **#75** | `default: true` view is not applied when a document opens | ✅ Done | The boundary is `load`: reload keeps the view the user chose |
+| **#76** | Editing the **value** of a map-notation edge demotes the notation | ✅ Done | **(a)** adopted: removal triggers demotion |
+| **#61** | Selection context (§3.1 click rules · §3.3 entering · §1.4 breadcrumb) | ✅ **Phase 1 done** | Scrim and ESC chain split into #77 |
+| **#77** | ESC chain ✅ / **6% scrim remaining** | Partly done | Chain centralized (bug fix). Scrim needs a compositing rule decision first |
+| **#78** | Canvas keyboard focus model (roving tabindex) | ✅ Done | Tab stops 18→0→**1**, focus follows the selection |
+| **#57** | `- *alias` **items** missing from the source map (§2.2 selection sync) | Ready to start | Split from #9: a surface where the item, not a value, is an alias |
+| **#49** | Edge creation by **drag** (port dots) | **Pending decision** | How to share the 8px border ring with resize and border grips |
+| **#50** | io rewrites the `position: [x, y]` shorthand as a map | ✅ Done | — |
+| **#51** | Values written over several lines collapse to inline | Ready to start | Low priority: no coordinates written that way in the repo or fixtures |
+| Connect tool `E` | §8.1 edge creation | ✅ Done | — |
+| Tab B outline | §1.3 tree, reparenting, edge list | ✅ Done | Includes `Mod/Shift` click multi-selection |
+| Individual hide `H` | §5.6 | ✅ Done | Only the counter popup is not implemented |
 
-**팔레트 잔여**(아이콘 카탈로그·variant 프리셋·퍼지 검색) — 골격이 서 있어 항목 수만 늘리는 일이다.
-**그 밖의 큰 미구현** — 커맨드 팔레트(`Mod+K`) · 검색·필터 · 스마트 가이드 · N-hop 포커스 · 자동 배치 미리보기 · L3 Playwright E2E(ENVIRONMENT-BLOCKED).
+**Palette leftovers** (icon catalog, variant presets, fuzzy search): the skeleton is in place, so it is only a matter of adding entries.
+**Other large unimplemented features**: command palette (`Mod+K`) · search and filter · smart guides · N-hop focus · auto layout preview · L3 Playwright E2E (ENVIRONMENT-BLOCKED).
 
-### 당시의 다음 착수 권장
+### The recommended next step at the time
 
-**§4.2 툴바가 완성됐다** — `[정렬 6][분산 2] | [간격 ▾] | [배치 ▾] | [그룹]` 전부 실동작한다(#58·#62·#63·#59).
+**The §4.2 toolbar is complete**: `[Align 6][Distribute 2] | [Spacing ▾] | [Layout ▾] | [Group]` all work (#58, #62, #63, #59).
 
-**엣지 인스펙터도 §8.2 의 kind 까지 왔다**(#60). 남은 §8.2 는 tag/label 편집 · 우클릭 메뉴 · 방향 반전이다.
+**The edge inspector also reached the kind of §8.2** (#60). What remains of §8.2 is tag/label editing, a context menu and direction reversal.
 
-**#75 가 닫혔다** — 스튜디오는 이제 문서가 선언한 뷰로 열린다(픽스처는 `인증`). 뷰 계통에서 남은 공백은 §5 의 N-hop 포커스와 뷰 편집 UI 쪽이다.
+**#75 is closed**: studio now opens with the view the document declares (`Auth` in the fixture). The remaining gaps in the view area are §5's N-hop focus and a view editing UI.
 
-**#61 Phase 1 이 닫혔다** — 클릭 규칙(§3.1)·진입(§3.3)·브레드크럼(§1.4)·`Tab`·`Mod+A`·러버밴드가 전부 컨텍스트를 문다. **클릭의 의미가 바뀌었다**: 루트에서 중첩 노드를 클릭하면 최상위 조상이 선택되고, 안쪽은 더블클릭 진입이나 `Alt+클릭` 으로 고른다.
+**#61 Phase 1 is closed**: click rules (§3.1), entering (§3.3), breadcrumb (§1.4), `Tab`, `Mod+A` and rubber band all take the context. **The meaning of a click changed**: clicking a nested node at the root selects the top ancestor, and the inside is chosen by double-click entering or `Alt+click`.
 
-**#77 의 ESC 체인과 #78 이 닫혔다** — `Esc` 소비자가 하나로 모였고(그 버그 수정 포함), 캔버스 탭 스톱이 18→1 이 됐다.
+**The ESC chain of #77 and #78 are closed**: the `Esc` consumers were gathered into one (including that bug fix), and canvas tab stops went from 18 to 1.
 
-**#73 이 닫혔다** — §4.3 의 마지막 미구현 문장이 사라졌고, 이 리포의 **첫 노드 위치 애니메이션**이다(`layoutAnimation.ts` 의 무장 슬롯 + WAAPI FLIP). 같은 프리미티브를 기다리는 미구현이 셋이다: §4.5 자동배치 미리보기의 *"실행 즉시 애니메이션 이동 / 취소 = 원위치"* · §7.2 외부 리로드의 1.2초 변경 플래시 · 접기/펼치기.
+**#73 is closed**: the last unimplemented sentence of §4.3 is gone, and this is the repo's **first node position animation** (the arming slot of `layoutAnimation.ts` + WAAPI FLIP). Three unimplemented things are waiting on the same primitive: *"animate the move right on execution / cancel = return to place"* of the §4.5 auto layout preview · the 1.2s change flash of §7.2 external reload · collapse/expand.
 
-**#81 이 닫혔다** — 사용자 보고("드래그 하나가 문서를 통째로 재배치한다")에서 시작해 A/B/C/D 네 커밋으로 갔다. 이 리포의 좌표 소유권 모델이 draw.io 와 같아졌다: **위치 의도 제스처는 자기 전제를 굳히고, 텍스트 경로는 절대 좌표를 쓰지 않는다.**
+**#81 is closed**: it started from a user report ("one drag rearranges the whole document") and went in four commits A/B/C/D. This repo's coordinate ownership model is now the same as draw.io's: **gestures that intend a position fix their own premises, and the text path never writes absolute coordinates.**
 
-**#80 이 닫혔다** — 그 조사에서 새 항목 둘이 나왔다: **#83**(스펙 `focus` vs 구현 `highlight` — 픽스처의 강조가 무동작, 결정 선행) · **#84**(io 가 비ASCII 문자열을 항상 인용 — 한글 라벨 편집의 diff 소음).
+**#80 is closed**: that investigation produced two new items: **#83** (spec `focus` vs implemented `highlight`: the fixture's highlight does nothing; needs a decision first) · **#84** (io always quotes non-ASCII strings: diff noise when editing Korean labels).
 
-**#84 도 닫혔다** — 정규식을 넓히는 대신 지웠다. **io 의 표기 보존이 여기서 완결된다**: #50(컬렉션 표기) · #51(block/flow) · #80(항목 단위) · #84(인용). 남은 것은 되돌리기 쪽(#74)뿐이고 그건 이미 "편집 직전 바이트" 로 답이 정해져 있다.
+**#84 is closed too**: instead of widening the regex, it was deleted. **io's notation preservation is complete here**: #50 (collection notation) · #51 (block/flow) · #80 (item level) · #84 (quoting). What remains is only the undo side (#74), and that is already answered as "the bytes right before the edit".
 
-**#79 도 닫혔다** — 카메라 셋(`Shift+1`/`2`/`0`)과 상태바 `줌 %` 메뉴가 한 경로(`runCamera`)로 들어왔다. §5.3 포커스 진입 fit 이 기다리던 통로가 열렸다(그쪽은 N-hop 포커스 자체가 미구현).
+**#79 is closed too**: the three camera commands (`Shift+1`/`2`/`0`) and the status bar `zoom %` menu now go through one path (`runCamera`). The path the §5.3 fit on entering focus was waiting for is open (there, N-hop focus itself is not implemented).
 
-남은 것 중 **결정이 없는** 항목은 **#57**(별칭 항목 소스맵 데드존)·**#70**(앵커 거부 메시지 품질)이고, UI 쪽에는 **리사이즈 동일 W/H 가이드**(§3.2 — 스마트 가이드의 남은 절반)가 있다. **#83**(스펙 `focus` vs 구현 `highlight`)·**#77 잔여**(6% 스크림)·**#49**(엣지 드래그 생성)·**#72**(auto 부모 `Mod+G`)는 결정이 선행이다.
+Among what remains, the items **without a decision** are **#57** (source map dead zone for alias items) and **#70** (quality of the anchor refusal message), and on the UI side there is the **same W/H guide on resize** (§3.2: the remaining half of smart guides). **#83** (spec `focus` vs implemented `highlight`), the **rest of #77** (6% scrim), **#49** (edge drag creation) and **#72** (`Mod+G` in an auto parent) need a decision first.
 
-**#76**(맵 엣지 표기 강등)은 결정이 선행이다 — 스펙 문장을 글자대로 읽으면 결함이고, "규범 표기로 되돌린다" 로 읽으면 의도다. 표를 고치든 코드를 고치든 **한쪽을 정해야** 한다.
+**#76** (demotion of map edge notation) needs a decision first: reading the spec sentence literally it is a defect, and reading it as "revert to the canonical notation" it is intent. Whether the table or the code is fixed, **one side has to be chosen**.
 
-**결정 묶음이 사실상 비었다.** `#9` 가 관문이었고 #56 Phase 2 가 닫았다(`#39`·`#53` 은 Phase 1, `#52` 는 (a) 확정). 남은 대기는 `#11` 의 뷰 치환 잔여 하나인데, 그것을 막던 것이 #9 였으므로 **이제 착수 가능**하다 — 필드 단위 편집으로 바꾸면 앵커를 보존하게 되는데, 그 의미가 이제 정의돼 있다.
+**The decision bundle is practically empty.** `#9` was the gate, and #56 Phase 2 closed it (`#39` and `#53` in Phase 1, `#52` settled as (a)). The only one still waiting is the view substitution remainder of `#11`, and since what blocked it was #9, it **can now be started**: switching to field-level editing preserves anchors, and that meaning is now defined.
 
-남은 갈래:
+Remaining tracks:
 
-1. **결정 대기** — `#49`(엣지 드래그 생성) · `#72`(auto 부모에서의 `Mod+G`) · `#77` 잔여(스크림 합성 규칙).
-2. **큰 기능** — 커맨드 팔레트(`Mod+K`) · 검색·필터 · `#61` 잔여(§3.4 auto 컨테이너 순서 변경 드래그).
-3. **작고 눈에 보이는 것** — `#73`(§4.3 변환 애니메이션) · `#51`(여러 줄 값이 인라인으로 접힌다) · `#69`(삽입점 앞 주석 소속).
+1. **Pending decisions**: `#49` (edge drag creation) · `#72` (`Mod+G` in an auto parent) · the rest of `#77` (scrim compositing rule).
+2. **Big features**: command palette (`Mod+K`) · search and filter · the rest of `#61` (§3.4 drag to reorder in auto containers).
+3. **Small and visible**: `#73` (§4.3 conversion animation) · `#51` (multi-line values collapse to inline) · `#69` (ownership of the comment before the insertion point).
 
-팔레트·엣지·다중 선택 쪽은 기능 공백이 닫혔다 — 남은 #49(드래그 생성)는 두 번째 제스처이고 겹침 결정이 선행이라 급하지 않다.
+The functional gaps in palette, edges and multi-selection are closed: the remaining #49 (drag creation) is a second gesture and needs the overlap decision first, so it is not urgent.
 
-> [!tip] 이 세션에서 반복된 실패 양식 — 다음 항목에도 이 각도로 먼저 보라
-> 완료한 21건 중 **8건에서 백로그에 적힌 전제가 틀렸다**: "캔버스 경로는 이미 옳다"(#32) · "배선만 남았다"(#42·#47 — io 가 두 번 선행 작업이었다) · "스펙에 근거가 없다"(#40 — 네 갈래로 있었다) · "측정이 선행"(#41 — 세로는 측정 불필요) · "§8 의 규칙을 적용하면 된다"(#48 — **채택되지 않은 규칙**이었다) · "`dropTargetAt`/`insertionAt` 을 그대로 재사용"(탭B — 그 파일의 export 는 전부 기하를 계약에 들고 있어 재사용분이 0 이었다) · **"P1 위반이다"**(#50 — 근거로 든 조항이 다른 층을 다루고, 게다가 §10.1 이 이미 그 동작을 정해 둔 것으로 읽힐 수 있었다. 결함 자체는 실재했지만 근거와 범위가 둘 다 틀렸다) · **"layout 이 badges 공간을 예약하는데 아무도 안 그린다"**(#18 — 예약하지 않는다. 게다가 03-ux 가 이미 "의도적으로 제외" 라고 결정해 뒀다).
+> [!tip] The failure mode repeated in this session: look at the next item from this angle first
+> In **8 of the 21** completed items, the premise written in the backlog was wrong: "the canvas path is already correct" (#32) · "only the wiring is left" (#42, #47: io was twice a prerequisite) · "there is no basis in the spec" (#40: there were four) · "measurement comes first" (#41: the vertical direction needs no measurement) · "just apply the §8 rule" (#48: it was **a rule that had not been adopted**) · "reuse `dropTargetAt`/`insertionAt` as they are" (Tab B: every export of that file has geometry in its contract, so the reusable share was 0) · **"this violates P1"** (#50: the cited clause deals with another layer, and §10.1 could even be read as having already decided that behavior. The defect itself was real, but both the grounds and the scope were wrong) · **"layout reserves space for badges but nobody draws them"** (#18: it does not reserve any. Moreover, 03-ux had already decided "intentionally excluded").
 >
-> 공통 원인은 하나다: **픽스처·테스트가 그 조건을 한 번도 통과시키지 않아 골든이 침묵했다.** 착수 전에 "이 조건을 통과하는 입력이 픽스처에 있는가" 를 먼저 물을 것. 탭B 는 **착수 전 정찰**로 잡았고, #50 은 **기존 테스트가 실패해서** 잡았다 — 스펙을 인용하는 게이트가 있었던 것이 다행이었다. 새 항목을 세울 때 **근거 조항을 실제로 열어 보고** 적을 것.
+> The common cause is one: **the fixtures and tests never passed through that condition, so the golden stayed silent.** Before starting, ask first "is there an input in the fixtures that goes through this condition?". Tab B was caught by **reconnaissance before starting**, and #50 was caught **because an existing test failed**: it was lucky that there was a gate quoting the spec. When creating a new item, **actually open the cited clause** before writing it.
 >
-> 그리고 **독립 리뷰·실측이 다섯 번 내 결함을 잡았다** — `shiftIndent` CRLF(#43 정찰) · `eolMixed` 5개 전이(#46 종합) · `header.align` 회귀(#48) · `E` 가 한글 입력에서 죽음 + 연결 도구 중 리사이즈 핸들 생존(§8.1 자체 리뷰) · **드롭이 dragstart 의 React 상태를 같은 틱에 읽음**(탭B, 합성 이벤트로 실제 구동해서야 드러났다). 전부 내가 만든 안전망이 못 잡은 것이다.
+> And **independent review and measurement caught my defects five times**: `shiftIndent` CRLF (#43 reconnaissance) · the 5 `eolMixed` transitions (#46 synthesis) · the `header.align` regression (#48) · `E` dying under Hangul input + resize handles surviving during the connect tool (§8.1 self-review) · **drop reading the React state of dragstart in the same tick** (Tab B, exposed only when actually driven with synthetic events). All of these were things the safety nets I built did not catch.
 >
-> 특히 마지막 것의 교훈: **UI 이벤트 핸들러는 "실제로 눌러 봐야" 검증된다.** 유닛 테스트는 순수 로직을 다 잡았지만, 상태 갱신 타이밍에 의존하는 배선은 순수 함수 밖이라 통과했다.
+> The lesson of the last one in particular: **UI event handlers are verified only by "actually pressing them".** Unit tests caught all the pure logic, but wiring that depends on state update timing lies outside pure functions and passed.
 
-### 당시의 팔레트·소스 패널 잔여 표
+### Table of palette and source panel leftovers at the time
 
-| 항목 | 스펙 | 비고 |
+| Item | Spec | Note |
 |------|------|------|
-| 아이콘 카탈로그 섹션 | §1.3 탭A | AWS·일반 — 항목 수만 늘리는 일 |
-| variant 프리셋 카드 | §1.3 탭A | `variantOptions(doc)` 재사용할 것 |
-| 퍼지 검색 인풋 | §1.3 탭A | 아이콘 카탈로그 선행 |
-| ~~연결 도구 (E)~~ ✅ | §1.3 · §8.1 | 완료 — 남은 것은 드래그(포트 점) 경로뿐(#49) |
-| ~~탭B 아웃라인~~ ✅ | §1.3 | 완료 — 트리·재부모화 DnD·엣지 목록·눈·과녁. 다중 선택만 남았다 |
-| 소스 패널 드래그 리사이즈 | §1.1 | 28~60%, 폭도 localStorage 유지 → `panels.ts` 에 필드 추가 |
-| 소스 커서 → 캔버스 카메라 동기화 | §2.2 | 스펙이 기본 off 이고 설정 UI 자체가 없어 미구현 |
+| Icon catalog section | §1.3 Tab A | AWS and general: just a matter of adding entries |
+| Variant preset cards | §1.3 Tab A | Reuse `variantOptions(doc)` |
+| Fuzzy search input | §1.3 Tab A | Icon catalog comes first |
+| ~~Connect tool (E)~~ ✅ | §1.3 · §8.1 | Done: only the drag (port dot) path remains (#49) |
+| ~~Tab B outline~~ ✅ | §1.3 | Done: tree, reparenting DnD, edge list, eye, target. Only multi-selection remains |
+| Drag resize of the source panel | §1.1 | 28 to 60%, width also kept in localStorage → add a field to `panels.ts` |
+| Source cursor → canvas camera sync | §2.2 | The spec has it off by default and there is no settings UI at all, so not implemented |
 
-### 당시의 그 밖의 큰 미구현 목록
+### List of other big unimplemented features at the time
 
-커맨드 팔레트(§6 `Mod+K`) · 검색·필터(§5) · N-hop 포커스 모드 · 자동 배치 미리보기(§4.5) · 빈 상태 온보딩(§9.2) · 설정 기어(§1.2) · L3 Playwright E2E(ENVIRONMENT-BLOCKED)
+Command palette (§6 `Mod+K`) · search and filter (§5) · N-hop focus mode · auto layout preview (§4.5) · empty state onboarding (§9.2) · settings gear (§1.2) · L3 Playwright E2E (ENVIRONMENT-BLOCKED)
 
-> 이 목록에서 **다중 선택**(✅ 2026-08-02)과 **스마트 가이드**(✅ 2026-08-11)를 걷어냈다. 목록이 낡으면 "뭐가 남았나" 를 여기서 읽을 수 없다.
+> **Multi-selection** (✅ 2026-08-02) and **smart guides** (✅ 2026-08-11) were removed from this list. If the list goes stale, "what is left" cannot be read from here.
 
 ## Related Documents
 
-- [[backlog]]: 남은 일과 다음 착수 권장
-- [[IMPLEMENTATION_STATUS]]: 무엇이 구현됐나(인수인계 원장)
-- [[0006-anchor-graph]]: #9·#39·#53·#56 의 설계와 구현 결과
-- [[03-ux]]: 각 항목의 §번호가 가리키는 UI 스펙
-- [[02-boxmodel]]: #34·#35 의 좌표·삽입 인덱스 계약
-- [[01-schema]]: #9 앵커 정책(§7.3), #20 정준 키 순서(§10.2)
-- [[04-architecture]]: #35 의 패키지 의존 방향, 스토어 분할 현황
-- [[learn-premise-verification]]: 이 기록에서 반복된 "전제가 틀렸다" 를 일반화한 학습 노트
-- [[learn-adversarial-review-routine]]: 이 큐를 소비한 개발 루틴
+- [[backlog]]: remaining work and recommended next steps
+- [[IMPLEMENTATION_STATUS]]: what has been implemented (handoff ledger)
+- [[0006-anchor-graph]]: design and implementation results of #9, #39, #53, #56
+- [[03-ux]]: the UI spec that each item's § number points to
+- [[02-boxmodel]]: the coordinate and insertion index contracts of #34 and #35
+- [[01-schema]]: #9 anchor policy (§7.3), #20 canonical key order (§10.2)
+- [[04-architecture]]: package dependency direction of #35, status of the store split
+- [[learn-premise-verification]]: a learning note generalizing the "the premise was wrong" repeated in this record
+- [[learn-adversarial-review-routine]]: the development routine that consumed this queue

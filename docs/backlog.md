@@ -8,189 +8,174 @@ updated: 2026-12-16
 status: active
 project: archflow
 type: roadmap
-summary: "archflow 잔여 작업 큐: 열린 항목 3건(결정 대기 3)과 스펙 미구현 기능 표. 2026-12-16 에 #49(포트 점 드래그로 선 만들기)와 설정 기어(그리드 스냅·자동 저장·카메라 동기화·단축키 표)를 닫았다. 2026-12-06 MCP 서버(@archflow/mcp)와 함께 #43(EOL)을 소비자 경계에서 닫고 #54 의 cascade? 를 'MCP 는 항상 cascade' 로 결정했다. 2026-11-30 정리에서 닫힌 59건의 본문을 backlog-done 으로 옮기고 #26·#69 를 닫았으며, 같은 날 #85(엣지 tag·label 편집 + 방향 반전)·#57(별칭 항목 source map)·#70(앵커 가드의 이동 판정)·#86(리사이즈 중 같은 폭·높이 스냅)·#87(소스 패널 폭 드래그)·#68(core wrap 역연산 순서)·#67(io 소스 레벨 wrap/unwrap)을 구현해 닫았다"
+summary: "archflow remaining work queue: 3 open items (3 pending decisions) and a table of spec features not implemented. #49 (drawing edges by port dot drag) and the settings gear (grid snap, auto save, camera sync, shortcut sheet) were closed on 2026-12-16. On 2026-12-06, together with the MCP server (@archflow/mcp), #43 (EOL) was closed at the consumer boundary and the cascade? of #54 was decided as 'MCP always cascades'. In the 2026-11-30 cleanup the bodies of 59 closed items were moved to backlog-done and #26 and #69 were closed, and the same day #85 (edge tag and label editing + direction reversal), #57 (source map for alias items), #70 (anchor guard's judgement of moves), #86 (same width and height snap on resize), #87 (source panel width drag), #68 (core wrap inverse op order) and #67 (io source level wrap/unwrap) were implemented and closed"
 source: conversation
 ---
 
-# archflow 잔여 작업 큐
+# archflow remaining work queue
 
-열린 항목은 3건이다. 결정 없이 바로 착수할 수 있는 항목은 지금 없고, 3건 모두 후보가 적힌 결정을 기다린다. 보류였던 #43 은 2026-12-06 MCP 서버와 함께 소비자 경계에서 닫았다([[backlog-done]]). 다음 착수로는 결정 3건을 한 자리에서 정하기를 권한다([[#다음 착수 권장]]). 스펙에는 있지만 코드에 없는 큰 기능(커맨드 팔레트, 검색, N-hop 포커스 등)은 번호 없이 [[#스펙에 있지만 코드에 없는 큰 기능|별도 표]]로 모았다.
+There are 3 open items. None can be started right now without a decision, and all 3 are waiting for a decision whose candidates are written down. #43, which was on hold, was closed at the consumer boundary with the MCP server on 2026-12-06 ([[backlog-done]]). As the next step, I recommend making all 3 decisions in one sitting ([[#Recommended next steps]]). Big features that are in the spec but not in the code (command palette, search, N-hop focus and so on) are gathered without numbers in [[#Big features that are in the spec but not in the code|a separate table]].
 
-> [!warning] 이 문서가 존재하는 이유
-> 작업 큐를 세션의 태스크 도구로만 들고 있었는데 **그것은 세션과 함께 사라진다**. [[IMPLEMENTATION_STATUS]] 는 "무엇이 구현됐나" 를 기록하지만 "무엇이 왜 남았나" 는 담지 않는다. 이 문서가 그 자리다.
+> [!warning] Why this document exists
+> The work queue had been kept only in the session's task tool, and **that disappears with the session**. [[IMPLEMENTATION_STATUS]] records "what has been implemented" but not "what is left and why". This document is that place.
 >
-> 닫힌 항목의 본문은 [[backlog-done]] 으로 옮겼다(2026-11-30). 무엇을 결정했고 어떤 전제가 틀렸는지가 거기 원문 그대로 남아 있다. 다른 문서가 `docs/backlog.md` 의 닫힌 번호(#9, #52, #63 등)를 가리키면 그쪽에서 찾는다.
+> The bodies of closed items were moved to [[backlog-done]] (2026-11-30). What was decided and which premises were wrong remain there in the original text. When another document points to a closed number in `docs/backlog.md` (#9, #52, #63 and so on), look for it there.
 
-> [!important] 표기 규약 — **관찰과 추론을 구분한다** (2026-08-06 도입)
-> 이 문서의 서술은 시간이 지나면 **추론과 관찰의 경계가 흐려진다**. 수치가 적혀 있으면 관찰처럼
-> 보이는데, 실제로는 그럴듯한 메커니즘을 상상해 수치까지 붙인 경우가 있었다. 2026-08 세션에서
-> 항목 10건 중 **6건의 전제가 틀렸고**, 그중 셋은 그대로 구현했으면 기능을 죽였을 것이다.
+> [!important] Notation convention: **distinguish observation from inference** (introduced 2026-08-06)
+> Over time, the **boundary between inference and observation blurs** in this document's statements. A
+> number makes something look observed, but there were cases where a plausible mechanism was imagined and
+> numbers attached to it. In the 2026-08 session, the premises of **6 of 10** items were wrong, and three of
+> them would have killed the feature if implemented as written.
 >
-> | 표기 | 뜻 | 신뢰도 |
+> | Label | Meaning | Reliability |
 > |---|---|---|
-> | **실측** | 코드를 돌리거나 브라우저에서 재어 얻은 수치·동작 | 착수 전제로 써도 된다 |
-> | **코드 확인** | 소스를 읽어 확인. 실행은 안 해 봤다 | 대체로 맞지만 경계 조건은 다시 본다 |
-> | **추정** | 메커니즘에서 유추. 재현 안 함 | **착수 전에 반드시 반증을 시도한다** |
+> | **Measured** | Numbers or behavior obtained by running the code or measuring in a browser | May be used as a premise for starting |
+> | **Code checked** | Confirmed by reading the source. Not run | Mostly right, but recheck edge conditions |
+> | **Estimated** | Inferred from the mechanism. Not reproduced | **Always try to disprove it before starting** |
 >
-> 새 항목을 쓸 때 수치·동작 주장에는 셋 중 하나를 붙인다. 반증된 항목은 지우지 말고
-> `❌ 반증` 으로 남긴다 — 다음 사람이 같은 착각을 반복하지 않게(예: `#82`).
+> When writing a new item, attach one of the three to any claim about numbers or behavior. Do not delete
+> disproved items; keep them as `❌ disproved`, so that the next person does not repeat the same mistake
+> (for example `#82`).
 >
-> **2026-08-06 이전에 쓰인 항목에는 표기가 없다.** 본문에 `실측` 이라고 적힌 것 말고는 전부
-> **추정으로 취급**한다 — 착수할 때 그 항목의 수치부터 다시 잰다. 소급해서 표기를 붙이지 않은
-> 이유는, 지금 와서 출처를 추측해 붙이면 **없는 신뢰도를 만드는 셈**이기 때문이다.
+> **Items written before 2026-08-06 have no labels.** Apart from what the body marks as `Measured`, treat
+> everything as **Estimated**, and remeasure that item's numbers when starting. Labels were not added
+> retroactively because guessing the source now and attaching one would **manufacture reliability that does
+> not exist**.
 >
-> 근거: [[learn-premise-verification]]
+> Basis: [[learn-premise-verification]]
 
-**기준**: `2c9dbbd`(2026-09-30) + 미커밋 #85·#57·#70·#86·#87·#68·#67 구현 · 테스트 1823개 / 87파일 전부 통과(실측 2026-11-30, `npx vitest run`)
+**Baseline**: `2c9dbbd` (2026-09-30) + uncommitted implementation of #85, #57, #70, #86, #87, #68, #67 · all 1823 tests in 87 files pass (measured 2026-11-30, `npx vitest run`)
 
-## 남은 항목 한눈에
+## Remaining items at a glance
 
-아래 항목은 모두 2026-11-30 에 코드와 대조해 아직 열려 있음을 확인했다. 크기는 추정이다.
+All items below were checked against the code on 2026-11-30 and confirmed to be still open. Sizes are estimates.
 
-| # | 항목 | 상태 | 크기(추정) | 다음 행동 · 막고 있는 것 |
+| # | Item | Status | Size (estimate) | Next action · blocker |
 |---|------|------|-----------|--------------------------|
-| **#72** | auto 부모에서의 `Mod+G` | 결정 대기 | 소 | 지금은 거부. 좌표 없이 허용 / 부모를 free 로 전환 / 거부 유지 |
-| **#77** 잔여 | 6% 스크림 (§3.3) | 결정 대기 | 중 | 뷰 dim 과 겹칠 때의 합성 규칙 (a)/(b)/(c) |
-| **#88** | `theme.selectionColor` → `highlightColor` 이름 | 결정 대기 | 소 | 이름 하나에 W305 디프리케이션 사이클을 돌릴 가치가 있는가 |
+| **#72** | `Mod+G` in an auto parent | Pending decision | S | Currently refused. Allow without coordinates / switch the parent to free / keep refusing |
+| **#77** remainder | 6% scrim (§3.3) | Pending decision | M | Compositing rule when overlapping view dim: (a)/(b)/(c) |
+| **#88** | Name `theme.selectionColor` → `highlightColor` | Pending decision | S | Is one name worth running a W305 deprecation cycle? |
 
-## 다음 착수 권장
+## Recommended next steps
 
-1. **결정 3건을 한 자리에서 정하기.** #72·#77 잔여·#88 은 본문에 후보와 판단 재료가 적혀 있어서, 고르는 즉시 착수 가능으로 바뀐다. #88 은 이름 하나를 위해 디프리케이션 사이클을 따로 돌리기보다 다음 스키마 변경과 묶는 편이 비용이 작다고 본다. 나머지 둘은 화면에서 후보를 직접 비교해 보고 정하는 편이 낫다.
-2. **큰 기능을 고른다면 커맨드 팔레트(§6).** 배치 변환의 세 번째 진입점(§4.3), 전역 자동 배치(§4.5), `모두 접기/펼치기`(§5.2)가 이것을 기다린다.
+1. **Make all 3 decisions in one sitting.** The bodies of #72, the rest of #77 and #88 list the candidates and the material for judging, so choosing turns them into ready-to-start right away. For #88, I think bundling it with the next schema change costs less than running a separate deprecation cycle for one name. For the other two it is better to compare the candidates directly on screen before deciding.
+2. **If choosing a big feature, the command palette (§6).** The third entry point for layout conversion (§4.3), global auto layout (§4.5) and `Collapse all / Expand all` (§5.2) are waiting for it.
 
-## 착수 가능: 결정 없이 시작할 수 있는 것
+## Ready to start: what can be begun without a decision
 
-지금은 없다. 2026-11-30 에 #85·#57·#70·#86·#87·#68·#67 을 차례로 닫았다([[backlog-done]] 의 「정리 이후 완료」). 아래 결정 대기 항목을 고르면 이 절로 옮겨 온다.
+There is nothing at the moment. #85, #57, #70, #86, #87, #68 and #67 were closed one after another on 2026-11-30 ("Completed after the cleanup" in [[backlog-done]]). Choosing one of the pending decision items below moves it into this section.
 
-## 결정 대기: 후보는 적혀 있고 고르기만 하면 된다
+## Pending decisions: candidates are written down and only need choosing
 
-### #72 auto(row/column/grid) 부모에서의 `Mod+G` 정책
+### #72 `Mod+G` policy in an auto (row/column/grid) parent
 
-지금은 **거부**한다 — 그 안에서는 자식 절대좌표 보존이 원리적으로 불가능하다(좌표를 주면 W303 로
-무시되고, 안 주면 자식이 새 컨테이너의 contentOffset 만큼 밀린다).
+Currently it is **refused**: inside one, preserving the children's absolute coordinates is impossible in principle (giving coordinates gets them ignored with W303, and not giving them pushes the children by the contentOffset of the new container).
 
-대안은 "허용하되 좌표 없이"(결정적이지만 스펙의 *"자식 절대좌표 유지"* 를 못 지킨다)나 "묶은 뒤
-부모를 free 로 바꾼다"(사용자가 시키지 않은 변경)뿐이라 결정이 필요하다.
+The only alternatives are "allow without coordinates" (deterministic, but it cannot keep the spec's *"keep the children's absolute coordinates"*) or "switch the parent to free after grouping" (a change the user did not ask for), so a decision is needed.
 
-### #77 잔여 — 6% 스크림 (§3.3 컨텍스트 외부)
+### #77 remainder: 6% scrim (§3.3 outside the context)
 
-§3.3:534 *"컨텍스트 외부 전체를 6% 회색 스크림으로 살짝 눌러 스코프를 시각화(요소들은 여전히 보임,
-클릭하면 컨텍스트가 그 요소의 부모로 자동 전환)"*. 클릭 자동 전환은 #61 이 구현했고 **회색 눌림만** 남았다.
+§3.3:534 *"Press down everything outside the context slightly with a 6% gray scrim to visualize the scope (elements remain visible; clicking one switches the context to that element's parent automatically)"*. #61 implemented the automatic switch on click, and **only the gray press-down** remains.
 
-**per-node 플래그로는 안 된다**(정찰 실측): 컨테이너 fill 이 반투명해서 중첩 구간(`svcs` 의 padding·gap)에
-컨테이너 3겹이 물리적으로 쌓인다 — 6% 를 노드마다 걸면 그 자리가 1−0.94³ = **17%** 가 되고 리프 얼굴은
-6% 다. 균일하지 않은 회색은 "스코프" 가 아니라 얼룩으로 읽힌다.
+**A per-node flag does not work** (measured in reconnaissance): container fill is translucent, so in nested regions (padding and gap of `svcs`) 3 layers of container are physically stacked. Applying 6% per node makes that spot 1−0.94³ = **17%** while leaf faces are 6%. Uneven gray reads as a stain, not as "scope".
 
-**화면 좌표 오버레이는 팬을 추적해야 한다**: RF 는 팬 중에 React 렌더를 **일부러** 하지 않는다(transform
-만 바꾼다). 그래서 화면 좌표 오버레이는 캔버스를 끌 때 제자리에 남는다. `ViewportPortal`(flow 좌표)은
-따라가지만 `z-index: auto` 라 노드 아래 깔린다 — #63 이 정렬 툴바에서 겪고 `zIndex: 5000` 으로 넘었다.
-엣지도 덮어야 하는데 엣지는 `.react-flow__edge` 로 별도 레이어다.
+**A screen coordinate overlay would have to track pan**: RF **deliberately** does not do a React render during a pan (it only changes the transform). So a screen coordinate overlay stays in place while the canvas is dragged. `ViewportPortal` (flow coordinates) follows, but with `z-index: auto` it is laid under the nodes: #63 hit this with the alignment toolbar and got over it with `zIndex: 5000`. Edges also need covering, and edges are on a separate layer, `.react-flow__edge`.
 
-**결정이 선행이다 — 합성 규칙이 스펙에 없다.** 앱은 이미 dim 된 뷰로 열리므로(#75, 픽스처 `인증` 뷰)
-스크림은 뷰 dim 위에 겹친다. 한 노드가 **뷰-dim + 스크림**을 동시에 받을 때 무엇이 보여야 하는지 §3.3 도
-§5.1 도 말하지 않는다. 후보: (a) 독립 레이어로 곱해진다(가장 단순, 어두워짐을 받아들인다) · (b) 스크림이
-뷰 dim 을 대체한다(스코프가 더 중요한 문맥이라는 주장) · (c) 뷰가 `others: hide` 일 때는 스크림을 건너뛴다.
-정하고 §3.3 에 addendum 으로 적어야 한다.
+**A decision comes first: the compositing rule is not in the spec.** The app already opens with a dimmed view (#75, the fixture's `Auth` view), so the scrim overlaps the view dim. Neither §3.3 nor §5.1 says what should be visible when one node receives **view dim + scrim** at the same time. Candidates: (a) multiplied as independent layers (simplest, accept the darkening) · (b) the scrim replaces the view dim (the claim that scope is the more important context) · (c) skip the scrim when the view is `others: hide`. Decide, then write it into §3.3 as an addendum.
 
-검증: 구멍(컨텍스트 rect) 기하는 순수 함수 테스트, **페인트 순서·클릭 통과는 실브라우저 필수** — 이
-리포의 오버레이 z/히트 결함은 전부 실브라우저에서만 잡혔다(#63 정렬 툴바, #61 브레드크럼).
+Verification: the geometry of the hole (context rect) by pure function tests; **paint order and click-through require a real browser**: every overlay z/hit defect in this repo was caught only in a real browser (#63 alignment toolbar, #61 breadcrumb).
 
-> [!note] 2026-11-30 코드 확인
-> 스크림은 아직 없다. 위에서 인용한 조항은 지금 `03-ux.md:573` 에 있고, §3.3 의 구현 현황 note(`03-ux.md:592`)도 미구현으로 적어 두었다. 컨텍스트 진입 거부 규칙(`apps/studio/src/components/selectionContext.ts:146`)은 스크림이 생긴다는 전제로 쓰였으니, 구현할 때 그 사유들도 함께 본다.
+> [!note] Code checked 2026-11-30
+> There is still no scrim. The clause quoted above is now at `03-ux.md:573`, and the implementation status note of §3.3 (`03-ux.md:592`) also records it as not implemented. The refusal rules for entering a context (`apps/studio/src/components/selectionContext.ts:146`) were written on the premise that a scrim would exist, so look at those reasons too when implementing.
 
-### #88 `theme.selectionColor` 는 이름이 틀렸다 — 그 값이 쓰이는 자리는 **강조 링**이다
+### #88 `theme.selectionColor` is misnamed: the value is used for the **highlight ring**
 
-**코드 확인**(2026-08-13): `export/svg.ts:98`·`:283` 이 `theme.selectionColor` 를 쓰는 자리는
-`focus: highlight` 의 **강조 링**과 배지다. **선택은 export 에 나오지 않는다** — 세션 상태다(§10.1).
-즉 문서 필드 이름이 그 필드가 하는 일과 다르다.
+**Code checked** (2026-08-13): the places where `export/svg.ts:98` and `:283` use `theme.selectionColor` are the **highlight ring** and badge of `focus: highlight`. **Selection does not appear in export**: it is session state (§10.1). So the document field name differs from what the field does.
 
-디자인 토큰 정리(2026-08-13)에서 값은 맞췄다(`#3b82f6` → `accent.base`). 남은 것은 이름이다.
+The value was matched in the design token cleanup (2026-08-13) (`#3b82f6` → `accent.base`). What is left is the name.
 
-**결정이 선행**: 문서 필드라 고치려면 **W305 디프리케이션 사이클**이 필요하다(#83 이 `view.highlight`
-→ `focus` 로 한 것과 같은 절차): `highlightColor` 를 정본으로 하고 `selectionColor` 는 읽기만 유지 ·
-JSON Schema 에 `deprecated` 표시 · 스키마 SoT(`schema.ts`)에서 고치고 파생물 재생성.
+**A decision comes first**: it is a document field, so fixing it needs a **W305 deprecation cycle** (the same procedure #83 used to move `view.highlight` → `focus`): make `highlightColor` canonical and keep `selectionColor` read-only · mark it `deprecated` in the JSON Schema · change the schema SoT (`schema.ts`) and regenerate the derivatives.
 
-같은 사이클을 한 번 돌린 판례가 있어 비용은 알려져 있다(#83: 테스트 +12, mutant 6종). 다만 이름
-하나를 위해 문서 호환성 절차를 또 도는 것이 지금 값어치가 있는지는 판단이 필요하다.
+There is a precedent of running the same cycle once, so the cost is known (#83: +12 tests, 6 mutants). Whether it is worth going through the document compatibility procedure again for one name now still needs judgement.
 
-> [!note] 2026-11-30 코드 확인
-> 필드 이름은 그대로다(`packages/core/src/schema.ts:215`). 위에 적힌 export 사용처는 줄 번호만 밀려서 지금 `packages/export/src/svg.ts:119`(강조 링)와 `:310`(배지)에 있다.
+> [!note] Code checked 2026-11-30
+> The field name is unchanged (`packages/core/src/schema.ts:215`). Only the line numbers of the export usages noted above have shifted: they are now at `packages/export/src/svg.ts:119` (highlight ring) and `:310` (badge).
 
-## 보류: 재개 조건이 정해진 것
+## On hold: resume condition set
 
-지금은 없다. #43(io 삽입 경로의 LF 하드코딩)은 재개 조건이던 "디스크를 직접 패치하는 첫 소비자" 가 MCP `diagram_patch` 로 생겨 2026-12-06 에 닫았다. io 를 감싸지 않고 **소비자 경계(MCP)** 에서 `readEolInfo` → LF 처리 → `restoreEol` 로 해소했다. 근거와 실측은 [[backlog-done]] 의 #43 항목에 있다.
+There is nothing now. The resume condition of #43 (hard-coded LF in io insertion paths), "the first consumer that patches the disk directly", arose with MCP `diagram_patch`, and it was closed on 2026-12-06. Instead of wrapping io, it was resolved at the **consumer boundary (MCP)** with `readEolInfo` → LF processing → `restoreEol`. The grounds and measurements are in item #43 of [[backlog-done]].
 
-## 스펙에 있지만 코드에 없는 큰 기능
+## Big features that are in the spec but not in the code
 
-v1 스펙에 있는데 코드에 없는 기능이다(코드 확인 2026-11-30). 착수할 때 쪼개서 번호를 받는다. 망라 목록은 아니다. 절별 구현 상태는 03-ux 각 절의 「구현 현황」 note 와 [[IMPLEMENTATION_STATUS]] 가 정본이다.
+These are features that are in the v1 spec but not in the code (code checked 2026-11-30). They are split and numbered when started. This is not an exhaustive list. The source of truth for per-section implementation status is the implementation status note in each section of 03-ux and [[IMPLEMENTATION_STATUS]].
 
-| 기능 | 스펙 | 메모 |
+| Feature | Spec | Notes |
 |------|------|------|
-| 커맨드 팔레트 `Mod+K` | 03-ux §6 | §4.3 배치 변환의 세 번째 진입점, §4.5 `자동 배치` 진입점, §5.2 `모두 접기/펼치기` 커맨드가 이것을 기다린다 |
-| 검색 · 태그/kind 필터 바 | §5.4 · §5.5 | 결과로 카메라를 옮길 통로(`canvasApi`, #79)는 준비돼 있다 |
-| N-hop 포커스 모드 | §5.3 | `viewState.focus` 는 초기화(`editorStore.ts:235`)만 되고 세팅하는 곳이 없다. `Esc` 처리는 그 단계의 분기를 미리 두었다(`escape.ts:93`). 진입 fit 통로는 #79 가 열었다 |
-| 뷰 만들기·고치기 UI | §5.1 | `view.upsert` 를 내는 곳은 삭제 연쇄(`deletion.ts:142`) 하나뿐이다. 칩 우클릭 `편집`/`복제` 는 컨텍스트 메뉴가 선행이다 |
-| ELK 전역 자동배치 명령 + 미리보기 바 | §4.5 | 명령도 미리보기-확정 바도 없다. 위치 애니메이션(#73)은 재사용할 수 있다 |
-| 크래시 스냅샷 (30초 IndexedDB) | §7.2 | 지금 안전망은 `beforeunload` 가드와 탭 제목의 `●`, 그리고 켰을 때의 자동 저장이다 |
-| 다른 이름으로 저장 · 저장 실패 안내 | §7.2 | `Mod+Shift+S` 가 없다. 직접 저장(`Mod+S`)의 쓰기가 실패하면 화면에 아무 말이 없다(코드 확인 2026-12-16: `void store.save()` 가 reject 를 버린다). 자동 저장의 실패는 배너로 알린다 |
-| 외부 리로드 변경 플래시 1.2초 | §2.3 | #73 의 애니메이션을 재사용할 수 있다. 옛 백로그는 §7.2 로 적었지만 규정은 §2.3 에 있다 |
-| 빈 상태 온보딩 | §9.2 | |
-| 컨텍스트 메뉴 | §5.1 · §8.2 | 프리미티브가 없다. 뷰 칩 우클릭, 엣지 우클릭(kind·방향 반전·waypoint 제거·삭제), 아웃라인 행 메뉴가 여기에 막혀 있다 |
-| 경고 모달 | §4.2 | 모달 프리미티브가 없다. 삭제는 누르기 전의 버튼 라벨과 사후 배너로 대신했다(#54) |
-| 팔레트: 아이콘 카탈로그(AWS·일반) · variant 프리셋 카드 · 퍼지 검색 | §1.3 탭A | 골격은 서 있다(`Palette.tsx:191`). 검색은 카탈로그가 선행이고, 프리셋은 `variantOptions(doc)` 를 재사용한다 |
-| 접기/펼치기 애니메이션 | 근거 조항 미확인 | 옛 백로그가 #73 의 애니메이션을 기다리는 소비자로 적었다 |
-| CLI `init` · `layout --write` | 05-ai-bridge §3.1 · §4 | CLI 에는 `validate`·`fmt`·`export` 만 있다. `init` 을 v1 에 넣는다는 문장은 05-ai-bridge 에만 있고 00-DESIGN 에는 없다(범위 확인 필요). `layout --write` 를 만든다면 MCP 와 같은 방식(디스크 경계에서 `readEolInfo` → LF → `restoreEol`)으로 EOL 을 다룬다(#43) |
-| ~~MCP 서버~~ | 05-ai-bridge §6 · ai-feedback-loop §6 | **구현(2026-12-06)**: `packages/mcp` — `diagram_read`·`diagram_render`(진단 + PNG)·`diagram_write`·`diagram_patch` 네 도구, 좌표 가드, 트랜잭션 쓰기. 사용법은 [[mcp]]. #54 의 `cascade?` 는 플래그를 두지 않고 **MCP 는 항상 cascade** 로 결정했다(안 하면 결과가 늘 E201/E205 로 거부된다). 05-ai-bridge §6.1 의 다른 도구(`remove_node` 등 의미 단위 op)는 만들지 않았다 — 기존 `DocPatchOp` 만 노출한다 |
+| Command palette `Mod+K` | 03-ux §6 | The third entry point for §4.3 layout conversion, the §4.5 `Auto layout` entry point and the §5.2 `Collapse all / Expand all` commands are waiting for it |
+| Search · tag/kind filter bar | §5.4 · §5.5 | The path for moving the camera to a result (`canvasApi`, #79) is ready |
+| N-hop focus mode | §5.3 | `viewState.focus` is only initialized (`editorStore.ts:235`) and nothing sets it. `Esc` handling has the branch for that step in advance (`escape.ts:93`). The path for the entry fit was opened by #79 |
+| UI for creating and editing views | §5.1 | The only emitter of `view.upsert` is the delete cascade (`deletion.ts:142`). The chip context menu `Edit`/`Duplicate` needs a context menu first |
+| ELK global auto layout command + preview bar | §4.5 | Neither the command nor the preview-and-confirm bar exists. The position animation (#73) can be reused. |
+| Crash snapshot (30s IndexedDB) | §7.2 | The current safety net is the `beforeunload` guard, the `●` in the tab title, and auto save when turned on |
+| Save as · save failure notice | §7.2 | There is no `Mod+Shift+S`. When the write of a direct save (`Mod+S`) fails, nothing is said on screen (code checked 2026-12-16: `void store.save()` discards the reject). Auto save failures are reported by a banner |
+| 1.2s change flash on external reload | §2.3 | The animation of #73 can be reused. The old backlog wrote §7.2, but the rule is in §2.3 |
+| Empty state onboarding | §9.2 | |
+| Context menu | §5.1 · §8.2 | There is no primitive. View chip right click, edge right click (kind, direction reversal, waypoint removal, delete) and the outline row menu are blocked on this |
+| Warning modal | §4.2 | There is no modal primitive. Delete substitutes the button label before pressing and a banner afterwards (#54) |
+| Palette: icon catalog (AWS, general) · variant preset cards · fuzzy search | §1.3 Tab A | The skeleton is in place (`Palette.tsx:191`). Search needs the catalog first, and presets reuse `variantOptions(doc)` |
+| Collapse/expand animation | Basis clause not confirmed | The old backlog listed it as a consumer waiting for the #73 animation |
+| CLI `init` · `layout --write` | 05-ai-bridge §3.1 · §4 | The CLI only has `validate`, `fmt`, `export`. The sentence putting `init` into v1 is only in 05-ai-bridge, not in 00-DESIGN (scope needs confirming). If `layout --write` is built, handle EOL the same way as MCP (`readEolInfo` → LF → `restoreEol` at the disk boundary) (#43) |
+| ~~MCP server~~ | 05-ai-bridge §6 · ai-feedback-loop §6 | **Implemented (2026-12-06)**: `packages/mcp`, four tools `diagram_read`, `diagram_render` (diagnostics + PNG), `diagram_write`, `diagram_patch`, position guard, transactional writes. Usage is in [[mcp]]. The `cascade?` of #54 has no flag: **MCP always cascades** (otherwise the result is always refused with E201/E205). The other tools of 05-ai-bridge §6.1 (semantic-unit ops such as `remove_node`) were not built: only the existing `DocPatchOp` is exposed |
 | L3 Playwright E2E | 09-verification | ENVIRONMENT-BLOCKED |
 
-## 항목으로 세우기 전의 작은 잔여
+## Small leftovers not yet filed as items
 
-닫힌 항목들이 "안 한 것" 으로 남긴 것 가운데, 번호를 붙일 만큼 크지 않거나 소비자가 생길 때 볼 것들이다. 출처는 [[backlog-done]] 의 해당 항목이다.
+Among what closed items left as "not done", these are either not big enough to number or to be looked at when a consumer appears. The source is the corresponding item in [[backlog-done]].
 
-- 컨테이너 히트 모델의 주석은 "안쪽은 투과" 라고 하는데 실제로는 안쪽 전체가 클릭을 받는다(실측 2026-12-16, `af-container-frame` 이 `inset: 0` · `pointer-events: auto`). 포트 점 드래그는 자기 조상을 빈 곳으로 쳐서 피해 갔고, 주석과 동작 중 어느 쪽이 맞는지는 정하지 않았다(#49).
-- 자동 저장은 파일을 처음 고치는 순간 브라우저의 쓰기 권한이 없으면 실패하고, `Mod+S` 를 한 번 누르라고 안내한다. 설정을 켜는 클릭에서 권한을 미리 묻는 길이 있다(추정: `requestPermission` 은 사용자 클릭이 필요하다).
-- 삭제 버튼이 앵커 거부를 누르기 전에 알리지 못한다. 플래너가 앵커 그래프를 보지 않아서 눌러야 E999 로 안다(#56).
-- 엣지 인스펙터에는 앵커 범위 토글(`[이 자리만]` / `[공유 N곳 전부]`)이 없다. io 기본 정책이 엣지도 수렴시키므로 분기는 없고 선택지만 없다(#56).
-- `Alt+드래그` 복제는 드롭할 때 사본을 만든다. draw.io·Figma 처럼 드래그 중에 사본이 커서를 따라오지는 않는다. 끝 상태는 같다(「복제 + 키보드 미세 이동」 항목).
-- 새 노드 직렬화(`serializeSeqItem`)가 중첩 값을 block 맵으로 쓴다. §10.2 의 "새 키는 flow 맵" 과 어긋난다(코드 확인 2026-11-30: `YAML.stringify` 를 그대로 쓴다). #51 이 그 block 값의 편집을 지키므로 손실은 없다(#20 별건).
-- export 의 텍스트 폭은 상수표 어림(`estimateTextWidth`)이다. 04-architecture 가 설계한 `MeasureContext` 는 없다(#48).
-- 02-boxmodel §5 의 "탈출구" 문단(컨테이너 pointer-events 통과, `Esc` = 부모 승격, 인스펙터 브레드크럼)은 출하된 모델과 다르다. R41~R43 이 대체했으므로 스펙 문단만 정리하면 된다(#61).
-- `: default` 를 손으로 적은 문자열 엣지에 label 이나 tags 를 **처음** 넣으면 `: default` 가 지워진다(실측 2026-11-30: `"a -> b : default #web"` 에 label 을 넣으면 `"a -> b #web | …"`). 필드 삽입은 제자리 교체가 아니라 재직렬화로 가고, `serializeEdgeString` 이 기본 kind 를 쓰지 않기 때문이다. 의미는 같고 진단도 없다(#85).
-- 엣지 방향 반전은 `:` 만 맞춘 문서(픽스처 표기)에서 왕복 바이트가 정확하지만, 화살표 컬럼까지 맞춘 문서에서 컬럼을 꽉 채우는 id 가 출발 자리로 오면 다시 반전할 때 화살표 컬럼을 잃는다. 한 줄만 보고는 정렬 여부를 알 수 없어서다. 스튜디오 undo 는 편집 전 소스로 되돌리므로 사용자 표면의 손실은 아니다(#85, `reverseEdgeString` 주석).
-- #11 mutant 잔여 (c): 강등 차단의 앵커·태그 절은 #9 가 닫혔으니 다시 볼 자리다. 결함은 아니다.
+- The comment of the container hit model says "the inside passes through", but in fact the whole inside receives clicks (measured 2026-12-16, `af-container-frame` has `inset: 0` · `pointer-events: auto`). Port dot drag got around it by treating its own ancestors as empty space, and whether the comment or the behavior is right was not decided (#49).
+- Auto save fails if the browser has no write permission at the moment the file is first changed, and asks the user to press `Mod+S` once. There is a way to ask for the permission in advance on the click that turns the setting on (estimated: `requestPermission` needs a user click).
+- The delete button cannot report an anchor refusal before pressing. The planner does not look at the anchor graph, so you only learn it from E999 after pressing (#56).
+- The edge inspector has no anchor scope toggle (`[This place only]` / `[All N shared places]`). The io default policy makes edges converge too, so there is no divergence, only the choice is missing (#56).
+- `Alt+drag` duplication creates the copy on drop. Unlike draw.io and Figma, the copy does not follow the cursor during the drag. The end state is the same (item "Duplicate + keyboard nudge").
+- Serialization of new nodes (`serializeSeqItem`) writes nested values as block maps. It disagrees with §10.2's "new keys are flow maps" (code checked 2026-11-30: it uses `YAML.stringify` as is). #51 protects editing of those block values, so there is no loss (separate item from #20).
+- Export text width is an estimate from a constant table (`estimateTextWidth`). There is no `MeasureContext` as designed by 04-architecture (#48).
+- The "escape hatch" paragraph of 02-boxmodel §5 (container pointer-events pass-through, `Esc` = promote to parent, inspector breadcrumb) differs from the shipped model. R41~R43 replaced it, so only the spec paragraph needs cleaning up (#61).
+- Adding a label or tags **for the first time** to a string edge with a hand-written `: default` removes the `: default` (measured 2026-11-30: adding a label to `"a -> b : default #web"` gives `"a -> b #web | …"`). That is because inserting a field goes to reserialization rather than in-place replacement, and `serializeEdgeString` does not write the default kind. The meaning is the same and there is no diagnostic (#85).
+- Reversing edge direction is byte exact on a round trip in documents that only align `:` (the fixture notation), but in documents that also align the arrow column, when an id that fills the column moves to the source position, reversing again loses the arrow column, because one line alone does not tell whether it was aligned. Studio undo reverts to the source before the edit, so there is no loss on the user-facing surface (#85, the `reverseEdgeString` comment).
+- #11 mutant leftover (c): the anchor/tag clause of the demotion block is a spot to revisit now that #9 is closed. It is not a defect.
 
-## 착수 전에 확인할 것
+## Things to check before starting
 
-이 큐에 적힌 전제는 자주 틀렸다. 초기 세션에서 완료한 21건 중 8건, 2026-08 세션에서 10건 중 6건이 그랬고, 이번 정리에서도 열린 항목 2건(#26·#69)의 전제가 틀렸다. 그래서 착수하기 전에 아래를 먼저 한다.
+The premises written in this queue have often been wrong: 8 of the 21 items completed in the early sessions, 6 of the 10 in the 2026-08 session, and in this cleanup too the premises of 2 open items (#26, #69) were wrong. So before starting, do the following first.
 
-- 이 조건을 통과하는 입력이 픽스처나 테스트에 있는지 본다. 골든이 침묵한 결함은 대부분 아무도 그 조건을 통과시키지 않아서 생겼다.
-- 근거로 든 스펙 조항과 R 표를 끝까지 열어 본다. 이미 내려진 결정을 못 보고 "결정 선행" 이나 "결정 불필요" 로 적은 일이 여러 번 있었다(#66, #80, R25 의 Alt 재배정).
-- 다른 문서의 "미구현" 문장을 옮겨 적기 전에 `git log -S` 로 구현 여부를 확인한다. #26 은 03-ux 의 낡은 note 를 옮겨 적어서 생겼다.
-- UI 배선은 실제로 눌러 봐야 검증된다. 유닛 테스트는 순수 정책 모듈만 본다. 복제·미세 이동 배선이 유실돼 있던 동안에도 테스트 1721개가 전부 통과했다(「복제 + 키보드 미세 이동」 항목).
+- Check whether there is an input in the fixtures or tests that goes through this condition. Most defects the golden stayed silent about arose because nobody passed through the condition.
+- Open the spec clauses and R tables cited as grounds and read them to the end. Several times an already made decision was missed and the item was written as "needs a decision first" or "no decision needed" (#66, #80, the Alt reassignment of R25).
+- Before copying a "not implemented" sentence from another document, check whether it is implemented with `git log -S`. #26 arose from copying a stale note in 03-ux.
+- UI wiring is verified only by actually pressing it. Unit tests only look at the pure policy modules. All 1721 tests passed even while the duplicate and nudge wiring was lost (item "Duplicate + keyboard nudge").
 
-사례 원문은 [[backlog-done]] 의 「옮기기 전의 표지」와 [[learn-premise-verification]] 에 있다.
+The original accounts of these cases are in "Markers from before the move" of [[backlog-done]] and in [[learn-premise-verification]].
 
-## 2026-11-30 정리에서 닫거나 고친 것
+## Closed or corrected in the 2026-11-30 cleanup
 
-| 대상 | 적혀 있던 것 | 확인한 사실 |
+| Subject | What was written | Verified fact |
 |------|------------|------------|
-| #26 좁은 화면 크롬 자동 접힘 | 미구현, 결정 선행 | ❌ 반증. 2026-07-30 `d8b62ca` 가 이미 구현했다(코드 확인). 상세는 [[backlog-done]] 의 #26 |
-| #69 삽입점 앞 주석 소속 | 착수 가능 | 사용자 표면은 #74 가 닫았다(실측). 정방향 몫은 #67 로 옮겼고, #67 도 같은 날 닫았다 |
-| §3.4 auto 컨테이너 순서 변경 드래그 | 큰 기능(`#61 잔여`) | 2026-07-30 `e26d906`(#42)이 구현했다 |
-| §5.6 숨김 카운터 팝업 | 미구현 | 의도적으로 하지 않았다. 개별 복원은 아웃라인 눈 아이콘이 맡는다(`StatusBar.tsx:262` 주석) |
-| `node.move` 왕복 바이트 보존(#34 메모) | reparent 전에 확인 필요 | 해소. 이동은 원문 텍스트를 옮긴다(`relocateNode`, #42·#47). 2026-11-30 재현에서도 옮긴 항목의 원문이 그대로였다 |
-| #51 · #39 · #53 | 표나 제목에 열린 항목처럼 남아 있었다 | #51 은 2026-08-06 에, #39·#53 은 2026-08-01 #56 Phase 1 에서 이미 닫혀 있었다 |
-| 흩어진 잔여 넷 | 완료 항목 본문과 "다음 착수 권장" 문단 안 | #85~#88 로 세웠다. #85·#86·#87 은 같은 날 구현해 닫았다 |
+| #26 Automatic chrome collapse on narrow screens | Not implemented, needs a decision first | ❌ Disproved. `d8b62ca` of 2026-07-30 had already implemented it (code checked). Details in #26 of [[backlog-done]] |
+| #69 Ownership of the comment before the insertion point | Ready to start | The user-facing surface was closed by #74 (measured). The forward share moved to #67, which was closed the same day |
+| §3.4 drag to reorder in auto containers | Big feature (`#61` remainder) | `e26d906` (#42) of 2026-07-30 implemented it |
+| §5.6 hidden counter popup | Not implemented | Deliberately not done. The outline eye icon handles individual restore (comment at `StatusBar.tsx:262`) |
+| Byte preservation of the `node.move` round trip (#34 memo) | Needs checking before reparent | Resolved. A move carries the source text (`relocateNode`, #42, #47). In the 2026-11-30 reproduction too, the source of the moved item was unchanged |
+| #51 · #39 · #53 | Still listed like open items in the table or headings | #51 had already been closed on 2026-08-06, #39 and #53 on 2026-08-01 in #56 Phase 1 |
+| Four scattered leftovers | Inside completed item bodies and the "recommended next steps" paragraph | Filed as #85~#88. #85, #86 and #87 were implemented and closed the same day |
 
 ## Related Documents
 
-- [[backlog-done]]: 닫힌 항목의 원문(2026-07-30 ~ 2026-11-30)과 이번 정리의 근거
-- [[IMPLEMENTATION_STATUS]]: 무엇이 구현됐나. 이 문서는 그 반대편이다
-- [[03-ux]]: UI 스펙. 항목의 §번호가 여기를 가리킨다
-- [[01-schema]]: 앵커 관례(§7.3), 정준 키 순서(§10.2)
-- [[05-ai-bridge]]: CLI·MCP 원설계
-- [[ai-feedback-loop]]: MCP 서버·check·PNG 스펙
-- [[mcp]]: MCP 서버 사용법
-- [[0006-anchor-graph]]: #57·#70 의 배경
-- [[learn-premise-verification]]: 착수 전에 전제를 검증하는 습관
-- [[learn-adversarial-review-routine]]: 이 큐를 소비하는 개발 루틴
+- [[backlog-done]]: the original text of closed items (2026-07-30 ~ 2026-11-30) and the grounds for this cleanup
+- [[IMPLEMENTATION_STATUS]]: what has been implemented. This document is its other side
+- [[03-ux]]: UI spec. The § numbers of items point here
+- [[01-schema]]: anchor convention (§7.3), canonical key order (§10.2)
+- [[05-ai-bridge]]: original design of the CLI and MCP
+- [[ai-feedback-loop]]: MCP server, check and PNG spec
+- [[mcp]]: how to use the MCP server
+- [[0006-anchor-graph]]: background of #57 and #70
+- [[learn-premise-verification]]: the habit of verifying premises before starting
+- [[learn-adversarial-review-routine]]: the development routine that consumes this queue

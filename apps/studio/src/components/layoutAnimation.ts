@@ -1,45 +1,51 @@
 /**
- * 배치 변환 애니메이션 — 03-ux §4.3:644 *"변환 직후 1.2초간 자식들이 새 위치로 애니메이션(200ms
- * ease) — 무엇이 일어났는지 보여줌"* (백로그 #73).
+ * Layout conversion animation: 03-ux §4.3:644 *"for 1.2 seconds right after conversion, children animate
+ * to their new positions (200ms ease), showing what happened"* (backlog #73).
  *
- * ## CSS transition 이 아니라 WAAPI 인 이유 (실측)
+ * ## Why WAAPI and not a CSS transition (measured)
  *
- * RF 노드는 인라인 `transform: translate(x,y)` 로 자리를 잡으니 `transition: transform 200ms` 한 줄로
- * 끝날 것 같다. 실제로 걸어 보니 **한 변환에서 자리가 바뀐 14개 중 4개만 애니메이션됐다**
- * (`platform`, `cloud` free→row: `llm-path`·`apigw`·`lambda`·`bedrock` 만 `getAnimations()` 에
- * 잡히고 나머지 10개는 순간이동). 같은 엘리먼트에 스크립트로 직접 transform 을 쓰면 18개 전부 걸리므로
- * 엘리먼트가 아니라 **React 커밋 도중 스타일이 플러시되는 순서**의 문제다 — 이 리포는 scene 이 바뀔
- * 때마다 `updateNodeInternals` 로 `getBoundingClientRect` 를 돌리는 effect 를 이미 갖고 있다
- * (`Canvas.tsx`, 헤드리스 탭에서 엣지가 마운트되지 않는 문제 때문). transition 은 "직전 스타일 대
- * 직후 스타일" 비교에 의존하므로 그 순서에 휘둘린다.
+ * RF nodes are placed with an inline `transform: translate(x,y)`, so one line of
+ * `transition: transform 200ms` looks sufficient. Actually applied, **only 4 of the 14 that moved in one
+ * conversion animated** (`platform`, `cloud` free→row: only `llm-path`, `apigw`, `lambda`, `bedrock`
+ * showed up in `getAnimations()` and the other 10 teleported). Writing transform to the same elements
+ * directly from a script catches all 18, so the problem is not the elements but **the order in which
+ * styles are flushed during the React commit**: this repo already has an effect that runs
+ * `getBoundingClientRect` through `updateNodeInternals` every time the scene changes (`Canvas.tsx`, for
+ * edges not mounting in headless tabs). A transition relies on comparing "style just before" with "style
+ * just after", so it is at the mercy of that order.
  *
- * WAAPI 는 키프레임을 **우리가 명시**하니 그 비교에 의존하지 않는다. 부수 효과가 둘 더 있다:
- * - 노드에 상시 transition 이 없으므로 **드래그가 커서를 못 따라가는 문제가 구조적으로 없다**
- *   (transition 을 켜 두면 200ms 뒤처져 끌린다). 창을 여닫는 상태 기계도 필요 없다.
- * - 시작·끝 좌표를 DOM 이 아니라 `scene.rect` 에서 뜨므로 **정책이 순수 함수**가 된다(이 파일).
+ * With WAAPI **we specify** the keyframes, so it does not rely on that comparison. Two side benefits:
+ * - Nodes have no permanent transition, so **the problem of drags lagging the cursor cannot
+ *   structurally occur** (with a transition on, it trails 200ms behind). No open/close state machine is
+ *   needed either.
+ * - Start and end coordinates come from `scene.rect`, not the DOM, so **the policy is a pure function**
+ *   (this file).
  *
- * ## 좌표를 데이터에서 뜨는 것이 타이밍 방어이기도 하다
+ * ## Taking coordinates from data also guards against timing
  *
- * `snapshot.rf` 가 바뀌어도 RF 는 그것을 자기 내부 스토어로 **한 번 더** 흘려서 노드 DOM 을 갱신한다.
- * 그래서 우리 `useLayoutEffect` 가 도는 시점에 DOM 이 아직 옛 transform 일 수 있다. 델타(`translate`
- * 합성)로 짰다면 그때 방향이 뒤집힌다 — 절대 좌표 키프레임은 DOM 의 현재 값과 무관하게 항상 맞다.
+ * Even when `snapshot.rf` changes, RF passes it through its internal store **once more** to update the
+ * node DOM. So when our `useLayoutEffect` runs, the DOM may still have the old transform. Had it been
+ * written as deltas (`translate` composition), the direction would flip then: absolute coordinate
+ * keyframes are always right regardless of the DOM's current value.
  *
- * ## 하지 않는 것
+ * ## What it does not do
  *
- * - **카메라를 움직이지 않는다.** 실측: 변환 결과가 1624 flow px 인데 뷰포트는 1177 이라 **44%가 화면을
- *   넘는다**. `canvasApi.focusRect` 는 줌을 유지하고 팬만 하므로(§1.3 과녁의 규정) 팬해도 안 들어온다.
- *   §4.3 은 카메라를 요구하지 않고, 스펙이 fit 을 명시한 곳은 §5.3 포커스 진입(300ms)뿐이다.
- * - **"1.2초간" 을 창으로 만들지 않는다.** 변환 1회당 `recompute` 가 `notify()` 를 한 번만 하므로
- *   뒤따라 정착하는 스냅샷이 없다 — 창을 열어 둘 대상이 존재하지 않는다. 200ms 이동 한 번이 전부다.
- * - **undo 는 애니메이션하지 않는다.** §4.3 은 *"변환 직후"* 다. 무장은 변환 진입점에서만 한다.
+ * - **Does not move the camera.** Measured: the conversion result is 1624 flow px but the viewport is
+ *   1177, so **44% overflows the screen**. `canvasApi.focusRect` keeps the zoom and only pans (the §1.3
+ *   target rule), so panning does not bring it in either. §4.3 asks for no camera, and the only place the
+ *   spec states fit is §5.3 focus entry (300ms).
+ * - **Does not make "1.2 seconds" a window.** `recompute` calls `notify()` only once per conversion, so
+ *   no later snapshot settles: there is nothing to keep a window open for. One 200ms move is all.
+ * - **Undo is not animated.** §4.3 says *"right after conversion"*. Arming happens only at the conversion
+ *   entry point.
  */
 import type { EdgeId, NodeId, Scene } from "@archflow/core";
 
-/** §4.3 이 규정한 값. */
+/** The values §4.3 specifies. */
 export const MOVE_MS = 200;
 export const MOVE_EASING = "ease";
 
-/** 눈에 보이지 않는 이동은 연출할 것이 없다. */
+/** An invisible move has nothing to animate. */
 const EPS = 0.5;
 
 export interface Placement {
@@ -53,25 +59,26 @@ export interface NodeMove {
   id: NodeId;
   from: Placement;
   to: Placement;
-  /** 자리가 바뀌었다 — `transform` 키프레임이 필요하다. */
+  /** The place changed: a `transform` keyframe is needed. */
   moved: boolean;
-  /** 크기가 바뀌었다 — `width`/`height` 키프레임이 필요하다(컨테이너 박스). */
+  /** The size changed: `width`/`height` keyframes are needed (container boxes). */
   resized: boolean;
 }
 
 export interface AnimationPlan {
   moves: NodeMove[];
   /**
-   * 이동한 엔드포인트를 가진 엣지 — 페이드 대상.
+   * Edges with a moved endpoint: the fade targets.
    *
-   * 엣지 경로는 우리 라우터가 **미리 계산한 SVG path** 라 프레임마다 다시 뽑을 수 없다. 그대로 두면
-   * 노드가 나는 200ms 동안 선은 이미 도착지를 잇고 있어 빈 공간을 가리킨다(실측 14개 전부). 그래서
-   * 그 선들만 투명에서 밝아지게 한다 — 양 끝이 안 움직인 엣지는 어긋나지 않으니 건드리지 않는다.
+   * Edge paths are SVG paths **precomputed** by our router and cannot be recomputed every frame. Left
+   * alone, while the nodes fly for 200ms the lines already connect the destinations and point at empty
+   * space (measured: all 14). So only those lines brighten from transparent: edges whose ends did not move
+   * do not misalign and are left alone.
    */
   fadeEdgeIds: EdgeId[];
 }
 
-/** 지금 화면에 있는 자리 — 변환 **직전에** 떠 둔다. 숨은 노드는 렌더되지 않으므로 뺀다. */
+/** Where things are on screen now, taken **just before** the conversion. Hidden nodes are left out. */
 export function capturePlacements(scene: Scene | null): Map<NodeId, Placement> {
   const out = new Map<NodeId, Placement>();
   if (scene === null) return out;
@@ -85,15 +92,15 @@ export function capturePlacements(scene: Scene | null): Map<NodeId, Placement> {
 const differs = (a: number, b: number): boolean => Math.abs(a - b) >= EPS;
 
 /**
- * 무엇이 어디서 어디로 움직였는가 — DOM 을 읽지 않는다.
+ * What moved from where to where: without reading the DOM.
  *
- * `before` 에 없는 노드(변환이 만든 컨테이너, 숨김에서 나온 노드)는 **날아올 자리가 없으므로** 뺀다.
- * 등장 연출은 다른 항목이다(§7.2 변경 플래시).
+ * Nodes not in `before` (containers the conversion made, nodes coming out of hiding) are left out
+ * because **they have nowhere to fly from**. Appearance effects are a different item (§7.2 change flash).
  */
 export function planLayoutAnimation(args: {
   before: ReadonlyMap<NodeId, Placement>;
   after: Scene | null;
-  /** `prefers-reduced-motion: reduce` — 켜져 있으면 아무것도 연출하지 않는다. */
+  /** `prefers-reduced-motion: reduce`: when on, nothing is animated. */
   reducedMotion?: boolean;
 }): AnimationPlan {
   const { before, after, reducedMotion = false } = args;
@@ -111,7 +118,8 @@ export function planLayoutAnimation(args: {
     if (!moved && !resized) continue;
     moves.push({ id: n.id, from, to, moved, resized });
   }
-  // `moves` 가 비면 아래 엣지 스캔이 저절로 빈 목록을 준다 — 조기 반환은 규칙이 아니라 중복이다.
+  // With empty `moves` the edge scan below yields an empty list by itself: an early return would be
+  // duplication, not a rule.
   const movedIds = new Set(moves.filter((m) => m.moved).map((m) => m.id));
   const fadeEdgeIds = after.edges
     .filter((e) => !e.hidden && (movedIds.has(e.from) || movedIds.has(e.to)))
@@ -120,16 +128,17 @@ export function planLayoutAnimation(args: {
 }
 
 /**
- * 무장 슬롯 — 변환 진입점(App)과 적용부(Canvas)를 잇는다.
+ * Arming slot: connects the conversion entry point (App) and the applying side (Canvas).
  *
- * 모듈 스코프인 이유는 `escape.ts` 의 오버레이 스택과 같다: 소유자가 하나뿐이고 렌더와 무관한 값을
- * state 로 올리면 리렌더만 늘어난다. **한 칸**이다 — 변환이 연달아 오면 나중 것이 이긴다(앞의 것은
- * 이미 자기 스냅샷에서 소비됐거나, 소비 전이면 그 결과가 무의미하다).
+ * Module scope for the same reason as the overlay stack in `escape.ts`: raising a value with a single
+ * owner, unrelated to rendering, to state only adds re-renders. It is **one slot**: if conversions come in
+ * a row the later one wins (the earlier one was already consumed by its own snapshot, or if not, its
+ * result is meaningless).
  *
- * > 불변식: **스냅샷을 반드시 낳는 편집 바로 앞에서만** 무장한다. 스냅샷이 오지 않으면 무장이 남아
- * > 있다가 **다음 무관한 스냅샷**을 낡은 자리에서 출발시킨다. `dispatch` 는 항상 `recompute` →
- * > `notify` 로 끝나고 `planLayoutMode` 는 `ok` 면 최소 `layout.mode` op 하나를 담으므로 지금은
- * > 성립한다(`same` 은 거부로 걸러진다).
+ * > Invariant: arm **only right before an edit that is bound to produce a snapshot**. If no snapshot
+ * > comes, the arming stays and starts **the next unrelated snapshot** from stale places. `dispatch`
+ * > always ends with `recompute` → `notify`, and `planLayoutMode` with `ok` holds at least one
+ * > `layout.mode` op, so it holds for now (`same` is filtered out as a rejection).
  */
 let armed: ReadonlyMap<NodeId, Placement> | null = null;
 
@@ -137,7 +146,7 @@ export function armLayoutAnimation(placements: ReadonlyMap<NodeId, Placement>): 
   armed = placements;
 }
 
-/** 소비는 한 번뿐이다 — 다음 스냅샷이 또 연출하면 안 된다. */
+/** Consumed only once: the next snapshot must not animate again. */
 export function takeArmedPlacements(): ReadonlyMap<NodeId, Placement> | null {
   const p = armed;
   armed = null;

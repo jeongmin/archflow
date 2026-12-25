@@ -1,4 +1,4 @@
-/** MCP 가 파싱된 YAML 데이터(plain JS)를 훑을 때 함께 쓰는 도우미. */
+/** Helpers MCP shares when walking parsed YAML data (plain JS). */
 import { deriveEdgeId, parseEdgeString } from "@archflow/core";
 
 export function isObj(v: unknown): v is Record<string, unknown> {
@@ -6,21 +6,22 @@ export function isObj(v: unknown): v is Record<string, unknown> {
 }
 
 export interface EdgeRef {
-  /** `edges` 배열 안의 위치. */
+  /** Position within the `edges` array. */
   index: number;
   id: string;
   from: string;
   to: string;
-  /** id 를 문서에 직접 적었는가. */
+  /** Whether the id is written explicitly in the document. */
   explicit: boolean;
-  /** 같은 `from->to` 쌍 가운데 몇 번째인가(0부터). */
+  /** Which one this is among those with the same `from->to` pair (from 0). */
   ordinal: number;
 }
 
 /**
- * `edges` 배열 → 읽을 수 있는 항목마다 id. 파생 규칙은 io(`edgeInfos`)와 **같아야** 한다 — io 가
- * 이 id 로 지우거나 고칠 항목을 찾는다. 읽을 수 없는 항목은 서수를 세지 않는 것까지 같다.
- * (io 는 YAML Document 노드를, 여기는 파싱된 값을 훑어서 코드를 나눠 쓰지 못한다.)
+ * `edges` array → an id for each readable item. The derivation rule **must match** io
+ * (`edgeInfos`), since io uses this id to find the item to delete or change. That includes not
+ * counting unreadable items in the ordinals.
+ * (io walks YAML Document nodes and this walks parsed values, so the code cannot be shared.)
  */
 export function edgeRefs(edges: unknown): EdgeRef[] {
   const out: EdgeRef[] = [];

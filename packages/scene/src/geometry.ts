@@ -1,5 +1,5 @@
 /**
- * scene 내부 순수 지오메트리 헬퍼 — DOM/측정 무의존.
+ * Pure geometry helpers internal to scene: no DOM or measurement dependency.
  */
 import type { Rect, Vec2, Side } from "@archflow/core";
 
@@ -7,7 +7,7 @@ export function center(r: Rect): Vec2 {
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
 }
 
-/** rect 중심에서 본 `toward` 방향의 지배적 변 (straight 폴백 라우터용). */
+/** The dominant side toward `toward` seen from the rect center (for the straight fallback router). */
 export function sideToward(from: Rect, toward: Vec2): Side {
   const c = center(from);
   const dx = toward.x - c.x;
@@ -16,7 +16,7 @@ export function sideToward(from: Rect, toward: Vec2): Side {
   return dy >= 0 ? "bottom" : "top";
 }
 
-/** 사각형들과 점들의 축정렬 합집합 bounding box. 비면 원점 0 크기. */
+/** Axis-aligned union bounding box of rectangles and points. Zero size at the origin if empty. */
 export function unionRect(rects: readonly Rect[], points: readonly Vec2[]): Rect {
   if (rects.length === 0 && points.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
   let minX = Infinity;
@@ -41,9 +41,10 @@ export function unionRect(rects: readonly Rect[], points: readonly Vec2[]): Rect
 const EPS = 1e-9;
 
 /**
- * 선분이 사각형의 **열린 내부**를 지나는가. Liang–Barsky 로 닫힌 사각형에 잘라 길이가 남고, 잘린
- * 조각의 중점이 내부에 있으면 참이다 — 볼록 영역이라 중점이 경계 위면 조각 전체가 한 변 위에
- * 놓인 것(테두리를 따라 흐르는 선)이다. 대각 선분에도 그대로 맞는다.
+ * Whether a segment passes through the **open interior** of a rectangle. True if clipping to the
+ * closed rectangle with Liang–Barsky leaves some length and the midpoint of the clipped piece is
+ * inside: the region is convex, so a midpoint on the boundary means the whole piece lies on one side
+ * (a line flowing along the border). It applies to diagonal segments as is.
  */
 export function segmentEntersRect(a: Vec2, b: Vec2, r: Rect): boolean {
   const dx = b.x - a.x;
@@ -72,7 +73,7 @@ export function segmentEntersRect(a: Vec2, b: Vec2, r: Rect): boolean {
   return mx > r.x + EPS && mx < r.x + r.w - EPS && my > r.y + EPS && my < r.y + r.h - EPS;
 }
 
-// ── 폴리라인 교차 (lint W403 · 합치기 가드가 함께 쓴다) ──
+// ── Polyline crossings (shared by lint W403 and the bundling guard) ──
 
 export function countCrossings(pa: readonly Vec2[], pb: readonly Vec2[]): number {
   let n = 0;
@@ -96,7 +97,7 @@ function properCross(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2): boolean {
   return d1 * d2 < 0 && d3 * d4 < 0;
 }
 
-/** `pts` 의 꺾임점이 `segs` 의 선분 내부에 놓여 그 선을 건너가는 횟수. */
+/** Times a bend point of `pts` lies inside a segment of `segs` and crosses over that line. */
 function vertexCrossings(pts: readonly Vec2[], segs: readonly [Vec2, Vec2][]): number {
   let n = 0;
   for (let k = 1; k < pts.length - 1; k++) {
@@ -122,7 +123,7 @@ function onSegmentInterior(p: Vec2, s1: Vec2, s2: Vec2): boolean {
   );
 }
 
-/** 외적의 부호(-1·0·1). 오차 이하는 공선(0)으로 본다. */
+/** Sign of the cross product (-1·0·1). Values within tolerance count as collinear (0). */
 function orient(a: Vec2, b: Vec2, c: Vec2): number {
   const v = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   return v > EPS ? 1 : v < -EPS ? -1 : 0;
@@ -139,8 +140,9 @@ export function segments(pts: readonly Vec2[]): [Vec2, Vec2][] {
 }
 
 /**
- * 두 폴리라인이 **한 직선 위에서 겹쳐 흐르는** 구간이 있는가(겹친 길이가 `minLen` 초과). 교차와 달리
- * 겹친 선은 어느 선이 어디로 가는지 알아볼 수 없게 만든다.
+ * Whether two polylines have a stretch where they **run overlapped on one straight line** (overlap
+ * length over `minLen`). Unlike a crossing, overlapped lines make it impossible to tell which line
+ * goes where.
  */
 export function pathsOverlap(pa: readonly Vec2[], pb: readonly Vec2[], minLen = 1): boolean {
   for (const [a1, a2] of segments(pa)) {
@@ -150,7 +152,7 @@ export function pathsOverlap(pa: readonly Vec2[], pb: readonly Vec2[], minLen = 
     const uy = (a2.y - a1.y) / len;
     for (const [b1, b2] of segments(pb)) {
       if (orient(a1, a2, b1) !== 0 || orient(a1, a2, b2) !== 0) continue;
-      // a 방향으로 투영한 두 구간의 겹침 길이.
+      // Overlap length of the two intervals projected onto direction a.
       const p = (b1.x - a1.x) * ux + (b1.y - a1.y) * uy;
       const q = (b2.x - a1.x) * ux + (b2.y - a1.y) * uy;
       if (Math.min(len, Math.max(p, q)) - Math.max(0, Math.min(p, q)) > minLen) return true;
@@ -159,7 +161,7 @@ export function pathsOverlap(pa: readonly Vec2[], pb: readonly Vec2[], minLen = 
   return false;
 }
 
-/** 사각형 테두리를 닫힌 폴리라인으로. */
+/** A rectangle's border as a closed polyline. */
 export function rectOutline(r: Rect): Vec2[] {
   return [
     { x: r.x, y: r.y },

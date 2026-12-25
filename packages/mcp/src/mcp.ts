@@ -1,6 +1,7 @@
 /**
- * archflow MCP 서버 구성 — 도구 네 개, instructions, 문서 resource (spec ai-feedback-loop §6).
- * stdio 진입점은 `server.ts` 다. 테스트가 기동 없이 서버를 만들 수 있도록 나눴다.
+ * archflow MCP server setup: four tools, instructions and document resources
+ * (spec ai-feedback-loop §6). The stdio entry point is `server.ts`. They are split so that tests
+ * can create a server without starting it.
  */
 import * as fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -17,12 +18,12 @@ import {
 } from "./tools.js";
 import type { DocPatchOp } from "@archflow/core";
 
-/** 저장소 루트 — 이 파일은 `packages/mcp/src/mcp.ts` 에 있다. */
+/** Repository root: this file is `packages/mcp/src/mcp.ts`. */
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 /**
- * 서버 instructions — AGENTS.md §0(편집 루프)·§1(좌표 금지)·EdgeString 따옴표 규칙의 요약.
- * 전문은 resource `archflow://AGENTS.md` 에 있다.
+ * Server instructions: a summary of AGENTS.md §0 (edit loop), §1 (no positions) and the EdgeString
+ * quoting rule. The full text is in the resource `archflow://AGENTS.md`.
  */
 export const INSTRUCTIONS = `Authoring tools for archflow diagrams (*.arch.yaml). The file is the source of truth, and ELK lays out anything without coordinates.
 
@@ -125,7 +126,7 @@ export function createServer(): McpServer {
       inputSchema: patchInput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     },
-    // zod 가 검증한 op 는 DocPatchOp 와 같은 모양이다(좌표 필드만 뺀 부분집합).
+    // A zod-validated op has the same shape as DocPatchOp (a subset without the position fields).
     (args) => diagramPatch({ file: args.file, ops: args.ops as DocPatchOp[] }),
   );
 

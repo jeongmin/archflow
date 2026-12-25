@@ -1,19 +1,20 @@
 /**
- * Scene → standalone HTML(단일 파일, 외부 요청 0). R30: Scene JSON 임베드 + SVG 인라인,
- * 재추출용 YAML 원문은 <script type="text/plain"> 병기. 라이브러리 없는 팬/줌(휠+드래그) 인라인.
+ * Scene → standalone HTML (single file, 0 external requests). R30: embeds the Scene JSON and inlines
+ * the SVG, and includes the YAML source alongside in <script type="text/plain"> for re-extraction.
+ * Inlines a library-free pan/zoom (wheel + drag).
  */
 import type { Scene, ThemeDef } from "@archflow/core";
 import { toSvg, type SvgOptions } from "./svg.js";
 import { escAttr, escText, jsonForScript, mergeTheme, textForScript } from "./util.js";
 
 export interface HtmlOptions extends SvgOptions {
-  /** 문서 제목(<title> + 툴바) */
+  /** Document title (<title> + toolbar) */
   title?: string;
-  /** 있으면 <script type="text/plain"> 로 원문 병기(재추출용) */
+  /** If present, the source is included in <script type="text/plain"> (for re-extraction) */
   sourceYaml?: string;
 }
 
-/** 라이브러리 없는 팬/줌 런타임(휠 줌-투-커서 + pointer 드래그). viewBox 는 고정, viewport <g> transform 갱신. */
+/** Library-free pan/zoom (wheel zoom-to-cursor, pointer drag). Fixed viewBox, moves the <g>. */
 const PANZOOM = `(function(){
 var vp=document.querySelector('.af-viewport');if(!vp)return;var svg=vp.ownerSVGElement;if(!svg)return;
 var s=1,tx=0,ty=0,drag=false,px=0,py=0;
@@ -58,12 +59,12 @@ export function toStandaloneHtml(scene: Scene, opts: HtmlOptions = {}): string {
   );
 }
 
-/** (편의) 임베드된 Scene 을 되읽는 헬퍼 — 뷰어/테스트용 */
+/** (Convenience) helper that reads the embedded Scene back: for viewers and tests */
 export function extractSceneJson(html: string): string | null {
   const m = html.match(/<script type="application\/json" id="af-scene">([\s\S]*?)<\/script>/);
   if (!m || m[1] == null) return null;
   return m[1].replace(/\\u003c/g, "<");
 }
 
-// 타입 재노출(외부에서 ThemeDef 를 옵션에 넘길 때 참조 편의)
+// re-export types (convenience for callers passing a ThemeDef in options)
 export type { ThemeDef };

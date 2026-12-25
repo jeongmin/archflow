@@ -1,23 +1,25 @@
 /**
- * 앵커가 든 문서에 대한 property — ADR 0006 / 백로그 #56.
+ * Property tests on documents with anchors: ADR 0006 / backlog #56.
  *
- * IMPLEMENTATION_STATUS 가 오래 전부터 남은 위험으로 적어 둔 사각지대를 닫는다:
- * *"fast-check property 가 앵커를 생성하지 않아 못 잡는다."* `document.test.ts` 의 property 는
- * 픽스처 하나(앵커 0개)를 쓰므로 앵커 경로를 **한 번도 밟지 않는다**.
+ * Closes the blind spot that IMPLEMENTATION_STATUS had long listed as a remaining risk:
+ * *"the fast-check properties do not generate anchors, so they cannot catch it."* The property in
+ * `document.test.ts` uses one fixture (0 anchors), so it **never once walks** the anchor path.
  *
- * ## 계약
+ * ## Contract
  *
- *   모든 op 는 **(성공 ∧ core≡io)** 이거나 **명확한 거부**다. "성공했는데 두 장부가 갈린다" 는 금지.
+ *   Every op is **(success ∧ core≡io)** or a **clear rejection**. "Succeeded but the two ledgers
+ *   diverge" is forbidden.
  *
- * ## 왜 기대값 표가 필요한가
+ * ## Why a table of expected values is needed
  *
- * 거부를 그냥 허용하면(`catch { return true }`) **가드가 전부 거부로 후퇴해도 초록**이 된다 —
- * 오늘 잡히는 분기를 내일 거부로 바꿔 놓고 통과시키는 것이 가장 쉬운 자기기만이다. 그래서 문서별로
- * 기대 결과를 적고, 끝에 **통계로** 검사한다(거부만 잔뜩 나오면 실패).
+ * Simply allowing rejection (`catch { return true }`) stays **green even if the guards retreat to
+ * rejecting everything**: turning a branch that is handled today into a rejection tomorrow and
+ * passing is the easiest self-deception. So the expected outcome is written per document, and checked
+ * **statistically** at the end (a pile of rejections only is a failure).
  *
- * `diverges` 로 표시한 것은 **Phase 2(#9) 사안**이다 — 앵커된 값을 편집하면 io 는 별칭 사이트까지
- * 바꾸고 core 는 한 곳만 바꾼다. Phase 1 은 쓰기 정책을 바꾸지 않으므로 그 분기를 **오늘의 사실로
- * 고정**해 둔다. Phase 2 가 이 표를 뒤집을 것이다.
+ * What is marked `diverges` is **Phase 2 (#9) territory**: editing an anchored value, io changes the
+ * alias sites too while core changes one place. Phase 1 does not change the write policy, so that
+ * divergence is **pinned as today's fact**. Phase 2 will flip this table.
  */
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
@@ -32,75 +34,76 @@ interface Doc {
 }
 
 /**
- * 소형 앵커 문서들. 픽스처 변형이 아니라 **결함 표면만** 담는다 — 픽스처는 `nodes:` 가 block 이라
- * flow 삽입·제거 경로에 애초에 닿지 않는다(실측).
+ * Small anchor documents. Not fixture variations but **only the defect surfaces**: the fixtures have
+ * block `nodes:`, so they never reach the flow insert and remove paths at all (measured).
  *
- * 별칭 홀더로 루트 미지 키(`x-ref`)를 쓴다: `checkSource` 진단을 하나도 내지 않고 validate 가
- * 조용히 버리므로 core 쪽 해시에 영향이 없다(실측).
+ * An unknown root key (`x-ref`) serves as the alias holder: it raises no `checkSource` diagnostics
+ * and validate silently drops it, so it does not affect the hash on the core side (measured).
  */
 const DOCS: Record<string, Doc> = {
   flowAnchorNoAlias: {
     src: "version: 1\nnodes: [&an {id: a}, {id: b}]\n",
-    why: "#39 삽입 가로채기 · flow 제거의 앵커 잔류. 별칭이 없으니 전부 성공해야 한다",
+    why: "#39 insertion hijack and the anchor left by flow removal. No alias, so everything must succeed",
   },
   flowAnchorAlias: {
     src: "version: 1\nnodes: [&an {id: a}, {id: b}]\nx-ref: *an\n",
-    why: "별칭이 밖에 있다 — 그 항목을 건드리는 제거는 거부, 나머지는 성공",
+    why: "the alias is outside: removals that touch that item are rejected, the rest succeed",
   },
   blockAnchorAlias: {
     src: "version: 1\nnodes:\n  - &an {id: a}\n  - {id: b}\nx-ref: *an\n",
-    why: "block 도 flow 와 같은 규칙이어야 한다(예전에는 block 만 조용히 지웠다)",
+    why: "block must follow the same rule as flow (block used to delete silently)",
   },
   keyAnchor: {
     src: "version: 1\nnodes: [{id: a, &k label: L, sublabel: S}, {id: b}]\n",
-    why: "#53 키 앵커 — 별칭이 없으니 앵커째 지우고 빈 키를 만들지 않아야 한다",
+    why: "#53 key anchor: with no alias it must be removed with its anchor and leave no empty key",
   },
   keyAnchorAlias: {
     src: "version: 1\nnodes: [{id: a, &k label: L, sublabel: S}, {id: b}]\nx-ref: *k\n",
-    why: "#53 재바인딩 — 그 필드 제거는 거부되어야 한다",
+    why: "#53 rebinding: removing that field must be rejected",
   },
   innerAnchorBothInside: {
     src: "version: 1\nnodes:\n  - id: box\n    children:\n      - {id: a, label: &v L}\n      - {id: b, label: *v}\n",
-    // 서브트리 통째 삭제는 과잉 거부하지 않는다(그 단정은 `anchorguard.test.ts` 가 바이트로 고정).
-    // property 가 여기서 더 넓은 사실을 찾았었다 — 값 편집도 분기한다는 것. **Phase 2 가 닫았다**
-    // (전개-후-편집). `allowDiverge` 를 뗀 것이 그 증거다.
-    why: "정의·별칭이 같은 서브트리 안 — 삭제도 값 편집도 수렴해야 한다",
+    // Deleting a whole subtree is not over-rejected (`anchorguard.test.ts` pins that by bytes).
+    // The property had found a wider fact here: value edits diverge too. **Phase 2 closed it**
+    // (expand, then edit). Removing `allowDiverge` is the proof.
+    why: "definition and alias in the same subtree: both removal and value edits must converge",
   },
   valueAnchorAlias: {
     src: "version: 1\nnodes: [{id: a, label: &v L}, {id: b, label: *v}]\n",
-    // #9 의 본체였다. io 가 앵커 정의를 치환해 별칭 사이트까지 바꾸고 core 는 그 노드만 바꿨다.
-    // Phase 2 의 전개-후-편집이 두 장부를 만나게 했다(`anchorwrite.ts`).
-    why: "#9 — 앵커된 값 편집. Phase 2 이후 분기 0건이어야 한다",
+    // This was the core of #9. io replaced the anchor definition, changing the alias sites too, while
+    // core changed only that node. The expand-then-edit of Phase 2 made the ledgers meet
+    // (`anchorwrite.ts`).
+    why: "#9: editing an anchored value. Zero divergences since Phase 2",
   },
-  // 별칭이 **편집 불가능한 곳**(kinds·meta·루트 미지 키)을 가리켜도 수렴해야 한다 — 전개는
-  // core 의 op 어휘와 무관한 **바이트 복사**라 도달 가능성을 묻지 않는다.
+  // Must converge even when the alias is somewhere **not editable** (kinds, meta, unknown root key):
+  // expansion is a **byte copy** unrelated to core's op vocabulary, so reachability does not matter.
   unreachableAliasKinds: {
     src: "version: 1\nnodes: [{id: a, label: &v L}]\nkinds: {sync: {label: *v}}\n",
-    why: "op 로 못 닿는 별칭 — 오늘은 조용히 갈렸다(hash 불일치, 진단 0건)",
+    why: "an alias no op can reach: it used to diverge silently (hash mismatch, 0 diagnostics)",
   },
   unreachableAliasMeta: {
     src: "version: 1\nnodes: [{id: a, style: &s {fill: red}}]\nmeta: {note: *s}\n",
-    why: "맵 값 + 도달 불가 별칭",
+    why: "map value + unreachable alias",
   },
   sameNodeTwoSites: {
     src: "version: 1\nnodes: [{id: a, label: &v L, sublabel: *v}, {id: b}]\n",
-    why: "정의와 별칭이 **같은 노드 안** — '이 노드만' 이라는 말이 성립하지 않는 문서",
+    why: "definition and alias **inside one node**: a document where only-this-node makes no sense",
   },
   seqShorthandAnchor: {
     src: "version: 1\nnodes: [{id: a, position: &p [10, 20]}, {id: b, position: *p}]\n",
-    why: "전개·치환 모두 시퀀스 단축 표기를 지켜야 한다(#50 의 앵커 경로 판)",
+    why: "both expansion and substitution must keep the sequence shorthand (the anchor-path version of #50)",
   },
-  // 별칭이 **항목·키** 를 가리키는 문서는 Phase 1 이 전부 처리한다 — 분기 0건이어야 한다.
-  // (위 `flowAnchorAlias`·`blockAnchorAlias`·`keyAnchorAlias` 가 그 부류다.)
+  // Phase 1 handles all documents whose aliases point to **items or keys**: 0 divergences expected.
+  // (`flowAnchorAlias`·`blockAnchorAlias`·`keyAnchorAlias` above are of that class.)
 };
 
 const baseOf = (src: string): ArchDoc => {
   const doc = validate(parseDocument(src).data).doc;
-  if (!doc) throw new Error(`기준 문서가 유효하지 않다: ${src}`);
+  if (!doc) throw new Error(`the base document is invalid: ${src}`);
   return doc;
 };
 
-/** 한 op 열의 결과를 셋 중 하나로 분류한다. */
+/** Classifies the result of one op list into one of three. */
 function outcomeOf(src: string, base: ArchDoc, ops: DocPatchOp[]): { outcome: Outcome; message?: string } {
   let out: string;
   try {
@@ -112,15 +115,15 @@ function outcomeOf(src: string, base: ArchDoc, ops: DocPatchOp[]): { outcome: Ou
   try {
     a = hashValue(validate(applyOps(base, ops).doc).doc);
   } catch (err) {
-    // core 가 거부한 op 열(없는 노드 등) — io 도 던졌어야 하지만 여기서는 비교 대상이 아니다.
+    // An op list core rejected (missing node etc.): io should throw too, but it is not compared here.
     return { outcome: "refused", message: err instanceof Error ? err.message : String(err) };
   }
   const docB = validate(parseDocument(out).data).doc;
-  if (!docB) return { outcome: "diverge", message: "io 결과가 유효한 문서가 아니다" };
+  if (!docB) return { outcome: "diverge", message: "the io result is not a valid document" };
   return { outcome: hashValue(docB) === a ? "eq" : "diverge" };
 }
 
-/** 문서의 노드 id 들 — op 대상 고르기용. */
+/** The node ids of the document: for picking op targets. */
 const idsOf = (base: ArchDoc): string[] => {
   const out: string[] = [];
   const walk = (ns: readonly { id: string; children?: readonly never[] }[]): void => {
@@ -142,8 +145,9 @@ const cmdArb = fc.record({
 type Cmd = { t: number; i: number; j: number; x: number };
 
 /**
- * op 열을 만든다. `node.set field=undefined`(t=3)와 `node.add index`(t=1)가 핵심이다 —
- * 전자는 **pair 제거 경로**(#53), 후자는 **중간 삽입 경로**(#39)를 밟는 유일한 커맨드다.
+ * Builds the op list. `node.set field=undefined` (t=3) and `node.add index` (t=1) are the key: the
+ * former is the only command that walks the **pair removal path** (#53), and the latter the **middle
+ * insert path** (#39).
  */
 function buildOps(base: ArchDoc, seeds: Cmd[]): DocPatchOp[] {
   const ids = idsOf(base);
@@ -163,18 +167,18 @@ function buildOps(base: ArchDoc, seeds: Cmd[]): DocPatchOp[] {
         ops.push({ op: "node.remove", id: pick(c.i) });
         break;
       case 3:
-        // 필드 삭제 — `removePair` 를 밟는 유일한 커맨드(#53)
+        // field deletion: the only command that walks `removePair` (#53)
         ops.push({ op: "node.set", id: pick(c.i), field: (["label", "sublabel"] as const)[c.j % 2]!, value: undefined });
         break;
       case 4:
-        // 값 치환을 **여러 필드**로 넓힌다 — 앵커 쓰기 정책은 label 특례가 아니라 전 필드 공통이다.
+        // Widen value replacement to **several fields**: the anchor write policy covers all, not just label.
         ops.push({ op: "node.set", id: pick(c.i), field: "style", value: { fill: `#${c.j}0${c.j}0${c.j}0` } });
         break;
       case 5:
         ops.push({ op: "node.set", id: pick(c.i), field: "size", value: { w: 100 + c.j, h: 50 + c.j } });
         break;
       case 6:
-        // **팬아웃** — 같은 값을 여러 노드에 한 배치로. [공유 전부] 경로를 property 가 밟게 한다.
+        // **fan-out**: the same value to several nodes in one batch, so the property walks [share all].
         for (const id of ids) ops.push({ op: "node.set", id, field: "label", value: `SHARED${c.x}` });
         break;
       default:
@@ -184,7 +188,7 @@ function buildOps(base: ArchDoc, seeds: Cmd[]): DocPatchOp[] {
   return ops;
 }
 
-describe("앵커 문서 property — 성공하면 core≡io, 아니면 명확한 거부 (#56)", () => {
+describe("anchor document property: success means core≡io, otherwise a clear rejection (#56)", () => {
   for (const [name, doc] of Object.entries(DOCS)) {
     it(`${name} — ${doc.why}`, () => {
       const base = baseOf(doc.src);
@@ -198,21 +202,21 @@ describe("앵커 문서 property — 성공하면 core≡io, 아니면 명확한
           const r = outcomeOf(doc.src, base, ops);
           stats[r.outcome]++;
           if (r.outcome === "diverge") diverged.push(JSON.stringify(ops));
-          // **조용한 분기 금지.** Phase 1 때는 `allowDiverge` 예외가 둘 있었다 — Phase 2 가
-          // 그것을 닫았으므로 예외 자체를 없앴다(남겨 두면 다음 결함의 은신처가 된다).
+          // **No silent divergence.** In Phase 1 there were two `allowDiverge` exceptions. Phase 2 closed
+          // them, so the exception itself was removed (left in, it would be a hideout for the next defect).
           return r.outcome !== "diverge";
         }),
         { numRuns: 300 },
       );
 
-      // 가드가 전부 거부로 후퇴하면 위 property 는 초록이다 — 그것을 여기서 막는다.
-      expect(stats.eq, `${name}: 성공 사례가 하나도 없다(가드 과잉 거부?) ${JSON.stringify(stats)}`).toBeGreaterThan(0);
+      // If the guards retreat to rejecting everything, the property above is green: this blocks that.
+      expect(stats.eq, `${name}: no successful case at all (is the guard rejecting too much?) ${JSON.stringify(stats)}`).toBeGreaterThan(0);
       expect(diverged, `${name}`).toEqual([]);
     });
   }
 
-  it("#9 의 원래 재현이 이제 수렴한다 — 다시 갈리면 알려준다", () => {
-    // Phase 1 시절 이 단정은 `toBe("diverge")` 였다(오늘의 사실 고정). Phase 2 가 뒤집었다.
+  it("the original repro of #9 now converges (tells us if it diverges again)", () => {
+    // In Phase 1 this assertion was `toBe("diverge")` (pinning the fact of the day). Phase 2 flipped it.
     const doc = DOCS.valueAnchorAlias!;
     const base = baseOf(doc.src);
     const r = outcomeOf(doc.src, base, [{ op: "node.set", id: "a", field: "label", value: "CHANGED" }]);

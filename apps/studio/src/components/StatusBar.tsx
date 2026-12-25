@@ -1,13 +1,14 @@
 /**
- * 하단 상태바 — 03-ux §1.6 (§1.1: h=26px 고정).
+ * Bottom status bar: 03-ux §1.6 (§1.1: fixed h=26px).
  *
- * 좌: 커서 좌표 · 선택 · 줌 │ 중앙: 검증 상태(클릭 → 진단 패널) │ 우: 파일 감시 · 저장 · 현재 뷰.
+ * Left: cursor position, selection, zoom │ Center: validation state (click → diagnostics panel) │
+ * Right: file watch, save, current view.
  *
- * **스펙의 `포커스 모드` 표시는 일부러 뺐다** — `viewState.focus` 는 초기화만 되고 아무도 읽지
- * 않는다(N-hop 포커스 미구현).
+ * **The spec's focus mode indicator is left out on purpose**: `viewState.focus` is only initialized
+ * and nothing reads it (N-hop focus is not implemented).
  *
- * 커서 좌표와 줌은 RF 내부값이라 전용 초소형 스토어로 받는다([[canvasReadout]]) — App state 로
- * 올리면 마우스를 움직일 때마다 캔버스가 함께 리렌더된다.
+ * The cursor position and zoom are RF internals, so they come through a tiny dedicated store
+ * ([[canvasReadout]]). Lifting them into App state would rerender the canvas on every mouse move.
  */
 import { useRef, useState, useSyncExternalStore } from "react";
 import { ELEVATION, INK, LINE, RADIUS, STATE, SURFACE, plural } from "@archflow/core";
@@ -32,11 +33,11 @@ const bar: React.CSSProperties = {
   background: SURFACE.panel,
   fontSize: 11,
   color: INK.muted,
-  // 좌표가 흔들려도 옆 항목이 밀리지 않게 — 숫자 폭이 일정한 폰트.
+  // Fixed-width digits, so the neighbors don't shift as the position changes.
   fontVariantNumeric: "tabular-nums",
 };
 
-/** 글자처럼 보이는 상태바 버튼. */
+/** A status bar button that looks like text. */
 const plainButton: React.CSSProperties = {
   border: "none",
   background: "none",
@@ -48,31 +49,33 @@ const plainButton: React.CSSProperties = {
   fontVariantNumeric: "tabular-nums",
 };
 
-/** 줄종결자 → 사람이 읽는 이름. 관례를 따른다(VS Code·에디터 일반). */
+/** Line terminator → human-readable name. Follows convention (VS Code and editors in general). */
 const EOL_LABEL: Record<Eol, string> = { "\n": "LF", "\r\n": "CRLF", "\r": "CR" };
 
 export interface StatusBarProps {
   snapshot: EditorSnapshot;
   /**
-   * 선택 전체 — **가드를 통과한 것**(App 의 `pruneSelection`).
+   * The whole selection, **after the guard** (App's `pruneSelection`).
    *
-   * 예전에는 여기만 **가드 안 된 원본**을 받아서, 선택한 노드가 접히면 상태바는 "노드 1개 선택"
-   * 인데 인스펙터는 "선택된 요소 없음" 이었다(실측). 이제 모든 소비자가 같은 값을 본다.
+   * Previously only this component received the **unguarded original**, so when a selected node was
+   * collapsed the status bar said "1 node selected" while the inspector said "nothing selected"
+   * (measured). Now every consumer sees the same value.
    */
   selection: readonly SelectionTarget[];
-  /** 소스 패널의 미적용 후보 오류 수(§2.1) — null 이면 후보 없음/오류 없음. */
+  /** Number of errors in the source panel's unapplied candidate (§2.1). null if none. */
   sourceErrors: number | null;
-  /** 외부 파일 감시가 실제로 돌고 있는가(픽스처는 메모리 포트라 감시가 없다). */
+  /** Whether external file watching is actually running (fixtures use a memory port, so no watch). */
   watching: boolean;
   /**
-   * 카메라 명령(§1.6 `줌 %` 메뉴 · #79) — App 의 `runCamera` 그대로다. 단축키와 **같은 경로**를
-   * 쓰므로 두 진입점이 갈릴 수 없다.
+   * Camera commands (§1.6 `Zoom %` menu, #79): App's `runCamera` as is. It uses the **same path** as
+   * the shortcuts, so the two entry points cannot diverge.
    */
   onCamera: (cmd: CameraCommand) => void;
 }
 
 /**
- * 상태바에서 **위로** 여는 메뉴의 공통 껍데기. 상태바가 26px 고정이라 아래로는 자리가 없다.
+ * Shared shell for menus that open **upward** from the status bar. The bar is fixed at 26px, so
+ * there is no room below.
  */
 const menuBox: React.CSSProperties = {
   position: "absolute",
@@ -105,7 +108,7 @@ const menuItem: React.CSSProperties = {
   borderRadius: RADIUS.sm,
 };
 
-/** `줌 %` 메뉴 항목 — §1.6 이 적은 두 가지. 단축키 표기는 §9.1 과 같은 글자를 쓴다. */
+/** `Zoom %` menu items: the two listed in §1.6. Shortcuts use the same notation as §9.1. */
 const ZOOM_MENU: readonly { cmd: CameraCommand; label: string; hint: string }[] = [
   { cmd: "reset", label: "100%", hint: "Shift+0" },
   { cmd: "fit", label: "Zoom to fit", hint: "Shift+1" },
@@ -113,13 +116,14 @@ const ZOOM_MENU: readonly { cmd: CameraCommand; label: string; hint: string }[] 
 ];
 
 /**
- * `줌 %` 클릭 메뉴(§1.6 · #79).
+ * `Zoom %` click menu (§1.6, #79).
  *
- * 상태바가 26px 고정이라 메뉴는 **위로** 연다(`bottom: 100%`).
+ * The status bar is fixed at 26px, so the menu opens **upward** (`bottom: 100%`).
  *
- * 닫기는 `useDismissable` 에 맡긴다 — `Esc` 리스너를 여기서 달면 #77 이 없앤 그 버그를 다시
- * 만든다(드롭다운마다 `window` 리스너 + 아무도 이벤트를 안 멈춤 → `Esc` 한 번이 메뉴와 연결
- * 도구를 함께 소비). 오버레이는 신고만 하고 소비는 App 의 중재자가 한 번만 한다.
+ * Closing is left to `useDismissable`. Adding an `Esc` listener here would recreate the bug #77
+ * removed (a `window` listener per dropdown, nobody stopping the event, so one `Esc` consumed both
+ * the menu and the connect tool). The overlay only registers itself; App's arbiter consumes the key
+ * exactly once.
  */
 function ZoomMenu({ zoom, onCamera }: { zoom: number; onCamera: (cmd: CameraCommand) => void }) {
   const [open, setOpen] = useState(false);
@@ -164,7 +168,7 @@ function ZoomMenu({ zoom, onCamera }: { zoom: number; onCamera: (cmd: CameraComm
 }
 
 /**
- * `스냅 8px` — 클릭으로 켜고 끈다(§1.6). 간격은 설정 기어에서 고르고 여기서는 건드리지 않는다.
+ * `Snap 8px`: click to toggle (§1.6). The spacing is chosen in the settings gear, not here.
  */
 function SnapToggle() {
   const s = useSyncExternalStore(subscribeSettings, getSettings);
@@ -182,8 +186,8 @@ function SnapToggle() {
 }
 
 /**
- * 저장 상태. 자동 저장이 **켜져 있는데 멈춘 경우**(R32 · 충돌)를 따로 말한다 — 켜 둔 사람은 "저장 안 됨"
- * 을 곧 저장된다는 뜻으로 읽고 탭을 닫는다.
+ * Save state. The case where autosave is **on but paused** (R32, conflict) is reported separately:
+ * someone who turned it on reads "Unsaved" as "about to be saved" and closes the tab.
  */
 function SaveState({ snapshot }: { snapshot: EditorSnapshot }) {
   const { autoSave } = useSyncExternalStore(subscribeSettings, getSettings);
@@ -199,7 +203,7 @@ function SaveState({ snapshot }: { snapshot: EditorSnapshot }) {
   );
 }
 
-/** `노드 3개 · 선 1개 선택` — 종류가 하나면 그것만 적는다. */
+/** `3 nodes · 1 edge selected`: with only one kind, only that one is listed. */
 function selectionLabel(selection: readonly SelectionTarget[]): string {
   const nodes = selection.filter((t) => t.kind === "node").length;
   const edges = selection.length - nodes;
@@ -212,11 +216,13 @@ function selectionLabel(selection: readonly SelectionTarget[]): string {
 
 export function StatusBar({ snapshot, selection, sourceErrors, watching, onCamera }: StatusBarProps) {
   const readout = useSyncExternalStore(subscribeCanvasReadout, getCanvasReadout);
-  // 진단 패널도 폭을 먹는 컬럼이라 uiStore 소관이다(04 §3.1) — 여기서 직접 토글한다.
+  // The diagnostics panel is also a column that takes width, so uiStore owns it (04 §3.1): toggle it
+  // directly here.
   const panels = useSyncExternalStore(subscribePanels, getPanels);
   const errors = snapshot.diagnostics.filter((d) => d.severity === "error").length;
   const warnings = snapshot.diagnostics.filter((d) => d.severity === "warning").length;
-  // **지목된 노드 수**다(자손 포함 아님). 사용자가 되돌려야 하는 항목의 개수라 그쪽이 맞다.
+  // The **number of targeted nodes** (descendants not included). It is the count of items the user
+  // would have to restore, so that is the right one.
   const hiddenCount = snapshot.viewState.hidden?.size ?? 0;
   const viewName =
     snapshot.viewState.activeViewId === null
@@ -253,11 +259,12 @@ export function StatusBar({ snapshot, selection, sourceErrors, watching, onCamer
           ? "✓ Schema valid"
           : [warnings > 0 && `${plural(warnings, "warning")}`, errors > 0 && `${plural(errors, "error")}`].filter(Boolean).join(" · ")}
       </button>
-      {/* §2.1: 미적용 소스 후보의 오류 — 스토어 진단과 별개다(후보는 스토어에 없다). */}
+      {/* §2.1: errors in the unapplied source candidate, separate from store diagnostics (the candidate is
+         not in the store). */}
       {sourceErrors !== null && <span style={{ color: STATE.danger.text }} title="Unapplied change in the source panel, separate from the committed document (shown on the left)">Unapplied source errors: {sourceErrors}</span>}
-      {/* §5.6 수동 숨김 카운터. 세션 상태라 dirty 가 아니다 — 숨긴 것을 잊고 "노드가 사라졌다" 로
-          읽는 것을 막는 유일한 표시다. 개별 복원은 아웃라인 눈 아이콘이 맡는다(스펙의 목록 팝업보다
-          그쪽이 문맥이 있다). */}
+      {/* §5.6 manual hide counter. It is session state, so not dirty. It is the only indication that keeps
+          a forgotten hide from reading as "the node disappeared". Restoring one at a time is done with the
+          eye icon in the outline (it has more context than the list popup in the spec). */}
       {hiddenCount > 0 && (
         <span title="Nodes you hid; bring them back with the eye icon in the outline (Shift+H = show all)">
           Hidden: {hiddenCount}
@@ -276,13 +283,14 @@ export function StatusBar({ snapshot, selection, sourceErrors, watching, onCamer
         </span>
       )}
       {/*
-        줄바꿈 표시(03-ux §1.6). **앱 내부는 항상 LF** 이므로(#32) 이 표시가 없으면 "내 파일은
-        CRLF 인데 왜 여기선 LF 로 보이나" 에 앱이 답을 못 한다.
+        Line ending indicator (03-ux §1.6). **Inside the app it is always LF** (#32), so without this the
+        app has no answer to "my file is CRLF, why does it look like LF here?"
 
-        섞인 파일은 경고색 + `(혼합)` 으로, **저장하면 통일된다는 것을 저장 전에** 알린다 — 그것이
-        P6(바이트 보존)의 유일한 의도된 예외다. 진단으로 내지 않은 이유: 문서 내용 문제가 아니라
-        파일 바이트 문제이고, W3xx 대역은 스키마 검증용이라(01-schema §8.3) 거기 넣으면 분류가
-        틀린다. 백로그 #44(혼합 고지)를 #46(EOL 표시)으로 합친 결과다.
+        A mixed file shows a warning color plus `(mixed)`, telling the user **before saving that saving will
+        unify it**. That is the only intended exception to P6 (byte preservation). Why it is not a
+        diagnostic: it is a problem with the file's bytes, not the document's content, and the W3xx range is
+        for schema validation (01-schema §8.3), so putting it there would misclassify it. This merges
+        backlog #44 (mixed notice) into #46 (EOL indicator).
       */}
       <span
         style={{ color: snapshot.eolMixed ? STATE.warn.text : INK.muted }}

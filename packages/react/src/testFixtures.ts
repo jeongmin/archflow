@@ -1,7 +1,7 @@
 /**
- * 테스트 전용 Scene 픽스처 빌더 — @archflow/scene 의 compile() 을 거치지 않고 SceneNode/
- * SceneEdge 를 직접 손으로 구성해 toReactFlow 등 순수 함수를 독립적으로 테스트한다.
- * (파일명에 .test. 가 없어 vitest 가 스위트로 수집하지 않음 — 헬퍼 전용.)
+ * Test-only Scene fixture builder: builds SceneNode/SceneEdge by hand, without going through
+ * compile() of @archflow/scene, so pure functions such as toReactFlow are tested independently.
+ * (The file name has no .test., so vitest does not collect it as a suite: helpers only.)
  */
 import type { Scene, SceneNode, SceneEdge, KindDef, Rect } from "@archflow/core";
 

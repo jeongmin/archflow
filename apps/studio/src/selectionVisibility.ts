@@ -1,17 +1,18 @@
 /**
- * 소스 캐럿이 가리킨 정의 → **캔버스가 실제로 보여줄 수 있는 선택**(03-ux §2.2 소스 → 캔버스).
+ * The definition the source caret points to → **the selection the canvas can actually show** (03-ux
+ * §2.2 source → canvas).
  *
- * 캔버스 클릭 경로는 보이는 것만 고를 수 있으니 "선택은 화면에 있다" 가 공짜로 성립한다. 소스
- * 경로는 그렇지 않다 — 접힌 컨테이너의 자손이나 뷰에서 숨은 노드의 정의에도 캐럿을 둘 수 있고,
- * 그대로 선택하면 상태바만 "노드 1개 선택" 이고 링·인스펙터·리사이즈 핸들이 전부 없는 유령
- * 상태가 된다(실측).
+ * The canvas click path can only pick what is visible, so "the selection is on screen" holds for free.
+ * The source path does not: you can put the caret on the definition of a descendant of a collapsed
+ * container or of a node hidden in the view, and selecting it as is gives a ghost state where only the
+ * status bar says "1 node selected" with no ring, inspector or resize handles (measured).
  *
- * 그래서 **그 정의의 현재 캔버스 대리자**로 좁힌다:
- * - 노드: 자신이 보이면 자신, 아니면 가장 가까운 보이는 조상(접힘은 자손을 컨테이너로 승격시키므로
- *   그 컨테이너가 지금 그 노드를 대표한다).
- * - 엣지: 자신이 보이면 자신, 아니면 그 원본 id 를 병합해 담은 가시 엣지(R8 §4.4 승격·병합의
- *   `SceneEdge.sources`).
- * - 대리자가 없으면(뷰에서 통째로 숨음) 선택 해제.
+ * So narrow it to **that definition's current stand-in on the canvas**:
+ * - Node: itself if visible, otherwise the nearest visible ancestor (collapsing lifts descendants to
+ *   the container, so that container now represents the node).
+ * - Edge: itself if visible, otherwise the visible edge that merged and holds its original id
+ *   (`SceneEdge.sources` from R8 §4.4 lifting and merging).
+ * - With no stand-in (hidden entirely in the view), deselect.
  */
 import type { ArchDoc, NodeDef, NodeId, Scene } from "@archflow/core";
 
@@ -20,7 +21,7 @@ export interface SelectionTarget {
   id: string;
 }
 
-/** `id` 의 조상 체인 — 가까운 부모부터 루트 순. 못 찾으면 빈 배열. */
+/** Ancestor chain of `id`, from the nearest parent up to the root. Empty array if not found. */
 export function ancestorChain(nodes: readonly NodeDef[] | undefined, id: NodeId): NodeId[] {
   const chain: NodeId[] = [];
   const walk = (list: readonly NodeDef[] | undefined): boolean => {
@@ -38,12 +39,12 @@ export function ancestorChain(nodes: readonly NodeDef[] | undefined, id: NodeId)
 }
 
 /**
- * **입력 시점 승격 전용.** 집합에 그대로 `map` 하면 안 된다 — N→1 로 붕괴한다.
+ * **For lifting at input time only.** Do not `map` it over a set as is: that collapses N→1.
  *
- * 실측(platform 픽스처 `overview` 뷰, `collapse: [llm-path, svcs]`): `svcs` 의 자식 4개를 각각
- * 통과시키면 대리자가 `[svcs, svcs, svcs, svcs]` — **유니크 1개**다. 다중 선택에 map 하면 사용자가
- * 넷을 골랐는데 "1개 선택" 이 된다. 보유 중인 선택을 정리할 때는 승격이 아니라 **필터**여야 하고,
- * 그것이 아래 `pruneSelection` 이다.
+ * Measured (platform fixture `overview` view, `collapse: [llm-path, svcs]`): passing each of the 4
+ * children of `svcs` through it gives stand-ins `[svcs, svcs, svcs, svcs]`, **1 unique**. Mapped over
+ * a multiple selection, the user picks four and sees "1 selected". Cleaning up a held selection must
+ * be a **filter**, not a lift, and that is `pruneSelection` below.
  */
 export function visibleTarget(
   doc: ArchDoc | null,
@@ -67,19 +68,23 @@ export function visibleTarget(
 }
 
 /**
- * **보유 시점 정리 — 필터다(승격 없음).** 지금 화면에 없는 것을 선택에서 뺀다.
+ * **Cleanup at holding time: a filter (no lifting).** Removes from the selection what is not on screen
+ * now.
  *
- * `visibleTarget` 과 방향이 반대다. 저쪽은 "소스가 가리킨 정의를 화면의 대리자로 **바꿔** 준다" 이고
- * 이쪽은 "이미 고른 것 중 화면에 없는 것을 **버린다**" 이다. 둘을 하나로 합치면 접힌 컨테이너의
- * 자식 넷을 고른 선택이 컨테이너 하나로 뭉개진다(위 주석의 실측).
+ * It goes the opposite direction from `visibleTarget`. That one **swaps** the definition the source
+ * points to for its on-screen stand-in; this one **drops** what is not on screen from what is already
+ * selected. Merged into one, a selection of the four children of a collapsed container squashes into
+ * one container (measured, see the comment above).
  *
- * 선택은 **순서를 지킨다** — 사용자가 고른 차례가 인스펙터·상태바의 나열 순서이고, 정렬 기준을
- * 따로 두면 "방금 고른 것이 어디 갔는지" 를 알 수 없다. 같은 대상이 두 번 들어오는 것은 막는다
- * (토글 경로가 잘못 부르면 카운트가 조용히 부풀기 때문).
+ * The selection **keeps its order**: the order the user picked in is the listing order in the
+ * inspector and status bar, and a separate sort key would make "where did the one I just picked go"
+ * unanswerable. The same target passed twice is blocked (if the toggle path calls it wrongly, the count
+ * silently inflates).
  *
- * 이 함수가 **모든 소비자의 단일 정본**이다. 예전에는 App 이 노드에만 가드를 걸고(엣지는 무가드)
- * 상태바에는 **가드 안 된 원본**을 넘겨서, 선택한 노드가 접히면 상태바는 "노드 1개 선택" 인데
- * 인스펙터는 "선택된 요소 없음" 이었다(실측). 다중 선택은 그 어긋남을 N배로 키운다.
+ * This function is the **single source of truth for every consumer**. Previously App guarded only
+ * nodes (edges unguarded) and passed the **unguarded original** to the status bar, so when a selected
+ * node was collapsed the status bar said "1 node selected" while the inspector said "nothing selected"
+ * (measured). Multiple selection multiplies that mismatch by N.
  */
 export function pruneSelection(
   scene: Scene | null,
@@ -100,23 +105,24 @@ export function pruneSelection(
   return out;
 }
 
-/** 선택 집합에서 노드 id 만. 순서 보존. */
+/** Only the node ids in the selection. Order preserved. */
 export const nodeIdsOf = (targets: readonly SelectionTarget[]): string[] =>
   targets.filter((t) => t.kind === "node").map((t) => t.id);
 
-/** 선택 집합에서 엣지 id 만. 순서 보존. */
+/** Only the edge ids in the selection. Order preserved. */
 export const edgeIdsOf = (targets: readonly SelectionTarget[]): string[] =>
   targets.filter((t) => t.kind === "edge").map((t) => t.id);
 
 /**
- * 클릭 한 번이 선택을 어떻게 바꾸는가(03-ux §3.1).
+ * How one click changes the selection (03-ux §3.1).
  *
- * `Shift` 는 **토글**이다 — 이미 있으면 빼고 없으면 더한다. 스펙이 "추가" 가 아니라 "토글(추가/제거)"
- * 이라고 적었고, 그래야 잘못 고른 것을 같은 제스처로 물릴 수 있다.
+ * `Shift` **toggles**: remove if present, add if absent. The spec says "toggle (add/remove)", not
+ * "add", which lets a wrong pick be taken back with the same gesture.
  *
- * **`target: null` = 빈 캔버스 클릭 → 선택 해제.** 이 분기를 호출부(React 콜백)에만 두었더니
- * 빈 캔버스를 누르는 순간 `null.kind` 를 읽고 앱이 백지가 됐다(실브라우저 실측). 순수 층이
- * 가져야 테스트가 지킨다 — 이 리포에는 렌더 테스트 인프라가 없다.
+ * **`target: null` = click on empty canvas → clear the selection.** With this branch only at the call
+ * site (a React callback), clicking empty canvas read `null.kind` and blanked the app (measured in a
+ * real browser). The pure layer has to own it for a test to guard it: this repo has no render test
+ * infrastructure.
  */
 export function applyClick(
   current: readonly SelectionTarget[],

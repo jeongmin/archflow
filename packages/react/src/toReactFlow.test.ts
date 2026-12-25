@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import { toReactFlow, zIndexFor } from "./toReactFlow.js";
 import { makeNode, makeEdge, makeScene, KIND_STYLE } from "./testFixtures.js";
 
-describe("toReactFlow — 노드 매핑", () => {
-  it("노드/엣지 개수를 보존한다", () => {
+describe("toReactFlow: node mapping", () => {
+  it("preserves the node and edge counts", () => {
     const scene = makeScene(
       [makeNode({ id: "a" }), makeNode({ id: "b" })],
       [makeEdge({ id: "a->b~0", from: "a", to: "b" })],
@@ -19,14 +19,14 @@ describe("toReactFlow — 노드 매핑", () => {
     const n = nodes[0]!;
     expect(n.position).toEqual({ x: 12, y: 34 });
     expect(n.style).toEqual({ width: 160, height: 84 });
-    // RF 에 명시 치수를 직접 준다 → ResizeObserver 측정을 기다리지 않고 엣지가 마운트됨
-    // (백그라운드/헤드리스 탭 렌더링 회귀 가드).
+    // Gives RF explicit dimensions → edges mount without waiting for ResizeObserver measurement
+    // (regression guard for rendering in background and headless tabs).
     expect(n.width).toBe(160);
     expect(n.height).toBe(84);
     expect(n.measured).toEqual({ width: 160, height: 84 });
   });
 
-  it("isContainer → type:'container', 그 외 → type:'leaf'", () => {
+  it("isContainer → type:'container', otherwise → type:'leaf'", () => {
     const scene = makeScene([
       makeNode({ id: "leaf1", isContainer: false }),
       makeNode({ id: "cont1", isContainer: true }),
@@ -48,7 +48,7 @@ describe("toReactFlow — 노드 매핑", () => {
     expect(nodes.find((n) => n.id === "gone")!.hidden).toBe(true);
   });
 
-  it("data 는 SceneNode 필드(label/sublabel/collapsed/dimmed/highlighted/icon/endpoint/header/style)를 옮긴다", () => {
+  it("data carries SceneNode fields (label/sublabel/collapsed/dimmed/highlighted/icon/endpoint/header/style)", () => {
     const scene = makeScene([
       makeNode({
         id: "svc",
@@ -75,7 +75,7 @@ describe("toReactFlow — 노드 매핑", () => {
     expect(n.data.style).toEqual(scene.nodes[0]!.style);
   });
 
-  it("zIndexFor: 컨테이너는 depth, 리프는 1000+depth (컨테이너가 항상 리프보다 아래)", () => {
+  it("zIndexFor: containers get depth, leaves 1000+depth (containers are always below leaves)", () => {
     expect(zIndexFor(true, 0)).toBe(0);
     expect(zIndexFor(true, 3)).toBe(3);
     expect(zIndexFor(false, 0)).toBe(1000);
@@ -83,7 +83,7 @@ describe("toReactFlow — 노드 매핑", () => {
     expect(zIndexFor(true, 50)).toBeLessThan(zIndexFor(false, 0));
   });
 
-  it("depth 는 parentId 체인으로 계산되어 zIndex 에 반영된다", () => {
+  it("depth is computed from the parentId chain and reflected in zIndex", () => {
     const scene = makeScene([
       makeNode({ id: "root", parentId: null, isContainer: true }),
       makeNode({ id: "mid", parentId: "root", isContainer: true }),
@@ -99,7 +99,7 @@ describe("toReactFlow — 노드 매핑", () => {
     expect(mid.zIndex!).toBeLessThan(leaf.zIndex!);
   });
 
-  it("childCount: SceneNode 의 값을 그대로 옮긴다(자식이 Scene 에 없어도 — 문서에서 접은 컨테이너)", () => {
+  it("childCount: carries the SceneNode value (even if children are not in the Scene: collapsed)", () => {
     const scene = makeScene([
       makeNode({ id: "cont", isContainer: true, collapsed: true, childCount: 2 }),
       makeNode({ id: "leafNoChildren", isContainer: false }),
@@ -111,15 +111,15 @@ describe("toReactFlow — 노드 매핑", () => {
     expect(leaf.data.childCount).toBeUndefined();
   });
 
-  it("자식 없는 컨테이너는 childCount 를 생략한다", () => {
+  it("a container with no children omits childCount", () => {
     const scene = makeScene([makeNode({ id: "emptyCont", isContainer: true })]);
     const { nodes } = toReactFlow(scene);
     expect(nodes[0]!.data.childCount).toBeUndefined();
   });
 });
 
-describe("toReactFlow — 엣지 매핑", () => {
-  it("source/target/type/hidden 매핑 + svgPath 재계산 없이 그대로 전달", () => {
+describe("toReactFlow: edge mapping", () => {
+  it("maps source/target/type/hidden and passes svgPath through without recomputing", () => {
     const scene = makeScene(
       [makeNode({ id: "a" }), makeNode({ id: "b" })],
       [
@@ -139,11 +139,11 @@ describe("toReactFlow — 엣지 매핑", () => {
     expect(e.target).toBe("b");
     expect(e.type).toBe("floating");
     expect(e.hidden).toBe(true);
-    // 문자 그대로 동일 — 어떤 재계산/파싱도 거치지 않는다(R29).
+    // Literally identical: it goes through no recomputation or parsing (R29).
     expect(e.data!.svgPath).toBe("M 50 30 C 100 30, 100 30, 150 30");
   });
 
-  it("edge data 는 points/style(Required<KindDef>)/label/sides/mergedCount/dimmed/highlighted 를 옮긴다", () => {
+  it("edge data carries points/style(Required<KindDef>)/label/sides/mergedCount/dimmed/highlighted", () => {
     const scene = makeScene(
       [makeNode({ id: "a" }), makeNode({ id: "b" })],
       [

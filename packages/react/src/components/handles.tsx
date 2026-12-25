@@ -1,7 +1,8 @@
 /**
- * FloatingHandles — RF v12 는 엣지 양끝 노드에 Handle 앵커가 있어야 엣지를 마운트한다.
- * archflow 는 floating 엣지(svgPath 사전계산)라 Handle "위치"는 경로에 영향이 없지만,
- * 앵커가 없으면 RF 가 엣지를 아예 렌더하지 않으므로 시각적으로 숨긴 source/target 핸들을 둔다.
+ * FloatingHandles: RF v12 mounts an edge only if both end nodes have a Handle anchor. archflow uses
+ * floating edges (svgPath precomputed), so the Handle "position" does not affect the path, but
+ * without an anchor RF does not render the edge at all, so visually hidden source/target handles
+ * are provided.
  */
 import { Handle, Position } from "@xyflow/react";
 

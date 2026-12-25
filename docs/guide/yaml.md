@@ -4,39 +4,39 @@ created: 2026-08-06
 updated: 2026-08-06
 status: active
 type: guide
-summary: archflow `.arch.yaml` 문법 레퍼런스 — 필드별 예시 중심. 스펙(01-schema)이 아니라 쓰는 사람용.
+summary: archflow `.arch.yaml` syntax reference, organized around examples per field. For people writing files, not a spec (01-schema).
 ---
 
-# archflow YAML 쓰는 법
+# Writing archflow YAML
 
-`.arch.yaml` 한 장이 다이어그램 하나입니다. **좌표를 안 써도 됩니다** — 관계만 적으면 배치는
-엔진(ELK)이 합니다.
+One `.arch.yaml` file is one diagram. **You do not have to write coordinates**: list the relationships and the
+engine (ELK) takes care of the placement.
 
-> 이 문서는 **읽고 쓰는 사람**을 위한 것입니다.
-> 규범 계약은 [`docs/design/01-schema.md`](../design/01-schema.md), 기계 검증은
+> This document is for **people who read and write these files**.
+> For the normative contract see [`docs/design/01-schema.md`](../design/01-schema.md), for machine validation
 > [`schema/archflow.schema.json`](../../schema/archflow.schema.json),
-> 에이전트 편집 규칙은 [`AGENTS.md`](../../AGENTS.md) 를 보세요.
-> 에디터 조작법은 [`editing.md`](editing.md) 입니다.
+> and for the agent editing rules [`AGENTS.md`](../../AGENTS.md).
+> How to operate the editor is in [`editing.md`](editing.md).
 
 ---
 
-## 1. 가장 작은 문서
+## 1. The smallest document
 
 ```yaml
 version: 1
 nodes:
-  - {id: api, label: API 서버}
+  - {id: api, label: API server}
 ```
 
-필수는 `version` 과 `nodes` 뿐이고, 노드는 `id` 만 필수입니다.
+Only `version` and `nodes` are required, and the only required field of a node is `id`.
 
-조금 더 실용적인 최소 예:
+A slightly more practical minimal example:
 
 ```yaml
 version: 1
 nodes:
-  - {id: user, label: 사용자, variant: external}
-  - {id: api,  label: API 서버}
+  - {id: user, label: User, variant: external}
+  - {id: api,  label: API server}
   - {id: db,   label: PostgreSQL, icon: aws/rds}
 edges:
   - "user -> api : http"
@@ -45,162 +45,167 @@ edges:
 
 ---
 
-## 2. 노드
+## 2. Nodes
 
-### 자주 쓰는 필드
+### Commonly used fields
 
 ```yaml
-- id: crm                      # 필수. 소문자로 시작, 소문자·숫자·_·- 만. 전역 유일
-  label: crm                   # 화면에 크게
-  sublabel: CRM (FastAPI)       # 라벨 아래 작게
-  endpoint: /auth/session # 맨 아래 모노스페이스 한 줄
-  variant: service              # 스타일 프리셋 이름
-  icon: docker                  # 아이콘 (팩 키 또는 별칭)
-  tags: [core, auth]            # 뷰 필터가 보는 값. 문자열 하나도 됩니다
-  notes: 세션 검증 담당            # 문서용 메모(화면에 안 나옴)
-  href: https://wiki/crm       # export 한 SVG/HTML 에서 클릭 링크
+- id: crm                        # required. Starts with a lowercase letter; lowercase, digits, _ and - only. Globally unique
+  label: crm                     # shown large on screen
+  sublabel: CRM (FastAPI)        # small, below the label
+  endpoint: /auth/session        # one monospace line at the very bottom
+  variant: service               # style preset name
+  icon: docker                   # icon (pack key or alias)
+  tags: [core, auth]             # values view filters look at. A single string works too
+  notes: Handles session checks  # memo for the document (not shown on screen)
+  href: https://wiki/crm         # click-through link in exported SVG/HTML
 ```
 
-### 중첩 — 컨테이너
+### Nesting: containers
 
-`children` 을 주면 컨테이너가 됩니다. 깊이 제한은 없습니다.
+Give a node `children` and it becomes a container. There is no depth limit.
 
 ```yaml
 - id: cloud
-  label: AWS 운영망
+  label: AWS production
   variant: container
   children:
     - {id: rds, label: PostgreSQL, icon: aws/rds}
     - id: app-server
-      label: 앱 서버 (EC2)
+      label: App server (EC2)
       children:
         - {id: nginx, label: nginx}
 ```
 
-### 배치 — `layout`
+### Placement: `layout`
 
-컨테이너에만 의미가 있습니다.
+Only meaningful on containers.
 
 ```yaml
 layout:
-  mode: row        # free(기본) | row | column | grid
-  gap: 16          # 자식 간격. {x: 16, y: 24} 로 축별 지정도 됩니다
-  padding: 16      # 안쪽 여백. {top, right, bottom, left} 도 됩니다
-  align: start     # 교차축 정렬: start | center | end | stretch
-  justify: start   # 주축 분배: start | center | end | space-between (크기 고정일 때만)
-  cols: 3          # grid 에서 필수
+  mode: row       # free (default) | row | column | grid
+  gap: 16         # spacing between children. {x: 16, y: 24} sets each axis separately
+  padding: 16     # inner padding. {top, right, bottom, left} also works
+  align: start    # cross-axis alignment: start | center | end | stretch
+  justify: start  # main-axis distribution: start | center | end | space-between (fixed size only)
+  cols: 3         # required for grid
 ```
 
-| mode | 자식이 놓이는 방식 | 자식의 `position` |
+| mode | How children are placed | A child's `position` |
 |---|---|---|
-| `free` (기본) | 좌표가 있으면 그 자리, 없으면 ELK 가 배치 | **쓴다** |
-| `row` | 배열 순서대로 가로 | **무시**(`W303`) |
-| `column` | 배열 순서대로 세로 | **무시** |
-| `grid` | `cols` 개씩 줄바꿈 | **무시** |
+| `free` (default) | At its position if it has one, otherwise ELK places it | **Used** |
+| `row` | Horizontally, in array order | **Ignored** (`W303`) |
+| `column` | Vertically, in array order | **Ignored** |
+| `grid` | Wraps every `cols` items | **Ignored** |
 
-> [!tip] `row`/`column`/`grid` 에서는 **배열 순서가 곧 화면 순서**입니다. 순서를 바꾸려면 좌표가
-> 아니라 배열에서 항목을 옮기세요.
+> [!tip] In `row`/`column`/`grid`, **array order is screen order**. To change the order, move items
+> within the array, not their positions.
 
-### 좌표·크기 — 보통 안 씁니다
-
-```yaml
-position: {x: 280, y: 20}   # [280, 20] 로도 씁니다 (둘 다 유효, 표기는 보존됩니다)
-size: {w: 200, h: 120}      # [200, 120] 또는 "auto"(기본)
-```
-
-**직접 쓸 일은 거의 없습니다.** 없으면 자동 배치되고, 에디터에서 드래그하면 자동으로 기록됩니다.
-자동으로 되돌리려면 그 줄을 지우거나 인스펙터의 `자동배치로` 를 누르면 됩니다.
-
-### 접기
+### Position and size: you rarely write them
 
 ```yaml
-collapsed: true    # 자식을 숨기고 작은 카드로 (문서에 저장되는 기본값)
+position: {x: 280, y: 20}   # [280, 20] also works (both are valid, your notation is preserved)
+size: {w: 200, h: 120}      # [200, 120] or "auto" (default)
 ```
 
-에디터에서 `Mod+.` 로 접는 것은 **세션 상태**라 파일에 안 써집니다. 위 필드는 "문서가 정한 기본값" 입니다.
+**You will almost never write these by hand.** Without them nodes are placed automatically, and
+dragging in the editor records them for you. To go back to auto layout, delete the line or click
+`Back to auto layout` in the inspector.
+
+### Collapsing
+
+```yaml
+collapsed: true    # hide children and show a small card (the default stored in the document)
+```
+
+Collapsing with `Mod+.` in the editor is **session state** and is not written to the file. The field
+above is "the default the document sets".
 
 ---
 
-## 3. 엣지
+## 3. Edges
 
-### 문자열 단축 표기 (권장)
+### String shorthand (recommended)
 
 ```yaml
 edges:
   - "user -> api : http"
   - "api <-> cache : data"
   - "api -- legacy"
-  - "svcs -> rds : data #core | 세션 조회"
+  - "svcs -> rds : data #core | session lookup"
 ```
 
-문법: `<from> <화살표> <to> [: kind] [#tag ...] [| label]`
+Syntax: `<from> <arrow> <to> [: kind] [#tag ...] [| label]`
 
-| 부분 | 뜻 |
+| Part | Meaning |
 |---|---|
-| `->` | 단방향 (기본) |
-| `<->` | 양방향 — 양끝에 화살표 |
-| `--` | 화살표 없음 |
-| `: kind` | 선 스타일 이름. 생략하면 `default` |
-| `#tag` | 태그. 여러 개 가능. 뷰 필터가 봅니다 |
-| `\| label` | 이후 전부가 선 위 라벨 |
+| `->` | One direction (default) |
+| `<->` | Both directions: arrowheads at both ends |
+| `--` | No arrowhead |
+| `: kind` | Name of the line style. `default` if omitted |
+| `#tag` | Tag. You can have several. View filters use them |
+| `\| label` | Everything after this is the label on the line |
 
-> [!warning] **따옴표가 필수입니다.**
-> `- api -> db : data` (따옴표 없음)는 YAML 이 `:` 를 매핑으로 읽어 완전히 다른 뜻이 됩니다.
-> `#tag` 는 주석으로 잘려 나갑니다. 화살표 앞뒤에는 **공백**이 있어야 합니다.
+> [!warning] **The quotes are required.**
+> `- api -> db : data` (unquoted) makes YAML read `:` as a mapping, which means something entirely
+> different. `#tag` gets cut off as a comment. There must be **spaces** around the arrow.
 
-### 객체 표기
+### Object form
 
-문자열로 표현할 수 없는 것이 필요할 때만 씁니다.
+Use it only when you need something the string form cannot express.
 
 ```yaml
 edges:
   - from: api
     to: db
     kind: data
-    label: 세션 조회
-    fromSide: right      # auto(기본) | top | right | bottom | left
+    label: session lookup
+    fromSide: right      # auto (default) | top | right | bottom | left
     toSide: left
-    routing: orthogonal  # orthogonal(기본) | straight | bezier
-    waypoints: [[300, 200], [300, 400]]   # 손으로 잡은 경유점(절대좌표)
+    routing: orthogonal                  # orthogonal (default) | straight | bezier
+    waypoints: [[300, 200], [300, 400]]  # waypoints set by hand (absolute coordinates)
 ```
 
-에디터에서 문자열 엣지에 이런 값을 주면 **그 엣지만** 객체로 승격되고, 다시 지우면 문자열로 돌아옵니다.
+When you give a string edge one of these values in the editor, **only that edge** is promoted to an
+object, and it goes back to a string once you remove the value.
 
-> [!note] `waypoints` 는 **양 끝 노드에 좌표가 있을 때만** 유효합니다. 자동 배치되는 노드는
-> 재배치될 때마다 경유점이 어긋나므로 무시되고 `W308` 이 뜹니다. 에디터에서 경유점을 만들면
-> 필요한 좌표를 자동으로 함께 고정해 줍니다.
+> [!note] `waypoints` are valid **only when both end nodes have a position**. An auto-placed node
+> drifts away from the waypoints every time it is laid out again, so they are ignored and `W308` is
+> raised. When you create waypoints in the editor, it also pins the positions they need.
 
-### 컨테이너를 끝점으로
+### Containers as endpoints
 
-컨테이너 id 를 `from`/`to` 에 그대로 쓸 수 있습니다. 선이 박스 테두리에 붙습니다.
-**단, 조상과 자손을 잇는 것은 안 됩니다**(`E211`) — 포함 관계에는 선을 그릴 자리가 없습니다.
+You can use a container id directly in `from`/`to`. The line attaches to the box border.
+**However, you cannot connect an ancestor to its descendant** (`E211`): containment leaves no room to
+draw a line.
 
 ---
 
-## 4. 선 스타일 — `kinds`
+## 4. Line styles: `kinds`
 
 ```yaml
 kinds:
   http:  {label: HTTP,   color: "#2563eb"}
-  data:  {label: DB 연결, color: "#059669", dash: dashed}
-  auth:  {label: 세션 인증, color: "#dc2626", width: 2, animated: true}
+  data:  {label: DB connection, color: "#059669", dash: dashed}
+  auth:  {label: Session auth, color: "#dc2626", width: 2, animated: true}
 ```
 
-| 필드 | 값 |
+| Field | Value |
 |---|---|
-| `label` | 범례·인스펙터에 보이는 이름 |
-| `color` | CSS 색 문자열 |
-| `dash` | `solid` · `dashed` · `dotted` 등 |
-| `width` | 선 두께 |
-| `arrowStart` / `arrowEnd` | 화살촉 모양 |
-| `routing` | 이 kind 의 기본 경로 방식 |
-| `animated` | 흐름 애니메이션 |
+| `label` | Name shown in the legend and inspector |
+| `color` | CSS color string |
+| `dash` | `solid` · `dashed` · `dotted` and so on |
+| `width` | Line width |
+| `arrowStart` / `arrowEnd` | Arrowhead shape |
+| `routing` | Default routing for this kind |
+| `animated` | Flow animation |
 
-내장 kind 는 `default` 하나뿐입니다 — 나머지는 문서가 정의합니다. 선언하지 않은 kind 를 쓰면 `E203`.
+The only built-in kind is `default`; the document defines the rest. Using an undeclared kind gives
+`E203`.
 
 ---
 
-## 5. 박스 스타일 — `variants`
+## 5. Box styles: `variants`
 
 ```yaml
 variants:
@@ -209,49 +214,49 @@ variants:
   aws:     {stroke: "#ff9900"}
 ```
 
-내장 variant 넷이 있습니다:
+There are four built-in variants:
 
-| 이름 | 쓰임 |
+| Name | Use |
 |---|---|
-| `default` | 기본 박스 |
-| `container` | 컨테이너용 — 반투명 배경 + 머리글 배경 |
-| `band` | 옅은 띠 — 영역 구분용 |
-| `external` | 점선 테두리 — 외부 시스템 |
+| `default` | Plain box |
+| `container` | For containers: translucent background and a header background |
+| `band` | Faint band: marks out an area |
+| `external` | Dashed border: external system |
 
-`extends` 로 상속합니다(순환은 `E210`). 쓸 수 있는 키: `fill` `stroke` `strokeWidth` `strokeDash`
+Inherit with `extends` (a cycle is `E210`). Available keys: `fill` `stroke` `strokeWidth` `strokeDash`
 `radius` `textColor` `subColor` `headerFill` `opacity` `shadow` `icon` `defaultSize`.
 
 ---
 
-## 6. 뷰 — 같은 그림을 여러 관점으로
+## 6. Views: several perspectives on one diagram
 
 ```yaml
 views:
-  - {id: auth-view, label: 인증, match: {kinds: [auth]}, default: true}
+  - {id: auth-view, label: Auth, match: {kinds: [auth]}, default: true}
   - id: bedrock-view
-    label: Bedrock 경로
+    label: Bedrock path
     match: {tags: [bedrock]}
-    focus: highlight       # normal | highlight
-    others: dim            # dim(기본) | hide
+    focus: highlight  # normal | highlight
+    others: dim       # dim (default) | hide
   - id: overview
-    label: 조감도
-    match: {}                       # 전부 포커스
-    collapse: [llm-path, svcs]      # 이 뷰에서 접어 둘 컨테이너
+    label: Overview
+    match: {}                   # everything in focus
+    collapse: [llm-path, svcs]  # containers kept collapsed in this view
 ```
 
-| 필드 | 뜻 |
+| Field | Meaning |
 |---|---|
-| `match` | 무엇을 고를지 — `kinds` · `tags` · `nodes` · `variants`, `mode: any`(기본)\|`all` |
-| `others` | 고르지 않은 것을 `dim`(흐리게, 기본) 또는 `hide`(숨김) |
-| `focus` | 고른 것을 `highlight` 로 강조 |
-| `collapse` / `expand` | 이 뷰에서만 접거나 펼칠 컨테이너 |
-| `default: true` | 문서를 열 때 이 뷰로 시작 (하나만, `E208`) |
+| `match` | What to select: `kinds` · `tags` · `nodes` · `variants`, `mode: any` (default)\|`all` |
+| `others` | `dim` (faded, default) or `hide` (hidden) for whatever is not selected |
+| `focus` | `highlight` emphasizes the selection |
+| `collapse` / `expand` | Containers to collapse or expand in this view only |
+| `default: true` | Open the document in this view (only one, `E208`) |
 
-> `id: all` 은 **예약어**입니다(`E207`) — 툴바의 `전체` 가 그 자리입니다.
+> `id: all` is a **reserved word** (`E207`): the toolbar's `All` occupies that slot.
 
 ---
 
-## 7. 문서 기본값
+## 7. Document defaults
 
 ```yaml
 defaults:
@@ -260,48 +265,50 @@ defaults:
   edge:   {kind: default, routing: orthogonal, bundle: true}
 ```
 
-`direction` 은 자동 배치의 흐름 방향입니다 — `RIGHT`(기본) · `DOWN` · `LEFT` · `UP`.
+`direction` is the flow direction of auto layout: `RIGHT` (default) · `DOWN` · `LEFT` · `UP`.
 
-`edge.bundle`(기본 `true`)은 **들어오는 선 합치기**입니다. 같은 목적지로 들어오는 같은 종류의 선 가운데
-출발 상자가 목적지의 같은 쪽에 모여 있는 것들을 상자 바로 앞의 합류점에서 한 줄기로 모아, 화살촉
-하나로 들여보냅니다. 엣지는 여전히 하나씩이라 선택·라벨은 그대로이고, 라벨은 합류점 앞 갈래 위에
-놓입니다. 다음 경우에는 합치지 않습니다.
+`edge.bundle` (default `true`) **merges incoming lines**. Among lines of the same kind going into the
+same target, those whose source boxes sit together on the same side of the target are gathered into
+one trunk at a junction just before the box and enter it with a single arrowhead. The edges remain
+separate, so selection and labels work as before, and labels sit on the branches before the junction.
+Lines are not merged in these cases:
 
-- `routing` 이 `orthogonal` 이 아니거나 `waypoints` 가 있는 선
-- 종류·스타일이 다르거나 뷰에서 흐림·강조 상태가 다른 선
-- 합친 갈래가 다른 상자를 지나거나, 다른 선이나 출발 상자 테두리와 겹쳐 흐르는 선
-- 합친 그림이 다른 선과 더 많이 교차하는 경우
+- lines whose `routing` is not `orthogonal`, or that have `waypoints`
+- lines that differ in kind or style, or in dimmed or highlighted state in a view
+- lines whose merged branch would pass through another box, or run on top of another line or a source
+  box border
+- cases where the merged picture would cross other lines more often
 
-모양이 마음에 들지 않으면 `bundle: false` 로 끕니다.
+If you don't like the result, turn it off with `bundle: false`.
 
 ---
 
-## 8. 아이콘
+## 8. Icons
 
 ```yaml
 icons:
-  aliases: {rds: aws/rds, apigw: aws/apigw}   # 짧은 이름 → 팩 키
-  autoById: true                              # id 로 아이콘 추론
+  aliases: {rds: aws/rds, apigw: aws/apigw}  # short name → pack key
+  autoById: true                             # infer the icon from the id
 nodes:
-  - {id: db, icon: rds}       # 별칭
-  - {id: q,  icon: aws/sqs}   # 팩 키 직접
+  - {id: db, icon: rds}      # alias
+  - {id: q,  icon: aws/sqs}  # pack key directly
 ```
 
-`icons.inline` 은 스키마에 있지만 **아직 소비되지 않습니다**(`W309`).
+`icons.inline` is in the schema but **is not consumed yet** (`W309`).
 
 ---
 
-## 9. 주석과 앵커
+## 9. Comments and anchors
 
-주석은 **바이트 단위로 보존됩니다** — 에디터에서 드래그·편집해도 사라지지 않습니다.
+Comments are **preserved byte for byte**: dragging and editing in the editor never removes them.
 
 ```yaml
 nodes:
-  # ── 외부 ────────────────────────
-  - {id: user, label: 사용자}       # 로그인 진입점
+  # ── External ────────────────────────
+  - {id: user, label: User}       # login entry point
 ```
 
-YAML 앵커도 쓸 수 있습니다:
+YAML anchors work too:
 
 ```yaml
 x-common: &svc {variant: service, tags: [core]}
@@ -309,39 +316,39 @@ nodes:
   - {id: a, label: A, <<: *svc}
 ```
 
-> [!warning] 항목 **전체**를 별칭으로 쓰는 형태(`nodes: [*tpl]`)는 유효하지만, 에디터가 그 노드의
-> 좌표를 고칠 수 없습니다. 에디터에서 그 노드를 드래그할 계획이면 풀어서 쓰세요.
+> [!warning] Using an alias for a **whole** item (`nodes: [*tpl]`) is valid, but the editor cannot
+> change that node's position. If you plan to drag that node in the editor, write it out in full.
 
 ---
 
-## 10. 검증
+## 10. Validation
 
 ```bash
 npm run cli -- validate my.arch.yaml
-npm run cli -- validate my.arch.yaml --json      # 스크립트용
-npm run cli -- validate my.arch.yaml --strict    # 경고도 실패로
+npm run cli -- validate my.arch.yaml --json      # for scripts
+npm run cli -- validate my.arch.yaml --strict    # treat warnings as failures too
 ```
 
-에디터를 쓰고 있다면 상태바 가운데가 실시간으로 `✓ Schema valid` 또는 `N warnings · M errors` 을 보여주고,
-클릭하면 문제 목록에서 해당 줄로 점프합니다.
+If you are using the editor, the middle of the status bar shows `✓ Schema valid` or
+`N warnings · M errors` live, and clicking it lets you jump from the problem list to the line.
 
-자주 만나는 것:
+Ones you will run into often:
 
-| 코드 | 무슨 뜻인가 | 어떻게 고치나 |
+| Code | What it means | How to fix it |
 |---|---|---|
-| `E106` | 엣지 문자열 문법 오류 | 화살표 앞뒤 공백, 따옴표 확인 |
-| `E201` | 엣지가 없는 노드를 가리킴 | 오타 — 메시지의 did-you-mean 참고 |
-| `E203` | 선언 안 한 kind 사용 | `kinds:` 에 추가 |
-| `E211` | 조상과 자손을 이었다 | 그 엣지를 지우거나 한쪽을 밖으로 |
-| `W303` | `row`/`column`/`grid` 자식에 좌표 | 그 좌표를 지우세요 — 어차피 무시됩니다 |
-| `W308` | 자동 배치 노드에 경유점 | 그 노드에 `position` 을 주거나 경유점을 지우세요 |
+| `E106` | Edge string syntax error | Check the spaces around the arrow and the quotes |
+| `E201` | An edge points to a node that does not exist | A typo: see the did-you-mean in the message |
+| `E203` | An undeclared kind is used | Add it to `kinds:` |
+| `E211` | An ancestor is connected to its descendant | Delete that edge or move one end outside |
+| `W303` | A child of `row`/`column`/`grid` has a position | Delete the position; it is ignored anyway |
+| `W308` | Waypoints on an auto-placed node | Give the node a `position` or delete the waypoints |
 
-전체 목록은 [`AGENTS.md` §6](../../AGENTS.md) 또는 [`01-schema.md` §8.3](../design/01-schema.md).
+For the full list, see [`AGENTS.md` §6](../../AGENTS.md) or [`01-schema.md` §8.3](../design/01-schema.md).
 
 ---
 
 ## Related Documents
 
-- [[editing]] — 에디터 조작법(제스처·단축키·자동배치 모델)
-- [[01-schema]] — 규범 스펙(구현 계약)
-- [[05-ai-bridge]] — 에이전트 연동 설계
+- [[editing]] — how to use the editor (gestures, shortcuts, the auto layout model)
+- [[01-schema]] — normative spec (implementation contract)
+- [[05-ai-bridge]] — design of the agent integration

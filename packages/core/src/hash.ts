@@ -1,6 +1,6 @@
-/** 결정적 해시 — docHash 캐시 키용. 암호학적 강도 불요, 안정성만 필요(브라우저 안전). */
+/** Deterministic hash for docHash cache keys. Needs stability, not crypto strength (browser-safe). */
 
-/** 키 정렬 canonical JSON (undefined 제거). 동일 의미 → 동일 문자열. */
+/** Canonical JSON with sorted keys (undefined removed). Same meaning → same string. */
 export function canonicalJson(value: unknown): string {
   return JSON.stringify(sortValue(value));
 }
@@ -16,7 +16,7 @@ function sortValue(v: unknown): unknown {
   return out;
 }
 
-/** cyrb53 — 53bit 해시, 문자열 반환. */
+/** cyrb53: a 53-bit hash, returned as a string. */
 export function cyrb53(str: string, seed = 0): string {
   let h1 = 0xdeadbeef ^ seed;
   let h2 = 0x41c6ce57 ^ seed;

@@ -1,6 +1,6 @@
 #!/bin/sh
-# archflow MCP 서버 — 이 파일의 실제 경로(심볼릭 링크 추적)에서 저장소 루트를 구해 실행한다.
-# 호출한 쪽의 작업 디렉터리는 바꾸지 않는다.
+# archflow MCP server: finds the repo root from the real path of this file (following symlinks) and runs it.
+# The caller's working directory is left alone.
 SRC="$0"
 while [ -h "$SRC" ]; do
   DIR=$(cd -P "$(dirname "$SRC")" && pwd)

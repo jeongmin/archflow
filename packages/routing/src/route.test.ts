@@ -22,15 +22,15 @@ const input = (
   targetSideHint: RouteInput["targetSideHint"] = "auto",
 ): RouteInput => ({ source, target, routing, sourceSideHint, targetSideHint });
 
-// 대표 배치들
-const LR = input(R(0, 0, 100, 50), R(300, 0, 120, 60)); // 좌→우
-const RL = input(R(300, 0, 100, 50), R(0, 0, 120, 60)); // 우→좌
-const TB = input(R(0, 0, 100, 50), R(0, 300, 120, 60)); // 상→하
-const BT = input(R(0, 300, 100, 50), R(0, 0, 120, 60)); // 하→상
-const DIAG = input(R(0, 0, 100, 50), R(300, 220, 120, 60)); // 대각(꺾임 발생)
+// Representative placements
+const LR = input(R(0, 0, 100, 50), R(300, 0, 120, 60)); // left → right
+const RL = input(R(300, 0, 100, 50), R(0, 0, 120, 60)); // right → left
+const TB = input(R(0, 0, 100, 50), R(0, 300, 120, 60)); // top → bottom
+const BT = input(R(0, 300, 100, 50), R(0, 0, 120, 60)); // bottom → top
+const DIAG = input(R(0, 0, 100, 50), R(300, 220, 120, 60)); // diagonal (bends occur)
 const PINNED = input(R(0, 0, 100, 50), R(300, 220, 120, 60), "orthogonal", "bottom", "top");
 
-describe("RF 패리티 — orthogonal svgPath === getSmoothStepPath 직접 호출", () => {
+describe("RF parity: orthogonal svgPath === a direct getSmoothStepPath call", () => {
   for (const [name, inp] of Object.entries({ LR, RL, TB, BT, DIAG, PINNED })) {
     it(name, () => {
       const out = routeOrthogonal(inp);
@@ -44,12 +44,12 @@ describe("RF 패리티 — orthogonal svgPath === getSmoothStepPath 직접 호�
         targetPosition: SIDE_TO_POSITION[att.targetSide],
         borderRadius: BORDER_RADIUS,
       });
-      expect(out.svgPath).toBe(expected); // 문자 단위 동일
+      expect(out.svgPath).toBe(expected); // Identical character for character
     });
   }
 });
 
-describe("RF 패리티 — straight / bezier", () => {
+describe("RF parity: straight / bezier", () => {
   it("straight === getStraightPath", () => {
     const out = routeStraight(LR);
     const att = resolveAttachment(LR);
@@ -76,7 +76,7 @@ describe("RF 패리티 — straight / bezier", () => {
   });
 });
 
-describe("route() 모드 분기", () => {
+describe("route() mode dispatch", () => {
   it("orthogonal", () => {
     expect(route(input(R(0, 0, 100, 50), R(300, 0, 120, 60), "orthogonal")).svgPath).toBe(
       routeOrthogonal(LR).svgPath,
@@ -94,50 +94,50 @@ describe("route() 모드 분기", () => {
   });
 });
 
-describe("부착 변 자동 선택 (sideHint=auto)", () => {
-  it("좌우 배치 → (right, left)", () => {
+describe("automatic attachment side selection (sideHint=auto)", () => {
+  it("left-right placement → (right, left)", () => {
     const out = routeOrthogonal(LR);
     expect(out.sourceSide).toBe("right");
     expect(out.targetSide).toBe("left");
   });
-  it("우좌 배치 → (left, right)", () => {
+  it("right-left placement → (left, right)", () => {
     const out = routeOrthogonal(RL);
     expect(out.sourceSide).toBe("left");
     expect(out.targetSide).toBe("right");
   });
-  it("상하 배치 → (bottom, top)", () => {
+  it("top-bottom placement → (bottom, top)", () => {
     const out = routeOrthogonal(TB);
     expect(out.sourceSide).toBe("bottom");
     expect(out.targetSide).toBe("top");
   });
-  it("하상 배치 → (top, bottom)", () => {
+  it("bottom-top placement → (top, bottom)", () => {
     const out = routeOrthogonal(BT);
     expect(out.sourceSide).toBe("top");
     expect(out.targetSide).toBe("bottom");
   });
 });
 
-describe("부착 변 지정 (sideHint != auto)", () => {
-  it("지정한 변을 그대로 사용하고 해당 변 중앙에 부착", () => {
+describe("explicit attachment side (sideHint != auto)", () => {
+  it("uses the given side as is and attaches at the middle of that side", () => {
     const out = routeOrthogonal(PINNED);
     expect(out.sourceSide).toBe("bottom");
     expect(out.targetSide).toBe("top");
     const att = resolveAttachment(PINNED);
-    // source 하단 중앙 (0..100, 0..50) → (50, 50)
+    // Source bottom middle (0..100, 0..50) → (50, 50)
     expect(att.sourcePoint).toEqual({ x: 50, y: 50 });
-    // target 상단 중앙 (300..420, 220..280) → (360, 220)
+    // Target top middle (300..420, 220..280) → (360, 220)
     expect(att.targetPoint).toEqual({ x: 360, y: 220 });
   });
-  it("mixed: source 지정 / target auto", () => {
+  it("mixed: source explicit / target auto", () => {
     const inp = input(R(0, 0, 100, 50), R(300, 0, 120, 60), "orthogonal", "top", "auto");
     const out = routeOrthogonal(inp);
     expect(out.sourceSide).toBe("top");
-    expect(out.targetSide).toBe("left"); // target 은 여전히 auto → 좌측
+    expect(out.targetSide).toBe("left"); // The target is still auto → left
   });
 });
 
 describe("points / labelAnchor", () => {
-  it("첫 점 = source 부착점, 끝 점 = target 부착점", () => {
+  it("first point = source attach point, last point = target attach point", () => {
     const out = routeOrthogonal(DIAG);
     const att = resolveAttachment(DIAG);
     const first = out.points[0];
@@ -145,8 +145,8 @@ describe("points / labelAnchor", () => {
     expect(first).toEqual(att.sourcePoint);
     expect(last).toEqual(att.targetPoint);
   });
-  it("정렬된 좌우 배치는 시작·끝 2점(직선)", () => {
-    // 동일 높이·동일 y → 완전 수평 → 꺾임 없는 2점 폴리라인
+  it("an aligned left-right placement has 2 points, start and end (straight line)", () => {
+    // Same height, same y → perfectly horizontal → a 2-point polyline with no bends
     const aligned = input(R(0, 0, 100, 50), R(300, 0, 100, 50));
     const out = routeOrthogonal(aligned);
     expect(out.points).toEqual([
@@ -154,7 +154,7 @@ describe("points / labelAnchor", () => {
       { x: 300, y: 25 },
     ]);
   });
-  it("labelAnchor = getSmoothStepPath 중앙", () => {
+  it("labelAnchor = the getSmoothStepPath center", () => {
     const out = routeOrthogonal(DIAG);
     const att = resolveAttachment(DIAG);
     const [, lx, ly] = getSmoothStepPath({
@@ -168,9 +168,9 @@ describe("points / labelAnchor", () => {
     });
     expect(out.labelAnchor).toEqual({ x: lx, y: ly });
   });
-  it("모든 폴리라인 점은 라운딩 전 path 모서리(Q 제어점) 위에 있다", () => {
+  it("all polyline points lie on the corners (Q control points) of the path before rounding", () => {
     const out = routeOrthogonal(DIAG);
-    // 직교 폴리라인 → 인접 점은 x 또는 y 가 같아야(수평/수직 세그먼트)
+    // Orthogonal polyline → adjacent points must share x or y (horizontal/vertical segments)
     for (let i = 1; i < out.points.length; i++) {
       const a = out.points[i - 1]!;
       const b = out.points[i]!;
@@ -180,7 +180,7 @@ describe("points / labelAnchor", () => {
   });
 });
 
-describe("SIDE_TO_POSITION 매핑", () => {
+describe("SIDE_TO_POSITION mapping", () => {
   it("core Side → @xyflow Position", () => {
     expect(SIDE_TO_POSITION.top).toBe(Position.Top);
     expect(SIDE_TO_POSITION.right).toBe(Position.Right);
@@ -190,14 +190,14 @@ describe("SIDE_TO_POSITION 매핑", () => {
 });
 
 describe("polylineFromStepPath", () => {
-  it("직선(straight) path → 시작·끝 2점", () => {
+  it("straight path → 2 points, start and end", () => {
     expect(polylineFromStepPath("M100 25L120 25L150 25L180 25L200 25")).toEqual([
       { x: 100, y: 25 },
       { x: 200, y: 25 },
     ]);
   });
-  it("Q 모서리를 꺾은점으로 복원", () => {
-    // M(0,0) → 모서리(20,0) → 모서리(20,100) → 끝(120,100)
+  it("recovers Q corners as bend points", () => {
+    // M(0,0) → corner (20,0) → corner (20,100) → end (120,100)
     const path = "M0 0L14,0Q20,0 20,10L20,90Q20,100 26,100L120 100";
     expect(polylineFromStepPath(path)).toEqual([
       { x: 0, y: 0 },
@@ -206,13 +206,13 @@ describe("polylineFromStepPath", () => {
       { x: 120, y: 100 },
     ]);
   });
-  it("빈/무효 입력", () => {
+  it("empty or invalid input", () => {
     expect(polylineFromStepPath("")).toEqual([]);
   });
 });
 
-describe("골든 — 대표 배치 svgPath 스냅샷", () => {
-  it("orthogonal 배치들", () => {
+describe("golden: svgPath snapshots of representative placements", () => {
+  it("orthogonal placements", () => {
     expect({
       LR: routeOrthogonal(LR).svgPath,
       TB: routeOrthogonal(TB).svgPath,
@@ -238,7 +238,7 @@ describe("골든 — 대표 배치 svgPath 스냅샷", () => {
       }
     `);
   });
-  it("orthogonal 전체 출력 (points/sides/labelAnchor)", () => {
+  it("full orthogonal output (points/sides/labelAnchor)", () => {
     expect(routeOrthogonal(DIAG)).toMatchInlineSnapshot(`
       {
         "labelAnchor": {
@@ -271,7 +271,7 @@ describe("골든 — 대표 배치 svgPath 스냅샷", () => {
   });
 });
 
-describe("waypoint 경유 (R23)", () => {
+describe("via waypoints (R23)", () => {
   const isOrthogonal = (pts: readonly { x: number; y: number }[]): boolean => {
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1]!;
@@ -283,19 +283,19 @@ describe("waypoint 경유 (R23)", () => {
   const contains = (pts: readonly { x: number; y: number }[], p: { x: number; y: number }): boolean =>
     pts.some((q) => q.x === p.x && q.y === p.y);
 
-  it("orthogonal: 경유점을 순서대로 지나고 전 구간 직교를 유지한다", () => {
+  it("orthogonal: passes waypoints in order and stays orthogonal in every segment", () => {
     const wps = [{ x: 200, y: 150 }];
     const out = route({ ...DIAG, waypoints: wps });
     expect(contains(out.points, wps[0]!)).toBe(true);
     expect(isOrthogonal(out.points)).toBe(true);
-    // 부착은 첫/마지막 경유점을 겨냥 — 시작·끝은 각 rect 테두리 위
+    // Attachment aims at the first/last waypoint: start and end are on each rect's border
     const first = out.points[0]!;
     const last = out.points[out.points.length - 1]!;
     expect(first.x >= 0 && first.x <= 100 && first.y >= 0 && first.y <= 50).toBe(true);
     expect(last.x >= 300 && last.x <= 420 && last.y >= 220 && last.y <= 280).toBe(true);
   });
 
-  it("orthogonal: 다중 경유점도 순서대로 통과한다", () => {
+  it("orthogonal: multiple waypoints are passed in order too", () => {
     const wps = [
       { x: 150, y: 100 },
       { x: 250, y: 180 },
@@ -309,34 +309,34 @@ describe("waypoint 경유 (R23)", () => {
     expect(i1).toBeGreaterThan(i0);
   });
 
-  it("orthogonal via svgPath 는 polylineFromStepPath 로 points 와 왕복된다", () => {
+  it("an orthogonal via svgPath round-trips to points through polylineFromStepPath", () => {
     const out = route({ ...DIAG, waypoints: [{ x: 200, y: 150 }] });
     expect(polylineFromStepPath(out.svgPath)).toEqual(out.points);
   });
 
-  it("변 힌트가 있으면 waypoint 경로도 지정 변에서 출발/도착한다", () => {
+  it("with side hints, waypoint paths also start and arrive on the given sides", () => {
     const out = route({ ...PINNED, waypoints: [{ x: 60, y: 150 }] });
     expect(out.sourceSide).toBe("bottom");
     expect(out.targetSide).toBe("top");
-    expect(out.points[0]!.y).toBe(50); // bottom 변
-    expect(out.points[out.points.length - 1]!.y).toBe(220); // top 변
+    expect(out.points[0]!.y).toBe(50); // bottom side
+    expect(out.points[out.points.length - 1]!.y).toBe(220); // top side
   });
 
-  it("straight: 경유점 폴리라인으로 잇는다", () => {
+  it("straight: connects the waypoints as a polyline", () => {
     const wps = [{ x: 200, y: 400 }];
     const out = route({ ...input(R(0, 0, 100, 50), R(300, 0, 120, 60), "straight"), waypoints: wps });
     expect(contains(out.points, wps[0]!)).toBe(true);
     expect(out.svgPath).toContain("L 200 400");
   });
 
-  it("bezier: waypoint 를 무시한다(자동 경로와 동일)", () => {
+  it("bezier: ignores waypoints (same as the automatic path)", () => {
     const base = input(R(0, 0, 100, 50), R(300, 0, 120, 60), "bezier");
     const auto = route(base);
     const withWp = route({ ...base, waypoints: [{ x: 200, y: 400 }] });
     expect(withWp.svgPath).toBe(auto.svgPath);
   });
 
-  it("빈 waypoints 배열은 자동 라우팅과 동일하다", () => {
+  it("an empty waypoints array is the same as automatic routing", () => {
     expect(route({ ...DIAG, waypoints: [] })).toEqual(route(DIAG));
   });
 });

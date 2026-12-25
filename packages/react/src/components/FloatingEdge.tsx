@@ -1,7 +1,7 @@
 /**
- * FloatingEdge — RF 커스텀 엣지. svgPath 는 Scene(routing 패키지)이 이미 확정했으므로
- * 여기서는 재계산하지 않고 그대로 그린다(R29 — RF 와 문자 그대로 동일한 path 보장은
- * routing 패키지 책임). 순수 렌더 래퍼.
+ * FloatingEdge: the RF custom edge. Scene (the routing package) has already settled svgPath, so it
+ * is drawn as is without recomputing (R29: guaranteeing a path literally identical to RF's is the
+ * routing package's job). A pure render wrapper.
  */
 import { memo } from "react";
 import { ACCENT, EDGE_LABEL_PAD_X, EDGE_LABEL_PAD_Y } from "@archflow/core";

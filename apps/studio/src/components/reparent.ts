@@ -1,20 +1,24 @@
 /**
- * **재부모화 정책** — "부모를 바꾸면 어떤 op 열이 나가는가" 의 전부. 02-boxmodel §1 · §40, 03-ux §3.4.
+ * **Reparent policy**: everything about "which ops go out when the parent changes". 02-boxmodel §1 and
+ * §40, 03-ux §3.4.
  *
- * 이 정책은 `Canvas.handleNodeDragStop` **안에 인라인으로만** 있었다. 소비자가 하나였을 때는 그것이
- * 문제가 아니었지만, 아웃라인 행 DnD(03-ux §1.3 탭B)가 **좌표 없이** 같은 결정을 내려야 하는 두 번째
- * 소비자로 등장하면서 정책이 두 벌이 될 자리가 됐다. `planNodeCreation` 과 같은 이유로 순수 플래너로
- * 뺀다 — UI 층에 조립을 남기면 테스트가 정책을 통과하지 않고 op 를 손으로 만들어 **반대 동작을
- * 고정**하는 일이 실제로 있었다(#34 정리 리뷰).
+ * This policy existed **only inline** in `Canvas.handleNodeDragStop`. With one consumer that was fine,
+ * but when outline row DnD (03-ux §1.3 tab B) appeared as a second consumer that must make the same
+ * decision **without coordinates**, the policy was about to be duplicated. It is extracted as a pure
+ * planner for the same reason as `planNodeCreation`: leaving assembly in the UI layer really did let a
+ * test build ops by hand without going through the policy and **lock in the opposite behavior** (#34
+ * cleanup review).
  *
- * 두 소비자의 유일한 차이는 **보존할 좌표를 어디서 얻는가**다. 캔버스는 마우스가 놓인 자리
- * (`node.position`)를, 아웃라인은 그 노드가 **지금 있는 자리**(`scene` rect 의 원점)를 준다. 그래서
- * `anchor` 를 파라미터로 받는다 — 둘 다 "이 절대 좌표를 새 부모 기준으로 다시 쓴다" 라는 같은 계약이다.
+ * The only difference between the two consumers is **where the position to keep comes from**. The
+ * canvas gives the mouse drop point (`node.position`), the outline gives where the node **is now** (the
+ * origin of its `scene` rect). So `anchor` is a parameter: both are the same contract, "rewrite this
+ * absolute position relative to the new parent".
  *
- * 거부를 던지지 않고 값으로 돌려준다(`planEdgeCreation` 과 같은 모양). 사이클은 특히 중요하다 —
- * `applyOps` 에는 자손 검사가 없어서 사이클 op 가 `PatchError`("부모 노드 없음") → **E999 진단**으로
- * 나온다. 캔버스는 기하 경로(`containerAt` 의 `excludeSubtree`)가 애초에 그런 드롭을 만들지 않지만,
- * 인덱스만 들고 오는 호출자에게는 여기가 유일한 방어선이다.
+ * Rejection is returned as a value, not thrown (same shape as `planEdgeCreation`). Cycles matter
+ * especially: `applyOps` has no descendant check, so a cycle op comes out as `PatchError` ("No such
+ * parent node") → **E999 diagnostic**. On the canvas the geometry path (`excludeSubtree` of
+ * `containerAt`) never makes such a drop, but for callers that bring only an index this is the only
+ * line of defense.
  */
 import { ignoresChildPosition, type DocPatchOp, type NodeId, type ResolvedModel, type Scene, type Vec2 } from "@archflow/core";
 import { planBake, type BakePlan } from "./bake.js";
@@ -24,9 +28,9 @@ export type ReparentRefusalReason = "missing" | "cycle" | "index" | "noop" | "hi
 
 export interface ReparentPlan {
   ok: true;
-  /** **한 배열**로 내보내야 한다 — 스토어가 배열을 undo 1건으로 처리한다(§40 "1개 원자 커맨드"). */
+  /** Must go out as **one array**: the store treats it as one undo (§40 "one atomic command"). */
   ops: DocPatchOp[];
-  /** bake 결과(#81) — 배너가 읽는다. `scene`·`writable` 을 안 주면 전부 0/빈 배열이다. */
+  /** Bake result (#81), read by the banner. All 0 or empty array without `scene` and `writable`. */
   bake: BakePlan;
 }
 
@@ -38,41 +42,43 @@ export interface ReparentRefusal {
 
 const refuse = (reason: ReparentRefusalReason, message: string): ReparentRefusal => ({ ok: false, reason, message });
 
-/** 부모가 자식 좌표를 무시하는가. 최상위(`null`)는 ELK 가 좌표를 존중하므로 **auto 가 아니다**. */
+/** Does the parent ignore child positions? The top level (`null`) is **not auto** (ELK respects). */
 export function isAutoParent(model: ResolvedModel | null, parentId: NodeId | null): parentId is NodeId {
   return parentId !== null && ignoresChildPosition(model?.nodes.get(parentId)?.def.layout?.mode);
 }
 
 /**
- * 노드를 새 부모(또는 최상위)로 옮기는 op 열.
+ * The ops that move a node to a new parent (or the top level).
  *
- * - `index` 는 **제거 후** 리스트 기준이다(`core.patch` 가 remove → insert 로 처리). 호출자가 이미 그
- *   좌표계로 준 값이어야 한다 — `insertionAt` 은 `exclude` 로, 아웃라인은 형제 목록에서 자기를 빼고
- *   세어서 맞춘다. 여기서는 **정의역만 검사**한다: 음수·소수에서 core(메모리)와 io(소스)가 갈려
- *   진단 0건으로 doc↔source 가 어긋난다(백로그 #11).
- * - auto 부모로 가면 `position` 을 **지운다**. 남기면 무시될 죽은 필드다(W303) — 그리고 `dispatch` 는
- *   validate 를 다시 돌리지 않으므로 다음 로드까지 경고도 안 뜬다.
- * - free 부모·최상위로 가면 `anchor` 를 새 부모 기준 상대 좌표로 바꿔 넣는다(§40 의
- *   `newRel = childAbs − newParentAbs − contentOffset(newParent)`). 그 계약은 스토어가 소유한다(#35).
+ * - `index` is relative to the list **after removal** (`core.patch` does remove → insert). The caller
+ *   must already give it in that coordinate system: `insertionAt` matches it with `exclude`, the
+ *   outline by counting with itself removed from the siblings. Here **only the domain is checked**:
+ *   with negatives or decimals, core (memory) and io (source) diverge and doc↔source drift with 0
+ *   diagnostics (backlog #11).
+ * - Moving to an auto parent **removes** `position`. Left in place it is an ignored dead field (W303),
+ *   and since `dispatch` does not rerun validate, no warning appears until the next load.
+ * - Moving to a free parent or the top level converts `anchor` to be relative to the new parent (§40's
+ *   `newRel = childAbs − newParentAbs − contentOffset(newParent)`). The store owns that contract (#35).
  */
 export function planReparent(args: {
   model: ResolvedModel | null;
   nodeId: NodeId;
-  /** 새 부모. `null` = 최상위. */
+  /** New parent. `null` = top level. */
   parentId: NodeId | null;
-  /** 형제 삽입 위치(제거 후 기준). 생략 = 끝에 추가. */
+  /** Sibling insertion position (after removal). Omitted = append at end. */
   index?: number;
   /**
-   * 보존할 **절대** 좌표(원점). free 부모·최상위로 갈 때만 쓰인다. auto 부모로만 가는 호출자는
-   * 넘기지 않아도 된다.
+   * The **absolute** position (origin) to keep. Used only for a free parent or the top level. Callers
+   * that only move to auto parents need not pass it.
    */
   anchor?: Vec2 | null;
-  /** 절대 → 새 부모 상대 변환. 스토어의 `toRelativePositionIn` 을 그대로 넘긴다. */
+  /** Absolute → relative to new parent. Pass the store's `toRelativePositionIn` as is. */
   toRelativeIn(parentId: NodeId | null, absolute: Vec2): Vec2;
   /**
-   * bake 용(#81). **둘 다 주면** 나간 부모 사슬과 들어간 부모 사슬을 함께 굳혀 형제 재배치를 막는다.
-   * 생략하면 bake 없이 예전처럼 동작한다 — 좌표를 안 쓰는 호출자(순서만 바꾸는 auto 이동)를 위한 것이고,
-   * **좌표를 쓰는 호출자는 반드시 넘겨야 한다**(`bake.ts` 머리의 계약).
+   * For bake (#81). **If both are given**, the outgoing and incoming parent chains are baked together to
+   * stop sibling rearrangement. If omitted, it behaves as before without bake: that is for callers that
+   * write no positions (order-only auto moves), and **callers that write positions must pass them** (the
+   * contract at the top of `bake.ts`).
    */
   scene?: Scene | null;
   writable?: ReadonlySet<NodeId>;
@@ -83,24 +89,26 @@ export function planReparent(args: {
   if (node === undefined) return refuse("missing", `No such node: "${nodeId}"`);
   if (parentId !== null && !model.nodes.has(parentId)) return refuse("missing", `No such parent: "${parentId}"`);
   if (parentId !== null && subtreeOf(model, nodeId).has(parentId)) {
-    // 자기 자신 포함 — `subtreeOf` 가 뿌리를 집합에 넣는다.
+    // Includes itself: `subtreeOf` puts the root in the set.
     return refuse("cycle", `A node cannot move into itself or its own descendant: "${nodeId}" → "${parentId}"`);
   }
   if (index !== undefined && (!Number.isInteger(index) || index < 0)) {
     return refuse("index", `The insert index must be an integer of 0 or more: ${index}`);
   }
   /**
-   * **이 이동이 조상↔자손 엣지를 만들면 거부한다**(E211 / R12 — 포함 관계에서 라우팅이 정의되지
-   * 않는다). `planEdgeCreation` 이 **엣지를 만드는 쪽**에서 같은 규칙을 이미 막고 있는데
-   * (`hierarchy` 거부, 그 파일 주석: *"만들게 두면 만드는 순간 빨간 진단이 뜨므로 생성 시점에
-   * 막는다"*) **노드를 옮기는 쪽**에는 없었다 — 같은 위반을 반대 방향에서 만들 수 있었다.
+   * **Rejects if this move creates an ancestor↔descendant edge** (E211 / R12: routing is undefined for
+   * containment). `planEdgeCreation` already blocks the same rule **on the edge-creating side**
+   * (`hierarchy` rejection; its file comment: *"letting it be created shows a red diagnostic the moment
+   * it is made, so it is blocked at creation"*), but **the node-moving side** had nothing: the same
+   * violation could be made from the other direction.
    *
-   * 실측으로 드러났다(#54): 픽스처에서 `nginx` 를 `svcs` 로 옮기면 기존 `nginx -> svcs` 엣지가
-   * 포함 관계가 되어 E211 이 난다. 예전에는 `dispatch` 가 문서를 재검증하지 않아 **진단 0건으로
-   * 통과했고** 그 무효 문서가 저장까지 갔다(그 침묵을 이 커밋이 함께 없앴다).
+   * Revealed by measurement (#54): moving `nginx` into `svcs` in the fixture turns the existing
+   * `nginx -> svcs` edge into containment and gives E211. Previously `dispatch` did not revalidate the
+   * document, so it **passed with 0 diagnostics** and that invalid document went all the way to save
+   * (this commit removed that silence too).
    *
-   * 엣지를 자동으로 지우지 않는 이유: 드래그 한 번에 사용자의 엣지를 조용히 없애는 것이 거부보다
-   * 나쁘다. 지우고 싶으면 삭제 UI(#54)가 그 일을 명시적으로 한다.
+   * Why edges are not deleted automatically: silently removing a user's edge with one drag is worse than
+   * rejecting. To delete it, the delete UI (#54) does that explicitly.
    */
   const moving = subtreeOf(model, nodeId);
   const newAncestors = new Set<NodeId>();
@@ -108,10 +116,11 @@ export function planReparent(args: {
   const crossing = model.edges.find((e) => {
     const fromIn = moving.has(e.from);
     const toIn = moving.has(e.to);
-    if (fromIn === toIn) return false; // 둘 다 이동 대상이거나 둘 다 아니면 관계가 바뀌지 않는다
+    if (fromIn === toIn) return false; // If both ends move or neither does, the relation is unchanged
     const outside = fromIn ? e.to : e.from;
-    // 밖의 끝점이 새 조상이면(= 옮겨 간 곳의 조상 사슬) 포함 관계가 된다. 반대 방향(밖의 끝점이
-    // 이동 서브트리의 자손)은 `moving` 에 들어 있으므로 위 `fromIn === toIn` 에서 걸러진다.
+    // If the outside endpoint is a new ancestor (= in the ancestor chain of the destination), it becomes
+    // containment. The reverse (outside endpoint is a descendant of the moving subtree) is in `moving`, so
+    // `fromIn === toIn` above filters it out.
     return newAncestors.has(outside);
   });
   if (crossing !== undefined) {
@@ -120,20 +129,22 @@ export function planReparent(args: {
       `Moving it would connect a container to its own descendant: "${crossing.from}" ↔ "${crossing.to}" [R12]. Delete that edge first`,
     );
   }
-  // **제자리는 op 를 내지 않는다.** 내보내면 `core.patch` 의 `node.move` 가 제자리 이동에도 항상
-  // inverse 를 돌려주므로 스토어가 undo 엔트리를 쌓고 redo 스택을 비운다 — 아무것도 안 바뀌었는데
-  // 히스토리가 더러워지고 dirty 가 뜬다. 캔버스 순서 변경 경로에는 이 검사가 있었는데(#42) 정책이
-  // 인라인이라 아웃라인이 물려받지 못했다 — 플래너로 올려 두 호출자가 함께 갖는다.
+  // **An in-place move emits no op.** If it did, `node.move` in `core.patch` always returns an inverse
+  // even for an in-place move, so the store pushes an undo entry and clears the redo stack: nothing
+  // changed, yet history is polluted and dirty shows. The canvas reorder path had this check (#42), but
+  // since the policy was inline the outline did not inherit it: moved up into the planner so both callers
+  // have it.
   if (parentId === node.parentId) {
     const siblings = (parentId === null ? model.rootIds : (model.nodes.get(parentId)?.childIds ?? [])).filter(
       (c) => c !== nodeId,
     );
     const at = index ?? siblings.length;
     const cur = (parentId === null ? model.rootIds : (model.nodes.get(parentId)?.childIds ?? [])).indexOf(nodeId);
-    // **제거 후 좌표계에서도 원래 자리는 `cur` 그대로다.** 자기를 뺀 리스트에 `cur` 로 다시 넣으면
-    // 앞 형제 `cur` 개 뒤 = 원래 위치이고, `cur ≤ siblings.length` 가 항상 성립하므로(자기가 그
-    // 리스트에 있었다) 클램프가 필요 없다. 처음엔 `Math.min(cur, siblings.length)` 를 함께 봤는데
-    // mutant 스윕이 그것을 **도달 불가한 중복**으로 드러냈다.
+    // **In after-removal coordinates the original slot is still `cur`.** Reinserting at `cur` into the
+    // list without itself lands after the `cur` earlier siblings = the original position, and
+    // `cur ≤ siblings.length` always holds (it was in that list), so no clamp is needed. At first
+    // `Math.min(cur, siblings.length)` was also used, but the mutant sweep exposed it as
+    // **unreachable redundancy**.
     if (at === cur) return refuse("noop", "It is already there");
   }
 
@@ -146,21 +157,23 @@ export function planReparent(args: {
   } else if (anchor != null) {
     ops.push({ op: "node.set", id: nodeId, field: "position", value: toRelativeIn(parentId, anchor) });
   } else if (parentId !== node.parentId && node.def.position !== undefined) {
-    // **부모가 바뀌는데 앵커가 없으면 좌표를 지운다.** 남기면 이전 부모 기준 값이 새 부모 프레임에서
-    // 조용히 재해석된다(R10 은 좌표를 부모 content-box 상대로 정의한다) — 실측으로 916px 점프했고
-    // 진단은 0건이었다. 앵커가 없는 이유는 그 노드에 scene rect 이 없기 때문뿐이고(문서 `collapsed`
-    // 서브트리 안), 그러면 **보존할 화면 위치 자체가 없다**. 지우면 새 부모·ELK 가 정하므로 틀린 값이
-    // 남지 않는다 — 모르는 것을 아는 척하지 않는 쪽이 맞다.
+    // **If the parent changes and there is no anchor, remove the position.** Left in place, a value
+    // relative to the old parent is silently reread in the new parent's frame (R10 defines positions
+    // relative to the parent content box): measured 916px jump with 0 diagnostics. The only reason for no
+    // anchor is that the node has no scene rect (inside a document `collapsed` subtree), and then **there
+    // is no screen position to keep**. Removing it lets the new parent or ELK decide, so no wrong value
+    // remains: better not to pretend to know what is unknown.
     ops.push({ op: "node.set", id: nodeId, field: "position", value: undefined });
   }
 
   /**
-   * **양쪽 사슬을 굳힌다**(#81). 나간 부모 레벨은 자식이 빠져 재배치되고, 들어간 부모 레벨은 새
-   * 장애물이 생겨 재배치된다 — 둘 다 사용자가 시키지 않은 이동이다. 두 사슬은 공통 조상부터
-   * 겹치므로 `planBake` 가 dedupe 한다.
+   * **Bake both chains** (#81). The level of the old parent is rearranged because a child left, and the
+   * level of the new parent because a new obstacle appears: both are moves the user did not ask for. The
+   * two chains overlap from the common ancestor, so `planBake` dedupes.
    *
-   * 제외는 **이동 서브트리 전부**다. 옮기는 노드 자신은 위에서 좌표를 쓰거나 지우고, 그 자손은
-   * 부모를 따라가므로 지금 자리를 굳히면 안 된다(굳히면 새 부모 프레임에서 재해석된다).
+   * The **whole moving subtree** is excluded. The moving node itself gets its position written or removed
+   * above, and its descendants follow the parent, so their current spot must not be baked (it would be
+   * reread in the new parent's frame).
    */
   const bake =
     writable === undefined

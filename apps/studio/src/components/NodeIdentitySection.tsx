@@ -1,8 +1,9 @@
 /**
- * 노드 인스펙터 `식별` 섹션 — 자유 텍스트 필드(03-ux §1.5).
+ * The `Identity` section of the node inspector: free text fields (03-ux §1.5).
  *
- * 이 필드들만 자유 입력인 이유는 스키마상 제약 없는 문자열이라 어떤 값을 넣어도 진단을 만들 수
- * 없다는 것이다. 값 집합이 닫힌 필드는 드롭다운·세그먼트로만 노출한다.
+ * Only these fields take free input because they are unconstrained strings in the schema, so no value
+ * can produce a diagnostic. Fields with a closed set of values are exposed only as dropdowns or
+ * segments.
  */
 import type { NodeDef, NodeField, NodeId } from "@archflow/core";
 import { CommitInput, muted, rowLabel } from "./inspectorShell.js";
@@ -20,33 +21,36 @@ type TextField = (typeof TEXT_FIELDS)[number]["field"];
 export interface NodeIdentitySectionProps {
   def: NodeDef;
   setField: FieldCommitter<NodeField>;
-  /** 이 노드의 현재 id — `id` 칸의 표시값이자 rename 의 출발점. */
+  /** The current id of this node: the value shown in the `id` field and the start point of rename. */
   nodeId: NodeId;
-  /** id 커밋. 판정·거부 문구는 App 의 `renameSelectedNode` 가 맡는다(§1.5 · `planRename`). */
+  /** id commit. App's `renameSelectedNode` owns the check and rejection text (§1.5, `planRename`). */
   onRename(newId: string): void;
 }
 
 export function NodeIdentitySection({ def, setField, nodeId, onRename }: NodeIdentitySectionProps) {
-  // draft 는 **선택이 바뀔 때 버려져야** 한다 — 그 보장은 이 컴포넌트가 아니라 App 이 한다
-  // (`<NodeInspector key={selectedNodeId}>` 리마운트). 여기서 def 를 감시해 draft 를 버리지 않는
-  // 이유는, 외부 파일 변경으로 def 가 바뀌는 것과 선택 변경을 구분할 수 없기 때문이다.
+  // The draft **must be discarded when the selection changes**. App, not this component, guarantees
+  // that (`<NodeInspector key={selectedNodeId}>` remount). We do not watch def here to discard the
+  // draft, because a def change from an external file edit cannot be told apart from a selection
+  // change.
   const { draft, write, take } = useCommitDraft<TextField>();
-  // id 는 다른 셋과 **커밋 경로가 다르다**(`node.set` 이 아니라 `node.rename`) — draft 도 따로 둔다.
+  // id has a **different commit path** from the other three (`node.rename`, not `node.set`), so it
+  // also keeps its own draft.
   const id = useCommitDraft<"id">();
 
   function commit(field: TextField): void {
     const next = take(field);
     if (next === undefined) return;
-    // 빈 문자열 = 필드 삭제. 문서가 `label: ""` 처럼 그 기본값을 명시해 둔 경우까지 no-op 이
-    // 되도록 양쪽을 같은 투영으로 비교한다([[inspectorEdits]]).
+    // Empty string = delete the field. Both sides are compared through the same projection so that it is
+    // a no-op even when the document spells out that default, such as `label: ""` ([[inspectorEdits]]).
     setField(field, planCommit(blankAsAbsent, def[field], next));
   }
 
   return (
     <>
       {/*
-        **id 는 맨 위다.** 값이 아니라 이 노드가 무엇인지를 정하는 이름이고, 엣지 문자열·뷰 목록이
-        전부 이것을 가리킨다. 바꾸면 io 가 그 참조를 함께 고친다(`renameNode`).
+        **id is at the top.** It is not a value but the name that defines what this node is, and edge
+        strings and view lists all point to it. When it changes, io updates those references too
+        (`renameNode`).
       */}
       <div>
         <div style={rowLabel}>id</div>

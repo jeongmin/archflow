@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "WP0 스파이크 — ELK layered 500노드 성능 실측 (R38 예산 재설정 근거)",
+  "description": "WP0 spike: measured ELK layered performance at 500 nodes (basis for resetting the R38 budget)",
   "scripts": {
     "bench": "node src/bench.mjs"
   },

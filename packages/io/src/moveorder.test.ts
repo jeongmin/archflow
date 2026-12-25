@@ -1,9 +1,10 @@
 /**
- * `node.move` 같은 부모 순서 변경 — 원본 텍스트를 그대로 옮긴다(P1·P6, 백로그 #42).
+ * Reordering within the same parent with `node.move`: moves the source text as is (P1·P6, backlog #42).
  *
- * 재직렬화 폴백이 하던 손상: flow 한 줄 `- {id: a, label: A}` 가 block 여러 줄로 바뀌고 형제들은
- * flow 를 유지해 **스타일이 섞이고 주석이 사라진다**. 순서 변경은 드래그로 자주 일어나므로 그
- * 손상이 누적된다 — 그래서 이 경로만 텍스트 이전으로 바꿨다.
+ * The damage the re-serialization fallback did: a one-line flow `- {id: a, label: A}` turned into
+ * several block lines while the siblings stayed flow, **mixing styles and losing comments**. Reordering
+ * happens often by dragging, so the damage accumulates: that is why only this path was changed to a
+ * text transfer.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -31,7 +32,7 @@ const childIds = (s: string, parent: string): string[] => {
   return find(doc.nodes as never) ?? [];
 };
 
-/** core(메모리)와 io(소스)가 같은 순서를 내는가 — 이 op 의 계약이다. */
+/** Do core (memory) and io (source) produce the same order: the contract of this op. */
 const coreOrder = (id: string, parentId: string | null, index?: number): string[] => {
   const base = validate(parseDocument(src).data).doc as ArchDoc;
   const next = applyOps(base, [{ op: "node.move", id, parentId, index }]).doc;
@@ -46,18 +47,18 @@ const coreOrder = (id: string, parentId: string | null, index?: number): string[
   return find(next.nodes as never) ?? [];
 };
 
-describe("node.move — 같은 부모 순서 변경은 서식을 보존한다", () => {
-  // 픽스처의 `svcs` 자식 4개는 **정렬 공백이 들어간 flow 맵**이다:
+describe("node.move: reordering within the same parent preserves formatting", () => {
+  // The 4 children of `svcs` in the fixture are **flow maps with alignment spaces**:
   //   - {id: blog,  variant: service}
-  // 재직렬화하면 그 공백과 flow 표기가 사라진다.
-  it("옮긴 항목의 원문이 글자 그대로 살아남는다", () => {
+  // Re-serializing loses those spaces and the flow notation.
+  it("the source text of the moved item survives character for character", () => {
     const line = src.split("\n").find((l) => l.includes("id: shop"))!;
-    expect(line).toContain("{id: shop"); // 전제: flow 맵 한 줄이다
+    expect(line).toContain("{id: shop"); // premise: it is a one-line flow map
     const out = move(src, "shop", "svcs", 2);
     expect(out.split("\n").some((l) => l === line)).toBe(true);
   });
 
-  it("형제들의 정렬 공백도 그대로다", () => {
+  it("the alignment spaces of the siblings are unchanged too", () => {
     const out = move(src, "shop", "svcs", 2);
     for (const id of ["blog", "wiki", "chat"]) {
       const before = src.split("\n").find((l) => l.includes(`id: ${id}`))!;
@@ -65,7 +66,7 @@ describe("node.move — 같은 부모 순서 변경은 서식을 보존한다", 
     }
   });
 
-  it("순서가 core 와 일치한다 — index 는 제거 후 리스트 기준", () => {
+  it("the order matches core: index is relative to the list after removal", () => {
     for (const [id, index] of [
       ["shop", 2],
       ["shop", 3],
@@ -78,7 +79,7 @@ describe("node.move — 같은 부모 순서 변경은 서식을 보존한다", 
     }
   });
 
-  it("실제 순서 — move(shop, 2) 는 blog·wiki 뒤", () => {
+  it("actual order: move(shop, 2) comes after blog and wiki", () => {
     expect(childIds(move(src, "shop", "svcs", 2), "svcs")).toEqual([
       "blog",
       "wiki",
@@ -87,7 +88,7 @@ describe("node.move — 같은 부모 순서 변경은 서식을 보존한다", 
     ]);
   });
 
-  it("index 생략은 맨 뒤", () => {
+  it("omitting index goes to the end", () => {
     expect(childIds(move(src, "shop", "svcs"), "svcs")).toEqual([
       "blog",
       "wiki",
@@ -96,32 +97,32 @@ describe("node.move — 같은 부모 순서 변경은 서식을 보존한다", 
     ]);
   });
 
-  // 이것이 P6 의 핵심 — 되돌리면 **바이트가 같아야** 한다.
-  it("왕복이 바이트 동일하다", () => {
-    // shop 를 2로 옮기면 [blog, wiki, shop, chat].
-    // 되돌리려면 제거 후 리스트 [blog, wiki, chat] 의 0번 앞 = index 0.
+  // This is the core of P6: undoing must give **the same bytes**.
+  it("the round trip is byte-identical", () => {
+    // Moving shop to 2 gives [blog, wiki, shop, chat].
+    // To undo: before position 0 of the list after removal [blog, wiki, chat] = index 0.
     const moved = move(src, "shop", "svcs", 2);
     expect(moved).not.toBe(src);
     expect(move(moved, "shop", "svcs", 0)).toBe(src);
   });
 
-  it("제자리 이동은 바이트를 건드리지 않는다", () => {
-    // shop 는 0번. 제거 후 리스트에서 0번 앞 = 제자리.
+  it("a move to the same place does not touch the bytes", () => {
+    // shop is at 0. Before position 0 in the list after removal = same place.
     expect(move(src, "shop", "svcs", 0)).toBe(src);
   });
 
-  it("맨 앞 ↔ 맨 뒤 왕복도 바이트 동일", () => {
+  it("a first ↔ last round trip is byte-identical too", () => {
     const toEnd = move(src, "shop", "svcs", 3);
     expect(childIds(toEnd, "svcs")).toEqual(["blog", "wiki", "chat", "shop"]);
     expect(move(toEnd, "shop", "svcs", 0)).toBe(src);
   });
 
-  it("자식이 1개면 무변경 — 옮길 곳이 없다", () => {
-    // `crm-server` 은 자식 1개(crm)
+  it("no change with 1 child: nowhere to move", () => {
+    // `crm-server` has 1 child (crm)
     expect(move(src, "crm", "crm-server", 0)).toBe(src);
   });
 
-  it("주석이 붙은 항목도 주석과 함께 옮겨진다", () => {
+  it("an item with a comment moves together with its comment", () => {
     const doc = `version: 1
 meta: {title: t}
 nodes:
@@ -129,20 +130,20 @@ nodes:
     label: p
     layout: {mode: row}
     children:
-      - {id: a, label: A}          # 첫째
-      - {id: b, label: B}          # 둘째
-      - {id: c, label: C}          # 셋째
+      - {id: a, label: A}          # first
+      - {id: b, label: B}          # second
+      - {id: c, label: C}          # third
 `;
     const out = move(doc, "a", "p", 2);
     expect(childIds(out, "p")).toEqual(["b", "c", "a"]);
-    // 주석이 **자기 항목과 함께** 갔다
-    expect(out).toContain("- {id: a, label: A}          # 첫째");
-    expect(out.indexOf("# 셋째")).toBeLessThan(out.indexOf("# 첫째"));
-    // 왕복 바이트 동일
+    // the comment went **with its item**
+    expect(out).toContain("- {id: a, label: A}          # first");
+    expect(out.indexOf("# third")).toBeLessThan(out.indexOf("# first"));
+    // round trip is byte-identical
     expect(move(out, "a", "p", 0)).toBe(doc);
   });
 
-  it("부모가 바뀌어도 순서는 옳다", () => {
+  it("the order is right even when the parent changes", () => {
     const out = move(src, "shop", "llm-path", 0);
     expect(childIds(out, "llm-path")[0]).toBe("shop");
     expect(childIds(out, "svcs")).toEqual(["blog", "wiki", "chat"]);
@@ -150,23 +151,25 @@ nodes:
 });
 
 /**
- * 부모 변경(reparent, #47) — dash 칸이 달라지므로 캡처한 텍스트를 **일괄 시프트**한다.
+ * Parent change (reparent, #47): the dash column differs, so the captured text is **shifted as a
+ * whole**.
  *
- * 재직렬화 폴백이 하던 손상(실측): flow 한 줄이 block 3줄이 되고 **주석이 사라지고** 왕복해도
- * 복원되지 않았다(3667 → 3683 → 3695). reparent 는 드래그로 자주 일어나므로 손상이 누적된다.
+ * The damage the re-serialization fallback did (measured): a one-line flow became 3 block lines,
+ * **the comment disappeared** and a round trip did not restore it (3667 → 3683 → 3695). reparent
+ * happens often by dragging, so the damage accumulates.
  */
-describe("node.move — 부모 변경도 서식을 보존한다", () => {
-  it("원문 한 줄이 들여쓰기만 바뀌어 살아남는다", () => {
-    // svcs 자식은 14칸 dash, llm-path 자식은 10칸 dash → 4칸 내어쓰기
+describe("node.move: changing the parent preserves formatting too", () => {
+  it("the one source line survives with only its indentation changed", () => {
+    // svcs children have a 14-column dash, llm-path children a 10-column dash → outdent by 4
     const out = move(src, "shop", "llm-path", 0);
     const orig = src.split("\n").find((l) => l.includes("id: shop"))!;
     const moved = out.split("\n").find((l) => l.includes("id: shop"))!;
-    expect(orig.trim()).toBe(moved.trim()); // 내용은 글자 그대로
-    expect(moved).toContain("{id: shop"); // flow 표기 유지
-    expect(moved.length).toBeLessThan(orig.length); // 들여쓰기만 줄었다
+    expect(orig.trim()).toBe(moved.trim()); // the content is character for character
+    expect(moved).toContain("{id: shop"); // flow notation kept
+    expect(moved.length).toBeLessThan(orig.length); // only the indentation shrank
   });
 
-  it("주석이 함께 옮겨진다 — 폴백은 이것을 잃었다", () => {
+  it("the comment moves along, which the fallback lost", () => {
     const doc = `version: 1
 meta: {title: t}
 nodes:
@@ -174,7 +177,7 @@ nodes:
     label: p
     layout: {mode: row}
     children:
-      - {id: a, label: A}          # 첫째
+      - {id: a, label: A}          # first
       - {id: b, label: B}
   - id: q
     label: q
@@ -184,36 +187,38 @@ nodes:
     const out = move(doc, "a", "q", 0);
     expect(childIds(out, "q")).toEqual(["a", "z"]);
     expect(childIds(out, "p")).toEqual(["b"]);
-    expect(out).toContain("# 첫째");
+    expect(out).toContain("# first");
   });
 
-  it("들여쓰기가 깊어지는 방향도 된다 — 그리고 왕복이 바이트 동일하다", () => {
+  it("works toward deeper indentation too, and the round trip is byte-identical", () => {
     const doc = `version: 1
 meta: {title: t}
 nodes:
-  - {id: top, label: TOP}          # 최상위
+  - {id: top, label: TOP}          # top level
   - id: p
     label: p
     children:
       - {id: a, label: A}
 `;
-    // top(4칸) → p 의 children(6칸) 으로: 2칸 더 들여쓰기
+    // from top (4 columns) → into p's children (6 columns): indented 2 more
     const into = move(doc, "top", "p", 0);
     expect(childIds(into, "p")).toEqual(["top", "a"]);
-    expect(into).toContain("# 최상위");
-    expect(into.split("\n").find((l) => l.includes("id: top"))).toBe("      - {id: top, label: TOP}          # 최상위");
-    // 되돌리면 원본 바이트 — 최상위 리스트의 0번으로
+    expect(into).toContain("# top level");
+    expect(into.split("\n").find((l) => l.includes("id: top"))).toBe("      - {id: top, label: TOP}          # top level");
+    // undoing gives the original bytes: to position 0 of the top-level list
     expect(move(into, "top", null, 0)).toBe(doc);
   });
 
   /**
-   * CRLF 소스에서 **빈 줄이 있는 노드**를 옮기는 경우(#43 정찰이 잡은 내 결함).
+   * Moving a **node with blank lines** in a CRLF source (a defect of mine that the #43 reconnaissance
+   * caught).
    *
-   * `split("\n")` 은 CRLF 에서 줄 끝 `\r` 을 남기므로 빈 줄이 `""` 가 아니라 `"\r"` 이다. 그것을
-   * 내용 있는 줄로 보면 선행 공백이 1칸뿐이라 내어쓰기 폭에 미달해 `shiftIndent` 가 폴백을
-   * 유발하고, **주석과 빈 줄을 잃으면서 혼합 EOL 까지 생겼다**. LF 에서는 같은 op 가 온전했다.
+   * `split("\n")` leaves the trailing `\r` in CRLF, so a blank line is `"\r"`, not `""`. Seen as a line
+   * with content, its leading space is only 1 column, short of the outdent width, so `shiftIndent`
+   * triggered the fallback, **losing comments and blank lines and even producing mixed EOL**. The same
+   * op was intact with LF.
    */
-  describe("CRLF 소스의 빈 줄 (#43 정찰이 잡은 결함)", () => {
+  describe("blank lines in a CRLF source (defect caught by the #43 reconnaissance)", () => {
     const LF_DOC = `version: 1
 meta: {title: t}
 nodes:
@@ -223,36 +228,36 @@ nodes:
       - id: c1
         label: C1
 
-        variant: service          # 주석과 위의 빈 줄
+        variant: service          # a comment and the blank line above
       - {id: c2, label: C2}
 `;
     const CRLF_DOC = LF_DOC.replace(/\n/g, "\r\n");
     const loneLf = (s: string): number => (s.match(/(?<!\r)\n/g) ?? []).length;
 
-    it("내어쓰기(자식 → 루트)에서 주석과 빈 줄이 산다 — LF·CRLF 동일", () => {
+    it("comments and blank lines survive an outdent (child → root): same for LF and CRLF", () => {
       for (const [name, doc] of [
         ["LF", LF_DOC],
         ["CRLF", CRLF_DOC],
       ] as [string, string][]) {
         const out = move(doc, "c1", null, 0);
-        expect(out, name).toContain("# 주석과 위의 빈 줄");
+        expect(out, name).toContain("# a comment and the blank line above");
         expect(childIds(out, "p"), name).toEqual(["c2"]);
       }
     });
 
-    it("CRLF 는 CRLF 로 남는다 — 폴백이 혼합 EOL 을 만들지 않는다", () => {
+    it("CRLF stays CRLF: the fallback does not create mixed EOL", () => {
       const out = move(CRLF_DOC, "c1", null, 0);
       expect(loneLf(out)).toBe(0);
     });
 
-    it("들여쓰기(루트 → 자식) 방향도 같다 — 빈 줄에 후행 공백을 붙이지 않는다", () => {
+    it("the indent direction (root → child) is the same: no trailing spaces on blank lines", () => {
       const doc = `version: 1
 meta: {title: t}
 nodes:
   - id: top
     label: TOP
 
-    variant: service          # 빈 줄 위
+    variant: service          # below a blank line
   - id: p
     label: p
     children:
@@ -260,14 +265,14 @@ nodes:
 `.replace(/\n/g, "\r\n");
       const out = move(doc, "top", "p", 0);
       expect(childIds(out, "p")).toEqual(["top", "a"]);
-      expect(out).toContain("# 빈 줄 위");
+      expect(out).toContain("# below a blank line");
       expect(loneLf(out)).toBe(0);
-      // 빈 줄은 그대로 통과한다 — 들여쓰기를 붙이면 후행 공백이 된다
+      // blank lines pass through as is: indenting them would create trailing spaces
       expect(out).not.toMatch(/[ \t]+\r\n/);
     });
   });
 
-  it("대상이 빈 시퀀스면 재직렬화 폴백이다 — dash 칸도 삽입점도 없다", () => {
+  it("falls back to re-serialization when the target is an empty sequence: no dash column or insertion point", () => {
     const doc = `version: 1
 meta: {title: t}
 nodes:
@@ -280,7 +285,7 @@ nodes:
     children: []
 `;
     const out = move(doc, "a", "q", 0);
-    expect(childIds(out, "q")).toEqual(["a"]); // 기능은 옳다
+    expect(childIds(out, "q")).toEqual(["a"]); // the behavior is correct
     expect(childIds(out, "p")).toEqual([]);
   });
 });

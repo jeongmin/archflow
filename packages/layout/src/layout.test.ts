@@ -8,7 +8,7 @@ import { layout } from "./layout.js";
 import { contentOffset, toParentRelative } from "./boxmodel.js";
 import { resolveOptions, layoutFingerprint } from "./options.js";
 
-// validate → resolve 파이프라인 (EdgeString DSL 포함 정규화)
+// validate → resolve pipeline (normalization including the EdgeString DSL)
 function build(input: unknown): ResolvedModel {
   const { doc, diagnostics } = validate(input);
   const errs = diagnostics.filter((d) => d.severity === "error");
@@ -22,8 +22,8 @@ function sortedRects(res: LayoutResult): [NodeId, Rect][] {
   );
 }
 
-describe("layout — 결정성", () => {
-  it("동일 model 100회 → 동일 rects 해시", async () => {
+describe("layout: determinism", () => {
+  it("the same model run 100 times → the same rects hash", async () => {
     const model = build({
       version: 1,
       nodes: [
@@ -44,7 +44,7 @@ describe("layout — 결정성", () => {
     }
   }, 60_000);
 
-  it("autoPositioned 순서도 안정적", async () => {
+  it("the autoPositioned order is stable too", async () => {
     const model = build({
       version: 1,
       nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
@@ -57,8 +57,8 @@ describe("layout — 결정성", () => {
   });
 });
 
-describe("layout — 부분 핀 (R36)", () => {
-  it("루트 레벨: position 지정 노드의 최종 rect.x/y == 입력 좌표(정확히)", async () => {
+describe("layout: partial pins (R36)", () => {
+  it("root level: the final rect.x/y of a node with a position equals the input coordinates (exactly)", async () => {
     const model = build({
       version: 1,
       nodes: [{ id: "pinned", position: { x: 500, y: 300 } }, { id: "a" }, { id: "b" }],
@@ -68,14 +68,14 @@ describe("layout — 부분 핀 (R36)", () => {
     const pinned = res.rects.get("pinned")!;
     expect(pinned.x).toBe(500);
     expect(pinned.y).toBe(300);
-    // 리프 auto 크기 = defaultSize 160×84
+    // Leaf auto size = defaultSize 160×84
     expect(pinned).toEqual({ x: 500, y: 300, w: 160, h: 84 });
-    // ELK 배치분만 autoPositioned — 핀 노드는 제외
+    // Only what ELK placed is autoPositioned; pinned nodes are excluded
     expect(res.autoPositioned).not.toContain("pinned");
     expect([...res.autoPositioned].sort()).toEqual(["a", "b"]);
   });
 
-  it("중첩: 자식 핀 좌표는 부모 content-box(헤더+패딩 제외) 기준 → 절대좌표 누적 (R10)", async () => {
+  it("nesting: child pins are relative to the parent content-box, accumulated into absolute positions (R10)", async () => {
     const model = build({
       version: 1,
       nodes: [
@@ -87,11 +87,11 @@ describe("layout — 부분 핀 (R36)", () => {
       ],
     });
     const res = await layout(model, { padding: 16 });
-    // box 절대 = 핀 (100,100)
+    // box absolute = pin (100,100)
     expect(res.rects.get("box")!.x).toBe(100);
     expect(res.rects.get("box")!.y).toBe(100);
     // contentOffset(box) = { x: padding.l(16), y: header(28)+padding.t(16)=44 }
-    // child 절대 = 100 + 16 + 10 = 126,  100 + 44 + 20 = 164
+    // child absolute = 100 + 16 + 10 = 126,  100 + 44 + 20 = 164
     const child = res.rects.get("child")!;
     expect(child.x).toBe(126);
     expect(child.y).toBe(164);
@@ -99,7 +99,7 @@ describe("layout — 부분 핀 (R36)", () => {
     expect(res.autoPositioned).not.toContain("child");
   });
 
-  it("핀 형제만 있는 컨테이너는 ELK 미실행 (autoPositioned 비움)", async () => {
+  it("a container with only pinned siblings does not run ELK (autoPositioned is empty)", async () => {
     const model = build({
       version: 1,
       nodes: [
@@ -114,8 +114,8 @@ describe("layout — 부분 핀 (R36)", () => {
   });
 });
 
-describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
-  it("row: 배치 순서 = 배열 순서, x 누적 (gap 반영)", async () => {
+describe("layout: manual placement (row/column, array order)", () => {
+  it("row: placement order = array order, x accumulates (including gap)", async () => {
     const model = build({
       version: 1,
       nodes: [
@@ -130,22 +130,22 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
     const r1 = res.rects.get("r1")!;
     const r2 = res.rects.get("r2")!;
     const r3 = res.rects.get("r3")!;
-    // 같은 행 — y 동일
+    // Same row: same y
     expect(r1.y).toBe(r2.y);
     expect(r2.y).toBe(r3.y);
-    // 배열 순서대로 x 증가
+    // x increases in array order
     expect(r1.x).toBeLessThan(r2.x);
     expect(r2.x).toBeLessThan(r3.x);
-    // 간격 = childW(160) + gap(10) = 170
+    // Spacing = childW(160) + gap(10) = 170
     expect(r2.x - r1.x).toBe(170);
     expect(r3.x - r2.x).toBe(170);
-    // 수동 배치 자식은 ELK autoPositioned 아님
+    // Manually placed children are not ELK autoPositioned
     expect(res.autoPositioned).not.toContain("r1");
     expect(res.autoPositioned).not.toContain("r2");
     expect(res.autoPositioned).not.toContain("r3");
   });
 
-  it("column: 배치 순서 = 배열 순서, y 누적", async () => {
+  it("column: placement order = array order, y accumulates", async () => {
     const model = build({
       version: 1,
       nodes: [
@@ -164,38 +164,41 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
     expect(c2.x).toBe(c3.x);
     expect(c1.y).toBeLessThan(c2.y);
     expect(c2.y).toBeLessThan(c3.y);
-    // 간격 = childH(84) + gap(12) = 96
+    // Spacing = childH(84) + gap(12) = 96
     expect(c2.y - c1.y).toBe(96);
     expect(c3.y - c2.y).toBe(96);
   });
 
   /**
-   * 공개 `contentOffset` 이 layout 내부 배치의 **정확한 역함수**인지 행렬로 고정한다(#35).
+   * Pins, as a matrix, that the public `contentOffset` is the **exact inverse** of the placement
+   * inside layout (#35).
    *
-   * 두 가지를 처음 덮는다:
-   * - 이 파일의 `layout(` 호출은 전부 **무인자**였다 → `opts.padding ≠ 16` 경로가 어느 패키지에도
-   *   커버가 없었고, 그 공백이 studio 미러의 하드코딩 16을 초록불로 덮었다.
-   * - 좌표 정확성이 `:92-96`(padding 16 한 점)과 auto 크기 골든에만 얹혀 있었다. row/column/grid
-   *   골든은 형제 **차이값**만 단정해서 offset 이 통째로 밀려도 통과한다.
+   * It covers two things for the first time:
+   * - Every `layout(` call in this file had **no options**, so the `opts.padding ≠ 16` path had no
+   *   coverage in any package, and that gap let studio's hardcoded 16 in its mirror stay green.
+   * - Coordinate accuracy rested only on `:92-96` (the single point padding 16) and the auto size
+   *   goldens. The row/column/grid goldens assert only **differences** between siblings, so they pass
+   *   even if the whole offset is shifted.
    *
-   * 수치 단위 검증은 `boxmodel.test.ts` 에 있다 — 여기서는 그 함수와 **엔진이 일치하는지**만 본다.
+   * Numeric unit checks are in `boxmodel.test.ts`. Here we only check that **the engine agrees** with
+   * that function.
    */
-  it("contentOffset 은 배치의 역함수다 — padding × 헤더 행렬 (#35)", async () => {
+  it("contentOffset is the inverse of placement: padding × header matrix (#35)", async () => {
     const CASES: { label: string; padding: Padding; extra: Partial<NodeDef> }[] = [
-      { label: "기본", padding: 16, extra: {} },
+      { label: "default", padding: 16, extra: {} },
       { label: "padding 40", padding: 40, extra: {} },
       { label: "padding 0", padding: 0, extra: {} },
-      { label: "방향별 opts", padding: { top: 40, left: 8 }, extra: {} },
-      { label: "sublabel", padding: 40, extra: { sublabel: "보조" } },
+      { label: "opts per direction", padding: { top: 40, left: 8 }, extra: {} },
+      { label: "sublabel", padding: 40, extra: { sublabel: "sub" } },
       { label: "header.show false", padding: 40, extra: { header: { show: false } } },
-      { label: "header.place outside", padding: 40, extra: { sublabel: "보조", header: { place: "outside" } } },
-      { label: "노드 padding 이 opts 를 덮는다", padding: 40, extra: { layout: { padding: 8 } } },
+      { label: "header.place outside", padding: 40, extra: { sublabel: "sub", header: { place: "outside" } } },
+      { label: "node padding overrides opts", padding: 40, extra: { layout: { padding: 8 } } },
     ];
 
     for (const c of CASES) {
       const def: NodeDef = {
         id: "box",
-        position: { x: 100, y: 100 }, // 핀 — 핀하지 않으면 루트가 ELK 를 타서 원점이 흔들린다
+        position: { x: 100, y: 100 }, // Pin: without it the root goes through ELK and the origin moves
         children: [{ id: "child", position: { x: 10, y: 20 } }],
         ...c.extra,
       };
@@ -207,33 +210,36 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
       const childRect = res.rects.get("child")!;
       const off = contentOffset(def, opts);
 
-      // 순방향: 엔진이 놓은 자리 = 부모 원점 + contentOffset + 자식 상대좌표
-      expect({ x: childRect.x, y: childRect.y }, `${c.label} 순방향`).toEqual({
+      // Forward: where the engine put it = parent origin + contentOffset + child relative position
+      expect({ x: childRect.x, y: childRect.y }, `${c.label} forward`).toEqual({
         x: boxRect.x + off.x + 10,
         y: boxRect.y + off.y + 20,
       });
-      // 역방향: toParentRelative 가 원래 상대좌표를 되돌린다
+      // Backward: toParentRelative recovers the original relative position
       expect(
         toParentRelative({ def, origin: boxRect }, { x: childRect.x, y: childRect.y }, opts),
-        `${c.label} 역방향`,
+        `${c.label} reverse`,
       ).toEqual({ x: 10, y: 20 });
     }
   });
 
   /**
-   * `justify` — 주축 분배(01-schema §3.3, 백로그 #22). **`size` 가 고정일 때만 의미**가 있다:
-   * auto 크기는 자식을 딱 감싸므로 남는 공간이 정의상 0이고, 게다가 크기가 배치 결과에서 파생되어
-   * 순환이다. 그래서 auto 에서는 값이 있어도 **구조적으로** 무시된다.
+   * `justify`: main-axis distribution (01-schema §3.3, backlog #22). **Meaningful only when `size` is
+   * fixed**: an auto size wraps the children exactly, so the free space is 0 by definition, and since
+   * the size derives from the placement result it would also be circular. So under auto the value is
+   * ignored **structurally**, even when set.
    *
-   * 수치는 전부 계산 가능하다: content 주축 = `size − padding×2`, 사용분 = `자식 합 + gap×(n−1)`.
+   * All the numbers can be computed: content main axis = `size − padding×2`, used =
+   * `sum of children + gap×(n−1)`.
    */
-  describe("justify — 주축 분배 (#22)", () => {
-    // 자식 3개 × 기본 폭 160, gap 10 → 사용분 500. content 폭 = 800 − 16×2 = 768 → 남는 공간 268.
+  describe("justify: main-axis distribution (#22)", () => {
+    // 3 children × default width 160, gap 10 → 500 used. Content width = 800 − 16×2 = 768 → 268 free.
     //
-    // **padding 을 opts 로 못 박는다.** 이 절이 보는 것은 `justify` 의 분배 규칙이지 padding
-    // 기본값이 아니다. 기본값을 쓰면 그 값이 바뀔 때마다(2026-09-17 에 16 → 24) 무관한 기대값이
-    // 전부 흔들린다 — 기본값 자체는 `defaults.test.ts` 한 곳이 고정한다.
-    // (`layout()` 은 문서의 `defaults.layout` 을 보지 않는다 — 두 번째 인자로만 받는다.)
+    // **The padding is fixed through opts.** This section looks at the distribution rules of `justify`,
+    // not the padding default. With the default, every change to that value (16 → 24 on 2026-09-17)
+    // would shake all the unrelated expected values. The default itself is pinned in one place,
+    // `defaults.test.ts`.
+    // (`layout()` does not read the document's `defaults.layout`; it takes it only as the second arg.)
     const rowDoc = (justify?: string): unknown => ({
       version: 1,
       nodes: [
@@ -251,29 +257,29 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
     };
     const FREE = 768 - (160 * 3 + 10 * 2); // 268
 
-    it("기본(start)은 content 원점부터 — 오늘 동작 그대로", async () => {
+    it("the default (start) begins at the content origin, the same behavior as today", async () => {
       expect(await xs()).toEqual([16, 186, 356]);
       expect(await xs("start")).toEqual([16, 186, 356]);
     });
 
-    it("center 는 남는 공간의 절반만큼 밀어 준다", async () => {
+    it("center shifts by half of the free space", async () => {
       expect(await xs("center")).toEqual([16 + FREE / 2, 186 + FREE / 2, 356 + FREE / 2]);
     });
 
-    it("end 는 남는 공간 전부만큼 — 마지막 자식 오른쪽 변이 content 끝에 붙는다", async () => {
+    it("end shifts by all of the free space: the last child's right side meets the end of the content", async () => {
       const got = await xs("end");
       expect(got).toEqual([16 + FREE, 186 + FREE, 356 + FREE]);
-      expect(got[2]! + 160).toBe(800 - 16); // content 오른쪽 끝
+      expect(got[2]! + 160).toBe(800 - 16); // Right end of the content
     });
 
-    it("space-between 은 **자식 사이**에만 나눈다 — 양 끝은 content 변에 붙는다", async () => {
+    it("space-between distributes only **between children**: both ends touch the content sides", async () => {
       const got = await xs("space-between");
-      expect(got[0]).toBe(16); // 첫 자식은 그대로
-      expect(got[2]! + 160).toBe(800 - 16); // 마지막 자식은 끝에
-      expect(got[1]! - got[0]!).toBe(got[2]! - got[1]!); // 간격이 같다
+      expect(got[0]).toBe(16); // The first child stays put
+      expect(got[2]! + 160).toBe(800 - 16); // The last child is at the end
+      expect(got[1]! - got[0]!).toBe(got[2]! - got[1]!); // The gaps are equal
     });
 
-    it("column 은 같은 규칙을 y 축에", async () => {
+    it("column applies the same rules on the y axis", async () => {
       const res = await layout(
         build({
           version: 1,
@@ -289,10 +295,10 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
         { padding: 16 },
       );
       const b = res.rects.get("b")!;
-      expect(b.y + b.h).toBe(600 - 16); // content 아래 끝에 붙는다
+      expect(b.y + b.h).toBe(600 - 16); // Touches the bottom end of the content
     });
 
-    it("**auto 크기 컨테이너에서는 무시된다** — 남는 공간이 정의상 0이다", async () => {
+    it("**ignored on auto-sized containers**: the free space is 0 by definition", async () => {
       const autoDoc = (justify: string): unknown => ({
         version: 1,
         nodes: [
@@ -312,14 +318,14 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
       }
     });
 
-    it("자식이 넘치면 분배하지 않는다 — 클램프하면 넘친 자식이 조용히 겹친다", async () => {
+    it("does not distribute when children overflow: clamping would silently overlap the overflowing ones", async () => {
       const res = await layout(
         build({
           version: 1,
           nodes: [
             {
               id: "bar",
-              size: { w: 200, h: 200 }, // content 168 < 사용분 330
+              size: { w: 200, h: 200 }, // content 168 < 330 used
               layout: { mode: "row", gap: 10, justify: "center" },
               children: [{ id: "a" }, { id: "b" }],
             },
@@ -327,10 +333,10 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
         }),
         { padding: 16 },
       );
-      expect(res.rects.get("a")!.x).toBe(16); // start 와 같다
+      expect(res.rects.get("a")!.x).toBe(16); // Same as start
     });
 
-    it("자식 1개면 space-between 은 start 와 같다 — 나눌 사이가 없다", async () => {
+    it("with one child, space-between equals start: there is nothing to space apart", async () => {
       const one = (justify: string): unknown => ({
         version: 1,
         nodes: [{ id: "bar", size: { w: 800, h: 200 }, layout: { mode: "row", justify }, children: [{ id: "a" }] }],
@@ -339,7 +345,7 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
       expect(res.rects.get("a")!.x).toBe(16);
     });
 
-    it("grid 는 대상이 아니다 — `align` 과 같은 경계다", async () => {
+    it("grid is out of scope: the same boundary as `align`", async () => {
       const g = (justify: string): unknown => ({
         version: 1,
         nodes: [
@@ -359,19 +365,19 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
     });
   });
 
-  // grid 골든이 하나도 없었다. studio 의 삽입 인덱스 역산(02-boxmodel §39·§132)이 여기의 두
-  // 불변식에 얹혀 있어서 추가한다 — 그쪽은 관측 rect 로 행을 복원하므로 이게 깨지면 **studio 의
-  // 인덱스만 조용히 틀어지고** 이 패키지 테스트는 아무것도 울리지 않는다.
-  //   (1) 배열 순서 = 행우선(row-major) 셀 순서
-  //   (2) 같은 행의 셀은 y 가 **완전히 같다**(셀 상단 정렬) — 키가 다른 셀이 섞여도
-  it("grid: 행우선 배치 + 같은 행의 y 동일 (열별 최대 w × 행별 최대 h)", async () => {
+  // There was no grid golden at all. studio's recovery of the insertion index (02-boxmodel §39·§132)
+  // rests on the two invariants here, so they are added: studio reconstructs rows from observed rects,
+  // so if these break, **only studio's index silently goes wrong** and no test in this package fails.
+  //   (1) array order = row-major cell order
+  //   (2) cells in the same row have **exactly the same** y (top aligned), even with mixed heights
+  it("grid: row-major placement + equal y within a row (max w per column × max h per row)", async () => {
     const model = build({
       version: 1,
       nodes: [
         {
           id: "g",
           layout: { mode: "grid", cols: 2, gap: 10 },
-          // 2번째 셀만 키가 크다 — 행 높이는 그 행의 최대값이어야 하고, 짧은 셀은 상단 정렬이다
+          // Only the 2nd cell is tall: the row height must be that row's maximum, and short cells top-align
           children: [{ id: "a" }, { id: "b", size: { w: 300, h: 200 } }, { id: "c" }, { id: "d" }, { id: "e" }],
         },
       ],
@@ -379,32 +385,35 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
     const res = await layout(model);
     const r = (id: string) => res.rects.get(id)!;
 
-    // 행우선: a·b 는 0행, c·d 는 1행, e 는 2행(덜 찬 행)
+    // Row-major: a·b are row 0, c·d row 1, e row 2 (the partial row)
     expect(r("a").y).toBe(r("b").y);
     expect(r("c").y).toBe(r("d").y);
     expect(r("a").y).toBeLessThan(r("c").y);
     expect(r("c").y).toBeLessThan(r("e").y);
     expect(new Set([r("a").y, r("b").y, r("c").y, r("d").y, r("e").y]).size).toBe(3);
 
-    // 열: a·c·e 가 0열, b·d 가 1열. a→b 간격은 **0열** 폭(기본 160) + gap 10 이다
-    // (b 의 300 은 1열 폭이라 여기 나타나지 않는다 — 컨테이너 auto 폭에만 반영된다)
+    // Columns: a·c·e are column 0, b·d column 1. The a→b spacing is the **column 0** width (default 160)
+    // + gap 10 (b's 300 is the column 1 width, so it does not show up here; it only affects the
+    // container's auto width)
     expect(r("a").x).toBe(r("c").x);
     expect(r("c").x).toBe(r("e").x);
     expect(r("b").x).toBe(r("d").x);
     expect(r("b").x - r("a").x).toBe(170);
-    // 명시 size 가 실제로 먹었다는 전제 확인 — 이게 없으면 아래 행 높이 단정이 무의미해진다
+    // Precondition: the explicit size actually took effect; without it the row height assertions below
+    // are meaningless
     expect({ w: r("b").w, h: r("b").h }).toEqual({ w: 300, h: 200 });
 
-    // 행 높이 = 행별 최대(0행은 b=200) + gap 10
+    // Row height = per-row maximum (row 0 is b=200) + gap 10
     expect(r("c").y - r("a").y).toBe(210);
-    expect(r("e").y - r("c").y).toBe(94); // 1행은 기본 높이 84 + gap 10
+    expect(r("e").y - r("c").y).toBe(94); // Row 1 is the default height 84 + gap 10
 
-    // 상단 정렬 — 키 작은 a 의 밑변이 행 밴드 밑변보다 위다(그래서 행 밴드 밑변은 최대값이다)
+    // Top aligned: the bottom of the short a is above the bottom of the row band (so the band bottom is
+    // the maximum)
     expect(r("a").h).toBeLessThan(r("b").h);
     expect(r("a").y + r("a").h).toBeLessThan(r("b").y + r("b").h);
   });
 
-  it("row position 무시 (R11) — 배열 순서만 반영", async () => {
+  it("ignores row position (R11): only array order counts", async () => {
     const model = build({
       version: 1,
       nodes: [
@@ -421,15 +430,15 @@ describe("layout — 수동 배치 (row/column, 배열 순서)", () => {
     const res = await layout(model);
     const a = res.rects.get("a")!;
     const b = res.rects.get("b")!;
-    // position 무시 → a 가 b 왼쪽 첫 칸
+    // position ignored → a is the first cell, left of b
     expect(a.x).toBeLessThan(b.x);
     expect(a.y).toBe(b.y);
     expect(a.x).not.toBe(999);
   });
 });
 
-describe("layout — 컨테이너 auto 크기", () => {
-  it("컨테이너 크기 = 자식 bbox + padding + 헤더", async () => {
+describe("layout: container auto size", () => {
+  it("container size = children bbox + padding + header", async () => {
     const model = build({
       version: 1,
       nodes: [
@@ -443,13 +452,13 @@ describe("layout — 컨테이너 auto 크기", () => {
     });
     const res = await layout(model, { padding: 16 });
     const box = res.rects.get("box")!;
-    // 자식 폭 = 160*2, padding l+r = 32 → w = 352
+    // Child width = 160*2, padding l+r = 32 → w = 352
     expect(box.w).toBe(160 * 2 + 32);
-    // 헤더 28 + padding t+b 32 + 자식 높이 84 → h = 144
+    // Header 28 + padding t+b 32 + child height 84 → h = 144
     expect(box.h).toBe(28 + 84 + 32);
   });
 
-  it("리프 명시 size 는 그대로, auto 는 defaultSize", async () => {
+  it("an explicit leaf size is kept as is, auto uses defaultSize", async () => {
     const model = build({
       version: 1,
       nodes: [
@@ -463,14 +472,14 @@ describe("layout — 컨테이너 auto 크기", () => {
   });
 });
 
-describe("layout — 골든 (fixtures/minimal)", () => {
-  it("validate→resolve→layout rects 스냅샷 + 불변식", async () => {
+describe("layout: goldens (fixtures/minimal)", () => {
+  it("validate→resolve→layout rects snapshot + invariants", async () => {
     const path = fileURLToPath(new URL("../../../fixtures/minimal.arch.yaml", import.meta.url));
     const model = build(parseYaml(readFileSync(path, "utf8")));
     const res = await layout(model);
 
     const ids = [...model.nodes.keys()];
-    // 모든 노드가 rects 에 존재, 정수 좌표, NaN 없음
+    // Every node is in rects, with integer coordinates and no NaN
     for (const id of ids) {
       const r = res.rects.get(id);
       expect(r, `rect for ${id}`).toBeTruthy();
@@ -479,9 +488,9 @@ describe("layout — 골든 (fixtures/minimal)", () => {
       expect(Number.isInteger(r!.w)).toBe(true);
       expect(Number.isInteger(r!.h)).toBe(true);
     }
-    // 좌표 없는 노드 8개 전부 ELK 배치
+    // All 8 nodes without a position are placed by ELK
     expect([...res.autoPositioned].sort()).toEqual([...ids].sort());
-    // contentBounds 는 전체 rects 를 감쌈
+    // contentBounds encloses all rects
     expect(res.contentBounds.w).toBeGreaterThan(0);
     expect(res.contentBounds.h).toBeGreaterThan(0);
 
@@ -490,7 +499,7 @@ describe("layout — 골든 (fixtures/minimal)", () => {
 });
 
 describe("layoutFingerprint", () => {
-  it("동일 옵션 → 동일 지문, 옵션 변경 → 지문 변경", () => {
+  it("same options → same fingerprint, changed options → changed fingerprint", () => {
     const a = layoutFingerprint(resolveOptions());
     const b = layoutFingerprint(resolveOptions());
     expect(a).toBe(b);

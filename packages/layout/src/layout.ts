@@ -1,14 +1,17 @@
 /**
- * layout — ResolvedModel → LayoutResult (IR 2단, R27).
+ * layout: ResolvedModel → LayoutResult (IR stage 2, R27).
  *
- * 규칙(R10/R11/R17/R36/R37):
- *  - 부분 핀: def.position 있는 노드는 그 좌표를 최종으로 강제(ELK 미덮어쓰기). 좌표 없는 형제만 ELK.
- *  - ELK 는 컨테이너 직속 자식 서브그래프에만 스코프 실행(전역 재배치 금지). autoPositioned = ELK 배치분만.
- *  - row/column/grid: 배열 순서 수동 배치(ELK 아님), gap/align 반영, position 무시.
- *  - 자식 좌표는 부모 content-box(헤더+패딩 제외) 상대 → 절대좌표로 누적 변환해 rects 저장.
- *  - 컨테이너 auto: 자식 bbox + padding + 헤더 높이. 리프 auto: effectiveStyle.defaultSize.
- *  - collapsed 컨테이너: 축소 카드 크기, 내부 제외(LayoutResult.rects 계약).
- *  - 좌표 정수 반올림(R17).
+ * Rules (R10/R11/R17/R36/R37):
+ *  - Partial pins: a node with def.position keeps those coordinates as final (ELK does not overwrite
+ *    them). Only siblings without a position go to ELK.
+ *  - ELK runs scoped to the subgraph of a container's direct children (no global relayout).
+ *    autoPositioned = only what ELK placed.
+ *  - row/column/grid: manual placement in array order (not ELK), honoring gap/align, ignoring position.
+ *  - Child coordinates are relative to the parent content-box (excluding header and padding) →
+ *    accumulated into absolute coordinates and stored in rects.
+ *  - Container auto: children bbox + padding + header height. Leaf auto: effectiveStyle.defaultSize.
+ *  - Collapsed container: size of the collapsed card, contents excluded (LayoutResult.rects contract).
+ *  - Coordinates are rounded to integers (R17).
  */
 import type {
   ResolvedModel,
@@ -24,9 +27,9 @@ import type {
 import { normalizeVec2, normalizeSize } from "@archflow/core";
 import { resolveOptions, type LayoutOptions } from "./options.js";
 import { runElk, type ElkChild, type ElkEdgeIn } from "./elk.js";
-// 좌표계(헤더 밴드 높이·padding·content-box 원점)는 `boxmodel.ts` 가 소유한다 — 이 파일은
-// 28/16 을 더 이상 보지 않는다. studio 도 같은 함수를 쓴다(백로그 #35: 미러가 padding 기본값을
-// 하드코딩해 문서 `defaults.layout.padding` 을 무시하는 결함이었다).
+// The coordinate system (header band height, padding, content-box origin) is owned by `boxmodel.ts`;
+// this file no longer looks at 28/16. studio uses the same functions (backlog #35: the defect where
+// the mirror hardcoded the default padding and ignored the document's `defaults.layout.padding`).
 import { contentOffset, paddingOf } from "./boxmodel.js";
 
 interface ChildInfo {
@@ -35,9 +38,9 @@ interface ChildInfo {
   def: Readonly<NodeDef>;
 }
 interface Placement {
-  /** child id → 부모 content-box 상대좌표. */
+  /** child id → position relative to the parent content-box. */
   rel: Map<NodeId, Vec2>;
-  /** ELK 가 배치한 자식 id (문서 순서). */
+  /** Ids of the children ELK placed (document order). */
   autoIds: NodeId[];
 }
 
@@ -58,7 +61,7 @@ function normalizeGap(
 function aabbOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
-/** 다시 배치(`outsideGhosts`) 반복 상한. */
+/** Upper bound on repeated relayouts (`outsideGhosts`). */
 const MAX_PASSES = 6;
 
 function sameRects(a: ReadonlyMap<NodeId, Rect>, b: ReadonlyMap<NodeId, Rect>): boolean {
@@ -97,7 +100,7 @@ export async function layout(
     return n;
   };
 
-  /** `id` 자신 또는 그 조상 가운데 `idSet` 에 든 것. 없으면 null. */
+  /** `id` itself or whichever of its ancestors is in `idSet`. null if none. */
   const liftInto = (id: NodeId, idSet: ReadonlySet<NodeId>): NodeId | null => {
     let cur: NodeId | null = id;
     while (cur !== null) {
@@ -108,10 +111,11 @@ export async function layout(
   };
 
   /**
-   * 형제 집합 사이의 엣지 — 양 끝을 그 형제(조상)로 **끌어올린다**.
-   * 끌어올리지 않으면 `android → gateway` 처럼 컨테이너를 넘나드는 엣지가 어느 층의 배치에도
-   * 반영되지 않아, 최상위 컨테이너들이 엣지 없는 그래프로 배치된다(흐름과 무관하게 쌓임).
-   * 양 끝이 같은 형제 안에서 끝나는 엣지는 그 형제의 내부 배치 몫이라 뺀다.
+   * Edges between a set of siblings: **lifts** both ends to those siblings (ancestors).
+   * Without lifting, an edge that crosses containers such as `android → gateway` is reflected in no
+   * level's layout, so top-level containers are laid out as a graph with no edges (stacked regardless
+   * of the flow). Edges whose two ends are within the same sibling belong to that sibling's internal
+   * layout and are left out.
    */
   const edgesAmong = (idSet: ReadonlySet<NodeId>): ElkEdgeIn[] => {
     const out: ElkEdgeIn[] = [];
@@ -124,7 +128,7 @@ export async function layout(
     return out;
   };
 
-  /** `id` 가 `ancestor` 자신이거나 그 자손인가. */
+  /** Whether `id` is `ancestor` itself or one of its descendants. */
   const within = (id: NodeId, ancestor: NodeId): boolean => {
     let cur: NodeId | null = id;
     while (cur !== null) {
@@ -135,18 +139,24 @@ export async function layout(
   };
 
   /**
-   * 컨테이너 안쪽 ELK 에 넘길 **바깥 상대 자리표시**(2단계 배치).
+   * **Placeholders for outside partners** passed to the ELK run inside a container (two-stage layout).
    *
-   * 안쪽은 바깥보다 먼저(post-order) 배치되므로 1차에서는 바깥 상자가 어디 놓일지 모른다. 그래서
-   * 그룹 안 상자가 바깥으로 나가는 선과 무관하게 놓여 그 부근에 교차가 남았다. 선 방향만 보고
-   * 짐작하는 방식은 코퍼스에서 교차를 오히려 늘렸다(상위 배치가 순환을 뒤집거나 상대가 옆에 놓이면
-   * 짐작이 틀린다). 그래서 1차 결과(`hints`)에서 바깥 상대의 **실제 위치**를 읽는다.
+   * The inside is laid out before the outside (post-order), so the first pass does not know where the
+   * outer boxes will land. As a result, boxes in a group were placed regardless of their lines leading
+   * outside, and crossings remained around there. Guessing from line direction alone actually added
+   * crossings on the corpus (the guess is wrong when the upper layout reverses a cycle or puts the
+   * partner to the side). So the **actual position** of the outside partner is read from the first
+   * pass result (`hints`).
    *
-   * - 상대가 컨테이너보다 흐름의 앞이면 첫 레이어, 뒤면 마지막 레이어에 고정된 유령을 둔다.
-   * - 상대가 흐름 축으로 컨테이너와 겹치면(옆에 나란히) 건너뛴다 — 어느 끝도 맞지 않다.
-   * - 유령은 교차축 위치 순서로 넣는다. 모델 순서 전략이 그 순서를 레이어 안 순서로 쓴다.
+   * - If the partner is ahead of the container in the flow, add a ghost pinned to the first layer; if
+   *   behind, to the last layer.
+   * - If the partner overlaps the container along the flow axis (side by side), skip it: neither end
+   *   fits.
+   * - Ghosts are added in order of cross-axis position. The model order strategy uses that order as
+   *   the order within a layer.
    *
-   * `hints` 가 없으면(1차) 만들지 않고, 2차가 필요한지(`crossing`)만 알린다.
+   * Without `hints` (first pass) none are made; it only reports whether a second pass is needed
+   * (`crossing`).
    */
   const outsideGhosts = (
     containerId: NodeId,
@@ -159,14 +169,14 @@ export async function layout(
       const fromIn = within(e.from, containerId);
       if (fromIn === within(e.to, containerId)) continue;
       const inner = liftInto(fromIn ? e.from : e.to, idSet);
-      if (inner === null) continue; // 핀 노드 쪽 엣지는 ELK 몫이 아니다
+      if (inner === null) continue; // Edges on the pinned node side are not ELK's job
       pairs.push({ inner, outer: fromIn ? e.to : e.from, edgeId: e.id });
     }
     if (pairs.length === 0) return { crossing: false, ...none };
     const box = hints?.get(containerId);
     if (!hints || !box) return { crossing: true, ...none };
 
-    // 흐름 좌표: u = 레이어 축(진행 방향이 +), v = 교차축.
+    // Flow coordinates: u = layer axis (the direction of travel is +), v = cross axis.
     const horiz = opts.direction === "RIGHT" || opts.direction === "LEFT";
     const sign = opts.direction === "LEFT" || opts.direction === "UP" ? -1 : 1;
     const span = (r: Rect): [number, number] => {
@@ -180,7 +190,7 @@ export async function layout(
     const ghosts = new Map<string, { layer: "FIRST" | "LAST"; v: number }>();
     const edges: ElkEdgeIn[] = [];
     for (const { inner, outer, edgeId } of pairs) {
-      // 접힌 컨테이너 안처럼 rect 가 없으면 rect 가 있는 가장 가까운 조상을 쓴다.
+      // When there is no rect, as inside a collapsed container, use the nearest ancestor that has one.
       let key: NodeId | null = outer;
       while (key !== null && !hints.has(key)) key = model.nodes.get(key)?.parentId ?? null;
       if (key === null) continue;
@@ -206,8 +216,9 @@ export async function layout(
   };
 
   /**
-   * 배치 한 벌. `hints` 는 직전 배치의 절대 rect — 있으면 컨테이너 안쪽 배치가 바깥 상대의
-   * 위치를 반영한다(`outsideGhosts`). 핀 좌표와 row/column/grid 는 두 벌 모두 같다.
+   * One layout pass. `hints` holds the absolute rects of the previous pass; with them, layout inside
+   * containers reflects the positions of outside partners (`outsideGhosts`). Pinned coordinates and
+   * row/column/grid are the same in both passes.
    */
   const runPass = async (hints: ReadonlyMap<NodeId, Rect> | null) => {
     const sizes = new Map<NodeId, Size>();
@@ -215,16 +226,18 @@ export async function layout(
     const autoPositioned: NodeId[] = [];
     let crossing = false;
 
-    // ── row/column/grid 수동 배치 (배열 순서, position 무시) ──
+    // ── row/column/grid manual placement (array order, position ignored) ──
     const placeManual = (
       mode: Exclude<LayoutMode, "free">,
       n: ResolvedNode,
       children: ChildInfo[],
       /**
-       * 문서가 `size` 를 고정했을 때만 주어진다 — `justify`(주축 분배)는 **남는 공간이 있을 때만**
-       * 의미가 있고, auto 크기 컨테이너는 자식을 딱 감싸므로 남는 공간이 정의상 0이다
-       * (01-schema §3.3: *"주축 분배 — `size` 가 고정일 때만 의미"*). auto 에서는 `undefined` 가 와서
-       * 분배가 자연히 생략된다 — 안 먹는 값을 조용히 적용하는 대신 **구조적으로** 무시된다.
+       * Given only when the document fixes `size`: `justify` (main-axis distribution) means something
+       * **only when there is free space**, and an auto-sized container wraps its children exactly, so its
+       * free space is 0 by definition
+       * (01-schema §3.3: *"main-axis distribution, meaningful only when `size` is fixed"*). Under auto this
+       * is `undefined`, so distribution is naturally skipped: instead of silently applying a value that
+       * has no effect, it is ignored **structurally**.
        */
       fixed: Size | undefined,
     ): Placement => {
@@ -240,14 +253,15 @@ export async function layout(
         const gapMain = isRow ? gap.x : gap.y;
         const maxCross = children.reduce((m, c) => Math.max(m, crossSize(c)), 0);
 
-        // ── justify: 주축 분배(01-schema §3.3) ──
-        // 남는 공간 = 고정된 content-box 주축 길이 − (자식 주축 합 + gap 총합). 고정 크기가 없거나
-        // 남는 공간이 0 이하면 분배는 `start` 와 같다(자식이 넘치는 것은 기존 동작 그대로 — 여기서
-        // 클램프하면 넘친 자식이 조용히 겹친다).
-        // 가용 주축 길이는 **content-box** 기준이다 — 선행 변은 `contentOffset`(헤더 + padding),
-        // 후행 변은 padding 이다. 처음엔 padding 만 뺐다가 column 에서 **헤더 높이(28)를 더 가진 것으로
-        // 계산**했다(테스트가 잡았다: `end` 로 밀었을 때 마지막 자식이 content 끝을 28 넘어갔다).
-        // 박스 해부학은 `contentOffset` 이 소유한다 — 여기서 다시 조립하면 그 부류가 재발한다.
+        // ── justify: main-axis distribution (01-schema §3.3) ──
+        // Free space = fixed content-box main-axis length − (sum of children on the main axis + total gap).
+        // With no fixed size, or free space of 0 or less, distribution equals `start` (overflowing children
+        // behave as before; clamping here would silently overlap them).
+        // The available main-axis length is based on the **content-box**: the leading side is
+        // `contentOffset` (header + padding), the trailing side is padding. At first only padding was
+        // subtracted, so column **counted the header height (28) as extra space** (a test caught it: pushed
+        // with `end`, the last child went 28 past the end of the content).
+        // Box anatomy is owned by `contentOffset`; reassembling it here would bring that class back.
         const pad = paddingOf(n.def, opts);
         const off = contentOffset(n.def, opts);
         const contentMain =
@@ -255,7 +269,8 @@ export async function layout(
         const usedMain =
           children.reduce((t, c) => t + mainSize(c), 0) + gapMain * Math.max(0, children.length - 1);
         const free = contentMain === undefined ? 0 : Math.max(0, contentMain - usedMain);
-        // `space-between` 은 **자식 사이**에만 나눈다 — 자식이 1개면 나눌 사이가 없어 `start` 가 된다.
+        // `space-between` distributes only **between children**: with one child there is nothing to space
+        // apart, so it becomes `start`.
         const between = justify === "space-between" && children.length > 1 ? free / (children.length - 1) : 0;
         const lead = justify === "center" ? free / 2 : justify === "end" ? free : 0;
 
@@ -276,7 +291,7 @@ export async function layout(
           pos += mainSize(c) + gapMain + between;
         }
       } else {
-        // grid — 행 우선(row-major), 배열 순서 = 셀 순서
+        // grid: row-major, array order = cell order
         const cols = Math.max(1, n.def.layout?.cols ?? Math.max(1, Math.ceil(Math.sqrt(children.length))));
         const rows = Math.max(1, Math.ceil(children.length / cols));
         const colW = new Array<number>(cols).fill(0);
@@ -301,11 +316,13 @@ export async function layout(
     };
 
     /**
-     * 부분 핀 컨테이너에서 좌표 없는 노드 묶음을 고정된 이웃 곁으로 옮길 양.
-     * ELK 는 좌표 없는 노드끼리만 배치하므로(핀은 움직일 수 없다), 그대로 두면 새 노드가 원점 근처
-     * 빈자리에 놓인다 — 이어진 노드와 동떨어진 곳. 고정 이웃과 이어진 노드마다 흐름상 있어야 할
-     * 자리(앞 노드 바로 다음 레이어, 뒤 노드 바로 앞 레이어, 이웃들의 교차축 중앙)를 구하고, 그
-     * 자리와 ELK 위치의 차이를 평균 내 묶음 전체를 옮긴다. 새 노드끼리의 상대 배치는 ELK 그대로다.
+     * How far to move the group of unpositioned nodes next to its fixed neighbors in a partially pinned
+     * container. ELK lays out only the unpositioned nodes among themselves (pins cannot move), so left
+     * alone a new node lands in empty space near the origin, far from the node it connects to. For each
+     * node connected to a fixed neighbor, this finds where it should be in the flow (the layer right
+     * after the preceding node, or right before the following one, at the cross-axis center of the
+     * neighbors), averages the difference from the ELK position, and moves the whole group. The relative
+     * layout among the new nodes stays as ELK made it.
      */
     const anchorShift = (
       children: ChildInfo[],
@@ -332,7 +349,7 @@ export async function layout(
 
       const horizontal = opts.direction === "RIGHT" || opts.direction === "LEFT";
       const forward = opts.direction === "RIGHT" || opts.direction === "DOWN";
-      // 흐름 좌표: u = 레이어 축, v = 교차축.
+      // Flow coordinates: u = layer axis, v = cross axis.
       const flowOf = (id: NodeId): { u: number; len: number; vMid: number } => {
         const p = rel.get(id)!;
         const s = sizeOf.get(id)!;
@@ -380,14 +397,14 @@ export async function layout(
       return n === 0 ? { x: 0, y: 0 } : { x: Math.round(sx / n), y: Math.round(sy / n) };
     };
 
-    // ── free 배치 (부분 핀 + ELK) ──
+    // ── free placement (partial pins + ELK) ──
     const placeFree = async (children: ChildInfo[], containerId: NodeId | null): Promise<Placement> => {
       const rel = new Map<NodeId, Vec2>();
       const autoIds: NodeId[] = [];
       const pinned = children.filter((c) => hasPosition(c.def));
       const auto = children.filter((c) => !hasPosition(c.def));
 
-      // 1) 핀 노드: 원본 좌표 그대로 최종 강제(R36).
+      // 1) Pinned nodes: the original coordinates are final as is (R36).
       for (const c of pinned) rel.set(c.id, positionOf(c.def));
 
       if (auto.length > 0) {
@@ -404,19 +421,19 @@ export async function layout(
           opts,
         );
 
-        // 2) 핀 rect 를 장애물로 seed → ELK 배치분을 문서 순서로 AABB 밀어내기(R36).
+        // 2) Seed the pinned rects as obstacles → push ELK-placed nodes away by AABB in document order (R36).
         const placed: Rect[] = pinned.map((c) => {
           const p = rel.get(c.id)!;
           return { x: p.x, y: p.y, w: c.size.w, h: c.size.h };
         });
-        // layered 방향과 수직축으로 밀어냄(레이어 구조 보존).
+        // Push along the axis perpendicular to the layered direction (preserves the layer structure).
         const axis: "x" | "y" =
           opts.direction === "RIGHT" || opts.direction === "LEFT" ? "y" : "x";
-        // 고정된 이웃과 이어진 새 노드가 있으면 ELK 묶음 전체를 그 이웃 곁으로 옮긴다.
+        // If some new node connects to a fixed neighbor, move the whole ELK group next to that neighbor.
         const shift = anchorShift(children, pinned, auto, rel, elkPos);
         for (const c of auto) {
           const elkBase = elkPos.get(c.id) ?? { x: 0, y: 0 };
-          // content-box 원점 앞(음수)으로는 내보내지 않는다 — 겹치면 아래 밀어내기가 푼다.
+          // Never move in front of the content-box origin (negative); overlaps are solved by the push below.
           const base = {
             x: Math.max(0, elkBase.x + shift.x),
             y: Math.max(0, elkBase.y + shift.y),
@@ -439,7 +456,7 @@ export async function layout(
       return { rel, autoIds };
     };
 
-    // ── 컨테이너 auto 크기: 자식 bbox + padding + 헤더 ──
+    // ── container auto size: children bbox + padding + header ──
     const autoSize = (n: ResolvedNode, children: ChildInfo[], rel: Map<NodeId, Vec2>): Size => {
       const off = contentOffset(n.def, opts);
       const pad = paddingOf(n.def, opts);
@@ -457,11 +474,11 @@ export async function layout(
       };
     };
 
-    // ── post-order: 크기 산정 + 자식 상대 배치 ──
+    // ── post-order: size computation + relative placement of children ──
     const compute = async (id: NodeId): Promise<Size> => {
       const n = node(id);
 
-      // collapsed 컨테이너 → 축소 카드(내부 제외)
+      // collapsed container → collapsed card (contents excluded)
       if (n.isContainer && n.def.collapsed === true) {
         const size: Size = { ...n.effectiveStyle.defaultSize };
         sizes.set(id, size);
@@ -481,9 +498,10 @@ export async function layout(
         def: node(cid).def,
       }));
       const mode: LayoutMode = n.def.layout?.mode ?? "free";
-      // 크기를 **먼저** 구한다 — `justify` 는 남는 공간을 나누는 것이라 확정 크기를 알아야 한다.
-      // auto 크기는 배치 결과에서 파생되므로(아래 `autoSize`) 순환이고, 그래서 auto 에서는 분배가
-      // 정의상 불가능하다 — 스펙이 "size 가 고정일 때만 의미" 라고 적은 이유가 이것이다.
+      // Compute the size **first**: `justify` divides free space, so the final size must be known. An auto
+      // size derives from the placement result (`autoSize` below), which would be circular, so under auto
+      // distribution is impossible by definition. That is why the spec says "meaningful only when size is
+      // fixed".
       const explicit = normalizeSize(n.def.size);
       const placement =
         mode === "free" ? await placeFree(children, id) : placeManual(mode, n, children, explicit);
@@ -497,7 +515,7 @@ export async function layout(
 
     for (const rid of model.rootIds) await compute(rid);
 
-    // ── 루트 레벨은 free 컨테이너(월드 원점 0,0)로 배치 ──
+    // ── the root level is laid out as a free container (world origin 0,0) ──
     const rootChildren: ChildInfo[] = model.rootIds.map((rid) => ({
       id: rid,
       size: sizes.get(rid)!,
@@ -506,7 +524,7 @@ export async function layout(
     const rootPlacement = await placeFree(rootChildren, null);
     for (const aid of rootPlacement.autoIds) autoPositioned.push(aid);
 
-    // ── pre-order: 절대좌표 할당(정수 반올림 R17) ──
+    // ── pre-order: absolute coordinate assignment (integer rounding, R17) ──
     const rects = new Map<NodeId, Rect>();
     const assign = (id: NodeId, ax: number, ay: number): void => {
       const n = node(id);
@@ -537,10 +555,12 @@ export async function layout(
     return { rects, autoPositioned, crossing };
   };
 
-  // 1차 배치로 바깥 상대의 위치를 얻고, 컨테이너 밖과 이어진 자동 배치 상자가 있을 때만 2차를 돈다.
-  // 1차 배치로 바깥 상대의 위치를 얻고, 컨테이너 밖과 이어진 자동 배치 상자가 있으면 그 위치를
-  // 참고해 다시 배치한다. 다시 배치하면 바깥 위치도 조금 바뀌므로 결과가 더 바뀌지 않을 때까지
-  // 반복한다 — 실측 3~4번째에 멈췄고(16~47 노드, 합계 40~80ms), 상한은 진동 대비다.
+  // The first pass gets the outside partners' positions; a second runs only when an auto-placed box
+  // connects outside its container.
+  // The first pass gets the outside partners' positions, and if any auto-placed box connects outside
+  // its container, it lays out again using those positions. Laying out again also shifts the outer
+  // positions slightly, so this repeats until the result stops changing. Measured: it stopped on the
+  // 3rd or 4th pass (16 to 47 nodes, 40 to 80ms in total); the upper bound guards against oscillation.
   const first = await runPass(null);
   let final = first;
   if (first.crossing) {

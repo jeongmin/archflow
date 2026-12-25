@@ -1,10 +1,12 @@
 /**
- * EdgeInspector — 선택한 엣지의 kind·label·tags·부착변(fromSide/toSide, R26)·라우팅 모드를 조절하는
- * 플로팅 패널(03-ux §8.2). 변경은 edge.set 패치 op 로 커밋되어 undo/YAML 왕복을 탄다.
- * 병합 엣지(mergedCount>1)는 sources 전체에 같은 값을 적용한다(한 히스토리 엔트리).
+ * EdgeInspector: a floating panel that adjusts the selected edge's kind, label, tags, attachment sides
+ * (fromSide/toSide, R26) and routing mode (03-ux §8.2). Changes are committed as edge.set patch ops, so
+ * they go through undo and the YAML round trip.
+ * A merged edge (mergedCount>1) applies the same value to all sources (one history entry).
  *
- * **판정은 대상마다 따로 한다**([[edgeEdits]]) — 대표 하나로 하면 값이 갈린 병합 그룹에서 커밋이
- * 조용히 사라진다(백로그 #60, 아래 `commitField` 주석).
+ * **Each target is judged separately** ([[edgeEdits]]): judging by one representative makes the commit
+ * silently vanish in a merged group with differing values (backlog #60, see the `commitField` comment
+ * below).
  */
 import type { DocPatchOp, EdgeField, EdgeId, ResolvedEdge, RoutingMode, SideHint } from "@archflow/core";
 import type { EditorSnapshot } from "../store/editorStore.js";
@@ -36,11 +38,11 @@ export interface EdgeInspectorProps {
   snapshot: EditorSnapshot;
   edgeId: EdgeId;
   onDispatch(ops: DocPatchOp[]): void;
-  /** 선택 해제(✕) — 컬럼을 접는 것과는 다르다. */
+  /** Deselect (✕): different from collapsing the column. */
   onDeselect(): void;
-  /** 방향 반전(§8.2) — id 가 바뀌므로 선택을 옮기는 일까지 호출자가 한다. */
+  /** Reverse direction (§8.2): the id changes, so the caller also handles moving the selection. */
   onReverse?: () => void;
-  /** 삭제(#54) — 병합 엣지는 `sources` 전체가 대상이라 라벨이 그 개수를 밝힌다. */
+  /** Delete (#54): a merged edge targets all `sources`, so the label states that count. */
   onDelete?: () => void;
   deleteLabel?: string;
   deleteTitle?: string;
@@ -57,11 +59,12 @@ const SIDES: readonly SegmentOption<SideHint>[] = [
 ];
 
 /**
- * `기본값` 은 세그먼트에만 있는 센티널이다 — 문서에는 `routing` 필드를 **지우는** 것으로 나간다.
+ * `Default` is a sentinel that exists only in the segmented control: in the document it goes out as
+ * **deleting** the `routing` field.
  *
- * 부착변의 `자동` 과 대비된다: `auto` 는 스키마에 있는 실제 값이라 문서에 적어도 유효하지만,
- * 라우팅에는 "kind 에 맡김" 을 뜻하는 값이 없어서 **부재만이** 그 의미다(01-schema §4.1 —
- * `routing` 기본값이 `kind 의 routing`).
+ * Contrast with `auto` for attachment sides: `auto` is a real value in the schema, so writing it in the
+ * document is valid, but routing has no value meaning "leave it to the kind", so **only absence** means
+ * that (01-schema §4.1: the `routing` default is `the routing of the kind`).
  */
 const ROUTINGS: readonly SegmentOption<RoutingMode | "inherit">[] = [
   { value: "inherit", label: "Default", title: "Leave it to the routing of the kind (removes the field)" },
@@ -80,27 +83,30 @@ export function EdgeInspector({
   deleteLabel,
   deleteTitle,
 }: EdgeInspectorProps) {
-  // 훅은 아래 조기 반환보다 앞에 둔다. 선택이 바뀌면 App 이 `key` 로 리마운트해 draft 를 비운다.
+  // Hooks come before the early return below. When the selection changes, App remounts via `key` to
+  // clear the draft.
   const { draft, write, take } = useCommitDraft<"label">();
   const sceneEdge = snapshot.scene?.edges.find((e) => e.id === edgeId);
   const def = snapshot.model?.edges.find((e) => e.id === edgeId);
   if (!sceneEdge || !def) return null;
-  /** 이 씬 엣지가 가리키는 **문서 엣지 전부**(병합이면 N개). 편집의 실제 대상이다. */
+  /** **All document edges** this scene edge points to (N if merged). The real edit targets. */
   const sources = sceneEdge.sources
     .map((id) => snapshot.model?.edges.find((e) => e.id === id))
     .filter((e): e is ResolvedEdge => e !== undefined);
 
   /**
-   * 병합 엣지는 `sources` 전체에 같은 값을 적용한다 — 한 히스토리 엔트리.
+   * A merged edge applies the same value to all `sources`, as one history entry.
    *
-   * **`planCommit` 을 쓰지 않는다**(백로그 #60). 그것은 값 하나를 하나와 비교하는 함수라 병합
-   * 그룹에서는 **대표 하나로만** 판정하게 되고, 값이 갈린 그룹에서 대표가 이미 그 값이면
-   * `null` 을 돌려 **커밋이 아예 안 나갔다** — 나머지는 안 바뀌었는데 사용자는 무시된 걸 모른다
-   * (실측: sources 가 `[a(top), b(auto)]` 일 때 `top` 을 골라도 op 0개). 반대쪽도 틀렸다:
-   * `auto` 를 고르면 이미 `auto` 인 대상에도 op 를 냈다(2개 대신 1개여야 한다).
+   * **`planCommit` is not used** (backlog #60). It compares one value with one, so for a merged group it
+   * judges by **the representative only**, and in a split group where the representative already had
+   * the value it returned `null`, so **no commit was emitted at all**: the others did not change and the
+   * user did not know they were ignored (measured: with sources `[a(top), b(auto)]`, choosing `top` gave
+   * 0 ops). The other side was wrong too: choosing `auto` emitted ops even for targets already `auto`
+   * (there should be 1, not 2).
    *
-   * 그래서 [[edgeEdits]] 의 `planEdgeFieldForAll` 로 **대상마다 따로 판정**한다 — 노드 다중 선택이
-   * 쓰는 규칙과 같다(`multiEdits`). 병합이 아닌 엣지(sources 1개)에서는 결과가 예전과 동일하다.
+   * So `planEdgeFieldForAll` of [[edgeEdits]] **judges each target separately**: the same rule node
+   * multi-selection uses (`multiEdits`). For an unmerged edge (1 source) the result is the same as
+   * before.
    */
   const commitField = <In, Out>(
     field: EdgeField,
@@ -109,13 +115,13 @@ export function EdgeInspector({
     next: In | undefined,
   ): void => {
     const ops = planEdgeFieldForAll(sources, field, read, project, next);
-    if (ops.length === 0) return; // 전원이 이미 그 값이다 — 팬텀 히스토리 금지
+    if (ops.length === 0) return; // Everyone already has that value: no phantom history
     onDispatch(ops);
   };
 
   const merged = sources.length > 1;
   const scope = merged ? `All ${sources.length} merged edges: ` : "";
-  /** 병합 sources 의 label 이 갈리면 대표 값을 보여 주지 않는다 — 그것을 고치면 전원이 바뀌기 때문이다. */
+  /** If merged sources differ in label, the representative's value is not shown: editing it changes all. */
   const label = commonEdgeValue(sources, (e) => e.label, blankAsAbsent);
   const tags = edgeTagBuckets(sources);
   const dispatchIfAny = (ops: DocPatchOp[]): void => {
@@ -124,8 +130,8 @@ export function EdgeInspector({
 
   function commitLabel(): void {
     const raw = take("label");
-    if (raw === undefined) return; // 손대지 않았거나 Esc 직후의 blur
-    // 빈 문자열 = 필드 삭제(`blankAsAbsent`). 공백은 다듬지 않는다 — 노드 label 과 같은 규칙이다.
+    if (raw === undefined) return; // Untouched, or a blur right after Esc
+    // Empty string = field deletion (`blankAsAbsent`). No trimming: the same rule as node labels.
     commitField("label", (e) => e.label, blankAsAbsent, raw);
   }
 
@@ -140,13 +146,15 @@ export function EdgeInspector({
       deleteTitle={deleteTitle}
     >
       {/*
-        kind(§8.2) — **문서가 정의한 것만** 고를 수 있다. 없는 kind 를 쓰면 `E203`(error)라서 다음
-        로드에서 문서를 못 읽는다(실측). 그래서 목록은 `kindOptions(model)` 이 주는 것뿐이고,
-        `planEdgeFieldForAll` 이 이미 그 값인 대상을 걸러 팬텀 히스토리를 막는다.
+        kind (§8.2): **only those the document defines** can be picked. Writing a missing kind is `E203`
+        (error), so the document cannot be read on the next load (measured). Hence the list is only what
+        `kindOptions(model)` gives, and `planEdgeFieldForAll` filters out targets that already have the
+        value to prevent phantom history.
 
-        `default` 는 **필드 삭제**로 나간다(`defaultKindAsAbsent`) — 문자열로 쓰면 io 가 소스에서
-        그 표기를 지우고 core 는 남겨 **doc↔source 가 조용히 갈린다**(실측, 진단 0건). 그 투영이
-        `kind` 의 #15 함정(실효값만 보여 "문서가 안 적었다" 를 모른다)도 함께 우회한다.
+        `default` goes out as **field deletion** (`defaultKindAsAbsent`): written as a string, io removes
+        that notation from the source while core keeps it, so **doc↔source silently diverge** (measured, 0
+        diagnostics). That projection also works around the #15 trap of `kind` (only the effective value is
+        visible, so "the document did not write it" is unknown).
       */}
       {onReverse !== undefined && (
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
@@ -170,8 +178,9 @@ export function EdgeInspector({
       />
 
       {/*
-        label·tags(§8.2) — io 가 EdgeString 표기(`a -> b : kind #tag | label`)를 지키며 해당 구간만
-        바꾼다(`inPlaceEdgeFieldEdit`). 둘 다 파생 id 에 들어가지 않아 커밋 뒤에도 선택이 산다(R26).
+        label and tags (§8.2): io keeps the EdgeString notation (`a -> b : kind #tag | label`) and changes
+        only the relevant span (`inPlaceEdgeFieldEdit`). Neither is part of the derived id, so the selection
+        survives the commit (R26).
       */}
       <div style={rowLabel}>label</div>
       <CommitInput
@@ -193,9 +202,9 @@ export function EdgeInspector({
         scopeLabel={scope}
       />
 
-      {/* "auto" 는 YAML 에서 필드 삭제로 표현한다(기본값 = 파일 최소화). resolve 가
-          `fromSide ?? "auto"` 로 채우므로 문서 값은 "auto" 로 올라오고, 그것을 다시 골랐을 때
-          no-op 이 되려면 **양쪽을 같은 투영으로** 비교해야 한다([[inspectorEdits]]). */}
+      {/* "auto" is expressed in YAML as field deletion (default = minimal file). resolve fills it with
+          `fromSide ?? "auto"`, so the document value comes up as "auto", and for picking it again to be a
+          no-op, **both sides must be compared through the same projection** ([[inspectorEdits]]). */}
       <div style={rowLabel}>Source side (fromSide)</div>
       <SegmentGroup
         options={SIDES}
@@ -210,8 +219,9 @@ export function EdgeInspector({
         onPick={(v) => commitField("toSide", (e) => e.toSide, autoAsAbsent, v)}
       />
 
-      {/* `active` 는 **문서 값**(`def.routing`)이다 — `def.style.routing` 은 kind 기본값이 덮인 실효
-          값이라 언제나 채워져 있어서 "문서가 안 적었다" 를 표현할 수 없다(그것이 #15 의 원인이었다). */}
+      {/* `active` is the **document value** (`def.routing`): `def.style.routing` is the effective value with
+          the kind default applied, so it is always filled and cannot express "the document did not write it"
+          (that was the cause of #15). */}
       <div style={rowLabel}>
         Routing{" "}
         {def.routing === undefined && <span style={muted}>· kind default: {def.style.routing}</span>}
@@ -230,8 +240,8 @@ export function EdgeInspector({
         {def.waypoints.length > 0 && (
           <button
             style={chipButton}
-            // waypoints 는 라우팅이 대표 엣지 것만 소비하므로 대표만 갱신(병합 sources 전파 불필요).
-            // 버튼이 보이는 조건이 이미 `length > 0` 이라 값 동일 검사가 필요 없다.
+            // Routing consumes only the representative edge's waypoints, so only it is updated (no propagation to
+            // merged sources). The button shows only when `length > 0`, so no same-value check is needed.
             onClick={() => onDispatch([{ op: "edge.set", id: sceneEdge.id, field: "waypoints", value: undefined }])}
           >
             Remove all

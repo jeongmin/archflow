@@ -1,7 +1,8 @@
 /**
- * FsaFilePort — File System Access API 기반 FilePort 구현 (R33 Chromium 전용).
- * @archflow/io 는 FilePort 계약 + 인메모리/OPFS 구현만 제공하고 FSAA 구현은 앱(studio) 몫이다
- * (packages/io 의 주석: "FSAA 는 수동 스모크로만 검증" — E2E 는 MemoryFilePort 로 대체).
+ * FsaFilePort: FilePort implementation on the File System Access API (R33, Chromium only).
+ * @archflow/io provides only the FilePort contract plus in-memory and OPFS implementations; the FSAA
+ * implementation belongs to the app (studio)
+ * (comment in packages/io: "FSAA is verified by manual smoke tests only"; E2E uses MemoryFilePort).
  */
 import type { FilePort, FileVersion } from "@archflow/io";
 import { byteLength, hashContent, readBlobText } from "@archflow/io";
@@ -19,7 +20,7 @@ export class FsaFilePort implements FilePort {
     return { content, version: { size: file.size, mtime: file.lastModified, hash: hashContent(content) } };
   }
 
-  /** 원자적 쓰기(R31): createWritable → write → close. */
+  /** Atomic write (R31): createWritable → write → close. */
   async write(content: string): Promise<FileVersion> {
     const writable = await this.handle.createWritable();
     await writable.write(content);

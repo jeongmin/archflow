@@ -3,7 +3,7 @@ import { guardCoordinates, lostComments } from "./guard.js";
 
 const BASE = `version: 1
 nodes:
-  # 영역
+  # area
   - id: zone
     label: Zone
     children:
@@ -14,12 +14,12 @@ edges:
   - "api -> db"
 `;
 
-describe("guardCoordinates — spec §6 좌표 가드 표", () => {
-  it("변경 없음은 통과", () => {
+describe("guardCoordinates: spec §6 position guard table", () => {
+  it("no change passes", () => {
     expect(guardCoordinates(BASE, BASE)).toEqual({ violations: [], warnings: [] });
   });
 
-  it("경우 1: 양쪽에 있는 노드의 position/size 가 다르면 거부", () => {
+  it("case 1: rejects when position/size differs for a node present on both sides", () => {
     const moved = BASE.replace("position: [40, 20]", "position: [41, 20]");
     const resized = BASE.replace("size: {w: 200, h: 90}", "size: {w: 240, h: 90}");
     const dropped = BASE.replace(", size: {w: 200, h: 90}", "");
@@ -28,10 +28,10 @@ describe("guardCoordinates — spec §6 좌표 가드 표", () => {
     expect(guardCoordinates(BASE, dropped).violations).toMatchObject([{ nodeId: "api", field: "size", kind: "removed" }]);
   });
 
-  it("경우 1 예외: 부모가 바뀌고 새 쪽에 position 이 없으면 허용", () => {
+  it("case 1 exception: allowed when the parent changes and the new side has no position", () => {
     const reparented = `version: 1
 nodes:
-  # 영역
+  # area
   - id: zone
     label: Zone
     children:
@@ -43,7 +43,7 @@ edges:
     expect(guardCoordinates(BASE, reparented).violations).toEqual([]);
   });
 
-  it("부모가 바뀌어도 size 를 고치거나, 부모가 그대로인데 position 을 지우면 거부", () => {
+  it("rejects changing size even with a new parent, or removing position with the same parent", () => {
     const sameParentDrop = BASE.replace("position: [40, 20], ", "");
     expect(guardCoordinates(BASE, sameParentDrop).violations).toMatchObject([{ field: "position", kind: "removed" }]);
     const reparentedResize = `version: 1
@@ -54,10 +54,10 @@ nodes:
     expect(guardCoordinates(BASE, reparentedResize).violations).toMatchObject([{ nodeId: "api", field: "size" }]);
   });
 
-  it("부모가 바뀌었는데 같은 position 이 남으면 거부하지 않고 경고", () => {
+  it("warns instead of rejecting when the parent changed but the same position remains", () => {
     const kept = `version: 1
 nodes:
-  # 영역
+  # area
   - {id: zone, label: Zone, children: [{id: db, label: DB}]}
   - {id: other, label: Other, children: [{id: api, label: API, position: [40, 20], size: {w: 200, h: 90}}]}
 `;
@@ -66,28 +66,28 @@ nodes:
     expect(r.warnings.some((w) => w.includes("api") && w.includes("position"))).toBe(true);
   });
 
-  it("경우 2: 이전에 없던 position/size 가 생기면 거부(기존 노드·새 노드 모두)", () => {
+  it("case 2: rejects a position/size that did not exist before (both existing and new nodes)", () => {
     const onExisting = BASE.replace("{id: db, label: DB}", "{id: db, label: DB, position: [0, 0]}");
     expect(guardCoordinates(BASE, onExisting).violations).toMatchObject([{ nodeId: "db", field: "position", kind: "added" }]);
     const onNew = BASE.replace("  - {id: other, label: Other}", "  - {id: other, label: Other}\n  - {id: cache, size: [100, 50]}");
     expect(guardCoordinates(BASE, onNew).violations).toMatchObject([{ nodeId: "cache", field: "size", kind: "added" }]);
-    // 새 파일(before = null)도 같은 규칙
+    // The same rule for a new file (before = null)
     expect(guardCoordinates(null, "version: 1\nnodes:\n  - {id: a, position: [1, 2]}\n").violations).toHaveLength(1);
   });
 
-  it("경우 3: 노드가 사라지면 그 좌표도 함께 사라진다 — 허용", () => {
+  it("case 3: when a node disappears its position goes with it, which is allowed", () => {
     const removed = BASE.replace("      - {id: api, label: API, position: [40, 20], size: {w: 200, h: 90}}\n", "");
     expect(guardCoordinates(BASE, removed).violations).toEqual([]);
   });
 
-  it("경우 4: 주석이 사라지면 거부하지 않고 경고", () => {
-    const r = guardCoordinates(BASE, BASE.replace("  # 영역\n", ""));
+  it("case 4: warns instead of rejecting when comments disappear", () => {
+    const r = guardCoordinates(BASE, BASE.replace("  # area\n", ""));
     expect(r.violations).toEqual([]);
     expect(r.warnings).toHaveLength(1);
-    expect(r.warnings[0]).toContain("# 영역");
+    expect(r.warnings[0]).toContain("# area");
   });
 
-  it("표기 차이는 같은 값이다: [x, y] ↔ {x, y}, size: auto ↔ 생략", () => {
+  it("notation differences are the same value: [x, y] ↔ {x, y}, size: auto ↔ omitted", () => {
     const flow = BASE.replace("position: [40, 20]", "position: {y: 20, x: 40}").replace(
       "{id: db, label: DB}",
       "{id: db, label: DB, size: auto}",
@@ -95,7 +95,7 @@ nodes:
     expect(guardCoordinates(BASE, flow).violations).toEqual([]);
   });
 
-  it("renames 를 주면 이름이 바뀐 노드를 옛 노드와 맞춘다", () => {
+  it("with renames, matches a renamed node against its old node", () => {
     const renamed = BASE.replace("id: api", "id: gateway").replace('"api -> db"', '"gateway -> db"');
     expect(guardCoordinates(BASE, renamed).violations.length).toBeGreaterThan(0);
     expect(guardCoordinates(BASE, renamed, { renames: new Map([["api", "gateway"]]) }).violations).toEqual([]);
@@ -103,7 +103,7 @@ nodes:
 });
 
 describe("lostComments", () => {
-  it("따옴표 안의 # 과 블록 스칼라 본문은 주석이 아니다", () => {
+  it("a # inside quotes and block scalar bodies are not comments", () => {
     const before = 'a: "x #tag" # real\nb: |\n  # body\n';
     expect(lostComments(before, 'a: "x #tag"\nb: |\n  changed\n')).toEqual(["# real"]);
   });

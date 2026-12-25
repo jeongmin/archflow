@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// eval:corpus — 다이어그램 코퍼스에 runCheck 를 돌려 진단 개수 표를 내고, 기준선과 비교한다.
-// 실행: npm run eval:corpus -- [dir …] [--update] [--baseline <path>]
-//   기본 디렉터리: examples/  (fixtures/ 는 같은 파일의 사본이라 넣지 않는다. 하위 디렉터리는 보지 않는다)
-//   --update: 기준선을 쓴다(기존 키 유지, 이번에 돈 파일만 덮어씀). 늘어난 칸이 있으면 --force 없이는 쓰지 않는다.
-//   새 파일(기준선에 없음)은 회귀로 세지 않지만 행 끝에 W4xx 합계를 표시한다.
-//   exit 0 = 늘어난 칸 없음, 1 = 늘어난 칸 있음, 2 = 사용법 오류
+// eval:corpus: runs runCheck over a diagram corpus, prints a diagnostic count table and compares it
+// with a baseline.
+// Run: npm run eval:corpus -- [dir …] [--update] [--baseline <path>]
+//   Default directory: examples/  (fixtures/ is not included since it copies the same files. No subdirectories)
+//   --update: writes the baseline (keeps existing keys, overwrites only files run now). Without --force it
+//             does not write if any cell increased.
+//   A new file (not in the baseline) does not count as a regression, but its W4xx total is shown at the
+//   end of the row.
+//   exit 0 = no cell increased, 1 = some cell increased, 2 = usage error
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +22,7 @@ const usage = () => {
   process.exit(2);
 };
 
-// ── 인자 ─────────────────────────────────────────
+// ── arguments ─────────────────────────────────────────
 const argv = process.argv.slice(2);
 let update = false;
 let force = false;
@@ -40,7 +43,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 if (dirs.length === 0) dirs.push(join(root, "examples"));
 
-// ── 기준선 ───────────────────────────────────────
+// ── baseline ───────────────────────────────────────
 let baseline = {};
 if (existsSync(baselinePath)) {
   baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
@@ -48,7 +51,7 @@ if (existsSync(baselinePath)) {
   console.log(`(no baseline: ${baselinePath}; create one with --update)\n`);
 }
 
-// ── 파일 수집 ────────────────────────────────────
+// ── collect files ────────────────────────────────────
 const files = [];
 for (const d of dirs) {
   if (!existsSync(d)) {
@@ -65,8 +68,8 @@ const keys = files.map((f) => basename(f));
 const dup = keys.filter((k, i) => keys.indexOf(k) !== i);
 if (dup.length) console.error(`Warning: the same file name appears in several directories (baseline keys collide): ${[...new Set(dup)].join(", ")}`);
 
-// ── 개수 계산 ────────────────────────────────────
-/** 교차 N곳의 N. 메시지 형식이 바뀌면 1로 본다. */
+// ── count ────────────────────────────────────
+/** The N in "N crossings". If the message format changes, counted as 1. */
 function crossCount(message) {
   const m = /^(\d+) edge crossing/.exec(message);
   return m ? Number(m[1]) : 1;
@@ -98,7 +101,7 @@ for (const f of files) {
   }
 }
 
-// ── 비교 + 표 ────────────────────────────────────
+// ── compare + table ────────────────────────────────────
 let increased = 0;
 let decreased = 0;
 const cell = (cur, base) => {
@@ -134,7 +137,7 @@ else {
 }
 console.log(`\nIncreased cells: ${increased}` + (decreased ? ` (decreased: ${decreased})` : "") + (crashed ? `, failed: ${crashed}` : ""));
 
-// ── 기준선 쓰기 ──────────────────────────────────
+// ── write baseline ──────────────────────────────────
 if (update && increased > 0 && !force) {
   console.log("The baseline was not updated because some cells increased. If that is intended, add --force");
 } else if (update) {

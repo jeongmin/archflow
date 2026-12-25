@@ -1,20 +1,22 @@
 /**
- * `validate` 는 **`unknown` 을 받는 계약**이다 — 어떤 입력에도 던지지 않고 진단으로 보고해야 한다
- * (백로그 #30). 던지면 위치 정보가 사라지고, 호출자(`io.checkSource`)가 try/catch 로 감싸 위치 없는
- * `E000 "검증 불가 상태"` 하나로 뭉갠다 — 사용자는 어느 줄이 문제인지 알 수 없다.
+ * `validate` has a **contract of accepting `unknown`**: it must not throw on any input and must
+ * report through diagnostics (backlog #30). Throwing loses position information, and the caller
+ * (`io.checkSource`) wraps it in try/catch and collapses it into a single position-less
+ * `E000 "Could not validate the document"`, so the user cannot tell which line is at fault.
  *
- * 케이스를 손으로 열거하지 않고 **fuzz 로 찾는다**. 손 열거는 내가 상상한 모양만 덮고, 이 함수의
- * 위험은 정확히 "상상하지 못한 모양" 이다. 그래서 이 파일은 회귀 가드이면서 탐색 도구다.
+ * Cases are **found by fuzzing**, not enumerated by hand. Hand enumeration covers only the shapes I
+ * imagined, and the risk in this function is exactly "shapes I did not imagine". So this file is both
+ * a regression guard and an exploration tool.
  *
- * 구조는 그럴듯하게, **값은 적대적으로** 만든다. 완전 무작위 JSON 은 `version` 검사에서 대부분
- * 조기 탈락해 엣지·뷰 코드에 도달하지 못한다 — 스키마 모양을 흉내내면서 잎 위치에만 임의 값을
- * 넣어야 깊은 경로가 열린다.
+ * The structure is made plausible and **the values adversarial**. Fully random JSON mostly drops out
+ * early at the `version` check and never reaches the edge and view code; deep paths open only when
+ * the schema's shape is imitated and arbitrary values go only into leaf positions.
  */
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { validate } from "./validate.js";
 
-/** 잎 위치에 들어갈 적대적 값 — 타입 가정이 깨지는 지점을 만든다. */
+/** Adversarial values for leaf positions: create points where type assumptions break. */
 const hostile = fc.oneof(
   fc.constant(null),
   fc.constant(undefined),
@@ -30,7 +32,7 @@ const hostile = fc.oneof(
   fc.constant([]),
 );
 
-/** 있을 수도, 적대적일 수도, 그럴듯할 수도. */
+/** May be absent, adversarial or plausible. */
 const maybe = <T>(sane: fc.Arbitrary<T>): fc.Arbitrary<unknown> => fc.oneof(sane, hostile);
 
 const ID = fc.constantFrom("a", "b", "c", "aa", "nope");
@@ -48,26 +50,26 @@ const nodeArb: fc.Arbitrary<unknown> = fc.record(
     layout: maybe(fc.record({ mode: fc.constantFrom("free", "row", "column", "grid") }, { requiredKeys: [] })),
     header: maybe(fc.record({ show: fc.boolean() }, { requiredKeys: [] })),
     collapsed: maybe(fc.boolean()),
-    children: fc.constant(undefined), // 재귀는 아래에서 얹는다
+    children: fc.constant(undefined), // recursion is added below
     style: maybe(fc.record({ fill: fc.string({ maxLength: 3 }) }, { requiredKeys: [] })),
     meta: maybe(fc.constant({})),
   },
   { requiredKeys: [] },
 );
 
-/** 자식 한 겹 — `children` 이 적대적 값일 수도, 노드 배열일 수도 있다. */
+/** One level of children: `children` may be an adversarial value or an array of nodes. */
 const nodeTreeArb: fc.Arbitrary<unknown> = fc.oneof(
   nodeArb,
   fc.record({ id: ID, children: maybe(fc.array(nodeArb, { maxLength: 2 })) }, { requiredKeys: ["id"] }),
 );
 
 const edgeArb: fc.Arbitrary<unknown> = fc.oneof(
-  // 문자열 엣지 — 파스 가능한 것과 불가능한 것
-  fc.constantFrom("a -> b", "a->b", "a -> b : k", "쓰레기", "", "a -> ", " -> b", "a <-> b", "a -- b"),
-  // 비인용 EdgeString 이 **맵으로** 파싱된 모양(백로그 #30 의 2번)
+  // string edges: parseable and unparseable ones
+  fc.constantFrom("a -> b", "a->b", "a -> b : k", "garbage", "", "a -> ", " -> b", "a <-> b", "a -- b"),
+  // an unquoted EdgeString parsed **as a map** (item 2 of backlog #30)
   fc.constant({ "a -> b": "default" }),
   fc.constant({ "a -> b : k": null }),
-  // 객체 엣지 — 필드가 빠지거나 적대적
+  // object edges: fields missing or adversarial
   fc.record(
     {
       id: maybe(fc.string({ maxLength: 3 })),
@@ -128,8 +130,8 @@ const docArb: fc.Arbitrary<unknown> = fc.oneof(
       defaults: maybe(fc.constant({ layout: { direction: "RIGHT" } })),
       kinds: maybe(fc.dictionary(fc.constantFrom("k", "default"), fc.constant({ color: "#fff" }), { maxKeys: 2 })),
       variants: maybe(fc.dictionary(fc.constantFrom("v", "band"), fc.constant({}), { maxKeys: 2 })),
-      // `inline` 도 적대적이어야 한다 — `{}` 만 넣었을 때는 `Object.keys(null)` 던짐을 놓쳤다
-      // (mutant 스윕이 그 공백을 드러냈다).
+      // `inline` must be adversarial too: with only `{}` the throw from `Object.keys(null)` was missed
+      // (a mutant sweep exposed the gap).
       icons: maybe(fc.record({ aliases: maybe(fc.constant({})), inline: maybe(fc.constant({ a: "<svg/>" })) },
         { requiredKeys: [] })),
       theme: maybe(fc.constant({})),
@@ -141,13 +143,13 @@ const docArb: fc.Arbitrary<unknown> = fc.oneof(
   ),
 );
 
-describe("validate — 임의 입력에 던지지 않는다 (#30)", () => {
-  it("어떤 문서 모양에도 던지지 않고 진단을 돌려준다", () => {
+describe("validate: never throws on arbitrary input (#30)", () => {
+  it("returns diagnostics without throwing, whatever the document shape", () => {
     fc.assert(
       fc.property(docArb, (raw) => {
         const r = validate(raw);
-        // 계약: 던지지 않는다 + 항상 진단 배열을 준다 + `doc` 이 있으면 최소한 version 은 수다.
-        // (version 이 1 이 아닌 문서도 doc 을 받는다 — Ajv 의 E103 이 커밋을 막는 쪽 책임이다.)
+        // Contract: no throw + always a diagnostics array + if `doc` exists, at least version is a number.
+        // (A document whose version is not 1 also gets a doc; Ajv's E103 is what blocks the commit.)
         expect(Array.isArray(r.diagnostics)).toBe(true);
         if (r.doc !== undefined) expect(typeof r.doc.version).toBe("number");
       }),
@@ -155,14 +157,14 @@ describe("validate — 임의 입력에 던지지 않는다 (#30)", () => {
     );
   });
 
-  it("진단은 언제나 code·severity·path 를 갖는다 — 위치를 줄 수 있어야 한다", () => {
+  it("diagnostics always have code, severity and path, so a position can be given", () => {
     fc.assert(
       fc.property(docArb, (raw) => {
         for (const d of validate(raw).diagnostics) {
           expect(typeof d.code).toBe("string");
           expect(["error", "warning", "info"]).toContain(d.severity);
           expect(Array.isArray(d.path)).toBe(true);
-          // path 요소는 문자열 키 또는 배열 인덱스여야 한다 — sourcemap 이 그것으로 span 을 찾는다
+          // path elements must be string keys or array indexes: the sourcemap uses them to find spans
           for (const seg of d.path) expect(["string", "number"]).toContain(typeof seg);
         }
       }),
@@ -170,19 +172,19 @@ describe("validate — 임의 입력에 던지지 않는다 (#30)", () => {
     );
   });
 
-  /** 백로그 #30 이 실측으로 적어 둔 세 입력 — fuzz 가 놓치지 않게 못박아 둔다. */
-  describe("#30 이 지목한 입력", () => {
-    it("`to` 없는 객체 엣지 — suggest(undefined) 가 levenshtein 에서 던졌다", () => {
+  /** The three inputs measured and recorded in backlog #30, pinned so fuzzing cannot miss them. */
+  describe("inputs named by #30", () => {
+    it("object edge without `to`: suggest(undefined) threw inside levenshtein", () => {
       expect(() => validate({ version: 1, nodes: [{ id: "a" }], edges: [{ from: "a" }] })).not.toThrow();
       const r = validate({ version: 1, nodes: [{ id: "a" }], edges: [{ from: "a" }] });
       expect(r.diagnostics.some((d) => d.severity === "error")).toBe(true);
     });
 
-    it("비인용 EdgeString 이 맵으로 파싱된 경우", () => {
+    it("an unquoted EdgeString parsed as a map", () => {
       expect(() => validate({ version: 1, nodes: [{ id: "a" }, { id: "b" }], edges: [{ "a -> b": "default" }] })).not.toThrow();
     });
 
-    it("스칼라 `match.nodes` — forEach is not a function", () => {
+    it("scalar `match.nodes`: forEach is not a function", () => {
       expect(() =>
         validate({ version: 1, nodes: [{ id: "a" }], views: [{ id: "v", match: { nodes: "a" } }] }),
       ).not.toThrow();
@@ -191,13 +193,13 @@ describe("validate — 임의 입력에 던지지 않는다 (#30)", () => {
       ).not.toThrow();
     });
 
-    it("`nodes` 가 배열이 아니거나 항목이 null", () => {
+    it("`nodes` is not an array or has a null item", () => {
       for (const nodes of [null, "a", 1, {}, [null], [1], ["a"], [{ id: null }], [{ id: 1 }]]) {
         expect(() => validate({ version: 1, nodes }), JSON.stringify(nodes)).not.toThrow();
       }
     });
 
-    it("`edges`·`views` 가 배열이 아니거나 항목이 null", () => {
+    it("`edges` or `views` is not an array or has a null item", () => {
       for (const v of [null, "a", 1, {}, [null], [1]]) {
         expect(() => validate({ version: 1, nodes: [{ id: "a" }], edges: v }), `edges ${JSON.stringify(v)}`).not.toThrow();
         expect(() => validate({ version: 1, nodes: [{ id: "a" }], views: v }), `views ${JSON.stringify(v)}`).not.toThrow();

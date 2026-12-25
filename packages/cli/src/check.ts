@@ -1,8 +1,10 @@
 /**
- * `archflow check` 의 프로그램 API — 검증 + 배치 + 레이아웃 품질 진단(W4xx)을 한 번에 돌린다.
+ * Programmatic API of `archflow check`: runs validation, layout and layout quality diagnostics
+ * (W4xx) in one go.
  *
- * validate 는 문법·참조만 본다. 라벨 넘침·관통·교차처럼 **그림을 봐야 드러나는 결함**은 배치가 끝난
- * Scene 에서만 계산할 수 있어 이 단계가 따로 있다. CLI 와 MCP(`diagram_render`)가 이 함수를 공유한다.
+ * validate looks only at syntax and references. Defects that **show only in the picture**, such as
+ * label overflow, run-throughs and crossings, can be computed only from a laid-out Scene, which is
+ * why this is a separate step. The CLI and MCP (`diagram_render`) share this function.
  */
 import { DEFAULT_THEME } from "@archflow/core";
 import type { Diagnostic, Rect, Scene } from "@archflow/core";
@@ -12,7 +14,7 @@ import { buildPathIndex } from "./paths.js";
 import { render } from "./render.js";
 
 export interface CheckResult {
-  /** validate 진단 + W4xx. validate 에러가 있으면 validate 진단만 있다. */
+  /** validate diagnostics + W4xx. If validate has errors, only the validate diagnostics. */
   diagnostics: Diagnostic[];
   exitCode: 0 | 1 | 2;
   scene?: Scene;
@@ -30,7 +32,8 @@ export async function runCheck(
     return { diagnostics: r.diagnostics, exitCode: exitCodeFor(r.diagnostics, opts.strict) };
   }
 
-  // 없는 뷰 id 는 compile 이 조용히 전체 뷰로 떨어뜨린다 — AI 는 원하는 뷰를 봤다고 믿게 되므로 막는다.
+  // compile silently falls back to the whole view for an unknown view id, and the AI would believe
+  // it saw the view it asked for, so reject it.
   if (view !== null && view !== "all") {
     const ids = (r.doc.views ?? []).map((v) => v.id);
     if (!ids.includes(view)) {

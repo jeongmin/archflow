@@ -1,8 +1,9 @@
 /**
- * 단축키 치트시트 — 03-ux §9.1 (`?` · 설정 기어의 `단축키 보기`).
+ * Keyboard shortcut cheat sheet: 03-ux §9.1 (`?`, `Keyboard shortcuts` in the settings gear).
  *
- * **지금 되는 것만** 적는다. 스펙 표에는 미구현(`Mod+K`·`F`·`Alt+1…9` …)도 있는데, 그것까지 보여
- * 주면 눌러도 반응 없는 키를 앱이 스스로 광고하게 된다. 새 단축키를 붙이면 여기에도 한 줄을 더한다.
+ * It lists **only what works now**. The spec table includes unimplemented ones (`Mod+K`, `F`,
+ * `Alt+1…9` …), and showing those would have the app advertise keys that do nothing. When adding a new
+ * shortcut, add a line here too.
  */
 import { useRef } from "react";
 import { ELEVATION, INK, LINE, RADIUS, SURFACE } from "@archflow/core";
@@ -75,7 +76,7 @@ const GROUPS: readonly { title: string; keys: readonly (readonly [keys: string, 
 ];
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-/** 표는 `Mod` 로 적고 화면에는 그 컴퓨터의 키 이름을 보여 준다. */
+/** The table writes `Mod`; on screen the key name of that computer is shown. */
 const shown = (keys: string): string => (IS_MAC ? keys.replaceAll("Mod", "⌘").replaceAll("Alt", "⌥") : keys.replaceAll("Mod", "Ctrl"));
 
 export function ShortcutSheet({ onClose }: { onClose(): void }) {
@@ -98,8 +99,9 @@ export function ShortcutSheet({ onClose }: { onClose(): void }) {
         aria-modal="true"
         aria-label="Shortcuts"
         tabIndex={-1}
-        // 표를 읽다가 누른 키가 뒤의 캔버스를 편집하면 안 된다(`Delete` 가 선택을 지운다). `Esc` 는 App 의
-        // 캡처 단계 중재자가 먼저 받으므로 여기서 멈춰도 닫힌다. `Tab` 은 갈 곳이 닫기 버튼뿐이다.
+        // A key pressed while reading the table must not edit the canvas behind (`Delete` removes the
+        // selection). App's capture-phase arbiter receives `Esc` first, so stopping here still closes. `Tab`
+        // has nowhere to go but the close button.
         onKeyDown={(e) => {
           e.stopPropagation();
           if (e.key === "Tab") e.preventDefault();

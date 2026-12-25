@@ -1,33 +1,33 @@
 /**
- * 팔레트가 노드를 만들 때 필요한 순수 계산(03-ux §1.3 탭A).
+ * The pure calculations the palette needs to create a node (03-ux §1.3 tab A).
  *
- * 스토어를 건드리지 않는다 — 어디에 만들지(`containerAt`)와 어떤 id 로 만들지(`uniqueNodeId`)만
- * 정하고, 실제 생성은 `dispatch({op: "node.add"})` 가 한다.
+ * It does not touch the store: it only decides where to create (`containerAt`) and with which id
+ * (`uniqueNodeId`). The actual creation is done by `dispatch({op: "node.add"})`.
  */
 import type { DocPatchOp, NodeDef, NodeId, ResolvedModel, Scene, Vec2 } from "@archflow/core";
 import { autoInsertionIndex, containerAt } from "./insertionIndex.js";
 
 /**
- * 드롭 페이로드 MIME. **컴포넌트가 아니라 여기**에 둔다 — 캔버스도 이 계약을 알아야 하는데,
- * 상수 하나 때문에 Palette 컴포넌트 모듈이 캔버스의 import 그래프에 들어올 이유가 없다.
+ * Drop payload MIME. It lives **here, not in the component**: the canvas must know this contract too,
+ * and one constant is no reason to pull the Palette component module into the canvas import graph.
  */
 export const PALETTE_DND_MIME = "application/x-archflow-palette";
 
-/** 팔레트 항목 — 클릭·드롭 시 이 `make()` 로 NodeDef 를 만든다. */
+/** Palette item: on click or drop, its `make()` builds the NodeDef. */
 export interface PaletteItem {
   key: string;
   label: string;
-  /** 48×48 타일에 그릴 것. 아이콘 카탈로그 항목은 후속 단계. */
+  /** What to draw on the 48×48 tile. Icon catalog items are a later step. */
   glyph: string;
   hint: string;
   make(id: NodeId): NodeDef;
 }
 
 /**
- * `base` 에서 시작해 아직 안 쓰인 id. 이미 있으면 `-2`, `-3` … 을 붙인다.
+ * An unused id starting from `base`. If taken, `-2`, `-3` … is appended.
  *
- * id 는 문서 전체에서 유일해야 하고(스키마 E1xx) 엣지·뷰가 이걸로 노드를 가리키므로,
- * 충돌하는 id 를 만들면 다음 로드에서 문서가 깨진다.
+ * An id must be unique across the document (schema E1xx), and edges and views refer to nodes by it,
+ * so creating a colliding id breaks the document on the next load.
  */
 export function uniqueNodeId(base: string, taken: { has(id: string): boolean }): NodeId {
   if (!taken.has(base)) return base;
@@ -38,15 +38,16 @@ export function uniqueNodeId(base: string, taken: { has(id: string): boolean }):
 }
 
 /**
- * §1.3 `기본` 섹션. 아이콘 카탈로그(AWS·일반)와 variant 프리셋은 후속 단계다 —
- * 이 섹션만으로 "노드를 만들 수 있다" 는 성립한다.
+ * The §1.3 `Basic` section. The icon catalog (AWS, general) and variant presets are a later step:
+ * this section alone already makes "you can create a node" true.
  *
- * 컨테이너는 `variant: "container"` 다 — `BUILTIN_VARIANTS` 중 컨테이너용으로 정의된 것
- * (흰 반투명 fill + 테두리 + 헤더 fill). 처음엔 `band` 를 줬는데 그건 틴트 fill(opacity 0.5)이라
- * 컨테이너용이 아니다(픽스처가 밴드 스타일로 쓰는 것과 혼동했다).
+ * The container is `variant: "container"`, the one in `BUILTIN_VARIANTS` defined for containers
+ * (white translucent fill + border + header fill). At first `band` was used, but that is a tint fill
+ * (opacity 0.5) and not meant for containers (it was confused with the fixtures using it as a band
+ * style).
  *
- * `children: []` 를 함께 넣는다 — 이게 "컨테이너를 선언했다" 는 표시이고 `containerAt` 이 그걸
- * 본다. 자식이 들어올 때까지는 렌더가 카드로 그린다(감쌀 것이 없으므로 옳다).
+ * `children: []` is included: this is the mark that "a container was declared", and `containerAt`
+ * looks at it. Until a child arrives it renders as a card (correct, since there is nothing to wrap).
  */
 export const BASIC_ITEMS: readonly PaletteItem[] = [
   {
@@ -86,37 +87,40 @@ export const BASIC_ITEMS: readonly PaletteItem[] = [
   },
 ];
 
-/** key → 항목. 카탈로그 섹션이 늘어도 호출자가 목록들을 알 필요가 없다. */
+/** key → item. Callers need not know the lists even as catalog sections grow. */
 export function resolvePaletteItem(key: string): PaletteItem | null {
   return BASIC_ITEMS.find((i) => i.key === key) ?? null;
 }
 
 export interface CreationPlan {
   ops: DocPatchOp[];
-  /** 만들어질 노드 id — 호출자가 생성 직후 선택하는 데 쓴다. */
+  /** The node id to be created, used by the caller to select it right after creation. */
   id: NodeId;
-  /** 들어갈 부모(`null` = 최상위) — 호출자가 그 레벨을 bake 하는 데 쓴다(#81). */
+  /** The parent it goes into (`null` = top level), used by the caller to bake that level (#81). */
   parentId: NodeId | null;
 }
 
 /**
- * "이 항목을 여기에 만든다" 를 **op 목록으로** 계산한다. 03-ux §1.3 의 생성 정책 전부가 여기 있다.
+ * Computes "create this item here" **as a list of ops**. All of the 03-ux §1.3 creation policy is
+ * here.
  *
- * 조립을 UI 층(App)에 두면 안 되는 이유가 이번에 드러났다 — 헬퍼만 뽑고 정책을 App 에 두니
- * **회귀 테스트가 정책을 통과하지 않고 손으로 재구성하면서, 정책이 막으려는 동작(row 컨테이너에
- * position 쓰기)을 고정**했다(`dispatch` 는 validate 를 다시 돌리지 않아 W303 도 안 뜬다).
+ * This time showed why assembling it in the UI layer (App) is wrong: with only a helper extracted and
+ * the policy left in App, **the regression test rebuilt it by hand without going through the policy,
+ * locking in the behavior the policy is meant to block (writing position into a row container)**
+ * (`dispatch` does not rerun validate, so not even W303 fires).
  *
- * 그리고 같은 정책을 요구하는 미구현 기능이 넷이다 — 캔버스 드래그 reparent(02-boxmodel §36-40),
- * 아웃라인 행 DnD 재부모화(§1.3 탭B), 복제(`Mod+D`, §6), 그룹으로 묶기(`Mod+G`, §4.2).
+ * Four unimplemented features need the same policy: canvas drag reparent (02-boxmodel §36-40),
+ * outline row DnD reparenting (§1.3 tab B), duplicate (`Mod+D`, §6) and grouping (`Mod+G`, §4.2).
  *
- * `toRelative` 를 인자로 받는다: 절대→부모 상대 변환은 부모 def(header·padding)와 렌더된 rect 를
- * 알아야 해서 스토어가 갖고 있다. 넘겨받으면 이 함수는 순수하게 남고 수치 단위로 테스트된다.
+ * `toRelative` is taken as an argument: the absolute → parent-relative conversion needs the parent def
+ * (header, padding) and the rendered rect, so the store owns it. Taking it as input keeps this
+ * function pure and testable down to the numbers.
  */
 export function planNodeCreation(args: {
   model: ResolvedModel | null;
   scene: Scene | null;
   item: PaletteItem;
-  /** 드롭 지점(flow 좌표). 클릭 생성에서 뷰포트 중심을 못 구했으면 `null`. */
+  /** Drop point (flow coordinates). `null` if click creation could not get the viewport center. */
   at: Vec2 | null;
   toRelative(parentId: NodeId | null, absolute: Vec2): Vec2;
 }): CreationPlan {
@@ -124,10 +128,11 @@ export function planNodeCreation(args: {
   const parentId = containerAt(scene, model, at);
   const id = uniqueNodeId(item.key, model?.nodes ?? EMPTY_TAKEN);
   const node = item.make(id);
-  // **좌표와 인덱스는 배타적이다**(02-boxmodel §6 해결책 4: "드롭 대상 컨테이너의 layout.mode 가
-  // 해석을 결정 — free 면 위치 드롭, auto 면 인덱스 드롭"). 자동배치 컨테이너는 자식 좌표를
-  // 무시하므로(validate 가 W303) 쓰면 효과 없는 필드로 문서만 지저분해지고, 대신 드롭 지점이
-  // 형제들 사이 **어디**인지가 `children` 순서로 반영돼야 한다(§39 · §132).
+  // **Position and index are exclusive** (02-boxmodel §6 solution 4: "the drop target container's
+  // layout.mode decides the interpretation: free means a position drop, auto means an index drop"). An
+  // auto layout container ignores child positions (validate gives W303), so writing one only clutters
+  // the document with a field that has no effect. Instead, **where** the drop point falls among the
+  // siblings must be reflected in the `children` order (§39 · §132).
   const index = autoInsertionIndex({ model, scene, parentId, point: at });
   const position = index === null && at !== null ? toRelative(parentId, at) : undefined;
   const op: Extract<DocPatchOp, { op: "node.add" }> = {
@@ -135,8 +140,9 @@ export function planNodeCreation(args: {
     parentId,
     node: position === undefined ? node : { ...node, position },
   };
-  // `index` 는 0 도 유효한 값이라 truthy 검사를 하면 맨 앞 삽입이 끝으로 새어 나간다.
-  // 좌표 경로(`null`)에서는 필드 자체를 생략한다 — `reparentOp` 와 같은 "생략 = 끝에 추가" 관례.
+  // `index` 0 is a valid value, so a truthy check would leak a front insertion to the end.
+  // On the position path (`null`) the field itself is omitted: the same "omitted = append at end"
+  // convention as `reparentOp`.
   if (index !== null) op.index = index;
   return { ops: [op], id, parentId };
 }

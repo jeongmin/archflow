@@ -1,4 +1,4 @@
-/** YAML 소스 문자열 검증 → 진단 + exit code (R34). */
+/** Validates a YAML source string → diagnostics + exit code (R34). */
 import { parse } from "yaml";
 import { validate } from "@archflow/core";
 import type { Diagnostic } from "@archflow/core";
@@ -9,7 +9,7 @@ export interface ValidateResult {
   exitCode: 0 | 1 | 2;
 }
 
-/** YAML 파싱. 실패하면 E000 진단을 돌려준다 — validate·render 가 같은 진단을 내도록 한 곳에 둔다. */
+/** YAML parsing. Returns an E000 diagnostic on failure; kept here so validate and render match. */
 export function parseSource(source: string): { data: unknown } | { error: Diagnostic } {
   try {
     return { data: parse(source) };

@@ -1,12 +1,14 @@
 /**
- * Scene → SVG 문자열 렌더러. 렌더러는 계산하지 않는다(06-export §1.2) — Scene 의
- * 확정 지오메트리/스타일만 그린다. DOM 무의존, 결정적(난수·타임스탬프 없음).
+ * Scene → SVG string renderer. The renderer does not compute (06-export §1.2): it draws only the
+ * final geometry and styles of the Scene. No DOM dependency, deterministic (no random numbers or
+ * timestamps).
  *
- * 마커는 <marker> defs 대신 좌표에 직접 도형을 그린다(06-export §4.1 compatMode —
- * Office/Illustrator 등 marker 렌더 버그 회피 + 결정성).
+ * Instead of <marker> defs, markers are drawn as shapes directly at the coordinates (06-export §4.1
+ * compatMode: avoids marker rendering bugs in Office, Illustrator and the like, and keeps
+ * determinism).
  */
 import type { Scene, SceneNode, SceneEdge, Vec2, ArrowMarker, ThemeDef } from "@archflow/core";
-// 헤더 밴드 높이는 core 가 소유한다 — layout 이 예약한 값과 **같아야** 한다(#40).
+// core owns the header band height: it **must equal** what layout reserved (#40).
 import { HEADER_LINE_H, SUBLABEL_EXTRA_H, headerHeight, edgeLabelAnchor, edgeLabelRect } from "@archflow/core";
 import { getIconDataUri } from "@archflow/icons";
 import {
@@ -23,18 +25,18 @@ import {
 } from "./util.js";
 
 export interface SvgOptions {
-  /** 테마 토큰 오버라이드(부분). 미지정 필드는 DEFAULT_THEME */
+  /** Theme token overrides (partial). Unspecified fields come from DEFAULT_THEME */
   theme?: ThemeDef;
-  /** viewBox 외곽 여백. 기본 24 */
+  /** Outer padding of the viewBox. Default 24 */
   padding?: number;
   /**
-   * 폰트 임베드. true 면 폰트 스택 <style> 을 인라인한다(외부 참조 0).
-   * 실제 woff2 서브셋 바이너리 임베드는 폰트 애셋이 필요해 Phase 2 (R40).
+   * Font embedding. If true, inlines a font stack <style> (0 external references). Embedding actual
+   * woff2 subset binaries needs font assets and is Phase 2 (R40).
    */
   fontEmbed?: boolean;
 }
 
-/** Scene 를 self-contained SVG 문자열로 렌더 */
+/** Renders a Scene to a self-contained SVG string */
 export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
   const theme = mergeTheme(opts.theme);
   const pad = opts.padding ?? DEFAULT_PADDING;
@@ -45,7 +47,7 @@ export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
   const vbW = Math.max(1, b.w + pad * 2);
   const vbH = Math.max(1, b.h + pad * 2);
 
-  // 렌더 대상 노드 부모→자식 순서(scene.nodes 는 이미 topological). hidden 제외.
+  // Nodes to render in parent→child order (scene.nodes is already topological). hidden excluded.
   const nodeSvg = scene.nodes
     .filter((n) => !n.hidden)
     .map((n) => renderNode(n, theme))
@@ -75,18 +77,18 @@ export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
   );
 }
 
-// ── 노드 ─────────────────────────────────────────────────────────
+// ── Nodes ────────────────────────────────────────────────────────
 
 /**
- * 위쪽 두 모서리만 둥근 사각형의 `path` 데이터.
+ * `path` data for a rectangle with only its top two corners rounded.
  *
- * SVG `rect` 의 `rx` 는 **네 모서리 전부**에 걸린다. 헤더 밴드를 `rect` 로 그리면 아래쪽까지
- * 둥글어져서, 본문 영역 위쪽에 곡선이 하나 더 생긴 것처럼 보인다(사용자 보고: *"타이틀 부분이랑
- * 본문 부분의 위쪽에 라운드가 각각 있어서 안 예쁘다"*). 캔버스 쪽은 CSS 라 위쪽 반지름만 줄 수
- * 있었지만 SVG 에는 그 손잡이가 없어 경로로 그린다.
+ * `rx` on an SVG `rect` applies to **all four corners**. Drawing the header band with `rect` rounds
+ * the bottom too, which looks like one more curve at the top of the body (user report: *"the title
+ * part and the body part each have rounding at the top, which looks bad"*). On the canvas side CSS
+ * could set just the top radius, but SVG has no such knob, so it is drawn as a path.
  */
 export function topRoundedPath(x: number, y: number, w: number, h: number, r: number): string {
-  // 반지름이 변의 절반을 넘으면 경로가 뒤집힌다 — 좁은 밴드에서 실제로 걸린다.
+  // A radius over half the side flips the path: this really happens on narrow bands.
   const rr = Math.max(0, Math.min(r, w / 2, h));
   if (rr === 0) return `M${num(x)} ${num(y)}H${num(x + w)}V${num(y + h)}H${num(x)}Z`;
   return (
@@ -103,7 +105,7 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
   const op = n.dimmed ? theme.dimOpacity : st.opacity;
   const parts: string[] = [];
 
-  // 강조 링 (본체 뒤)
+  // highlight ring (behind the body)
   if (n.highlighted) {
     const off = 3;
     parts.push(
@@ -114,7 +116,7 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
     );
   }
 
-  // 본체
+  // body
   const strokeW = st.strokeWidth + (n.highlighted ? 1 : 0);
   const dash = dashArray(st.strokeDash);
   parts.push(
@@ -133,14 +135,14 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
     n.isContainer && !!n.header && n.header.show && n.header.place === "outside";
 
   if (insideHeader) {
-    // 헤더 스트립. 높이는 **layout 이 예약한 것과 같은 값**이어야 한다 — `HEADER_H` 를 그대로
-    // 쓰면 sublabel 있는 컨테이너에서 layout 은 44 를 비워 두는데 스트립은 28 만 그려 16px 빈 띠가
-    // 생기고, 사용자가 입력한 sublabel 은 어디에도 나오지 않았다(백로그 #40).
+    // Header strip. Its height must be **the same value layout reserved**: using `HEADER_H` as is, a
+    // container with a sublabel had layout leaving 44 empty while the strip drew only 28, giving a 16px
+    // empty band, and the sublabel the user entered appeared nowhere (backlog #40).
     const bandH = headerHeight(n);
     /**
-     * **테두리 안쪽에 맞춘다.** SVG 의 stroke 는 경로 중앙에 걸리므로 박스 테두리의 안쪽
-     * 가장자리는 `strokeW / 2` 만큼 들어와 있다. 캔버스(CSS `border-box`)는 테두리 두께 전체가
-     * 안쪽이라 보정값이 다르다 — 같은 그림을 두 렌더러가 각자의 좌표 규칙으로 그린다.
+     * **Fits inside the border.** An SVG stroke straddles the path, so the inner edge of the box border
+     * is inset by `strokeW / 2`. The canvas (CSS `border-box`) has the whole border width inside, so the
+     * correction differs: two renderers draw the same picture, each under its own coordinate rules.
      */
     const hInset = strokeW / 2;
     const hr = Math.max(0, st.radius - hInset);
@@ -150,7 +152,7 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
     );
     let tx = r.x + NODE_PAD;
     if (icon) {
-      // 아이콘은 **첫 줄**에 맞춘다 — 밴드 전체 중앙에 두면 sublabel 이 있을 때 라벨과 어긋난다.
+      // Align the icon with the **first line**: centering on the band misaligns it when there is a sublabel.
       const iy = r.y + (HEADER_LINE_H - ICON_SIZE) / 2;
       parts.push(renderIcon(icon, r.x + 6, iy));
       tx = r.x + 6 + ICON_SIZE + 6;
@@ -159,7 +161,7 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
       headerText(n.label, n.header!.align, tx, r.x, r.w, r.y + HEADER_LINE_H / 2 + theme.fontSize * 0.35, st.textColor, theme.fontSize),
     );
     if (n.sublabel) {
-      // 리프의 sublabel 과 같은 취급 — 한 단계 작은 글자, subColor.
+      // Treated like a leaf sublabel: one size smaller, subColor.
       parts.push(
         headerText(
           n.sublabel,
@@ -178,11 +180,11 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
       headerText(n.label, n.header!.align, r.x, r.x, r.w, r.y - 6, st.textColor, theme.fontSize),
     );
   } else {
-    // 리프(또는 헤더 없는 컨테이너) — 중앙 정렬 라벨(+서브라벨)
+    // Leaf (or a container without a header): centered label (+ sublabel)
     const cx = r.x + r.w / 2;
     const cy = r.y + r.h / 2;
-    // 리프도 같은 문제를 갖는다 — 상자 폭은 `defaultSize` 상수라 라벨 길이를 전혀 모른다
-    // (layout 은 텍스트를 재지 않는다). 헤더만 고치면 같은 넘침이 리프에 그대로 남는다.
+    // Leaves have the same problem: the box width is the constant `defaultSize` and knows nothing of the
+    // label length (layout does not measure text). Fixing only headers leaves the overflow on leaves.
     const availW = r.w - NODE_PAD * 2;
     if (icon) parts.push(renderIcon(icon, r.x + 8, r.y + 8));
     if (n.sublabel) {
@@ -198,7 +200,7 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
     }
   }
 
-  // collapsed → +N 자식수 뱃지
+  // collapsed → +N child count badge
   if (n.collapsed) {
     parts.push(badge(`+${n.childCount ?? 0}`, r.x + r.w - 6, r.y + 6, "end", theme));
   }
@@ -210,14 +212,14 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
 function renderIcon(icon: string, x: number, y: number): string {
   const dataUri = getIconDataUri(icon);
   if (dataUri) {
-    // 실제 팩 아이콘(공식 AWS 등)을 인라인 data URI 로 임베드 — 외부요청 0(R30).
+    // Embed the real pack icon (official AWS etc.) as an inline data URI: 0 external requests (R30).
     return (
       `<image class="af-icon" data-icon="${escAttr(icon)}" ` +
       `x="${num(x)}" y="${num(y)}" width="${num(ICON_SIZE)}" height="${num(ICON_SIZE)}" ` +
       `href="${escAttr(dataUri)}"/>`
     );
   }
-  // 미등록 아이콘: 2글자 폴백 플레이스홀더(W301 성격)
+  // unregistered icon: 2-letter fallback placeholder (W301 territory)
   const label = icon.replace(/^.*\//, "").slice(0, 2).toUpperCase();
   return (
     `<g class="af-icon" data-icon="${escAttr(icon)}">` +
@@ -241,7 +243,7 @@ function headerText(
 ): string {
   let x = startX;
   let anchor: "start" | "middle" | "end" = "start";
-  // 쓸 수 있는 폭 — start 는 아이콘 뒤부터, center·end 는 좌우 패딩을 뺀 전체.
+  // Usable width: for start, from after the icon; for center and end, the whole minus side padding.
   let avail = boxX + boxW - NODE_PAD - startX;
   if (align === "center") {
     x = boxX + boxW / 2;
@@ -256,15 +258,17 @@ function headerText(
 }
 
 /**
- * `maxWidth` 를 주면 **넘칠 때만** `textLength` 로 렌더러에게 맞춤을 맡긴다(백로그 #48 결정 (c)).
+ * With `maxWidth`, leaves fitting to the renderer via `textLength` **only when the text overflows**
+ * (backlog #48, decision (c)).
  *
- * 왜 clip 이 아닌가: 정적 SVG 에는 툴팁이 없어 **잘린 글자를 읽을 방법이 없다**. 캔버스는 clip +
- * 툴팁이 맞고(인터랙티브), export 는 눌러서라도 전문이 보이는 쪽이 맞다 — 같은 넘침에 두 렌더러가
- * 다른 처방을 받는 이유다.
+ * Why not clip: static SVG has no tooltip, so **there is no way to read clipped text**. On the
+ * canvas, clip + tooltip is right (interactive), while export should show the full text even if
+ * squeezed. That is why the two renderers treat the same overflow differently.
  *
- * 왜 조건부인가: `textLength` 는 **정확한** 진행 폭을 강제하므로 짧은 라벨에 붙이면 글자가 상자
- * 가득 **늘어난다**. 그래서 어림(`estimateTextWidth`)으로 넘침을 판정해 넘칠 때만 붙인다. 어림은
- * 상수표라 결정적이고, 틀려도 대가는 "간당간당한 라벨을 압축하거나 안 하거나" 뿐이다.
+ * Why conditional: `textLength` forces an **exact** advance width, so adding it to a short label
+ * **stretches** the text to fill the box. So overflow is judged by the estimate
+ * (`estimateTextWidth`) and it is added only then. The estimate is a constant table, hence
+ * deterministic, and when it is wrong the cost is only "a borderline label is or is not compressed".
  */
 function text(
   s: string,
@@ -308,7 +312,7 @@ function badge(
   );
 }
 
-// ── 엣지 ─────────────────────────────────────────────────────────
+// ── Edges ────────────────────────────────────────────────────────
 
 function renderEdge(e: SceneEdge, theme: Required<ThemeDef>): string {
   const st = e.style;
@@ -336,7 +340,7 @@ function renderEdge(e: SceneEdge, theme: Required<ThemeDef>): string {
     parts.push(marker(st.arrowStart, first, angle(second, first), st.color));
   }
 
-  // 레이블 / 병합 뱃지
+  // label / merge badge
   const anchorPt = edgeLabelAnchor(e);
   if (anchorPt) {
     const box = edgeLabelRect(e, theme.fontSize);
@@ -363,13 +367,13 @@ function angle(from: Vec2, to: Vec2): number {
   return Math.atan2(to.y - from.y, to.x - from.x);
 }
 
-/** 마커 도형을 끝점 좌표에 직접 그린다(방향각 a 는 진행 방향) */
+/** Draws the marker shape directly at the endpoint (direction angle a is the travel direction) */
 function marker(kind: ArrowMarker, p: Vec2, a: number, color: string): string {
   if (kind === "none") return "";
   const size = 9;
   const dx = Math.cos(a);
   const dy = Math.sin(a);
-  const px = -dy; // 수직 단위
+  const px = -dy; // perpendicular unit
   const py = dx;
   const pt = (mx: number, my: number) => `${num(mx)},${num(my)}`;
 

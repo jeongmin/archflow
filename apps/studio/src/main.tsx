@@ -6,10 +6,11 @@ import { installCssVars } from "./cssVars.js";
 import { loadTheme } from "./theme.js";
 import "./styles.css";
 
-// 크롬 토큰 → CSS 변수. `styles.css` 의 :hover·:focus-visible 이 인라인 스타일과 같은 값을 쓰게 한다.
+// Chrome tokens → CSS variables. Makes :hover and :focus-visible in `styles.css` use the same values
+// as inline styles.
 installCssVars(loadTheme());
 
-// ELK 를 Web Worker 로 오프메인 실행(R38) — 렌더 전에 주입.
+// Run ELK off the main thread in a Web Worker (R38): inject before render.
 installElkWorker();
 
 const rootEl = document.getElementById("root");

@@ -1,6 +1,7 @@
 /**
- * reparentOp — 드롭 시점 reparent 를 단일 DocPatchOp(node.move) 로 인코딩(R35).
- * 순수 함수. index 미지정 시 필드 자체를 생략한다(핸들러/inverse 계산의 "생략=끝에 추가" 관례 보존).
+ * reparentOp: encodes a reparent at drop time as a single DocPatchOp (node.move) (R35).
+ * A pure function. Without index the field is omitted entirely (keeps the "omitted = append at the
+ * end" convention of the handlers and the inverse computation).
  */
 import type { DocPatchOp, NodeId } from "@archflow/core";
 

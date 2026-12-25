@@ -1,78 +1,78 @@
-# archflow 코드 아키텍처 상세 설계 (v1)
+# archflow code architecture: detailed design (v1)
 
-> 대상: 다중 코딩 에이전트 병렬 구현. 이 문서는 구현 지시서이며, 여기 명세된 인터페이스가 계약(contract)이다.
-> 근거 확인: 프로토타입 `Services/archflow/src/data.ts`(Comp/Group/Edge/View 평면 모델), `src/FloatingEdge.tsx`(중심선-테두리 교점 + smoothstep) 를 읽고 반영했다.
+> Audience: multiple coding agents implementing in parallel. This document is an implementation brief, and the interfaces specified here are the contract.
+> Basis: written after reading the prototype's `Services/archflow/src/data.ts` (flat Comp/Group/Edge/View model) and `src/FloatingEdge.tsx` (center line and border intersection + smoothstep), and reflecting them.
 
 ---
 
-## 0. 설계 전제 요약
+## 0. Summary of design premises
 
-| 항목 | 결정 | 근거 |
+| Item | Decision | Rationale |
 |------|------|------|
-| 정본 포맷 | YAML (`*.af.yaml`), JSON 슈퍼셋 호환 | 주석 필수 요구. 내부 검증은 JSON Schema |
-| 실행 형태 | 정적 SPA + File System Access API | 설치 없음, 내부망 배포 용이 |
-| AI 연동 | 파일 편집 워크플로우 (에이전트가 YAML 수정 → 파일 감시 리로드) | 앱에 LLM 키 없음. MCP는 Phase 2 |
-| 노드 모델 | 재귀 박스(리프=카드, 자식 있으면 컨테이너), 엣지는 별도 리스트 | 프로토타입의 Comp/Group 이원 모델을 단일 재귀 모델로 통합 |
-| 레이아웃 | free + row/column/grid + 좌표 없는 노드는 ELK layered | "텍스트만으로 퀄리티" 목표에 자동배치 필수 |
-| 렌더 | React 19 + @xyflow/react v12, `parentId` + `extent:'parent'` | 프로토타입 검증 완료 |
+| Source-of-truth format | YAML (`*.af.yaml`), JSON superset compatible | Comments are a hard requirement. Internal validation uses JSON Schema |
+| Runtime form | Static SPA + File System Access API | No installation, easy to deploy on an internal network |
+| AI integration | File editing workflow (agent edits YAML → file watch reload) | No LLM key in the app. MCP is Phase 2 |
+| Node model | Recursive boxes (a leaf is a card, a node with children is a container), edges in a separate list | Unifies the prototype's two-part Comp/Group model into a single recursive model |
+| Layout | free + row/column/grid + ELK layered for nodes without coordinates | Auto layout is essential for the "quality from text alone" goal |
+| Rendering | React 19 + @xyflow/react v12, `parentId` + `extent:'parent'` | Verified in the prototype |
 
 ---
 
-## 1. 모노레포 패키지 구조 (pnpm workspaces)
+## 1. Monorepo package structure (pnpm workspaces)
 
 ```
 archflow/
 ├─ pnpm-workspace.yaml
 ├─ packages/
-│  ├─ core/      @archflow/core      스키마·도메인 모델·검증·패치 연산 + 디자인 토큰 (순수 TS, DOM 금지)
-│  ├─ io/        @archflow/io        YAML parse/serialize/마이그레이션/roundtrip 보존
-│  ├─ layout/    @archflow/layout    row·column·grid·free bbox + ELK 어댑터 (순수 함수)
-│  ├─ routing/   @archflow/routing   floating 직교 라우팅 + 증분 캐시 (순수 함수)
-│  ├─ icons/     @archflow/icons     아이콘 팩 매니페스트·리졸버 + SVG 에셋
-│  ├─ react/     @archflow/react     RF 어댑터·노드/엣지 컴포넌트·RenderFrame → RF 매핑
-│  ├─ export/    @archflow/export    SVG(순수 문자열)/PNG/standalone HTML
-│  └─ testkit/   @archflow/testkit   (dev 전용) 픽스처·fast-check arbitrary·골든 헬퍼
+│  ├─ core/      @archflow/core      schema, domain model, validation, patch ops + design tokens (pure TS, no DOM)
+│  ├─ io/        @archflow/io        YAML parse/serialize/migration/roundtrip preservation
+│  ├─ layout/    @archflow/layout    row·column·grid·free bbox + ELK adapter (pure functions)
+│  ├─ routing/   @archflow/routing   floating orthogonal routing + incremental cache (pure functions)
+│  ├─ icons/     @archflow/icons     icon pack manifest, resolver + SVG assets
+│  ├─ react/     @archflow/react     RF adapter, node/edge components, RenderFrame → RF mapping
+│  ├─ export/    @archflow/export    SVG (pure string)/PNG/standalone HTML
+│  └─ testkit/   @archflow/testkit   (dev only) fixtures, fast-check arbitraries, golden helpers
 └─ apps/
-   ├─ studio/    에디터 SPA (zustand 스토어·FSAA·감시·undo·정렬 UI)
-   └─ viewer/    읽기전용 뷰어 단일번들 (export 가 임베드 재사용)
+   ├─ studio/    editor SPA (zustand stores, FSAA, watching, undo, alignment UI)
+   └─ viewer/    read-only viewer single bundle (export embeds and reuses it)
 ```
 
-핵심 원칙: **브라우저 API 를 만지는 곳은 `apps/*` 와 `@archflow/react`, `@archflow/export`(PNG 부분)뿐**이다. core/io/layout/routing 은 Node 환경 vitest 로 테스트 가능한 순수 코드다.
+Core principle: **only `apps/*`, `@archflow/react` and `@archflow/export` (the PNG part) touch browser APIs**. core/io/layout/routing are pure code that can be tested with vitest in a Node environment.
 
-### 1.1 @archflow/core — 스키마·모델·검증·패치
+### 1.1 @archflow/core: schema, model, validation, patch
 
 ```ts
-// ── 식별자 ──────────────────────────────────────────────
-export type NodeId = string;      // /^[a-z][a-z0-9_-]*$/  (경로 아님, 전역 유일)
-export type EdgeId = string;      // 명시 없으면 `${from}--${kind ?? 'edge'}--${to}#${n}` 자동 파생
+// ── Identifiers ──────────────────────────────────────────────
+export type NodeId = string;      // /^[a-z][a-z0-9_-]*$/  (not a path, globally unique)
+export type EdgeId = string;      // derived as `${from}--${kind ?? 'edge'}--${to}#${n}` when not specified
 export type Point = { x: number; y: number };
 export type Size  = { w: number; h: number };
 
-// ── 문서 (YAML 1:1 대응, source of truth) ───────────────
+// ── Document (maps 1:1 to YAML, source of truth) ───────────────
 export interface ArchDoc {
   version: 1;
   meta?: { title?: string; description?: string };
-  variants?: Record<string, VariantStyle>;   // 노드 스타일 프리셋 (프로토타입 Variant 계승)
-  kinds?: Record<string, KindStyle>;         // 엣지 종류 프리셋 (색·대시·화살표·레이블)
-  nodes: NodeDef[];                          // 재귀 트리 — 문서 순서가 곧 정렬 기준
+  variants?: Record<string, VariantStyle>;   // node style presets (inherits the prototype's Variant)
+  kinds?: Record<string, KindStyle>;         // edge kind presets (color, dash, arrow, label)
+  nodes: NodeDef[];                          // recursive tree: document order is the ordering criterion
   edges: EdgeDef[];
   views?: ViewDef[];
 }
 
 export interface NodeDef {
   id: NodeId;
-  variant?: string;                 // variants 키 참조
+  variant?: string;                 // refers to a variants key
   label?: string;
   sublabel?: string;
-  icon?: string;                    // 아이콘 참조 문자열: "aws/rds" | "si/nginx" | "file:./x.svg"
+  icon?: string;                    // icon reference string: "aws/rds" | "si/nginx" | "file:./x.svg"
   badges?: string[];
   endpoint?: string;
   header?: { placement?: 'top' | 'bottom' | 'overlay'; align?: 'start' | 'center' | 'end' };
-  size?: Size;                      // 생략 = auto (리프: 측정, 컨테이너: 자식 bbox)
-  position?: Point;                 // 부모 상대 좌표. 생략 = 자동배치 대상(ELK 또는 부모 layout)
-  layout?: LayoutSpec;              // children 존재 시에만 유효 (기본 free)
+  size?: Size;                      // omitted = auto (leaf: measured, container: children bbox)
+  position?: Point;                 // parent-relative. Omitted = auto placement (ELK or parent layout)
+  layout?: LayoutSpec;              // valid only when children exist (default free)
   children?: NodeDef[];
-  collapsed?: boolean;              // 문서 기본값. 세션에서 오버라이드 가능
+  collapsed?: boolean;              // document default. Can be overridden per session
   tags?: string[];
 }
 
@@ -88,47 +88,47 @@ export type Padding = number | { t: number; r: number; b: number; l: number };
 
 export interface EdgeDef {
   id?: EdgeId;
-  from: NodeId;                     // 컨테이너 id 허용 (프로토타입의 그룹-엔드포인트 패턴 정식화)
+  from: NodeId;                     // container ids allowed (formalizes the prototype's group endpoint)
   to: NodeId;
-  kind?: string;                    // kinds 키 참조. 생략 = 'default'
+  kind?: string;                    // refers to a kinds key. Omitted = 'default'
   tags?: string[];
   label?: string;
-  route?: { waypoints?: Point[] };  // 수동 라우팅 오버라이드 (v1: 저장·통과만, 계산 미지원)
+  route?: { waypoints?: Point[] };  // manual routing override (v1: stored and passed through only)
 }
 
 export interface ViewDef {
   id: string; label: string;
-  include?: { kinds?: string[]; tags?: string[]; nodes?: NodeId[] };  // OR 매칭
-  mode?: 'dim' | 'hide';            // 비매칭 요소 처리. 기본 dim
-  focus?: NodeId[];                 // 강조 링
-  collapse?: NodeId[];              // 이 뷰에서 접을 컨테이너
+  include?: { kinds?: string[]; tags?: string[]; nodes?: NodeId[] };  // OR matching
+  mode?: 'dim' | 'hide';            // how non-matching elements are treated. Default dim
+  focus?: NodeId[];                 // highlight ring
+  collapse?: NodeId[];              // containers collapsed in this view
 }
 
 export interface VariantStyle {
   fill?: string; stroke?: string; strokeDash?: string; radius?: number;
   labelColor?: string; headerFill?: string; opacity?: number;
-  extends?: string;                 // 단일 상속 (사이클 금지 — 검증 대상)
+  extends?: string;                 // single inheritance (no cycles, checked by validation)
 }
 export interface KindStyle { color: string; dash?: string; width?: number; label?: string; arrow?: 'end'|'both'|'none' }
 ```
 
 ```ts
-// ── 해석 모델 (파생, 불변) ──────────────────────────────
+// ── Resolved model (derived, immutable) ──────────────────────────────
 export interface ResolvedModel {
-  docHash: string;                            // 정규화 JSON 의 sha-256 — 캐시 키
-  nodes: ReadonlyMap<NodeId, ResolvedNode>;   // 삽입 순서 = 문서 DFS 순서
+  docHash: string;                            // sha-256 of the normalized JSON, used as cache key
+  nodes: ReadonlyMap<NodeId, ResolvedNode>;   // insertion order = document DFS order
   rootIds: readonly NodeId[];
-  edges: readonly ResolvedEdge[];             // id 확정, kind 스타일 병합 완료
+  edges: readonly ResolvedEdge[];             // ids fixed, kind styles merged
   views: readonly ViewDef[];
   kinds: ReadonlyMap<string, Required<KindStyle>>;
 }
 export interface ResolvedNode {
   id: NodeId; parentId: NodeId | null;
-  depth: number; orderIndex: number;          // 형제 내 순서 (문서 순)
+  depth: number; orderIndex: number;          // order among siblings (document order)
   childIds: readonly NodeId[];
   isContainer: boolean;
   def: Readonly<NodeDef>;
-  effectiveStyle: Required<VariantStyle>;     // extends 체인 + 기본값 병합 결과
+  effectiveStyle: Required<VariantStyle>;     // result of merging the extends chain and defaults
 }
 export interface ResolvedEdge {
   id: EdgeId; from: NodeId; to: NodeId;
@@ -136,151 +136,151 @@ export interface ResolvedEdge {
   style: Required<KindStyle>;
 }
 
-// ── 공개 API ────────────────────────────────────────────
+// ── Public API ────────────────────────────────────────────
 export interface Diagnostic {
-  code: string;                    // 'AF001' 형식 — 부록 A 코드표
+  code: string;                    // 'AF001' format, see the code table in Appendix A
   severity: 'error' | 'warning';
   message: string;
-  path: (string | number)[];       // JSON Pointer 조각 — io.locate 로 소스 위치 변환
+  path: (string | number)[];       // JSON Pointer segments, mapped to a source position by io.locate
 }
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 
 export function validate(input: unknown): { doc?: ArchDoc; diagnostics: Diagnostic[] };
 export function resolve(doc: ArchDoc): Result<ResolvedModel, Diagnostic[]>;
-export const ARCHDOC_SCHEMA: object;          // JSON Schema draft 2020-12 (io·외부 에이전트 공유)
+export const ARCHDOC_SCHEMA: object;          // JSON Schema draft 2020-12 (shared by io and external agents)
 
-// ── 패치 연산 (모든 편집의 유일한 통로) ────────────────
+// ── Patch ops (the only route for every edit) ────────────────
 export type DocPatchOp =
   | { op: 'node.add';    parentId: NodeId | null; index?: number; node: NodeDef }
-  | { op: 'node.remove'; id: NodeId }                          // 연결 엣지 함께 제거 (inverse 에 포함)
+  | { op: 'node.remove'; id: NodeId }                          // also removes connected edges (included in inverse)
   | { op: 'node.move';   id: NodeId; parentId: NodeId | null; index?: number }
-  | { op: 'node.set';    id: NodeId; field: NodeField; value: unknown }  // position·size·label·layout 등
+  | { op: 'node.set';    id: NodeId; field: NodeField; value: unknown }  // position, size, label, layout, etc.
   | { op: 'edge.add';    edge: EdgeDef; index?: number }
   | { op: 'edge.remove'; id: EdgeId }
   | { op: 'edge.set';    id: EdgeId; field: EdgeField; value: unknown }
   | { op: 'view.upsert'; view: ViewDef }
   | { op: 'view.remove'; id: string };
 
-export interface PatchOutcome { doc: ArchDoc; inverse: DocPatchOp[] }   // undo 용 역연산
+export interface PatchOutcome { doc: ArchDoc; inverse: DocPatchOp[] }   // inverse ops for undo
 export function applyOps(doc: ArchDoc, ops: DocPatchOp[]): Result<PatchOutcome, Diagnostic>;
 ```
 
-**설계 근거**
-- 편집을 `DocPatchOp` 로 일원화하면 (a) undo 역연산이 공짜로 나오고, (b) `@archflow/io` 가 같은 op 를 YAML AST 최소편집으로 번역해 **주석을 보존**할 수 있으며, (c) Phase 2 MCP 서버가 동일 op 를 원격 명령으로 그대로 노출할 수 있다.
-- `ResolvedModel` 을 별도 층으로 두는 이유: layout/routing/react 가 트리 순회·variant 병합을 반복하지 않게 하고, `docHash` 로 파생물 캐시를 무효화한다.
-- 대안(직접 doc 뮤테이션 + immer): 구현은 쉬우나 AST 보존 편집·undo·MCP 재사용이 전부 별도 구현이 됨 → 기각.
+**Design rationale**
+- Unifying edits into `DocPatchOp` means (a) undo inverses come for free, (b) `@archflow/io` can translate the same ops into minimal edits of the YAML AST and **preserve comments**, and (c) the Phase 2 MCP server can expose the same ops as remote commands as they are.
+- Why `ResolvedModel` is a separate layer: it keeps layout/routing/react from repeating tree traversal and variant merging, and `docHash` invalidates the derived caches.
+- Alternative (mutating the doc directly + immer): easy to implement, but AST-preserving edits, undo and MCP reuse would each need a separate implementation → rejected.
 
-### 1.2 @archflow/io — YAML 왕복 보존
+### 1.2 @archflow/io: YAML round-trip preservation
 
 ```ts
-export interface SourceHandle { readonly text: string; /* opaque: yaml.Document + 라인 인덱스 */ }
+export interface SourceHandle { readonly text: string; /* opaque: yaml.Document + line index */ }
 export interface SourceRange { start: { line: number; col: number }; end: { line: number; col: number } }
 
 export function parse(text: string): {
   handle: SourceHandle;
-  json: unknown;                    // 검증 전 원시값 — core.validate 에 넘김
-  errors: Diagnostic[];             // YAML 문법 오류 (code 'AFY**')
+  json: unknown;                    // raw value before validation, passed to core.validate
+  errors: Diagnostic[];             // YAML syntax errors (code 'AFY**')
 };
 export function applyToSource(handle: SourceHandle, ops: DocPatchOp[]): SourceHandle;
 export function toText(handle: SourceHandle): string;
-export function createSource(doc: ArchDoc): SourceHandle;          // 신규 문서 (정규 키 순서로 생성)
+export function createSource(doc: ArchDoc): SourceHandle;          // new document (canonical key order)
 export function migrate(json: unknown): { json: unknown; fromVersion: number; applied: string[] };
 export function locate(handle: SourceHandle, path: (string|number)[]): SourceRange | null;
 ```
 
-**왕복 보존 전략(핵심 결정)**: `eemeli/yaml` 패키지의 `Document`(CST 보존 모드)를 유지한 채, `DocPatchOp` 를 **AST 노드 단위 최소 편집**으로 번역한다. 모델 → 전체 재직렬화는 절대 하지 않는다. 이로써 사람이 남긴 주석·키 순서·anchor 가 드래그 한 번에 날아가는 문제를 구조적으로 차단한다.
-- `node.set position` → 해당 매핑의 `position` 스칼라만 교체.
-- `node.add` → 부모 `children` 시퀀스의 index 위치에 새 매핑 삽입(신규 노드만 정규 키 순서).
-- 트레이드오프: 구현 난도가 재직렬화 대비 높다. 대신 op 종류가 유한(9종)해서 op별 번역기 + roundtrip property 테스트로 통제 가능.
+**Round-trip preservation strategy (key decision)**: keep the `Document` (CST-preserving mode) of the `eemeli/yaml` package and translate `DocPatchOp` into **minimal edits at the AST node level**. Never reserialize the whole model. This structurally prevents the problem of the comments, key order and anchors people wrote being wiped out by a single drag.
+- `node.set position` → replaces only the `position` scalar of that mapping.
+- `node.add` → inserts a new mapping at the index position of the parent's `children` sequence (only the new node uses canonical key order).
+- Trade-off: harder to implement than reserialization. In return, the set of op kinds is finite (9 kinds), so it stays controllable with a translator per op + roundtrip property tests.
 
-### 1.3 @archflow/layout — 순수 레이아웃
+### 1.3 @archflow/layout: pure layout
 
 ```ts
-export interface Rect { x: number; y: number; w: number; h: number }   // 절대(월드) 좌표
+export interface Rect { x: number; y: number; w: number; h: number }   // absolute (world) coordinates
 export interface LayoutResult {
-  rects: ReadonlyMap<NodeId, Rect>;          // collapsed 컨테이너는 헤더 크기로 축소, 내부 노드 제외
+  rects: ReadonlyMap<NodeId, Rect>;          // collapsed containers shrink to header size, inner nodes excluded
   contentBounds: Rect;
-  autoPositioned: readonly NodeId[];         // ELK 가 배치한 노드 — "좌표 되쓰기(bake)" 후보
+  autoPositioned: readonly NodeId[];         // nodes placed by ELK, candidates for "bake coordinates"
 }
-export interface MeasureContext {            // DOM 의존 절단점 — 주입식
+export interface MeasureContext {            // the cut point for DOM dependencies, injected
   measureLabel(text: string, style: TextStyle): Size;
 }
 export interface ElkAdapter { layout(g: ElkGraphInput): Promise<ElkGraphOutput> }
 
 export interface LayoutOptions {
   measure: MeasureContext;
-  elk?: ElkAdapter;                          // 좌표 없는 루트 노드 존재 시 필수
-  collapsed?: ReadonlySet<NodeId>;           // 세션 오버라이드 병합 결과
+  elk?: ElkAdapter;                          // required when a root node without coordinates exists
+  collapsed?: ReadonlySet<NodeId>;           // result of merging session overrides
 }
 export function computeLayout(model: ResolvedModel, opts: LayoutOptions): Promise<LayoutResult>;
 export function computeLayoutSync(model: ResolvedModel, opts: Omit<LayoutOptions,'elk'>): LayoutResult;
-  // 모든 노드에 position 이 있을 때의 빠른 경로 (드래그 중 프레임마다 호출)
+  // fast path when every node has a position (called on every frame during a drag)
 
-// 정렬 도구 — 좌표 계산만 하고 DocPatchOp 로 반환 (실행은 studio)
+// Alignment tools: they only compute coordinates and return DocPatchOp (studio executes them)
 export function alignNodes(rects, ids: NodeId[], mode: 'left'|'right'|'top'|'bottom'|'center-x'|'center-y'): DocPatchOp[];
 export function distributeNodes(rects, ids: NodeId[], axis: 'x'|'y'): DocPatchOp[];
 
-// 결정적 텍스트 측정 — 번들 폰트 메트릭 테이블 기반 (§4)
+// Deterministic text measurement, based on a bundled font metrics table (§4)
 export function createMetricMeasure(metrics: FontMetricsTable): MeasureContext;
 ```
 
-**패스 구조 (구현 지시)**
-1. **Pass A — intrinsic size (bottom-up)**: 리프는 `size` 있으면 그대로, 없으면 `measureLabel` 로 카드 크기 산출. 컨테이너는 layout mode 별 규칙으로 자식 배치 후 bbox + padding.
-2. **Pass B — ELK (필요 시)**: `position` 없는 형제들만 모아 ELK layered 에 투입. 좌표 있는 노드는 `elk.fixed` 로 고정. 컨테이너 내부에도 재귀 적용(ELK hierarchical).
-3. **Pass C — 절대좌표 확정(top-down)**: 부모 상대 → 월드 좌표 누적, 0.01 단위 반올림(§4).
+**Pass structure (implementation instructions)**
+1. **Pass A, intrinsic size (bottom-up)**: a leaf with `size` uses it as is; otherwise `measureLabel` computes the card size. A container places its children by the rules of its layout mode, then takes bbox + padding.
+2. **Pass B, ELK (when needed)**: only the siblings without `position` are collected and fed into ELK layered. Nodes with coordinates are pinned with `elk.fixed`. Applied recursively inside containers too (ELK hierarchical).
+3. **Pass C, fix absolute coordinates (top-down)**: accumulate parent-relative → world coordinates, round to 0.01 units (§4).
 
-collapsed 컨테이너: Pass A 에서 자식을 계산하지 않고 헤더 크기(측정)로 리프 취급. 내부 노드는 `rects` 에서 제외 → routing 이 `collapsedProxy` 로 엣지를 컨테이너에 재부착.
+Collapsed container: Pass A does not compute its children and treats it as a leaf of header size (measured). Inner nodes are excluded from `rects` → routing reattaches their edges to the container through `collapsedProxy`.
 
-### 1.4 @archflow/routing — floating 직교 라우팅
+### 1.4 @archflow/routing: floating orthogonal routing
 
 ```ts
 export type Side = 'top' | 'right' | 'bottom' | 'left';
 export interface EdgePath {
-  points: readonly Point[];        // 직교 폴리라인 (모서리 라운딩은 svgPath 에서)
+  points: readonly Point[];        // orthogonal polyline (corner rounding happens in svgPath)
   sourceSide: Side; targetSide: Side;
-  svgPath: string;                 // borderRadius 적용된 d 문자열
+  svgPath: string;                 // the d string with borderRadius applied
   labelAnchor: Point;
 }
 export interface RoutingInput {
   rects: ReadonlyMap<NodeId, Rect>;
   edges: readonly ResolvedEdge[];
-  collapsedProxy: ReadonlyMap<NodeId, NodeId>;   // 숨은 노드 → 보이는 조상 컨테이너
+  collapsedProxy: ReadonlyMap<NodeId, NodeId>;   // hidden node → visible ancestor container
 }
 export function routeAll(input: RoutingInput, opts?: RoutingOptions): ReadonlyMap<EdgeId, EdgePath>;
 export function routeOne(edge: ResolvedEdge, source: Rect, target: Rect, opts?): EdgePath;
 
-// 증분 캐시: rect 가 변한 노드에 물린 엣지만 재계산 (§7)
+// Incremental cache: recompute only the edges attached to nodes whose rect changed (§7)
 export function createRoutingCache(): {
   update(input: RoutingInput): ReadonlyMap<EdgeId, EdgePath>;
 };
-// 같은 (from,to) 쌍 다중 엣지 병렬 오프셋
+// parallel offsets for multiple edges between the same (from,to) pair
 export function fanOffsets(edges: readonly ResolvedEdge[]): ReadonlyMap<EdgeId, number>;
 ```
 
-프로토타입 `FloatingEdge.tsx` 의 교점·sideOf 알고리즘을 **React 훅에서 분리해 순수 함수로 이식**한다. React 컴포넌트는 `useInternalNode` 대신 `EdgePath` 를 props 로 받기만 한다(측정을 RF 내부 상태에 의존하지 않게 되어 React19+RF12 ResizeObserver 이슈의 영향 범위도 줄어든다).
+The intersection and sideOf algorithms of the prototype's `FloatingEdge.tsx` are **separated from the React hooks and ported into pure functions**. The React component only receives `EdgePath` as a prop instead of calling `useInternalNode` (since measurement no longer depends on RF internal state, this also narrows the impact of the React19+RF12 ResizeObserver issue).
 
-> [!note] 구현 현황 (2026-09-29) — 장애물 회피가 들어왔다
-> 위 스케치의 `routeAll`/`createRoutingCache` 형태 대신 **RouteFn 단일 함수 주입**(core
-> `route-contract.ts`)으로 구현돼 있고, 여기에 `obstacles?: readonly Rect[]` 를 옵션으로 더했다
-> (R9 비파괴 — 생략 시 기존과 문자 그대로 동일).
+> [!note] Implementation status (2026-09-29): obstacle avoidance is in
+> Instead of the `routeAll`/`createRoutingCache` shape in the sketch above, it is implemented as **injection of a single RouteFn function**
+> (core `route-contract.ts`), and `obstacles?: readonly Rect[]` was added to it as an option
+> (R9 non-breaking: when omitted, the behavior is literally identical to before).
 >
-> - **수집은 scene, 기하는 routing**: scene 이 가시 rect 에서 양 끝 자신·조상·자손을 빼고 넘긴다.
->   조상을 남기면 안에서 밖으로 나가는 통로가 막히고, 자손을 남기면 컨테이너 부착점의 진출로가
->   막히고, 남의 컨테이너를 빼면 밴드 관통이 되살아난다.
-> - **알고리즘**(`routing/avoid.ts`): 장애물을 12px 부풀리고 그 경계 좌표로 성긴 격자를 만들어
->   A\*(맨해튼 + 꺾임당 40px 페널티). 세 겹의 보수성 — 기존 smoothstep 경로가 깨끗하면 그대로,
->   회피 실패(포위)면 관통하는 기존 경로로 폴백(선이 사라지는 것이 최악), waypoints 는 수동
->   경로라 회피가 개입하지 않는다.
-> - **R29 와의 관계**: smoothstep 의존 "허용" 은 그대로다 — 깨끗한 경로와 폴백이 여전히 그 출력이고,
->   회피 경로만 자체 폴리라인 + `roundedOrthogonalPath` 다. 캔버스·export 는 scene 이 확정한
->   svgPath 를 그대로 그리므로 D2(문자 단위 동일)는 구조적으로 유지된다.
-> - **ELK 위임은 스파이크로 기각**: `fixed` 는 라우팅을 계산하지 않고(sections 0 에러),
->   `INTERACTIVE` 는 좌표를 힌트로만 쓰고 재배치하며(R37 위반), `INCLUDE_CHILDREN` 은 전 계층을
->   ELK 가 다시 배치해야 해서 스코프 실행과 비호환이다. 캔버스 드래그(좌표)가 핵심 UX 인 이상
->   배치와 분리된 라우터가 필요했다.
-> - **실측**: AWS 개발환경 문서(39노드·17엣지) 관통 25→0, platform 8→0. compile 평균 2.4ms
->   (회피 포함)라 드래그 프리뷰 프레임 예산 안이다. 위 스케치의 증분 캐시는 여전히 미구현이고,
->   이 수치가 "전체 재계산 == 증분" 보장(DoD)을 당분간 지탱한다.
+> - **scene collects, routing does the geometry**: scene takes the visible rects, removes the two endpoints, their ancestors and their descendants, and passes the rest.
+>   Keeping ancestors would block the way from inside to outside, keeping descendants would block the exit path from a container's attachment point,
+>   and removing other containers would bring back edges running through bands.
+> - **Algorithm** (`routing/avoid.ts`): inflate the obstacles by 12px, build a sparse grid from their boundary coordinates and run
+>   A\* (Manhattan + a 40px penalty per bend). Three layers of conservatism: if the existing smoothstep path is clean it is kept as is,
+>   if avoidance fails (the edge is surrounded) it falls back to the existing path that runs through (a disappearing edge is the worst case), and waypoints are a manual
+>   route, so avoidance does not intervene.
+> - **Relation to R29**: the "allowance" for depending on smoothstep is unchanged. Clean paths and fallbacks are still its output,
+>   and only avoidance paths are our own polyline + `roundedOrthogonalPath`. Canvas and export draw the svgPath fixed by scene
+>   as it is, so D2 (identical character for character) holds structurally.
+> - **Delegating to ELK was rejected by a spike**: `fixed` does not compute routing (sections 0 error),
+>   `INTERACTIVE` uses coordinates only as hints and rearranges (violates R37), and `INCLUDE_CHILDREN` requires ELK to lay out
+>   the whole hierarchy again, so it is incompatible with scoped execution. As long as canvas dragging (coordinates) is the core UX,
+>   a router separate from placement was needed.
+> - **Measured**: on the AWS development environment document (39 nodes, 17 edges) run-throughs went 25→0, platform 8→0. compile takes 2.4ms on average
+>   (including avoidance), within the frame budget for drag previews. The incremental cache in the sketch above is still not implemented,
+>   and this figure supports the "full recompute == incremental" guarantee (DoD) for the time being.
 
 ### 1.5 @archflow/icons
 
@@ -289,20 +289,20 @@ export interface IconEntry { id: string; pack: string; path: string; terms: stri
 export interface IconManifest { packs: { id: string; label: string; icons: IconEntry[] }[] }
 export function resolveIcon(ref: string, baseUrl: string): { url: string } | { inline: string } | null;
 export function searchIcons(manifest: IconManifest, query: string): IconEntry[];
-export async function inlineIcon(ref: string, fetcher: (url: string) => Promise<string>): Promise<string>; // export 용 data URI
+export async function inlineIcon(ref: string, fetcher: (url: string) => Promise<string>): Promise<string>; // data URI for export
 ```
 
-에셋: 현 프로토타입의 `/public/icons`(AWS 공식 + simple-icons)를 이 패키지 `assets/` 로 이관, 빌드 시 매니페스트 JSON 자동 생성 스크립트 포함.
+Assets: move the current prototype's `/public/icons` (official AWS + simple-icons) into this package's `assets/`, including a script that generates the manifest JSON at build time.
 
 ### 1.6 @archflow/react
 
 ```ts
-export interface RenderFrame {                 // 한 프레임에 필요한 모든 파생물의 불변 스냅샷
+export interface RenderFrame {                 // immutable snapshot of every derived value one frame needs
   model: ResolvedModel;
   rects: ReadonlyMap<NodeId, Rect>;
   edgePaths: ReadonlyMap<EdgeId, EdgePath>;
   viewState: ViewState;
-  revision: number;                            // 증가 카운터 — 메모 키
+  revision: number;                            // increasing counter, used as memo key
 }
 export interface ViewState {
   activeViewId: string | null;
@@ -312,7 +312,7 @@ export interface ViewState {
   hiddenNodes: ReadonlySet<NodeId>; hiddenEdges: ReadonlySet<EdgeId>;
 }
 export type EditorIntent =
-  | { type: 'node.dragEnd'; id: NodeId; position: Point }     // 부모 상대좌표로 환산 완료 상태
+  | { type: 'node.dragEnd'; id: NodeId; position: Point }     // already converted to parent-relative
   | { type: 'node.select'; ids: NodeId[]; additive: boolean }
   | { type: 'container.toggleCollapse'; id: NodeId }
   | { type: 'view.activate'; id: string | null }
@@ -322,293 +322,293 @@ export type EditorIntent =
 export function ArchflowCanvas(props: {
   frame: RenderFrame;
   onIntent: (i: EditorIntent) => void;
-  interactive?: boolean;                       // false = viewer/export 모드
+  interactive?: boolean;                       // false = viewer/export mode
   iconBaseUrl: string;
 }): JSX.Element;
 
-export function toReactFlow(frame: RenderFrame): { nodes: RFNode[]; edges: RFEdge[] };  // 테스트 가능하게 노출
-export function computeViewState(model: ResolvedModel, view: ViewDef | null, session: SessionOverrides): ViewState; // 순수
-export function createDomMeasure(font: FontSpec): MeasureContext;   // canvas measureText 기반 (studio 폴백용)
+export function toReactFlow(frame: RenderFrame): { nodes: RFNode[]; edges: RFEdge[] };  // exposed for testing
+export function computeViewState(model: ResolvedModel, view: ViewDef | null, session: SessionOverrides): ViewState; // pure
+export function createDomMeasure(font: FontSpec): MeasureContext;   // canvas measureText based (studio fallback)
 ```
 
-**중요 규칙**: `@archflow/react` 는 상태를 소유하지 않는다. `RenderFrame` 을 받아 그리고 `EditorIntent` 를 올려보낼 뿐이다(제어 컴포넌트). 드래그 중 임시 좌표만 RF 내부 상태로 허용하고, `dragEnd` 에서 intent 로 확정한다.
+**Important rule**: `@archflow/react` owns no state. It only receives a `RenderFrame`, draws it and sends `EditorIntent` up (a controlled component). Only temporary coordinates during a drag are allowed as RF internal state, and they are committed as an intent at `dragEnd`.
 
 ### 1.7 @archflow/export
 
 ```ts
 export function renderSvg(frame: RenderFrame, opts: {
-  inlineIcons: ReadonlyMap<string, string>;    // ref → data URI (icons.inlineIcon 으로 준비)
+  inlineIcons: ReadonlyMap<string, string>;    // ref → data URI (prepared with icons.inlineIcon)
   embedFont?: { family: string; woff2Base64: string };
   background?: string;
-}): string;                                     // DOM 불필요 — 순수 문자열 조립 (결정적)
+}): string;                                     // no DOM needed: pure string assembly (deterministic)
 
-export async function renderPng(svg: string, opts: { scale?: number }): Promise<Blob>;  // 브라우저 전용
+export async function renderPng(svg: string, opts: { scale?: number }): Promise<Blob>;  // browser only
 export function renderStandaloneHtml(opts: {
-  sourceText: string;                           // YAML 원문 그대로 임베드 (재추출 가능)
-  viewerBundleJs: string;                       // apps/viewer 단일 IIFE 번들 (§8)
+  sourceText: string;                           // the YAML source embedded as is (can be extracted again)
+  viewerBundleJs: string;                       // single IIFE bundle of apps/viewer (§8)
   inlineIcons: ReadonlyMap<string, string>;
   title?: string;
 }): string;
 ```
 
-SVG 는 DOM 스크린샷이 아니라 **layout+routing 결과로부터 직접 생성**한다. 화면 렌더와 export 가 같은 `RenderFrame` 을 소비하므로 시각적 동등성이 구조적으로 보장되고, 골든 테스트(문자열 비교)가 가능해진다.
+SVG is **generated directly from the layout+routing results**, not from a DOM screenshot. The screen renderer and export consume the same `RenderFrame`, so visual equivalence is guaranteed structurally, and golden tests (string comparison) become possible.
 
 ---
 
-## 2. 의존 방향 규칙
+## 2. Dependency direction rules
 
 ```
                     ┌─────────────────────────────┐
  apps/studio ──────▶│ react │ export │ io │ icons │──┐
- apps/viewer ──────▶│ react │ export(일부)         │  │
+ apps/viewer ──────▶│ react │ export (partial)    │  │
                     └──────┬──────────────────────┘  │
                            │ layout │ routing ◀──────┘
                            └──────┬───────────┘
                                   ▼
-                                core          (외부 의존: 없음. ajv 만 허용)
+                                core          (external deps: none. only ajv allowed)
 ```
 
-| 패키지 | 의존 허용 | 금지 (위반 시 CI 실패) |
+| Package | Allowed dependencies | Forbidden (CI fails on violation) |
 |--------|-----------|------------------------|
-| core | (없음) + `ajv` | DOM, React, yaml, elkjs — 일체 금지 |
+| core | (none) + `ajv` | DOM, React, yaml, elkjs: all forbidden |
 | io | core, `yaml` | DOM, React, layout/routing |
-| layout | core, `elkjs`(어댑터 내부에서만) | DOM, React, io |
-| routing | core | DOM, React, io, layout (**Rect 는 layout 이 아닌 core 에 정의** — 이 결합 차단용) |
-| icons | (없음) | 전부 |
-| react | core, layout, routing, icons, `@xyflow/react` | io (파일 개념 없음), export |
-| export | core, layout, routing, icons | react (SVG 를 React 로 그리지 않는다), io |
-| studio | 전부 | — |
-| viewer | core, io(parse만), layout, routing, react, icons | export, FSAA |
-| testkit | core, io | (dev 전용, 어디에도 런타임 의존되지 않음) |
+| layout | core, `elkjs` (inside the adapter only) | DOM, React, io |
+| routing | core | DOM, React, io, layout (**Rect is defined in core, not layout**, to block this coupling) |
+| icons | (none) | everything |
+| react | core, layout, routing, icons, `@xyflow/react` | io (no notion of files), export |
+| export | core, layout, routing, icons | react (SVG is not drawn with React), io |
+| studio | everything | — |
+| viewer | core, io (parse only), layout, routing, react, icons | export, FSAA |
+| testkit | core, io | (dev only, never a runtime dependency of anything) |
 
-- 강제 수단: `eslint-plugin-boundaries`(또는 dependency-cruiser) 규칙 파일을 WP0 산출물에 포함. `package.json` 의 `dependencies` 도 이 표와 일치해야 한다.
-- **금지 이유 명시**: react→io 를 끊는 것은 "문서가 어디서 왔는지(파일/문자열/네트워크)"를 렌더 층이 모르게 하기 위함. export→react 를 끊는 것은 SSR/headless 없이 순수 문자열 SVG 를 얻기 위함.
+- Enforcement: include an `eslint-plugin-boundaries` (or dependency-cruiser) rule file in the WP0 deliverables. The `dependencies` in `package.json` must also match this table.
+- **Reasons for the bans**: cutting react→io keeps the render layer unaware of "where the document came from (file/string/network)". Cutting export→react is what gives a pure string SVG without SSR or headless.
 
 ---
 
-## 3. 상태 관리 설계 (studio) — 3층 단방향
+## 3. State management design (studio): three layers, one direction
 
 ```
 ┌─ L1 Source ────────────┐   parse/validate    ┌─ L2 Domain ────────────┐  layout/route  ┌─ L3 View ───────────────┐
-│ text (정본)             │ ──────────────────▶ │ ArchDoc                │ ─────────────▶ │ LayoutResult             │
-│ SourceHandle (YAML AST)│                     │ ResolvedModel (파생)    │                │ EdgePaths                │
+│ text (source of truth) │ ──────────────────▶ │ ArchDoc                │ ─────────────▶ │ LayoutResult             │
+│ SourceHandle (YAML AST)│                     │ ResolvedModel (derived)│                │ EdgePaths                │
 │ fileHandle·dirty·mtime │ ◀────────────────── │ diagnostics            │                │ ViewState → RenderFrame  │
-└────────────────────────┘  applyToSource(ops) └────────────────────────┘                │ RF nodes/edges (파생)    │
+└────────────────────────┘  applyToSource(ops) └────────────────────────┘                │ RF nodes/edges (derived) │
          ▲                                              ▲                                └──────────────────────────┘
          │                                              │                                        │ EditorIntent
          └─────────────── CommandBus ◀── DocPatchOp[] ◀─┴────────────────────────────────────────┘
 ```
 
-### 3.1 zustand 스토어 분할 (파일 소유권 = WP 경계)
+### 3.1 zustand store split (file ownership = WP boundary)
 
-| 스토어 | 파일 | 소유 상태 | 파생 계산 |
+| Store | File | Owned state | Derived computation |
 |--------|------|-----------|-----------|
 | `sourceStore` | `stores/source.ts` | text, SourceHandle, fileHandle, dirty, lastDiskMtime | — |
-| `docStore` | `stores/doc.ts` | ArchDoc, ResolvedModel, diagnostics | text 변경 구독 → parse→validate→resolve |
-| `sceneStore` | `stores/scene.ts` | LayoutResult, EdgePaths, revision | model/collapsed 변경 구독 → computeLayout(worker)→routingCache.update |
-| `uiStore` | `stores/ui.ts` | selection, hover, activeView, collapsed 오버라이드, 패널 상태 | computeViewState |
-| `historyStore` | `stores/history.ts` | undo/redo 스택 (`{ops, inverse, label}[]`) | — |
-| `syncStore` | `stores/sync.ts` | 감시 상태, 외부 변경 감지, 병합 상태 | — |
+| `docStore` | `stores/doc.ts` | ArchDoc, ResolvedModel, diagnostics | subscribes to text changes → parse→validate→resolve |
+| `sceneStore` | `stores/scene.ts` | LayoutResult, EdgePaths, revision | subscribes to model/collapsed changes → computeLayout (worker)→routingCache.update |
+| `uiStore` | `stores/ui.ts` | selection, hover, activeView, collapsed overrides, panel state | computeViewState |
+| `historyStore` | `stores/history.ts` | undo/redo stacks (`{ops, inverse, label}[]`) | — |
+| `syncStore` | `stores/sync.ts` | watch state, external change detection, merge state | — |
 
-> [!note] 구현 현황 (2026-07-30) — 스토어 분할은 부분 이행이다
-> 이 표는 6개 스토어를 그렸지만 구현은 다르게 자랐다: `sourceStore`·`docStore`·`sceneStore`·`historyStore`·`syncStore` 의 소유 상태가 **하나의 `editorStore`**(`apps/studio/src/store/editorStore.ts`)에 합쳐져 있다. 3계층 IR(source → doc/model → scene)이 한 파이프라인으로 흐르고 그 사이에 관찰 지점이 필요하지 않아서, 쪼개면 스토어 간 구독 배선이 계산보다 커졌다.
+> [!note] Implementation status (2026-07-30): the store split is partially done
+> This table drew 6 stores, but the implementation grew differently: the state owned by `sourceStore`, `docStore`, `sceneStore`, `historyStore` and `syncStore` is merged into **a single `editorStore`** (`apps/studio/src/store/editorStore.ts`). The 3-layer IR (source → doc/model → scene) flows as one pipeline and nothing needs to observe it in between, so splitting it would have made the subscription wiring between stores bigger than the computation.
 >
-> `uiStore` 는 **패널 상태만** 먼저 떼어냈다(`apps/studio/src/panels.ts` — 팔레트·인스펙터·소스·진단, 즉 폭을 먹는 컬럼 넷) — 전에는 App 지역 상태 3개 + Toolbar prop 6개 + 키 분기 3개로 흩어져 있었고, 그 흩어짐이 실제 비용을 냈다(§1.1 의 `Mod+B` / `Mod+Alt+B` 가 분기 순서에 가려지는 함정을 주석으로 막고 있었다 — 지금은 표 조회라 함정이 없다). 나머지(selection·hover·activeView·collapsed)는 아직 App 지역 상태와 `editorStore.viewState` 에 나뉘어 있다.
+> For `uiStore`, **only the panel state** was split out first (`apps/studio/src/panels.ts`: palette, inspector, source and diagnostics, that is, the four columns that take up width). Before, it was scattered over 3 local states in App + 6 Toolbar props + 3 key branches, and that scattering had a real cost (a comment was guarding against the trap in §1.1 where `Mod+B` / `Mod+Alt+B` were shadowed by branch order; it is a table lookup now, so the trap is gone). The rest (selection, hover, activeView, collapsed) is still divided between local App state and `editorStore.viewState`.
 >
-> 패널만 먼저 옮긴 이유는 **§1.1 자동 접힘이 그것을 요구**했기 때문이다 — "1280 미만이면 팔레트 자동 접힘" 은 사용자가 아닌 주체가 값을 정하는 요구이고, 그때까지 쓰던 `usePersistentToggle` 은 `toggle()` 만 노출해 외부에서 "접어라" 를 시킬 수 없었다. `setPanel(name, open, {persist: false})` 로 **화면만 접고 저장된 사용자 설정은 남긴다** — 창을 잠깐 좁혔다고 설정이 영구히 지워지면 안 된다.
+> Panels moved first because **auto-collapse in §1.1 required it**: "collapse the palette automatically below 1280" is a requirement where someone other than the user decides the value, and `usePersistentToggle`, used until then, only exposed `toggle()`, so nothing outside could tell it to "collapse". `setPanel(name, open, {persist: false})` **collapses only on screen and keeps the saved user preference**: narrowing the window for a moment must not erase the setting for good.
 >
-> 파일 위치가 표(`stores/ui.ts`)와 다른 것은 studio 의 기존 관례를 따른 것이다 — 같은 패턴의 선행 사례 `canvasReadout.ts` 도 `src/` 루트에 있다.
+> The file location differs from the table (`stores/ui.ts`) because it follows the existing studio convention: an earlier case of the same pattern, `canvasReadout.ts`, also sits at the root of `src/`.
 
-### 3.2 편집 파이프라인 (단방향 유일 경로)
+### 3.2 Edit pipeline (the single one-way path)
 
 ```ts
-// commands/bus.ts — 모든 편집은 이 함수 하나만 통과한다
+// commands/bus.ts: every edit goes through this one function
 async function dispatch(ops: DocPatchOp[], label: string) {
-  const outcome = applyOps(docStore.doc, ops);                  // 1. 도메인 선검증 (실패 시 UI 토스트)
+  const outcome = applyOps(docStore.doc, ops);                  // 1. domain pre-validation (UI toast on failure)
   if (!outcome.ok) return notify(outcome.error);
-  const handle  = applyToSource(sourceStore.handle, ops);       // 2. AST 최소편집 (주석 보존)
-  sourceStore.commit(handle, toText(handle));                   // 3. L1 갱신 → L2·L3 자동 파생
-  historyStore.push({ ops, inverse: outcome.inverse, label });  // 4. undo 스택 (source 층 위 op 단위)
-  saveScheduler.requestSave();                                  // 5. 디바운스(500ms) FSAA 저장
+  const handle  = applyToSource(sourceStore.handle, ops);       // 2. minimal AST edit (keeps comments)
+  sourceStore.commit(handle, toText(handle));                   // 3. update L1 → L2 and L3 derive automatically
+  historyStore.push({ ops, inverse: outcome.inverse, label });  // 4. undo stack (per op, above the source layer)
+  saveScheduler.requestSave();                                  // 5. debounced (500ms) FSAA save
 }
-// undo = dispatch(entry.inverse, ...) — 단 history push 대신 redo 스택 이동
+// undo = dispatch(entry.inverse, ...), but moves to the redo stack instead of pushing to history
 ```
 
-- **undo 스택 위치**: L1 위의 op 레벨. 텍스트 스냅샷 undo 는 주석 보존과 충돌하지 않지만 메모리·의미 단위가 나쁘다. op-inverse 방식이 정확하고, 20개마다 텍스트 체크포인트를 함께 저장해 inverse 버그 시 복구선을 확보한다.
-- 드래그 중에는 dispatch 하지 않는다. RF 임시 상태로 움직이고 `dragEnd` intent 에서 `node.set position` 1건을 dispatch(undo 1단위 = 드래그 1회).
+- **Where the undo stack lives**: at the op level above L1. Text snapshot undo does not conflict with comment preservation, but it is poor in memory use and semantic granularity. The op-inverse approach is precise, and a text checkpoint is saved every 20 entries to secure a recovery line in case of an inverse bug.
+- Do not dispatch during a drag. Move with RF temporary state and dispatch a single `node.set position` from the `dragEnd` intent (1 undo unit = 1 drag).
 
-> [!warning] 구현 현황 (2026-09-30) — **계획과 적용 사이에 틈이 있다**, 명령형 편집은 줄에 세운다
-> 실제 스토어의 `dispatch` 는 문서(`doc`)를 즉시 바꾸지만, 편집을 **계획**하는 쪽이 읽는 model·scene 은
-> 비동기 `recompute`(레이아웃)가 끝나야 갱신된다. 그래서 한 레이아웃 창 안에 두 번 들어온 입력은 둘 다
-> 옛 상태로 계획한다. 실측: 화살표 3번 → 1px · `Mod+D`·`Mod+G`·팔레트 두 번 → 같은 id 두 번 → **E202 로
-> 문서가 깨짐** · `Delete`·`Mod+Shift+G` 두 번 → 이미 지운 것을 또 지워 E999 · 정렬 두 번 → 빈 undo 엔트리.
+> [!warning] Implementation status (2026-09-30): **there is a gap between planning and applying**, so imperative edits are queued
+> The real store's `dispatch` changes the document (`doc`) immediately, but the model and scene read by the side that **plans** an edit
+> are updated only after the asynchronous `recompute` (layout) finishes. So two inputs that arrive within one layout window both
+> plan from the old state. Measured: 3 arrow presses → 1px · `Mod+D`, `Mod+G` or the palette twice → the same id twice → **the document
+> breaks with E202** · `Delete` or `Mod+Shift+G` twice → deletes what was already deleted, E999 · align twice → an empty undo entry.
 >
-> studio 는 **한 번의 입력이 한 번의 편집인 명령**(복제·미세 이동·팔레트 생성·삭제·그룹·그룹 해제·정렬·
-> 간격·배치 변환·엣지 kind·좌표 고정 해제·뷰 삭제)을 `apps/studio/src/editQueue.ts` 의 줄에 세운다. 다음
-> 작업은 앞 작업의 dispatch 가 끝난 뒤, 실행 시점의 상태로 계획한다. 규칙은 **"연타의 두 번째는 간격을
-> 두고 누른 두 번째와 똑같이 동작한다"** 하나다 — 대상은 실행 시점에 다시 확인하고(사라진 것은 빼고,
-> 남는 것이 없으면 조용히 끝낸다), 선택을 바꾸는 작업은 ref 까지 즉시 맞춘다. 미세 이동은 아직 시작 안 한
-> 입력을 하나로 합쳐 키를 누르고 있어도 대기 작업이 하나 이하다.
+> studio puts **commands where one input is one edit** (duplicate, nudge, palette create, delete, group, ungroup, align,
+> spacing, layout conversion, edge kind, unpin coordinates, view delete) into the queue in `apps/studio/src/editQueue.ts`. The next
+> task plans from the state at execution time, after the previous task's dispatch has finished. There is one rule:
+> **"the second of two rapid presses behaves exactly like a second press made after a pause"**. Targets are checked again at execution time (ones that are gone are dropped,
+> and if none remain it ends quietly), and tasks that change the selection update the ref immediately as well. Nudges merge inputs that have not started yet
+> into one, so holding a key down leaves at most one task waiting.
 >
-> **제스처 끝과 타이핑 커밋은 줄 밖이다** — 드래그·리사이즈·경유점·인스펙터·라벨·소스 패널은 한 동작에
-> 한 번이라 연타 조건이 생기지 않는다. 스토어 수준의 직렬화(`dispatchPlanned(state => ops)`)도 검토했지만
-> 기각했다: 편집 뒤의 UI 효과(선택 이동·배너·이름 편집 진입)가 다음 계획보다 **먼저** 끝나야 하는데,
-> 스토어가 줄을 쥐면 그 순서를 App 이 보장할 수 없다.
+> **Gesture ends and typing commits are outside the queue**: drag, resize, waypoints, inspector, labels and the source panel happen once
+> per action, so the rapid-press condition does not arise. Serialization at the store level (`dispatchPlanned(state => ops)`) was also considered but
+> rejected: the UI effects after an edit (moving the selection, banners, entering name editing) must finish **before** the next plan, and if
+> the store owns the queue, App cannot guarantee that order.
 
-### 3.3 파일 감시 리로드와 병합
+### 3.3 File watch reload and merge
 
-감시 구현 2계층: (a) FSAA 폴링 — `fileHandle.getFile()` 의 `lastModified` 를 700ms 간격 비교(모든 크로미움에서 동작), (b) dev 모드 — vite 플러그인이 chokidar 이벤트를 WS 로 push(지연 <100ms).
+Two tiers of watching: (a) FSAA polling, comparing `lastModified` of `fileHandle.getFile()` every 700ms (works on every Chromium), (b) dev mode, where a vite plugin pushes chokidar events over WS (latency <100ms).
 
-외부 변경 감지 시 분기:
+Branches when an external change is detected:
 
-| 로컬 상태 | 동작 |
+| Local state | Behavior |
 |-----------|------|
-| dirty=false | 즉시 리로드. **세션 상태 보존 병합**: selection·collapsed·activeView 는 id 기준 유지(사라진 id 만 제거), 뷰포트 유지 |
-| dirty=true, 마지막 저장 이후 로컬 op 있음 | **op 리베이스 시도**: 디스크 텍스트를 새 base 로 parse 후, 미저장 `DocPatchOp[]` 를 순서대로 재적용. 실패 op(대상 id 소멸 등)만 목록으로 사용자에게 제시 |
-| 리베이스 불가(파스 에러 등) | 배너로 "외부 변경 vs 내 변경" 선택 제시. 자동 덮어쓰기 금지 |
+| dirty=false | Reload immediately. **Merge that preserves session state**: selection, collapsed and activeView are kept by id (only vanished ids are removed), the viewport is kept |
+| dirty=true, local ops since the last save | **Try an op rebase**: parse the disk text as the new base, then reapply the unsaved `DocPatchOp[]` in order. Only failed ops (target id gone, etc.) are listed to the user |
+| Rebase impossible (parse error, etc.) | A banner offers a choice of "external changes vs my changes". No automatic overwrite |
 
-AI 에이전트 워크플로우(핵심 시나리오)는 대부분 dirty=false 상태에서 발생하므로 1행이 즉시 리로드 경로다. 리로드 시 `docHash` 가 같으면(무의미 변경) 전체 파이프라인을 건너뛴다.
+The AI agent workflow (the core scenario) mostly happens with dirty=false, so the first row is the immediate reload path. On reload, if `docHash` is the same (a meaningless change), the whole pipeline is skipped.
 
 ---
 
-## 4. 결정성 — 같은 YAML → 항상 같은 렌더
+## 4. Determinism: the same YAML always renders the same
 
-| 위험 요소 | 대책 | 소유 패키지 |
+| Risk factor | Countermeasure | Owning package |
 |-----------|------|-------------|
-| ELK 비결정성 | 옵션 고정: `elk.algorithm=layered`, `elk.randomSeed=1`, `considerModelOrder.strategy=NODES_AND_EDGES`, `crossingMinimization.forceNodeModelOrder=true`, `separateConnectedComponents=false`. 입력 그래프의 children/edges 배열은 **문서 순서 그대로** 전달 | layout |
-| 순회 순서 | `ResolvedModel.nodes` 는 문서 DFS 순서의 Map. 모든 정렬은 `orderIndex` → `id` 사전순 2차키. `Object.keys` 의존 금지, Set/Map 삽입 순서만 신뢰 | core |
-| 텍스트 측정 편차 (OS/브라우저 폰트 렌더링) | **번들 폰트 1종(Pretendard Variable subset) + 사전 추출 글리프 advance 테이블**(`FontMetricsTable` JSON)로 `createMetricMeasure` 가 계산. `canvas.measureText` 는 layout 경로에서 사용 금지(폴백 `createDomMeasure` 는 메트릭 테이블에 없는 글리프 경고용) | layout / icons(폰트 에셋) |
-| 부동소수 드리프트 | Pass C 출력에서 `Math.round(v*100)/100` 고정. ELK 결과도 동일 반올림 | layout |
-| 난수·시각 | `Math.random`/`Date.now` 를 core·layout·routing 에서 lint 금지(`no-restricted-globals`) | WP0 lint 설정 |
-| 자동 EdgeId | 파생 규칙 고정(§1.1) — 같은 문서면 같은 id | core |
-| ELK 좌표의 세션 간 변동 방지 | "**좌표 굽기(bake)**" UX: ELK 배치 결과를 사용자가 승인하면 `autoPositioned` 노드들의 position 을 `node.set` 으로 문서에 되써서 이후 완전 고정. 굽지 않아도 위 옵션으로 결정적이지만, 부분 편집 시 재배치 흔들림을 없애려면 굽기를 권장(저장 시 프롬프트) | studio |
+| ELK nondeterminism | Fixed options: `elk.algorithm=layered`, `elk.randomSeed=1`, `considerModelOrder.strategy=NODES_AND_EDGES`, `crossingMinimization.forceNodeModelOrder=true`, `separateConnectedComponents=false`. The children/edges arrays of the input graph are passed **in document order as is** | layout |
+| Traversal order | `ResolvedModel.nodes` is a Map in document DFS order. Every sort uses `orderIndex` → `id` in lexicographic order as the secondary key. No reliance on `Object.keys`, only Set/Map insertion order is trusted | core |
+| Text measurement variance (OS/browser font rendering) | `createMetricMeasure` computes from **one bundled font (Pretendard Variable subset) + a pre-extracted glyph advance table** (`FontMetricsTable` JSON). `canvas.measureText` is forbidden on the layout path (the fallback `createDomMeasure` is for warning about glyphs missing from the metrics table) | layout / icons (font asset) |
+| Floating-point drift | Pass C output is fixed with `Math.round(v*100)/100`. ELK results get the same rounding | layout |
+| Randomness and time | Lint forbids `Math.random`/`Date.now` in core, layout and routing (`no-restricted-globals`) | WP0 lint config |
+| Automatic EdgeId | Fixed derivation rule (§1.1): same document, same ids | core |
+| Preventing ELK coordinates from changing between sessions | "**Bake coordinates**" UX: when the user approves the ELK placement, write the positions of the `autoPositioned` nodes back into the document with `node.set`, so they are fully fixed afterwards. Output is deterministic with the options above even without baking, but baking is recommended to remove rearrangement jitter on partial edits (prompt on save) | studio |
 
-골든 테스트 형태: `fixtures/*.af.yaml` → `computeLayout`(metric measure, seed 고정) → `LayoutResult` JSON 스냅샷 → `routeAll` → `EdgePath` JSON 스냅샷 → `renderSvg` → SVG 문자열 스냅샷. CI(linux)와 로컬(win/mac)에서 동일해야 하며, 이를 가능케 하는 것이 위 메트릭 테이블 결정이다.
+Golden test shape: `fixtures/*.af.yaml` → `computeLayout` (metric measure, fixed seed) → `LayoutResult` JSON snapshot → `routeAll` → `EdgePath` JSON snapshot → `renderSvg` → SVG string snapshot. It must be identical on CI (linux) and locally (win/mac), and the metrics table decision above is what makes that possible.
 
 ---
 
-## 5. 테스트 전략
+## 5. Test strategy
 
-| 패키지 | 프레임워크 | 테스트 종류 |
+| Package | Framework | Kinds of tests |
 |--------|-----------|-------------|
-| core | vitest | 스키마 valid/invalid 픽스처 표 테스트, resolve(부모·depth·variant 병합), applyOps↔inverse property(`apply(inverse(apply(doc,ops)))==doc`, fast-check) |
-| io | vitest | **roundtrip 골든**: 주석·anchor 포함 YAML → parse → `applyToSource(no-op 및 각 op)` → toText, 주석 보존 문자열 검증. property: 임의 doc → createSource → parse → deepEqual. migrate 버전 표 테스트 |
-| layout | vitest | row/col/grid 골든 JSON, property 불변식(자식 rect 는 부모 내부·grid 셀 비중첩·gap 준수), ELK 어댑터는 **stub ELK** 로 그래프 변환만 단위 테스트 + 실제 elkjs 통합 골든 3종 |
-| routing | vitest | 교점·sideOf 기하 단위(프로토타입 사례 이식), 골든 EdgePath, property(경로 시작·끝이 rect 테두리 위, 세그먼트 직교), 증분 캐시 = 전체 재계산 동등성 property |
-| icons | vitest | manifest 생성 스크립트 스냅샷, resolveIcon 표 테스트 |
-| react | vitest + @testing-library/react (jsdom) | `toReactFlow` 순수 매핑 스냅샷, `computeViewState` 표 테스트, intent 발화 단위 테스트 (RF 캔버스 자체는 E2E 로) |
-| export | vitest | renderSvg 골든(문자열), standalone HTML 에 sourceText 임베드 검증 |
-| studio | vitest | commandBus(디스패치→각 스토어 상태), undo/redo, sync 병합 분기 표 테스트 (FSAA 는 인메모리 fake) |
-| 통합 | Playwright | 아래 시나리오 |
+| core | vitest | table tests of valid/invalid schema fixtures, resolve (parent, depth, variant merge), applyOps↔inverse property (`apply(inverse(apply(doc,ops)))==doc`, fast-check) |
+| io | vitest | **roundtrip golden**: YAML with comments and anchors → parse → `applyToSource(no-op and each op)` → toText, string checks that comments are preserved. property: arbitrary doc → createSource → parse → deepEqual. migrate version table tests |
+| layout | vitest | row/col/grid golden JSON, property invariants (child rect inside its parent, grid cells do not overlap, gap respected), ELK adapter unit-tests only the graph conversion with a **stub ELK** + 3 real elkjs integration goldens |
+| routing | vitest | geometry units for intersection and sideOf (prototype cases ported), golden EdgePath, property (path start and end lie on the rect border, segments are orthogonal), incremental cache = full recompute equivalence property |
+| icons | vitest | manifest generation script snapshot, resolveIcon table tests |
+| react | vitest + @testing-library/react (jsdom) | `toReactFlow` pure mapping snapshots, `computeViewState` table tests, unit tests for intent emission (the RF canvas itself is covered by E2E) |
+| export | vitest | renderSvg golden (string), verify sourceText is embedded in standalone HTML |
+| studio | vitest | commandBus (dispatch→state of each store), undo/redo, table tests for sync merge branches (FSAA is an in-memory fake) |
+| Integration | Playwright | the scenarios below |
 
-**testkit 제공물**: `arbDoc()`(fast-check arbitrary — 깊이≤4, 노드≤60 재귀 문서 생성기), 대표 픽스처(프로토타입 platform 운영망 다이어그램을 `.af.yaml` 로 이식한 `platform.af.yaml` 포함), 골든 갱신 스크립트 `pnpm golden:update`.
+**What testkit provides**: `arbDoc()` (fast-check arbitrary: generator of recursive documents with depth≤4 and nodes≤60), representative fixtures (including `platform.af.yaml`, the prototype's platform operations network diagram ported to `.af.yaml`), and the golden update script `pnpm golden:update`.
 
-**E2E 시나리오 (Playwright, FSAA 는 launch flag + 임시 디렉토리)**
-1. 파일 열기 → 렌더 → 노드 수/엣지 수 확인
-2. 노드 드래그 → 저장 → 파일 재열기 시 좌표 반영 + **기존 주석 그대로**
-3. 외부 프로세스가 YAML 수정(노드 추가) → 700ms 내 캔버스 반영, 선택 상태 유지
-4. dirty 상태에서 외부 변경 → 리베이스 배너 → 양쪽 변경 공존 확인
-5. 컨테이너 collapse → 내부행 엣지가 컨테이너로 재부착 → expand 복원
-6. 뷰 필터(kind/tag) dim·hide 모드 각각
-7. 정렬 도구(왼쪽 정렬·수평 분배) → undo → redo
-8. 좌표 없는 노드 5개 추가된 파일 열기 → ELK 배치 → bake → 파일에 position 기록
-9. SVG/PNG/standalone HTML export → standalone 열어서 렌더·뷰 전환 동작
-10. 500노드/800엣지 픽스처 열기 → 로드 <300ms(성능 스모크, §7), 팬줌 프레임 드랍 측정
+**E2E scenarios (Playwright, FSAA via a launch flag + temporary directory)**
+1. Open a file → render → check node and edge counts
+2. Drag a node → save → on reopening the file the coordinates are applied + **existing comments unchanged**
+3. An external process edits the YAML (adds a node) → reflected on the canvas within 700ms, selection kept
+4. External change while dirty → rebase banner → confirm both changes coexist
+5. Collapse a container → edges to inner nodes reattach to the container → expand restores them
+6. View filters (kind/tag) in both dim and hide modes
+7. Alignment tools (align left, distribute horizontally) → undo → redo
+8. Open a file with 5 added nodes without coordinates → ELK placement → bake → position written to the file
+9. SVG/PNG/standalone HTML export → open the standalone file and check rendering and view switching
+10. Open the 500-node/800-edge fixture → load <300ms (performance smoke, §7), measure pan and zoom frame drops
 
 ---
 
-## 6. 작업 패키지(WP) 분해 — 병렬 에이전트 5~8명
+## 6. Work package (WP) breakdown: 5 to 8 parallel agents
 
-의존 그래프: `WP0 → {WP1..WP5, WP7} 병렬 → WP6(통합) → WP8`. WP1~WP5·WP7 은 **파일 소유권이 서로 소겹치지 않는다** — 충돌 없는 병렬 진행 가능.
+Dependency graph: `WP0 → {WP1..WP5, WP7} in parallel → WP6 (integration) → WP8`. WP1–WP5 and WP7 **do not overlap in file ownership**, so they can proceed in parallel without conflicts.
 
-| WP | 이름 | 범위(소유 파일) | 산출물 | 의존 | 완료 기준(DoD) |
+| WP | Name | Scope (owned files) | Deliverables | Depends on | Definition of done (DoD) |
 |----|------|-----------------|--------|------|----------------|
-| **WP0** | 계약 확정 | 레포 스캐폴드 전체: pnpm-workspace, tsconfig 프로젝트 레퍼런스, 각 패키지 `src/types.ts`·`src/index.ts`(시그니처+`throw new Error('WP_n')` 스텁), `ARCHDOC_SCHEMA` 초안, testkit 픽스처 5종, lint 경계 규칙, CI 워크플로 | 컴파일되는 빈 모노레포 + 본 문서 §1 인터페이스의 `.d.ts` 확정본 | — | `pnpm -r build && pnpm -r test`(스텁 테스트) 그린. **이후 types.ts 변경은 PR 라벨 `contract-change` + 전 WP 공지 필수** |
-| **WP1** | core | `packages/core/src/**` (types.ts 제외한 구현) | validate/resolve/applyOps + 진단코드표 | WP0 | §5 core 테스트 전부 그린, 픽스처 5종 resolve 성공 |
-| **WP2** | io | `packages/io/src/**` | parse/applyToSource/toText/migrate/locate | WP0 (WP1 과 계약만 공유) | roundtrip 골든 + property 그린. **주석 보존 골든 10케이스** |
-| **WP3** | layout | `packages/layout/src/**` | 3-pass 레이아웃, ELK 어댑터, 정렬 도구, metric measure | WP0 | 골든·property 그린. `platform` 픽스처(좌표有)와 좌표 제거판(ELK) 골든 |
-| **WP4** | routing | `packages/routing/src/**` | routeAll/routeOne/캐시/fanOffsets | WP0 | 골든·property·캐시 동등성 그린 |
-| **WP5** | react + icons | `packages/react/src/**`, `packages/icons/**` | ArchflowCanvas·노드/엣지 컴포넌트·toReactFlow·computeViewState, 아이콘 이관 | WP0 | jsdom 테스트 그린 + Storybook(또는 fixture 페이지)에서 platform 시각 확인. **RenderFrame 은 testkit 의 사전 계산 JSON 을 사용 — WP3/4 완성 불필요** |
-| **WP6** | studio 통합 | `apps/studio/**` | 스토어 6종, commandBus, FSAA·감시·병합, undo, 정렬 UI, 진단 패널, bake UX | WP1~WP5 | E2E 1~8 그린 |
-| **WP7** | export + viewer | `packages/export/src/**`, `apps/viewer/**` | renderSvg/renderPng/standalone, viewer 번들 | WP0 (renderSvg 골든은 WP3/4 산출 JSON 픽스처 사용) | SVG 골든 그린, E2E 9 그린 |
-| **WP8** | 성능·폴리시 | 횡단 (프로파일링 후 각 소유자에 PR) | 500/800 픽스처, 프레임 예산 계측 리포트, 병목 패치 | WP6, WP7 | E2E 10 그린 (§7 예산 충족) |
+| **WP0** | Fix the contract | The whole repo scaffold: pnpm-workspace, tsconfig project references, each package's `src/types.ts` and `src/index.ts` (signatures + `throw new Error('WP_n')` stubs), `ARCHDOC_SCHEMA` draft, 5 testkit fixtures, lint boundary rules, CI workflow | An empty monorepo that compiles + the finalized `.d.ts` of the interfaces in §1 of this document | — | `pnpm -r build && pnpm -r test` (stub tests) green. **Any later change to types.ts requires the PR label `contract-change` + notice to all WPs** |
+| **WP1** | core | `packages/core/src/**` (the implementation, excluding types.ts) | validate/resolve/applyOps + diagnostic code table | WP0 | All core tests in §5 green, resolve succeeds on the 5 fixtures |
+| **WP2** | io | `packages/io/src/**` | parse/applyToSource/toText/migrate/locate | WP0 (shares only the contract with WP1) | roundtrip goldens + properties green. **10 comment preservation golden cases** |
+| **WP3** | layout | `packages/layout/src/**` | 3-pass layout, ELK adapter, alignment tools, metric measure | WP0 | goldens and properties green. Goldens for the `platform` fixture (with coordinates) and its coordinate-free version (ELK) |
+| **WP4** | routing | `packages/routing/src/**` | routeAll/routeOne/cache/fanOffsets | WP0 | goldens, properties and cache equivalence green |
+| **WP5** | react + icons | `packages/react/src/**`, `packages/icons/**` | ArchflowCanvas, node/edge components, toReactFlow, computeViewState, icon migration | WP0 | jsdom tests green + visual check of platform in Storybook (or a fixture page). **RenderFrame uses testkit's precomputed JSON, so WP3/4 need not be finished** |
+| **WP6** | studio integration | `apps/studio/**` | 6 stores, commandBus, FSAA, watching and merge, undo, alignment UI, diagnostics panel, bake UX | WP1~WP5 | E2E 1–8 green |
+| **WP7** | export + viewer | `packages/export/src/**`, `apps/viewer/**` | renderSvg/renderPng/standalone, viewer bundle | WP0 (renderSvg goldens use JSON fixtures produced by WP3/4) | SVG goldens green, E2E 9 green |
+| **WP8** | Performance and polish | cross-cutting (PRs to each owner after profiling) | 500/800 fixture, frame budget measurement report, bottleneck patches | WP6, WP7 | E2E 10 green (§7 budgets met) |
 
-**병렬화 장치**
-- WP 간 데이터 교환은 전부 **testkit 의 사전 계산 JSON 픽스처**로 한다. 예: WP5 는 WP3 의 실제 구현 대신 `fixtures/platform.layout.json` 을 소비 → WP3 완성 시 골든이 이 파일을 갱신하고 WP5 는 무수정.
-- 인터페이스 변경이 필요하면 해당 WP 가 `contract-change` PR 로 types.ts 만 먼저 수정 → 머지 후 각자 재개. types.ts 는 WP0 소유라 코드 충돌이 없다.
-- 6명 배치 예: WP1, WP2, WP3, WP4, WP5, (WP7). WP6 은 가장 빠른 2명이 합류.
+**Parallelization devices**
+- All data exchange between WPs goes through **testkit's precomputed JSON fixtures**. Example: WP5 consumes `fixtures/platform.layout.json` instead of WP3's real implementation → when WP3 is finished the golden updates this file, and WP5 needs no change.
+- If an interface change is needed, that WP first changes only types.ts in a `contract-change` PR → everyone resumes after the merge. types.ts is owned by WP0, so there are no code conflicts.
+- Example assignment for 6 people: WP1, WP2, WP3, WP4, WP5, (WP7). The 2 fastest join WP6.
 
 ---
 
-## 7. 성능 예산 (노드 500 · 엣지 800)
+## 7. Performance budget (500 nodes · 800 edges)
 
-| 예산 | 목표 | 설계 결정 |
+| Budget | Target | Design decision |
 |------|------|-----------|
-| 팬줌 60fps | 프레임당 <16ms, 팬줌 중 React 커밋 0회 | 팬줌은 RF viewport transform 만 변경 — `RenderFrame` 불변이므로 노드/엣지 컴포넌트 리렌더 없음. 전 컴포넌트 `memo` + props 는 primitive/불변 참조만 |
-| 파일 리로드 <300ms | parse+validate+resolve <50ms, layout <120ms, routing <60ms, RF 커밋 <70ms | parse 는 메인스레드(yaml 500노드 ≈ 수ms). **ELK 는 Web Worker**(elkjs worker 모드) — 단 전 좌표 존재 시 `computeLayoutSync` 로 워커 왕복 생략. `docHash` 동일 시 전체 스킵 |
-| 드래그 응답 | 프레임당 이동 노드 1 + 부속 엣지만 재계산 | `createRoutingCache` 가 rect 버전 카운터로 endpoints 불변 엣지를 재사용(노드당 평균 차수 ~3 → 프레임당 엣지 3~5개 재계산). free 부모 bbox 는 해당 조상 체인만 재계산 |
-| RF 객체 안정성 | 변경 노드만 새 객체 | `toReactFlow` 가 revision 별 구조 공유: 이전 배열을 캐시하고 rect/viewState 가 같은 id 는 동일 참조 반환 (RF 는 참조 동일성으로 리렌더 스킵) |
-| 대형 씬 렌더 | 오프스크린 스킵 | RF `onlyRenderVisibleElements` 활성 + 리프 카드 내부는 단순 DOM(중첩 flex 최소화). 아이콘 `<img loading=lazy>` |
-| undo/메모리 | 스택 200 엔트리 상한 | op 단위 저장(좌표 2개 숫자 수준), 20개마다 텍스트 체크포인트 |
-| 뷰 필터 전환 | <50ms | dim/hide 는 layout 재계산 없이 `ViewState` 만 재파생(hide 도 v1 은 CSS visibility — 레이아웃 고정이 인지적으로도 낫다) |
+| Pan and zoom at 60fps | <16ms per frame, 0 React commits during pan and zoom | Pan and zoom only change the RF viewport transform. `RenderFrame` is unchanged, so node and edge components do not rerender. Every component is `memo` + props are primitives or immutable references only |
+| File reload <300ms | parse+validate+resolve <50ms, layout <120ms, routing <60ms, RF commit <70ms | parse runs on the main thread (yaml with 500 nodes ≈ a few ms). **ELK runs in a Web Worker** (elkjs worker mode), but when every node has coordinates the worker round trip is skipped via `computeLayoutSync`. Everything is skipped when `docHash` is the same |
+| Drag response | Per frame recompute only 1 moved node + its attached edges | `createRoutingCache` uses a rect version counter to reuse edges whose endpoints did not change (average degree per node ~3 → 3 to 5 edges recomputed per frame). A free parent bbox is recomputed only along that ancestor chain |
+| RF object stability | New objects only for changed nodes | `toReactFlow` shares structure per revision: it caches the previous array and returns the same reference for ids with the same rect/viewState (RF skips rerenders by reference identity) |
+| Large scene rendering | Skip offscreen | Enable RF `onlyRenderVisibleElements` + leaf card internals are simple DOM (minimal nested flex). Icons use `<img loading=lazy>` |
+| undo/memory | Stack capped at 200 entries | Stored per op (on the order of 2 coordinate numbers), a text checkpoint every 20 |
+| View filter switch | <50ms | dim/hide re-derives only `ViewState` without recomputing layout (in v1 hide is also CSS visibility: a fixed layout is cognitively better too) |
 
-계측: studio 에 `performance.mark` 기반 파이프라인 타이머(개발 빌드 한정) — WP8 이 리포트에 사용.
-
----
-
-## 8. 빌드·배포
-
-| 항목 | 결정 |
-|------|------|
-| 패키지 빌드 | 각 패키지 tsup(ESM + d.ts). 앱은 Vite. TS project references 로 워크스페이스 증분 빌드 |
-| studio 배포 | `vite build` → 정적 산출물. `base: './'` 상대경로 — 내부망 아무 정적 서버/파일공유에 폴더 복사로 배포 |
-| 아이콘 팩 | `@archflow/icons/assets` 를 studio 빌드 시 `public/icons/` 로 복사 + 매니페스트 JSON. **JS 번들에 넣지 않음**(팩 증설 시 재빌드 불필요, 브라우저 캐시 활용). export 시에만 사용 아이콘을 fetch → data URI 인라인 |
-| viewer 번들 | `apps/viewer` 를 **별도 Vite 라이브러리 빌드(단일 IIFE, 인라인 CSS)** 로 산출 → studio 가 `?raw` import 로 문자열 임베드 → `renderStandaloneHtml` 이 재사용. self-contained HTML = viewer IIFE + YAML 원문 + 인라인 아이콘 + 서브셋 폰트(base64 woff2). 외부 요청 0 |
-| 폰트 | Pretendard subset woff2 + 메트릭 테이블 JSON 을 icons 패키지에 동봉(§4 결정성의 물리적 기반) |
-| CI | ① lint(경계 규칙 포함) ② `pnpm -r build` ③ `pnpm -r test`(골든 포함) ④ Playwright E2E ⑤ 골든 diff 발생 시 아티팩트 업로드 |
-| 버전 | 워크스페이스 내부 `workspace:*` 고정, 외부 배포 없음 — changesets 생략(Phase 2 에 MCP 패키지 배포 시 도입) |
+Instrumentation: a `performance.mark` based pipeline timer in studio (development builds only), used by WP8 for its report.
 
 ---
 
-## 부록 A. 진단 코드 (발췌 — WP1 이 완성)
+## 8. Build and deployment
 
-| 코드 | 의미 |
+| Item | Decision |
 |------|------|
-| AF001 | 스키마 위반 (ajv 경로 포함) |
-| AF010 | 중복 NodeId / AF011 중복 EdgeId |
-| AF012 | 엣지 엔드포인트 미존재 |
-| AF013 | variant `extends` 사이클 |
-| AF014 | `layout` 지정됐으나 children 없음 (warning) |
-| AF015 | 자기 자신/조상-자손 간 엣지 (warning) |
-| AFY01~ | YAML 문법 오류 (io) |
+| Package build | Each package uses tsup (ESM + d.ts). Apps use Vite. TS project references give incremental workspace builds |
+| studio deployment | `vite build` → static output. Relative path `base: './'`: deploy by copying the folder to any static server or file share on the internal network |
+| Icon packs | At studio build time, copy `@archflow/icons/assets` to `public/icons/` + manifest JSON. **Not put into the JS bundle** (adding a pack needs no rebuild, the browser cache is used). Only on export are the used icons fetched → inlined as data URIs |
+| viewer bundle | Build `apps/viewer` as a **separate Vite library build (single IIFE, inline CSS)** → studio embeds it as a string with a `?raw` import → `renderStandaloneHtml` reuses it. self-contained HTML = viewer IIFE + YAML source + inline icons + subset font (base64 woff2). 0 external requests |
+| Fonts | Ship the Pretendard subset woff2 + metrics table JSON in the icons package (the physical basis of the determinism in §4) |
+| CI | ① lint (including boundary rules) ② `pnpm -r build` ③ `pnpm -r test` (including goldens) ④ Playwright E2E ⑤ upload artifacts when a golden diff occurs |
+| Versions | Pinned to `workspace:*` inside the workspace, nothing published externally: changesets omitted (introduce it when the MCP package is published in Phase 2) |
 
-## 부록 B. YAML 예시 (계약 스모크 픽스처 `minimal.af.yaml`)
+---
+
+## Appendix A. Diagnostic codes (excerpt, completed by WP1)
+
+| Code | Meaning |
+|------|------|
+| AF001 | Schema violation (includes the ajv path) |
+| AF010 | Duplicate NodeId / AF011 duplicate EdgeId |
+| AF012 | Edge endpoint does not exist |
+| AF013 | variant `extends` cycle |
+| AF014 | `layout` set but there are no children (warning) |
+| AF015 | Edge to itself or between ancestor and descendant (warning) |
+| AFY01~ | YAML syntax errors (io) |
+
+## Appendix B. YAML example (contract smoke fixture `minimal.af.yaml`)
 
 ```yaml
 version: 1
 kinds:
-  auth: { color: "#c0392b", dash: "6 5", label: "세션 인증" }
+  auth: { color: "#c0392b", dash: "6 5", label: "Session auth" }
 nodes:
   - id: ec2_ai3
-    label: "앱 서버 (EC2)"
+    label: "App server (EC2)"
     variant: zone
-    layout: { mode: row, gap: 24, padding: 20 }   # 자동 배치 — 순서만 관리
+    layout: { mode: row, gap: 24, padding: 20 }   # auto placement, only the order is managed
     children:
-      - { id: nginx, icon: si/nginx, label: nginx, sublabel: 리버스 프록시 }
+      - { id: nginx, icon: si/nginx, label: nginx, sublabel: Reverse proxy }
       - { id: portal, icon: si/docker, label: sso, endpoint: /auth/session }
-  - id: crm                        # position 없음 → ELK 가 초기 배치
+  - id: crm                        # no position → ELK does the initial placement
     icon: si/docker
     label: crm
     sublabel: CRM (FastAPI)
 edges:
   - { from: crm, to: portal, kind: auth }
 views:
-  - { id: auth, label: 인증, include: { kinds: [auth] }, mode: dim }
+  - { id: auth, label: Auth, include: { kinds: [auth] }, mode: dim }
 ```
 
 ---
 
-**요약 — 구현 에이전트가 지켜야 할 3계율**
-1. 모든 편집은 `DocPatchOp` → `applyOps`(모델) + `applyToSource`(AST) 경로만 사용한다. 모델→YAML 전체 재직렬화 금지.
-2. core/io/layout/routing 에서 DOM·난수·시각·`measureText` 금지. 측정은 주입된 `MeasureContext`, 순서는 문서 순서.
-3. 패키지 간 계약(`types.ts`)은 WP0 소유 — 변경은 `contract-change` PR 로만.
+**Summary: three commandments for implementing agents**
+1. Every edit uses only the `DocPatchOp` → `applyOps` (model) + `applyToSource` (AST) path. Never reserialize the whole model to YAML.
+2. No DOM, randomness, time or `measureText` in core/io/layout/routing. Measurement goes through the injected `MeasureContext`, and order is document order.
+3. The contract between packages (`types.ts`) is owned by WP0 and changes only through a `contract-change` PR.

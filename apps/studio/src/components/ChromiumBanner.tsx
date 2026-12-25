@@ -1,5 +1,5 @@
 import { STATE } from "@archflow/core";
-/** R33: v1 은 Chromium 전용 — File System Access API 부재 브라우저 안내 배너. */
+/** R33: v1 is Chromium only; notice banner for browsers without the File System Access API. */
 export function ChromiumBanner() {
   return (
     <div

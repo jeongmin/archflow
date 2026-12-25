@@ -1,6 +1,7 @@
 /**
- * @archflow/scene 공개 API — compile(ResolvedModel+LayoutResult+ViewState→Scene).
- * 뷰 투영·collapse 승격/병합·라우팅 확정. 순수 TS, DOM/React 무의존 (IR 3단, R27).
+ * @archflow/scene public API: compile(ResolvedModel+LayoutResult+ViewState→Scene).
+ * Settles view projection, collapse lift/merge and routing. Pure TS, no DOM/React dependency
+ * (IR stage 3, R27).
  */
 export { compile } from "./compile.js";
 export type { CompileOptions } from "./compile.js";

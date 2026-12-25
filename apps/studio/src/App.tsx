@@ -75,18 +75,20 @@ import type { CanvasApiRef } from "./canvasApi.js";
 const FIXTURE_NAME = "shop.en.arch.yaml";
 
 /**
- * 소스 패널을 넓혀도 캔버스가 지키는 최소 폭(#87). 캔버스 셀의 하한(320)에서 **기본 40% 가 남기는
- * 캔버스 폭**(320 × 0.6 = 192)으로 정했다 — 그래서 기본 폭의 레이아웃은 어떤 창 크기에서도 예전과 같고,
- * 이 하한은 사용자가 넓힌 소스 패널만 좁은 창에서 양보시킨다.
+ * Minimum width the canvas keeps even when the source panel is widened (#87). From the canvas cell
+ * lower bound (320), set to **the canvas width the default 40% leaves** (320 × 0.6 = 192): so the
+ * layout at default width is the same as before at any window size, and this bound only makes a
+ * user-widened source panel give way in narrow windows.
  */
 const CANVAS_MIN_WIDTH = 192;
 const supportsFsAccess = typeof window !== "undefined" && typeof window.showOpenFilePicker === "function";
 
 /**
- * 지금 포커스가 **캔버스 노드**에 있나 — `Tab` 가로채기와 `Esc` blur 의 조건(#78).
+ * Whether focus is currently on a **canvas node**: the condition for intercepting `Tab` and for the
+ * `Esc` blur (#78).
  *
- * 모듈 스코프 함수다(훅이 아니다): 이벤트 핸들러 안에서 그 순간의 DOM 을 물어야 하고, React 상태로
- * 들고 있으면 포커스와 상태가 한 프레임 어긋난다.
+ * A module-scope function (not a hook): the event handler must ask the DOM at that moment, and if it
+ * were held in React state, focus and state would be off by one frame.
  */
 function activeIsCanvasNode(): boolean {
   const el = document.activeElement as HTMLElement | null;
@@ -106,9 +108,10 @@ function downloadText(filename: string, content: string, mime: string): void {
 }
 
 /**
- * 명령형 편집의 진입점을 만든다 — 인자를 받아 본체(`once`)를 [[editQueue]] 에 세운다. 본체는 앞 편집이
- * 반영된 뒤 **실행 시점의 상태로** 계획하고 dispatch 를 `await` 해야 한다(기다리지 않으면 다음 작업이
- * 레이아웃 전에 시작해 줄이 무의미해진다).
+ * Creates the entry point of an imperative edit: takes arguments and queues the body (`once`) in
+ * [[editQueue]]. The body must plan **against the state at run time**, after the previous edit is
+ * applied, and `await` the dispatch (without waiting, the next task starts before layout and the
+ * queue is meaningless).
  */
 function useQueued<A extends unknown[]>(queue: EditQueue, once: (...args: A) => Promise<unknown>): (...args: A) => void {
   return useCallback((...args: A) => void queue.enqueue(() => once(...args)), [queue, once]);
@@ -119,44 +122,50 @@ export function App() {
     createEditorStore(new MemoryFilePort(FIXTURE_NAME, fixtureYaml)),
   );
   const snapshot = useEditorStore(store);
-  // 패널 접힘은 uiStore 소관이다(04 §3.1) — 팔레트 248 / 인스펙터 304 / 소스 패널(§2.1),
-  // localStorage 유지. 툴바도 같은 스토어를 직접 읽어 prop 으로 내려보내지 않는다.
+  // Panel collapsing belongs to uiStore (04 §3.1): palette 248 / inspector 304 / source panel (§2.1),
+  // kept in localStorage. The toolbar also reads the same store directly, not through props.
   const panels = useSyncExternalStore(subscribePanels, getPanels);
   const settings = useSyncExternalStore(subscribeSettings, getSettings);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  // 소스 패널의 미적용 후보 오류 수(§2.1) — null 이면 후보 없음/오류 없음. 배너·상태바가 쓴다.
+  // Unapplied candidate error count in the source panel (§2.1): null = no candidate/no errors. Used by
+  // the banner and status bar.
   const [sourceErrors, setSourceErrors] = useState<number | null>(null);
-  // 노드/엣지 인스펙터가 같은 오버레이 자리를 쓰므로 배타성을 상태 타입으로 못박는다.
-  // §2.2 의 루프 차단(스펙 `origin: 'sync'`)은 **소스 패널 안의 1회성 플래그**로 처리한다 —
-  // 여기 상태에 표식을 얹으면 그 선택이 영구히 "스크롤 금지" 로 굳는다.
+  // The node and edge inspectors share one overlay slot, so exclusivity is fixed in the state type.
+  // The §2.2 loop cut (spec `origin: 'sync'`) is handled with a **one-shot flag inside the source
+  // panel**: putting a marker on this state would freeze that selection as "no scroll" forever.
   const [rawSelection, setRawSelection] = useState<readonly SelectionTarget[]>([]);
   /**
-   * **선택 컨텍스트**(§3.3 · #61) — `null` = 루트. 선택과 **독립**이다: 선택을 지워도 스코프는 남고
-   * (§3.1 *"빈 캔버스 클릭 → 선택 해제 (컨텍스트는 유지)"*), 컨텍스트를 옮겨도 선택은 그대로다.
+   * The **selection context** (§3.3 · #61): `null` = root. **Independent** of selection: clearing the
+   * selection keeps the scope (§3.1 *"click empty canvas → deselect (keep the context)"*), and moving
+   * the context leaves the selection as is.
    *
-   * 스토어(`ViewState`)가 아니라 **여기**다. 컨텍스트는 문서에도 scene 계약에도 없는 순수 UI 상태이고,
-   * `ViewState` 에 넣으면 컴파일 입력이 되어 컨텍스트를 옮길 때마다 scene 이 다시 만들어진다 —
-   * 뷰 전환이 ELK 를 건너뛰도록 캐시를 깐 것(R37)과 반대 방향이다. 대신 **정리 책임은 같다**:
-   * 아래 `contextId` 가 `pruneContext` 를 통과한 값이다(#75 의 `pruneActiveView` 와 같은 부류).
+   * It lives **here**, not in the store (`ViewState`). The context is pure UI state that is in neither
+   * the document nor the scene contract, and putting it in `ViewState` would make it a compile input,
+   * rebuilding the scene on every context move: the opposite direction of the cache that lets view
+   * switching skip ELK (R37). The **cleanup duty is the same** instead: the `contextId` below is the
+   * value after `pruneContext` (the same class as `pruneActiveView` in #75).
    */
   const [rawContextId, setRawContextId] = useState<ContextId>(null);
   /**
-   * **라벨 제자리 편집 중인 노드**(§3.1 · #66) — `null` = 편집 안 함. 진입점이 넷이라(더블클릭 ·
-   * `Enter` · `F2` · `Mod+G` 직후) 상태를 App 이 갖고 캔버스는 그것을 그린다.
+   * The **node being label-edited in place** (§3.1 · #66): `null` = not editing. There are four entry
+   * points (double click · `Enter` · `F2` · right after `Mod+G`), so App holds the state and the canvas
+   * draws it.
    */
   const [editingLabelId, setEditingLabelId] = useState<NodeId | null>(null);
-  /** 이름 편집 상태의 최신값 — 줄 뒤의 `Mod+G` 가 "누른 뒤에 이름 편집이 열렸는가" 를 본다. */
+  /** Latest rename state: a queued `Mod+G` checks whether renaming opened after the key press. */
   const editingLabelRef = useRef<NodeId | null>(null);
   editingLabelRef.current = editingLabelId;
 
   /**
-   * **선택의 단일 정본.** 화면에 없는 것은 선택이 아니다 — 노드가 사라지거나(undo·외부 변경)
-   * 뷰 투영·collapse 로 숨으면 뺀다(scene 은 hidden 노드를 플래그만 달아 계속 담는다).
+   * **The single source of truth for selection.** What is not on screen is not selected: it is removed
+   * when a node disappears (undo, external change) or is hidden by view projection or collapse (scene
+   * keeps hidden nodes, only flagged).
    *
-   * 예전에는 이 파생이 **세 갈래**였고 서로 달랐다: 노드에만 가드가 있고 엣지는 무가드였으며,
-   * 상태바에는 **가드 안 된 원본**을 넘겼다. 그래서 선택한 노드가 접히면 상태바는 "노드 1개 선택"
-   * 인데 인스펙터는 "선택된 요소 없음" 이었다(실측). 다중 선택은 그 어긋남을 N배로 키우므로
-   * 여기서 한 번만 계산해 **모든 소비자에게 같은 것**을 준다.
+   * This derivation used to have **three branches** that differed: only nodes had a guard, edges had
+   * none, and the status bar received the **unguarded original**. So when a selected node collapsed,
+   * the status bar said "1 node selected" while the inspector said "Nothing selected" (measured).
+   * Multi-selection multiplies that mismatch by N, so it is computed once here and **every consumer
+   * gets the same thing**.
    */
   const selection = useMemo(
     () => pruneSelection(snapshot.scene, rawSelection),
@@ -165,24 +174,25 @@ export function App() {
   const selectedNodeIds = useMemo(() => nodeIdsOf(selection), [selection]);
   const selectedEdgeIds = useMemo(() => edgeIdsOf(selection), [selection]);
   /**
-   * 살아 있는 컨텍스트. 문서가 바뀌면(삭제·undo·외부 리로드·접힘) 죽은 id 가 남을 수 있어 매번
-   * 가장 가까운 유효 조상으로 내린다 — `pruneSelection` 과 같은 자리·같은 이유다.
+   * The live context. When the document changes (delete, undo, external reload, collapse) a dead id may
+   * remain, so it is lowered to the nearest valid ancestor every time: same place and reason as
+   * `pruneSelection`.
    *
-   * `doc` 을 함께 넘긴다: **지워진** 노드는 scene 에 없어서 조상을 scene 으로 물을 수 없다. 다만
-   * 여기서 보는 `doc` 은 이미 삭제가 반영된 것이라 그 경우 루트로 떨어진다 — 안전한 폴백이고,
-   * 컨텍스트를 한 칸 위로 살려 두는 것보다 "밖으로 나왔다" 가 더 정직하다(`selectionContext.test.ts`
-   * 가 두 순서를 모두 고정해 둔다).
+   * `doc` is passed too: a **deleted** node is not in the scene, so its ancestors cannot be asked from
+   * the scene. But the `doc` seen here already reflects the deletion, so that case falls to the root: a
+   * safe fallback, and "you are outside now" is more honest than keeping the context one level up
+   * (`selectionContext.test.ts` pins both orders).
    */
   const contextId = useMemo(
     () => pruneContext(snapshot.doc, snapshot.scene, rawContextId),
     [snapshot.doc, snapshot.scene, rawContextId],
   );
   const setContextId = setRawContextId;
-  /** 콜백을 안정 참조로 두기 위한 최신 컨텍스트(`selectionRef` 와 같은 이유). */
+  /** Latest context, so callbacks stay stable references (same reason as `selectionRef`). */
   const contextRef = useRef<ContextId>(contextId);
   contextRef.current = contextId;
 
-  /** 정확히 하나일 때만 단일 인스펙터·리사이즈 핸들이 뜬다. */
+  /** The single inspector and resize handles appear only when there is exactly one. */
   const soleNodeId = selection.length === 1 && selectedNodeIds.length === 1 ? selectedNodeIds[0]! : null;
   const soleEdgeId = selection.length === 1 && selectedEdgeIds.length === 1 ? selectedEdgeIds[0]! : null;
 
@@ -191,22 +201,24 @@ export function App() {
     [],
   );
   /**
-   * 클릭 한 번의 결과(§3.1). `null` = 빈 캔버스 클릭 → 선택 해제.
+   * The result of one click (§3.1). `null` = click on empty canvas → deselect.
    *
-   * **`null` 을 받는 것이 계약이다** — Canvas 의 `onPaneClick` 과 러버밴드 흡수기가 그것을 보낸다.
-   * 처음에 그 분기를 빼먹었더니 빈 캔버스를 누르는 순간 `applyClick` 이 `null.kind` 를 읽고
-   * **앱 전체가 백지가 됐다**(실브라우저 실측 — 유닛 테스트는 순수 함수만 봐서 못 잡았다).
+   * **Accepting `null` is part of the contract**: Canvas's `onPaneClick` and the rubber band absorber
+   * send it. When that branch was first left out, clicking the empty canvas made `applyClick` read
+   * `null.kind` and **the whole app went blank** (measured in a real browser; unit tests look only at
+   * pure functions and missed it).
    *
-   * **#61 부터 히트한 것이 곧 대상이 아니다.** `resolveClick` 이 §3.1 의 *"현재 선택 컨텍스트의
-   * 직계 자식 중 최상단"* 으로 끌어올리고, 컨텍스트 밖이면 §3.3 대로 컨텍스트를 그 요소의 부모로
-   * 옮긴다. `deep`(`Alt+클릭`, R42)만 그 규칙을 건너뛴다. 캔버스가 아니라 **여기서** 푸는 이유는
-   * 아웃라인·소스 동기화 같은 다른 선택 경로가 같은 규칙을 타면 안 되기 때문이다 — 그쪽은 정의를
-   * 직접 가리키므로 스코프로 끌어올리면 사용자가 고른 것과 다른 것이 선택된다.
+   * **Since #61 what is hit is not necessarily the target.** `resolveClick` lifts it to §3.1's *"the
+   * topmost among the direct children of the current selection context"*, and outside the context moves
+   * the context to that element's parent per §3.3. Only `deep` (`Alt+click`, R42) skips that rule. It
+   * is resolved **here**, not in the canvas, because other selection paths such as the outline and
+   * source sync must not follow the same rule: they point at a definition directly, so lifting to the
+   * scope would select something other than what the user picked.
    */
   const clickSelect = useCallback(
     (t: SelectionTarget | null, additive = false, deep = false) => {
       if (t === null) {
-        setRawSelection([]); // 빈 캔버스 클릭 — §3.1 "선택 해제 (컨텍스트는 유지)"
+        setRawSelection([]); // Click on empty canvas: §3.1 "deselect (keep the context)"
         return;
       }
       const r = resolveClick({ scene: store.getState().scene, contextId: contextRef.current, hit: t, deep });
@@ -216,10 +228,11 @@ export function App() {
     [store],
   );
   /**
-   * 러버밴드 결과 — 한 번에 교체한다(토글을 N번 부르면 setState 가 N번 돈다).
+   * Rubber band result: replaces everything at once (calling toggle N times runs setState N times).
    *
-   * §3.1 은 밴드를 *"현재 컨텍스트의 직계 자식 중 교차"* 로 정의한다. RF 는 깊이를 안 가리고 주므로
-   * (실측) 여기서 **필터**한다 — 승격이 아니다(`filterToContext` 주석: 승격하면 N→1 로 붕괴한다).
+   * §3.1 defines the band as *"intersecting direct children of the current context"*. RF returns them
+   * regardless of depth (measured), so they are **filtered** here, not lifted (`filterToContext`
+   * comment: lifting collapses N→1).
    */
   const selectMany = useCallback(
     (ids: readonly string[]) => {
@@ -230,31 +243,33 @@ export function App() {
   );
   const selectNode = useCallback((id: string | null) => setSelection(id ? { kind: "node", id } : null), [setSelection]);
   /**
-   * 최신 선택 — 콜백을 `[store]` 로 고정하기 위한 ref. `createFromPalette` 가 `store.getState()` 를
-   * 읽는 것과 같은 이유다(안정 참조여야 `memo` 한 자식이 드래그 중 리렌더를 피한다).
+   * Latest selection: a ref to fix callbacks to `[store]`. Same reason `createFromPalette` reads
+   * `store.getState()` (children wrapped in `memo` avoid rerendering during drag only if references are
+   * stable).
    */
   const selectionRef = useRef<readonly SelectionTarget[]>(selection);
   selectionRef.current = selection;
 
   /**
-   * **명령형 편집의 줄**([[editQueue]]). 복제·미세 이동·팔레트 생성·삭제·그룹·정렬처럼 한 번의 입력이
-   * 한 번의 편집인 명령은 앞 편집이 반영된 **뒤의** 상태로 계획해야 한다. 계획이 읽는 model·scene 은
-   * `dispatch` 뒤 비동기 `recompute` 가 끝나야 갱신되므로, 연타한 두 번째 입력이 옛 상태로 계획하면
-   * 이동이 사라지고(화살표 3번 → 1px) 같은 id 가 두 번 쓰이며(E202 — `Mod+D`·`Mod+G`·팔레트) 이미 지운
-   * 것을 또 지우려 한다(E999 — `Delete`·`Mod+Shift+G`). 모두 실측이다(2026-09-30).
+   * **The queue for imperative edits** ([[editQueue]]). Commands where one input is one edit
+   * (duplicate, nudge, palette create, delete, group, align) must plan against the state **after** the
+   * previous edit is applied. The model and scene a plan reads update only after the async `recompute`
+   * following `dispatch`, so if a second rapid input plans against the old state, moves are lost (3
+   * arrow presses → 1px), the same id is used twice (E202: `Mod+D`, `Mod+G`, palette) and something
+   * already deleted is deleted again (E999: `Delete`, `Mod+Shift+G`). All measured (2026-09-30).
    *
-   * 규칙은 하나다: **줄 뒤의 작업은, 앞 편집이 끝난 뒤에 그 입력이 들어왔을 때와 똑같이 동작한다.**
-   * 그래서 대상은 실행 시점에 다시 확인하고(사라진 것은 빼고, 남는 것이 없으면 조용히 끝낸다), 선택을
-   * 바꾸는 작업은 `selectNow` 로 ref 까지 즉시 맞춘다.
+   * There is one rule: **a queued task behaves exactly as if its input had arrived after the previous
+   * edit finished.** So targets are rechecked at run time (drop the gone ones, end quietly if none
+   * remain), and tasks that change the selection update the ref at once with `selectNow`.
    *
-   * 제스처 끝(드래그·리사이즈·경유점)과 타이핑 커밋(인스펙터·라벨·소스 패널)은 줄에 세우지 않는다 —
-   * 한 동작에 한 번이라 연타 조건이 생기지 않는다.
+   * Gesture ends (drag, resize, waypoint) and typing commits (inspector, label, source panel) are not
+   * queued: they happen once per action, so the rapid-fire condition does not arise.
    */
   const [editQueue] = useState(createEditQueue);
   /**
-   * 선택을 **지금** 바꾼다 — state 와 ref 를 함께. ref 는 렌더에서 갱신되는데 줄의 다음 작업은 렌더보다
-   * 먼저 돌 수 있어서, state 만 바꾸면 다음 작업이 옛 선택을 읽는다(연타한 `Mod+D` 가 원본을 다시
-   * 복제해 첫 사본과 같은 자리에 겹쳤다).
+   * Changes the selection **now**, both state and ref. The ref is updated on render, but the next queued
+   * task can run before the render, so changing only the state makes it read the old selection (rapid
+   * `Mod+D` duplicated the original again and stacked it on the first copy).
    */
   const selectNow = useCallback((next: readonly SelectionTarget[]) => {
     setRawSelection(next);
@@ -262,13 +277,14 @@ export function App() {
   }, []);
 
   /**
-   * 팔레트 항목 → 문서에 노드 추가(§1.3). 정책은 `planNodeCreation` 이 갖고 있고 여기서는
-   * **적용과 선택**만 한다 — 같은 정책을 요구하는 미구현 기능이 넷이라(캔버스 reparent·아웃라인
-   * 재부모화·복제·그룹으로 묶기) 조립을 UI 층에 두면 그때 복붙이 생긴다.
+   * Palette item → add a node to the document (§1.3). The policy lives in `planNodeCreation`; here only
+   * **apply and select**. Four unimplemented features need the same policy (canvas reparent, outline
+   * reparenting, duplicate, group), so assembling it in the UI layer would mean copy and paste then.
    *
-   * `snapshot` 을 클로저로 잡지 않고 `store.getState()` 를 읽는다 — 그러면 deps 가 `[store]` 로
-   * 고정돼 이 콜백이 안정 참조가 되고, 팔레트가 `memo` 로 노드 드래그 중(60프레임/초) 리렌더를
-   * 피할 수 있다(항목 5개면 무해하지만 아이콘 카탈로그 200개가 붙으면 프레임당 순수 낭비다).
+   * It reads `store.getState()` instead of closing over `snapshot`: deps stay `[store]`, so this
+   * callback is a stable reference, and the palette, being `memo`, avoids rerendering during node drag
+   * (60 frames per second) (harmless with 5 items, but pure waste per frame once a 200-icon catalog is
+   * attached).
    */
   const createFromPaletteOnce = useCallback(
     async (item: NonNullable<ReturnType<typeof resolvePaletteItem>>, at: Vec2 | null) => {
@@ -281,10 +297,10 @@ export function App() {
         toRelative: (parentId, absolute) => store.toRelativePositionIn(parentId, absolute),
       });
       /**
-       * **생성도 형제를 굳힌다**(#81). 새 노드가 ELK 입력에 들어가는 것만으로 기존 형제가
-       * 재배치된다 — 부모가 auto 여도 그렇다(그 컨테이너의 auto 크기가 위로 번져 free 조상
-       * 레벨을 흔든다, 실측 +112px). `bakeScan` 이 auto 레벨 자체는 건너뛰므로 죽은 좌표는
-       * 생기지 않는다. 굳히는 것은 **기존 형제**이지 새 노드가 아니다.
+       * **Creation freezes siblings too** (#81). Just adding the new node to the ELK input relays out the
+       * existing siblings, even if the parent is auto (that container's auto size spreads upward and shakes
+       * the free ancestor level, measured +112px). `bakeScan` skips auto levels themselves, so no dead
+       * coordinates appear. What is frozen is **the existing siblings**, not the new node.
        */
       const bake = planCreationBake({
         model,
@@ -304,45 +320,48 @@ export function App() {
     (key: string, dropAt: Vec2 | null) => {
       const item = resolvePaletteItem(key);
       if (item === null) return;
-      // 클릭은 §1.3 대로 **뷰포트 중앙**에 만든다 — 좌표를 안 주면 ELK 가 어딘가에 놓아서
-      // "방금 만든 노드가 어디 갔지" 가 된다(기존 18노드 사이에 끼면 화면 밖일 수 있다).
-      // 자리는 **누른 시점**에 정한다 — 줄에서 기다리는 사이 화면을 옮겨도 누른 그 화면의 중심이다.
+      // A click creates at the **viewport center** per §1.3: without a position ELK puts it somewhere and
+      // you get "where did the node I just made go" (between 18 existing nodes it may be off screen).
+      // The spot is decided **at press time**: moving the view while queued keeps that screen's center.
       const at = dropAt ?? canvasApiRef.current?.viewportCenter() ?? null;
       void editQueue.enqueue(() => createFromPaletteOnce(item, at));
     },
     [editQueue, createFromPaletteOnce],
   );
   /**
-   * 삭제(#54) — 정책은 `planNodeDeletion`/`planEdgeDeletion` 이 갖고 여기서는 **적용·선택 해제·
-   * 알림**만 한다. 세 트리거(키·인스펙터 버튼·미래의 아웃라인 메뉴)가 같은 함수를 쓴다.
+   * Delete (#54): the policy lives in `planNodeDeletion`/`planEdgeDeletion`; here only **apply,
+   * deselect and notify**. The three triggers (key, inspector button, a future outline menu) use the
+   * same function.
    *
-   * 결과를 **사후 배너**로 알린다. 이 앱에는 모달·다이얼로그 프리미티브가 하나도 없고(§4.2 의 경고
-   * 모달은 스펙에만 있다) 삭제 하나를 위해 그것을 새로 만드는 것보다, 되돌리기가 원자적인 이 리포의
-   * 기준("되돌릴 수 있는 쪽")에 맞게 **하고 나서 무슨 일이 일어났는지 말하는** 편이 낫다.
-   * 예외가 하나 있다 — 뷰를 다시 쓰면 그 뷰의 주석은 undo 로도 돌아오지 않으므로 배너가 그렇게 적는다.
+   * The result is reported by an **after-the-fact banner**. This app has no modal or dialog primitive
+   * (the warning modal of §4.2 exists only in the spec), and rather than building one for deletion
+   * alone, **saying what happened after doing it** fits this repo's standard of atomic undo ("the side
+   * you can revert") better. One exception: rewriting a view does not bring back that view's comments
+   * even on undo, so the banner says so.
    */
   const [notice, setNotice] = useState<{ text: string; seq: number } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const announce = useCallback((text: string) => {
     setNotice((cur) => ({ text, seq: (cur?.seq ?? 0) + 1 }));
     if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
-    // 되돌리기 안내를 읽을 시간이 필요하다 — 연결 거부 토스트(2.2초)보다 길게 둔다.
+    // Time is needed to read the undo notice: longer than the connection refusal toast (2.2s).
     noticeTimer.current = setTimeout(() => setNotice(null), 7000);
   }, []);
   useEffect(() => () => { if (noticeTimer.current !== null) clearTimeout(noticeTimer.current); }, []);
   /**
-   * `announce` 를 **자기보다 위에서 선언된 콜백**이 쓰기 위한 통로. 팔레트 생성이 그렇다 — 배치
-   * 순서를 바꾸면 그 위의 다른 의존이 깨지므로, 훅 순서를 건드리지 않는 ref 우회를 쓴다.
+   * A channel for **callbacks declared above** to use `announce`, as palette creation does. Changing the
+   * order would break other dependencies above, so a ref detour that leaves hook order alone is used.
    */
   const announceRef = useRef(announce);
   announceRef.current = announce;
 
   /**
-   * **앵커 공유가 끊겼다**(ADR 0006 Phase 2). 인스펙터에서 [이 자리만] 을 고른 결과일 수도 있고,
-   * 캔버스 드래그·리사이즈·재부모화처럼 **고를 UI 가 없는 경로**가 기본 정책으로 그렇게 한 것일
-   * 수도 있다. 어느 쪽이든 화면에는 안 보이는 변화라(다른 노드가 옛 값으로 굳는다) 알려야 한다.
+   * **Anchor sharing was broken** (ADR 0006 Phase 2). It may come from choosing [This place only] in the
+   * inspector, or from paths **with no UI to choose** (canvas drag, resize, reparent) applying the
+   * default policy. Either way the change is not visible on screen (another node is frozen at the old
+   * value), so it must be reported.
    *
-   * 반대쪽([공유 전부])은 알리지 않는다 — 사용자가 방금 그것을 눌렀고 결과가 화면에 다 보인다.
+   * The opposite ([All N shared places]) is not reported: the user just clicked it and the result is all visible.
    */
   const announcedBreak = useRef(0);
   const sharingBreak = snapshot.sharingBreak;
@@ -353,8 +372,9 @@ export function App() {
   }, [sharingBreak, announce]);
 
   /**
-   * **좌표 유지 병합이 일부를 버렸다**(R32 `coords`). 같은 이유로 알린다 — 사용자는 "내 좌표를
-   * 지켰다" 고 믿는데, 파일 쪽에서 부모가 바뀐 노드의 좌표는 다른 프레임의 값이라 버려진다.
+   * **A position-keeping merge dropped something** (R32 `coords`). Reported for the same reason: the
+   * user believes "my positions were kept", but positions of nodes whose parent changed in the file are
+   * values of another frame and are dropped.
    */
   const announcedDropped = useRef(0);
   const coordsDropped = snapshot.coordsDropped;
@@ -367,12 +387,12 @@ export function App() {
   const deleteSelectionOnce = useCallback(
     async (targets: readonly SelectionTarget[]) => {
       const { model, scene } = store.getState();
-      // 앞 편집(연타한 `Delete`)이 이미 지운 것은 선택이 아니다 — 간격을 두고 눌렀다면 선택이 비어
-      // 아무 일도 없었을 것이므로, 남는 것이 없으면 조용히 끝낸다.
+      // What an earlier edit (rapid `Delete`) already removed is not selected: pressed with a gap, the
+      // selection would have been empty and nothing would happen, so end quietly if none remain.
       const live = pruneSelection(scene, targets);
       if (live.length === 0) return;
-      // **합집합을 한 번에** 계획한다 — 대상마다 부르고 이어 붙이면 뷰 op 두 개가 서로를 덮어
-      // 성공한 얼굴로 E205 문서를 만든다(`planDeletion` 주석의 표 참조).
+      // Plan the **union at once**: calling per target and concatenating makes two view ops overwrite each
+      // other and produces an E205 document with a successful face (see the table in `planDeletion`).
       const plan = planDeletion({
         model,
         scene,
@@ -383,10 +403,10 @@ export function App() {
         announce(plan.message);
         return;
       }
-      // **적용됐을 때만** 알린다 — 앵커 가드 같은 io 거부는 던지지 않고 `opError` 로 표시되므로,
-      // 성공을 전제하면 "삭제됨" 배너가 거짓말을 한다(실브라우저에서 실측).
+      // Report **only when applied**: io refusals such as the anchor guard do not throw and show up as
+      // `opError`, so assuming success makes the "Deleted" banner lie (measured in a real browser).
       await store.dispatch(plan.ops).then((applied) => {
-        if (!applied) return; // 이유는 진단 패널의 E999 가 말한다
+        if (!applied) return; // The E999 in the diagnostics panel states the reason
         selectNow([]);
         announce(describeDeletion(plan));
       });
@@ -396,12 +416,13 @@ export function App() {
   const deleteSelection = useQueued(editQueue, deleteSelectionOnce);
 
   /**
-   * 정렬·분산(§4.2 · #58) — `deleteSelection` 과 **같은 모양**이다: 정책은 `planAlign` 이 갖고
-   * 여기서는 적용·알림만 한다.
+   * Align and distribute (§4.2 · #58): **the same shape** as `deleteSelection`: the policy lives in
+   * `planAlign`; here only apply and notify.
    *
-   * 배너가 **bake 를 알린다**. 정렬은 선택분뿐 아니라 조상 체인의 좌표까지 문서에 고정하는데,
-   * 그것은 화면에 안 보이면서 되돌리기 어려운 변화다(그 그룹이 영구히 핀이 되어 자동 배치의
-   * 겹침 회피를 잃는다). 겹친 쌍도 함께 센다 — 정렬은 한 축만 맞추므로 겹침이 정상 결과다.
+   * The banner **reports the bake**. Alignment fixes not only the selection but also the coordinates of
+   * the ancestor chain in the document, a change that is invisible on screen and hard to revert (the
+   * group is pinned forever and loses the overlap avoidance of auto layout). Overlapping pairs are
+   * counted too: alignment matches only one axis, so overlap is a normal result.
    */
   const alignSelectionOnce = useCallback(
     async (op: AlignOp) => {
@@ -418,9 +439,9 @@ export function App() {
         announce(plan.message);
         return;
       }
-      if (plan.ops.length === 0) return; // 이미 정렬돼 있다 — 빈 배너를 띄우지 않는다
+      if (plan.ops.length === 0) return; // Already aligned: do not show an empty banner
       await store.dispatch(plan.ops).then((applied) => {
-        if (!applied) return; // 이유는 진단 패널의 E999 가 말한다
+        if (!applied) return; // The E999 in the diagnostics panel states the reason
         announce(describeAlign(plan));
       });
     },
@@ -429,12 +450,13 @@ export function App() {
   const alignSelection = useQueued(editQueue, alignSelectionOnce);
 
   /**
-   * 라벨 제자리 편집 시작(#66) — 진입점 넷이 모두 이 하나를 부른다. 자격 판정은 경로마다 다르므로
-   * `entry` 를 함께 넘긴다([[labelEditing]] 의 표 참조).
+   * Starts in-place label editing (#66): all four entry points call this one. Eligibility differs per
+   * path, so `entry` is passed too (see the table in [[labelEditing]]).
    *
-   * 거부는 **배너로 말한다** — 컨테이너를 더블클릭했는데 아무 일도 안 나면 사용자는 그것이 금지인지
-   * 고장인지 알 수 없다. 다만 `dblclick` 경로의 컨테이너 거부는 **조용히 넘긴다**: 그 제스처는 이미
-   * 컨텍스트 진입이 처리했으므로(R24) 배너를 띄우면 성공한 동작에 대해 거부 문구가 뜬다.
+   * Refusals are **told by banner**: if double-clicking a container does nothing, the user cannot tell
+   * whether it is forbidden or broken. But the container refusal on the `dblclick` path is **passed over
+   * silently**: context entry already handled that gesture (R24), so a banner would show a refusal
+   * message for an action that succeeded.
    */
   const beginLabelEdit = useCallback(
     (nodeId: NodeId, entry: LabelEditEntry) => {
@@ -445,15 +467,15 @@ export function App() {
         return;
       }
       setEditingLabelId(r.nodeId);
-      editingLabelRef.current = r.nodeId; // 렌더 전에 도는 줄의 다음 작업이 보게
+      editingLabelRef.current = r.nodeId; // So that the next queued task, which runs before render, sees it
     },
     [store, announce],
   );
 
-  /** 취소 — 값을 버리고 닫는다(`Esc`). */
+  /** Cancel: discards the value and closes (`Esc`). */
   const cancelLabelEdit = useCallback(() => setEditingLabelId(null), []);
 
-  /** 커밋 — 값이 같으면 op 이 없다(`planLabelCommit`). 편집칸은 어느 쪽이든 닫는다. */
+  /** Commit: no op if the value is unchanged (`planLabelCommit`). The input closes either way. */
   const commitLabel = useCallback(
     (nodeId: NodeId, next: string) => {
       setEditingLabelId(null);
@@ -467,11 +489,13 @@ export function App() {
   );
 
   /**
-   * §3.3 컨텍스트 진입 — 더블클릭(캔버스)과 `Enter`(키보드)가 같이 쓴다. 거부는 배너로 말한다.
+   * §3.3 context entry: shared by double click (canvas) and `Enter` (keyboard). Refusals are told by
+   * banner.
    *
-   * **진입이 선택을 지운다.** 들어간 스코프의 직계 자식이 새 선택 대상인데, 방금 고른 것(= 들어간
-   * 그 컨테이너)은 이제 **밖**에 있다. 남겨 두면 인스펙터가 스코프 밖 요소를 편집하게 되고, `Tab`
-   * 의 기준점도 컨텍스트 밖을 가리켜 첫 순환이 엉뚱한 데서 시작한다.
+   * **Entering clears the selection.** The direct children of the entered scope are the new selection
+   * targets, and what was just selected (= the container entered) is now **outside**. Left in place, the
+   * inspector would edit an element outside the scope, and the `Tab` reference point would also point
+   * outside the context, starting the first cycle in the wrong place.
    */
   const enterContextAt = useCallback(
     (nodeId: string) => {
@@ -482,14 +506,15 @@ export function App() {
         return;
       }
       setContextId(plan.contextId);
-      // §3.1 *"진입 후 그 안에서 커서 아래 자식 선택"* — 없으면 해제(진입한 컨테이너 자신을 눌렀을 때).
+      // §3.1 *"after entering, select the child under the cursor inside it"*: else deselect (the entered
+      // container itself was clicked).
       setRawSelection(plan.select === null ? [] : [plan.select]);
       announce(describeContext(scene, plan.contextId));
     },
     [store, announce],
   );
 
-  /** §1.4 브레드크럼 세그먼트 클릭 = 그 스코프로 복귀. `null` = 루트. 선택은 스코프 밖이 되므로 비운다. */
+  /** §1.4 breadcrumb segment click = return to that scope. `null` = root. Selection is cleared. */
   const jumpToContext = useCallback(
     (next: ContextId) => {
       setContextId(next);
@@ -500,11 +525,12 @@ export function App() {
   );
 
   /**
-   * 경유점 커밋(§8.3 · #65) — 필요하면 **엔드포인트 좌표를 함께 고정한다**.
+   * Waypoint commit (§8.3 · #65): if needed, **pins the endpoint positions too**.
    *
-   * `waypoints` 는 절대좌표라 엔드포인트가 자동배치면 재배치마다 어긋난다(스펙은 그 경우 무시 +
-   * W308). 무시만 하면 출하된 편집 기능이 거의 못 쓰이므로(실측: 픽스처 14개 중 유효 1개) 커밋이
-   * 그 전제를 만들어 준다 — #58 의 정렬이 좌표를 쓰기 전에 bake 하는 것과 같은 이유·같은 함수다.
+   * `waypoints` are absolute coordinates, so with auto-placed endpoints they go off on every relayout
+   * (the spec ignores them then + W308). Ignoring alone would make the shipped editing feature nearly
+   * unusable (measured: 1 valid out of 14 fixtures), so the commit creates the precondition: the same
+   * reason and the same function as #58's alignment baking before writing coordinates.
    */
   const commitWaypoints = useCallback(
     (edgeId: string, waypoints: readonly Vec2[] | undefined) => {
@@ -531,10 +557,11 @@ export function App() {
   );
 
   /**
-   * 엣지 kind 일괄 변경(§8.2 · #60) — `alignSelection` 과 같은 모양이다.
+   * Bulk edge kind change (§8.2 · #60): the same shape as `alignSelection`.
    *
-   * 대상은 선택된 씬 엣지들의 `sources` 합집합이다(§4.4 병합) — "선 2개 선택" 이 문서 엣지 5개일
-   * 수 있다. 판정은 **대상마다** 하므로 이미 그 kind 인 것은 op 이 나가지 않는다([[edgeEdits]]).
+   * The targets are the union of `sources` of the selected scene edges (§4.4 merging): "2 lines
+   * selected" can be 5 document edges. The judgment is made **per target**, so no op is emitted for
+   * those already of that kind ([[edgeEdits]]).
    */
   const pickEdgeKindOnce = useCallback(
     async (kind: string) => {
@@ -554,8 +581,9 @@ export function App() {
   const pickEdgeKind = useQueued(editQueue, pickEdgeKindOnce);
 
   /**
-   * 간격 균등(§4.2 · #62) — `alignSelection` 과 같은 모양이다. 분산이 축퇴하는(폭 합이 범위보다 큰)
-   * 그룹의 유일한 구제책이라 스펙이 분산 옆에 따로 뒀고, 실측상 픽스처의 free 그룹 전부가 그 경우다.
+   * Even spacing (§4.2 · #62): the same shape as `alignSelection`. The only remedy for groups where
+   * distribution degenerates (sum of widths larger than the range), so the spec keeps it next to
+   * distribute; measured, every free group in the fixtures is that case.
    */
   const evenSpacingOnce = useCallback(
     async (axis: SpacingAxis, gap: number) => {
@@ -573,7 +601,7 @@ export function App() {
         announce(plan.message);
         return;
       }
-      if (plan.ops.length === 0) return; // 이미 그 간격이고 굳힐 것도 없다 — 빈 배너를 띄우지 않는다
+      if (plan.ops.length === 0) return; // Already at that spacing and nothing to freeze: do not show an empty banner
       await store.dispatch(plan.ops).then((applied) => {
         if (!applied) return;
         announce(describeSpacing(plan));
@@ -585,24 +613,27 @@ export function App() {
 
 
   /**
-   * **위치 제스처 커밋**(#81) — 드래그·재부모화·리사이즈. 셋 다 같은 계약이다: 좌표를 쓰기 전에
-   * 흔들릴 형제를 굳히고(bake), 한 배열로 보내 undo 1회에 함께 되돌아가게 하고, **적용된 뒤에만**
-   * 배너를 띄운다. 캔버스는 기하만 주고 정책은 여기 있다(`commitWaypoints` 와 같은 모양).
+   * **Position gesture commit** (#81): drag, reparent, resize. All three share one contract: freeze
+   * (bake) the siblings that would shake before writing positions, send them in one array so they revert
+   * together in one undo, and show the banner **only after it is applied**. The canvas gives only
+   * geometry; the policy is here (the same shape as `commitWaypoints`).
    *
-   * 배너 우선순위: **공유 끊김이 먼저다**(앵커 전개는 화면에 안 보이는 결과라 더 놀랍다). 스토어가
-   * `sharingBreak` 으로 따로 알리므로 여기서는 bake 문장만 낸다 — 같은 7초 슬롯을 다투지 않도록
-   * `announce` 는 마지막 것이 이긴다는 성질을 그대로 쓴다(공유 끊김 effect 가 나중에 돈다).
+   * Banner priority: **sharing break comes first** (anchor expansion is an invisible result, so it is
+   * more surprising). The store reports it separately as `sharingBreak`, so here only the bake sentence
+   * is shown. So that they do not fight over the same 7-second slot, the property that the last
+   * `announce` wins is used as is (the sharing break effect runs later).
    */
   const bakeAnnouncer = useCallback(
     (bake: BakePlan, level: string | null, extra: string | null = null) => {
-      // 커밋 **전** 겹침 수를 잡아 둔다 — 늘었을 때만 말한다(원래 겹쳐 있던 것은 이 제스처 탓이 아니다).
+      // Record the overlap count **before** the commit: report only if it grew (overlaps that were already
+      // there are not this gesture's fault).
       const { model, scene } = store.getState();
       const before = countSiblingOverlaps(model, scene, level);
       return (applied: boolean) => {
         if (!applied) return false;
         const next = store.getState();
-        // `announce` 는 슬롯이 **하나**다 — 두 번 부르면 앞 문장이 사라진다. 그래서 호출자의
-        // 문구(`extra`)도 여기서 한 줄로 합친다(초기 배선이 두 번 불러 bake 문구를 잃었다).
+        // `announce` has **one** slot: calling it twice drops the first sentence. So the caller's text
+        // (`extra`) is also merged into one line here (the first wiring called twice and lost the bake text).
         const parts = [extra, describeBake(bake), describeNewOverlap(before, countSiblingOverlaps(next.model, next.scene, level))];
         const msg = parts.filter((x): x is string => x !== null).join("  ");
         if (msg !== "") announce(msg);
@@ -612,24 +643,25 @@ export function App() {
     [store, announce],
   );
 
-  /** 이 노드가 속한 레벨 — 겹침을 재는 단위다(형제끼리만 비교한다). */
+  /** The level this node belongs to: the unit for measuring overlap (only siblings are compared). */
   const levelOf = useCallback(
     (nodeId: string) => store.getState().model?.nodes.get(nodeId)?.parentId ?? null,
     [store],
   );
 
   /**
-   * 복제(§9.1 `Mod+D` · R25 `Alt+드래그`) — 정책은 `planDuplicate` 가 갖고 여기서는 **적용·선택
-   * 이동·알림**만 한다. 두 트리거가 같은 함수를 쓴다.
+   * Duplicate (§9.1 `Mod+D` · R25 `Alt+drag`): the policy lives in `planDuplicate`; here only **apply,
+   * move the selection and notify**. Both triggers use the same function.
    *
-   * **생성과 같은 계약을 탄다**: 사본이 ELK 입력에 들어가면 기존 형제가 재배치되므로 그 레벨을
-   * 굳히고(`planCreationBake`), 겹침이 늘면 예보한다(#64). 선택을 사본으로 옮기는 것은 팔레트
-   * 생성과 같다 — 방금 만든 것을 바로 옮기거나 고칠 수 있어야 한다.
+   * **Follows the same contract as creation**: adding the copy to the ELK input relays out existing
+   * siblings, so that level is frozen (`planCreationBake`), and growth in overlaps is forecast (#64).
+   * Moving the selection to the copy is the same as palette creation: what was just made should be
+   * movable or editable right away.
    *
-   * 레벨은 **플래너가 돌려준다**(`plan.level`). 사본 id 로 `levelOf` 를 부르면 그 노드는 아직 문서에
-   * 없어서 늘 루트가 나온다 — 처음 배선이 그 함정에 빠졌다.
+   * The level is **returned by the planner** (`plan.level`). Calling `levelOf` with the copy's id always
+   * gives the root because that node is not yet in the document: the first wiring fell into that trap.
    *
-   * **직접 부르지 않는다** — 아래 `duplicateSelection` 이 [[editQueue]] 에 세워서 부른다.
+   * **Not called directly**: `duplicateSelection` below queues it in [[editQueue]].
    */
   const duplicateOnce = useCallback(
     async (targets: readonly SelectionTarget[], opts: { at?: Vec2 | null; parentId?: NodeId | null }) => {
@@ -656,13 +688,13 @@ export function App() {
       });
       const report = bakeAnnouncer(bake, plan.level, note);
       if (!report(await store.dispatch([...bake.ops, ...plan.ops]))) return;
-      // 연타한 `Mod+D` 는 줄의 다음 작업이 **사본을** 이어서 복제한다(draw.io·Figma 의 계단식 복제).
+      // Rapid `Mod+D`: the next queued task duplicates **the copy** (draw.io/Figma staircase duplication).
       selectNow(plan.ids.map((id) => ({ kind: "node", id }) as SelectionTarget));
     },
     [store, announce, bakeAnnouncer, selectNow],
   );
 
-  /** 복제 진입점. `targets` 가 `null` 이면 **실행 시점의** 선택을 쓴다 — 연타한 `Mod+D` 가 사본을 잇는다. */
+  /** Duplicate entry point. `targets` `null` uses the selection **at run time** (rapid `Mod+D`). */
   const duplicateSelection = useCallback(
     (targets: readonly SelectionTarget[] | null, opts: { at?: Vec2 | null; parentId?: NodeId | null } = {}) => {
       void editQueue.enqueue(() => duplicateOnce(targets ?? selectionRef.current, opts));
@@ -671,12 +703,13 @@ export function App() {
   );
 
   /**
-   * 키보드 미세 이동(§4.4) — free 부모는 좌표, auto 부모는 순서. 갈래는 `planNudge` 가 정한다.
+   * Keyboard nudge (§4.4): coordinates under a free parent, order under an auto parent. `planNudge`
+   * decides the branch.
    *
-   * 좌표를 쓰는 경우에만 bake 를 붙인다 — 순서 이동은 좌표를 안 건드리므로 형제를 굳힐 이유가 없다
-   * (오히려 굳히면 순서 변경 하나가 문서에 좌표 N개를 남긴다).
+   * Bake is added only when coordinates are written: reordering does not touch coordinates, so there is
+   * no reason to freeze siblings (freezing would leave N coordinates in the document for one reorder).
    *
-   * **직접 부르지 않는다** — 아래 `nudgeSelection` 이 연타를 합쳐 [[editQueue]] 에 세운다.
+   * **Not called directly**: `nudgeSelection` below merges rapid presses and queues it in [[editQueue]].
    */
   const nudgeOnce = useCallback(
     async (job: Readonly<NudgeJob>) => {
@@ -714,8 +747,8 @@ export function App() {
   );
 
   /**
-   * 미세 이동 입력기 — 키 입력 하나를 받는다. **한 번만 만든다**: 다시 만들면 합치던 대기 작업을 잃는다.
-   * 그래서 최신 `nudgeOnce` 는 ref 로 넘긴다.
+   * Nudge input handler: receives one key input. **Created only once**: recreating it loses the pending
+   * merged task, so the latest `nudgeOnce` is passed through a ref.
    */
   const nudgeOnceRef = useRef(nudgeOnce);
   nudgeOnceRef.current = nudgeOnce;
@@ -732,7 +765,7 @@ export function App() {
         absolute,
         toRelativeIn: (pid, abs) => store.toRelativePositionIn(pid, abs),
       });
-      // `noop`(제자리)은 조용히 넘긴다 — 0px 드래그에 배너를 띄우면 소음이다.
+      // `noop` (stays put) is passed over silently: a banner for a 0px drag is noise.
       if (!plan.ok) return false;
       return store.dispatch(plan.ops).then(bakeAnnouncer(plan.bake, levelOf(nodeId)));
     },
@@ -753,7 +786,7 @@ export function App() {
         toRelativeIn: (pid, abs) => store.toRelativePositionIn(pid, abs),
       });
       if (!plan.ok) {
-        // 제자리(`noop`)는 정상 결과다 — 거부 문구를 띄우지 않는다.
+        // Staying put (`noop`) is a normal result: no refusal message.
         if (plan.reason !== "noop") announce(plan.message);
         return false;
       }
@@ -781,11 +814,11 @@ export function App() {
   );
 
   /**
-   * 자동배치로 되돌리기(#81-D) — bake 의 반대쪽. 이것이 없으면 bake 가 편도 티켓이다.
+   * Return to auto layout (#81-D): the opposite of bake. Without this, bake is a one-way ticket.
    */
   const unbakeOnce = useCallback(
     async (nodeId: string, scope: "self" | "children") => {
-      if (!store.getState().model?.nodes.has(nodeId)) return; // 앞 편집이 노드를 지웠다
+      if (!store.getState().model?.nodes.has(nodeId)) return; // An earlier edit removed the node
       const plan = planUnbake({ model: store.getState().model, nodeId, scope });
       if (!plan.ok) {
         announce(plan.message);
@@ -804,12 +837,14 @@ export function App() {
   }, [announce]);
 
   /**
-   * 배치 변환(§4.3 · #63) — `alignSelection` 과 같은 모양이다. 정책은 `planLayoutMode` 가 갖고
-   * **세 진입점이 그것을 공유한다**: 툴바 `배치 ▾`(§4.2) · 인스펙터 `레이아웃` mode 세그먼트(§1.5) ·
-   * 다중선택 인스펙터. 커맨드 팔레트(§4.3 의 세 번째 진입점)는 `Mod+K` 자체가 미구현이라 범위 밖이다.
+   * Layout conversion (§4.3 · #63): same shape as `alignSelection`. `planLayoutMode` owns the policy
+   * and **three entry points share it**: the toolbar `Layout ▾` (§4.2), the inspector `Layout` mode
+   * segment (§1.5) and the multi-selection inspector. The command palette (the third entry point of
+   * §4.3) is out of scope because `Mod+K` itself is unimplemented.
    *
-   * 다중선택 경로는 컨테이너를 새로 만들므로(§4.3:570) 묶기와 같은 마무리를 한다 — 그것을 선택하고
-   * 인스펙터를 열어 라벨을 고칠 수 있게 한다(`groupSelection` 의 주석과 같은 이유, 포커스는 안 준다).
+   * The multi-selection path creates a new container (§4.3:570), so it finishes the same way as
+   * grouping: it selects the container and opens the inspector so the label can be fixed (same reason
+   * as the comment on `groupSelection`; focus is not moved).
    */
   const pickLayoutModeOnce = useCallback(
     async (target: LayoutTarget) => {
@@ -827,8 +862,8 @@ export function App() {
         announce(plan.message);
         return;
       }
-      // 변환 애니메이션(§4.3 · #73) — **지금 화면의 자리**를 떠 둔다. Canvas 가 다음 스냅샷에서
-      // 그것을 출발점으로 200ms 를 연출한다. 거부된 변환은 여기까지 오지 않으므로 무장도 없다.
+      // Conversion animation (§4.3 · #73): captures **the current on-screen positions**. Canvas plays 200ms
+      // from them on the next snapshot. A refused conversion never gets here, so nothing is armed.
       armLayoutAnimation(capturePlacements(scene));
       await store.dispatch(plan.ops).then((applied) => {
         if (!applied) return;
@@ -844,24 +879,26 @@ export function App() {
   const pickLayoutMode = useQueued(editQueue, pickLayoutModeOnce);
 
   /**
-   * 그룹으로 묶기 / 그룹 해제(§4.2 · #59) — `alignSelection` 과 같은 모양이다.
+   * Group / Ungroup (§4.2 · #59): same shape as `alignSelection`.
    *
-   * 묶기는 `node.wrap` 하나다(#67 — 그 전에는 io 가 그 op 를 던져 기존 op 로 합성했다). 해제는 엣지·뷰
-   * 연쇄가 필요해 `node.unwrap` 이 아니라 이동 + `planDeletion` 이다([[grouping]] `planUngroup`).
+   * Grouping is a single `node.wrap` (#67; before that, io threw on the op, so it was composed from
+   * existing ops). Ungrouping needs cascades over edges and views, so it is a move + `planDeletion`
+   * rather than `node.unwrap` ([[grouping]] `planUngroup`).
    *
-   * 묶은 뒤 그 컨테이너를 **선택하고 인스펙터를 연다** — 스펙(§4.2)은 *"라벨 인라인 편집 즉시
-   * 진입"* 을 요구하는데 이 리포에 인라인 편집 프리미티브가 **하나도 없다**(#66). 03-ux §1.3 이
-   * 이미 같은 결을 관례로 적어 뒀다: *"만든 뒤 곧바로 선택해 인스펙터에서 라벨을 바로 고칠 수
-   * 있게 한다"*.
+   * After grouping, the new container is **selected and the inspector opened**. The spec (§4.2) asks
+   * to *"enter inline label editing immediately"*, but this repo has **no inline editing primitive at
+   * all** (#66). 03-ux §1.3 already records the same idea as a convention: *"select it right after
+   * creating it, so the label can be fixed in the inspector straight away"*.
    *
-   * **라벨 입력에 포커스까지 주지는 않는다.** 그러면 바로 이어지는 `Mod+Z` 가 스토어가 아니라
-   * 브라우저의 **입력 undo** 로 가서(이 파일의 Mod 핸들러가 `INPUT` 을 조기 반환한다) 방금 만든
-   * 그룹을 못 되돌린다 — 배너가 그 자리에서 `Mod+Z 로 되돌리기` 라고 말하는데 그것이 거짓이 된다.
-   * 되돌리기가 이 리포의 안전망이므로 포커스 편의보다 앞선다.
+   * **Focus is not moved into the label input.** If it were, an immediate `Mod+Z` would go to the
+   * browser's **input undo** instead of the store (the Mod handler in this file returns early for
+   * `INPUT`), so the group just created could not be undone, and the banner saying `Mod+Z to undo`
+   * right there would be false. Undo is the safety net of this repo, so it outranks focus convenience.
    */
   const groupSelectionOnce = useCallback(async (editingAtPress: NodeId | null) => {
-    // 누른 뒤에 이름 편집이 열렸으면 양보한다 — 간격을 두고 눌렀다면 두 번째 `Mod+G` 는 방금 연 이름
-    // 입력칸으로 갔을 것이다([[keys]] `modKeyBelongsToEditor`). 연타의 두 번째가 줄 뒤에서 그 뜻을 지킨다.
+    // Yield if name editing opened after the press: had the user paused between presses, the second
+    // `Mod+G` would have gone to the name input just opened ([[keys]] `modKeyBelongsToEditor`).
+    // The second of two rapid presses keeps that meaning behind the queue.
     if (editingLabelRef.current !== editingAtPress) return;
     const { model, scene, doc, writableNodes } = store.getState();
     const plan = planGroup({
@@ -881,8 +918,8 @@ export function App() {
       selectNow([{ kind: "node", id: plan.containerId }]);
       setPanelOpen("inspector", true);
       announce(describeGroup(plan));
-      // §4.2:587 *"라벨 인라인 편집 즉시 진입"* — 새 컨테이너의 이름이 기본값이라 바로 고치게 한다.
-      // #59 는 이 자리를 "선택 + 인스펙터 열기" 까지만 메웠고 #66 이 나머지를 채운다.
+      // §4.2:587 *"enter inline label editing immediately"*: the new container has a default name, so let
+      // the user fix it right away. #59 only got as far as "select + open the inspector"; #66 does the rest.
       beginLabelEdit(plan.containerId, "group");
     });
   }, [store, announce, selectNow, beginLabelEdit]);
@@ -894,7 +931,7 @@ export function App() {
   const ungroupSelectionOnce = useCallback(
     async (containerId: string) => {
       const { model, scene, doc } = store.getState();
-      if (!model?.nodes.has(containerId)) return; // 앞 편집(연타한 `Mod+Shift+G`)이 이미 풀었다
+      if (!model?.nodes.has(containerId)) return; // An earlier edit (a rapidly repeated `Mod+Shift+G`) already ungrouped it
       const plan = planUngroup({
         model,
         scene,
@@ -916,7 +953,7 @@ export function App() {
   );
   const ungroupSelection = useQueued(editQueue, ungroupSelectionOnce);
 
-  /** 해제 버튼 라벨 — 누르기 전에 연쇄를 밝힌다(#54 의 관례, 모달이 없으므로). */
+  /** Ungroup button label: states the cascade before the press (the #54 convention, no modal). */
   const ungroupLabelFor = (containerId: string): string => {
     const { model, scene, doc } = store.getState();
     return describeUngroupLabel(
@@ -931,20 +968,22 @@ export function App() {
   };
 
   /**
-   * 뷰 삭제(#54) — 연쇄가 없다(뷰는 아무도 가리키지 않는다). 대신 **활성 뷰였다면 `전체` 로
-   * 되돌려야 한다**: `view.remove` 는 문서 op 라 `viewState.activeViewId` 를 건드리지 않고, 죽은
-   * id 가 남으면 툴바의 어떤 칩도 활성으로 보이지 않고 상태바가 없는 뷰 이름을 표시한다(실측).
+   * View deletion (#54): there is no cascade (nothing refers to a view). Instead, **if it was the
+   * active view, we must go back to `All`**: `view.remove` is a document op and leaves
+   * `viewState.activeViewId` alone, and if a dead id stays there, no chip in the toolbar looks active
+   * and the status bar shows the name of a view that does not exist (measured).
    *
-   * **스토어도 이제 같은 정리를 한다**(#75 의 `pruneActiveView` — 소스 패널로 뷰를 지우는 경로 때문에
-   * 필요해졌다). 여기를 남겨 두는 이유는 그것이 `recompute` **안**에 있어서, 문서가 blocking error 가
-   * 되면 파이프라인이 건너뛰며 정리도 건너뛴다는 것 하나다. 명시적 리셋은 그 경우에도 성립한다.
+   * **The store now does the same cleanup** (`pruneActiveView` from #75, needed because views can be
+   * deleted through the source panel). The one reason to keep it here is that the store's version sits
+   * **inside** `recompute`, so when the document has a blocking error the pipeline bails out and skips
+   * the cleanup too. An explicit reset holds in that case as well.
    *
-   * 뷰 상태는 히스토리에 넣지 않으므로(§9 "뷰 전환은 dirty 아님") **undo 로 활성 뷰는 돌아오지
-   * 않는다** — 문서의 뷰 정의는 돌아오고 사용자가 칩을 다시 누르면 된다.
+   * View state is not put in the history (§9 "switching views is not dirty"), so **undo does not bring
+   * the active view back**: the view definition in the document returns, and the user clicks the chip.
    */
   const deleteViewOnce = useCallback(
     async (id: string) => {
-      if (!(store.getState().doc?.views ?? []).some((v) => v.id === id)) return; // 앞 편집이 이미 지웠다
+      if (!(store.getState().doc?.views ?? []).some((v) => v.id === id)) return; // An earlier edit already deleted it
       const wasActive = store.getState().viewState.activeViewId === id;
       await store.dispatch({ op: "view.remove", id });
       if (wasActive) await store.setActiveView(null);
@@ -955,8 +994,9 @@ export function App() {
   const deleteView = useQueued(editQueue, deleteViewOnce);
 
   /**
-   * 버튼 라벨이 **누르기 전에** 연쇄를 알린다 — 모달이 없는 대신 여기에 사실을 적는다.
-   * 스냅샷을 읽으므로 렌더마다 계산되지만 플래너는 순수하고 O(엣지 수)다.
+   * The button label announces the cascade **before the press**: there is no modal, so the fact is
+   * written here. It reads the snapshot, so it is computed on every render, but the planner is pure
+   * and O(number of edges).
    */
   const deleteLabelFor = (targets: readonly SelectionTarget[]): string => {
     const { model, scene } = store.getState();
@@ -968,15 +1008,17 @@ export function App() {
     });
     if (!plan.ok) return "Delete";
     const extra: string[] = [];
-    // **지목한 노드 수**를 뺀다 — 단일에서는 1 이지만 다중에서는 N 이다.
+    // Subtract the **number of targeted nodes**: 1 for a single selection, N for a multi-selection.
     const cascadeNodes = plan.removedNodes.length - nodeIdsOf(targets).length;
     if (cascadeNodes > 0) extra.push(`${plural(cascadeNodes, "descendant")}`);
     /**
-     * **지목한 엣지는 "함께" 가 아니다.** 예전에는 `removedEdges` 를 통째로 셌고, 그래서 선 하나를
-     * 고르고 삭제하면 `삭제 (엣지 1개 함께)` 가 됐다 — 지운 그 선을 곁다리로 부르는 문장이다.
+     * **A targeted edge is not an "also".** `removedEdges` used to be counted as a whole, so selecting
+     * one edge and deleting it read `Delete (also 1 edge)`: a sentence that calls the very edge being
+     * deleted a side effect.
      *
-     * 지목분이 하나보다 많으면 그것대로 알린다 — 화면의 선 하나가 **접힘 병합**으로 문서 엣지 N개일
-     * 수 있고(`SceneEdge.sources`), 그때는 한 번의 삭제가 N줄을 지운다는 사실이 눌리기 전에 보여야 한다.
+     * When more edges are removed than were targeted, say so: one line on screen can be N document edges
+     * because of a **collapse merge** (`SceneEdge.sources`), and then the fact that one delete removes N
+     * lines has to be visible before the press.
      */
     const cascadeEdges = plan.removedEdges.length - plan.explicitEdges.length;
     if (cascadeEdges > 0) extra.push(`${plural(cascadeEdges, "edge")}`);
@@ -986,18 +1028,20 @@ export function App() {
   };
 
   /**
-   * 연결 도구(§8.1) — 모드 상태는 여기에 둔다. 팔레트 버튼(하단 고정)과 캔버스 클릭이 **같은**
-   * 상태를 봐야 하고, 판정·커밋은 캔버스가 한다(드래그·리사이즈 커밋이 이미 거기 있다).
+   * Connect tool (§8.1): the mode state lives here. The palette button (pinned at the bottom) and
+   * canvas clicks must see the **same** state, and the canvas does the hit decision and commit
+   * (drag and resize commits already live there).
    */
   const [connect, setConnect] = useState<ConnectMode | null>(null);
-  /** 도구를 껐다 켜도 마지막 kind 를 기억한다 — 같은 종류를 여러 개 잇는 것이 보통이다. */
+  /** Remember the last kind across tool toggles: drawing several edges of one kind is the norm. */
   const lastKind = useRef(DEFAULT_KIND);
-  // `snapshot.model` 이 바뀔 때만 새 배열 — 팔레트가 `memo` 라서 매 렌더 새 배열이면 무력해진다.
+  // A new array only when `snapshot.model` changes: the palette is `memo`, so a new array on every
+  // render would defeat it.
   const kinds = useMemo(() => kindOptions(snapshot.model), [snapshot.model]);
   const kindNames = useMemo(() => kinds.map((k) => k.name), [kinds]);
   /**
-   * 파일을 바꿔 kind 가 사라졌으면 안전한 값으로 되돌린다 — 그대로 두면 생성이 E203 사유로
-   * 거부되는데 팔레트에는 선택된 스와치가 없어 이유가 보이지 않는다.
+   * If switching files removed the kind, fall back to a safe value. Left as is, creation is rejected
+   * with E203 while no swatch is selected in the palette, so the reason is invisible.
    */
   const connectMode = useMemo<ConnectMode | null>(
     () => (connect === null ? null : { ...connect, kind: normalizeKind(kindNames, connect.kind) }),
@@ -1010,7 +1054,7 @@ export function App() {
   const setConnectSource = useCallback((nodeId: string | null) => {
     setConnect((cur) => (cur === null ? cur : { ...cur, source: nodeId }));
   }, []);
-  /** 포트 점 드래그(#49) — 놓거나 취소하면 세션째 사라진다. 켜 둔 연결 도구는 건드리지 않는다. */
+  /** Port dot drag (#49): the session goes away on drop or cancel. A connect tool left on is untouched. */
   const startConnectDrag = useCallback((nodeId: string) => {
     setConnect({ source: nodeId, kind: lastKind.current, drag: true });
   }, []);
@@ -1021,7 +1065,7 @@ export function App() {
     lastKind.current = kind;
     setConnect((cur) => (cur === null ? cur : { ...cur, kind }));
   }, []);
-  /** `Tab`(App)과 드래그 중 휠(캔버스)이 같은 순환을 쓴다. */
+  /** `Tab` (App) and the wheel during a drag (canvas) use the same cycle. */
   const cycleConnectKind = useCallback(
     (dir: 1 | -1) => {
       if (connectMode !== null) selectKind(cycleKind(kindNames, connectMode.kind, dir));
@@ -1029,25 +1073,29 @@ export function App() {
     [connectMode, kindNames, selectKind],
   );
 
-  // 최초 렌더의 store 인스턴스만 가리킨다(useRef 는 첫 렌더 인자만 채택) — 이후 파일 열기로
-  // store 가 교체되면 handleOpenFile 이 이미 load() 를 마친 상태이므로 여기서 다시 덮어쓰지 않는다.
+  // Points only at the store instance of the first render (useRef takes only the first argument).
+  // When opening a file later replaces the store, handleOpenFile has already finished load(), so it is
+  // not overwritten here again.
   const initialStoreRef = useRef(store);
   const seededRef = useRef(false);
   const watchRef = useRef<WatchHandle | null>(null);
   /**
-   * 캔버스가 채워 주는 명령 통로 — provider 밖에서 RF 를 만질 유일한 방법. 팔레트 클릭 생성이
-   * "뷰포트 중앙"(§1.3)을, 아웃라인 과녁·엣지 목록이 카메라 이동을 쓴다.
+   * Command channel filled in by the canvas: the only way to touch RF from outside the provider.
+   * Palette click creation uses it for the "viewport center" (§1.3), and outline targets and the edge
+   * list use it to move the camera.
    */
   const canvasApiRef: CanvasApiRef = useRef(null);
-  // 상태바가 "파일 감시 중" 을 사실대로 말하려면 상태여야 한다 — 픽스처(메모리 포트)는 감시가 없다.
+  // This must be state for the status bar to say "Watching file" truthfully: a fixture (memory port)
+  // has no watcher.
   const [watching, setWatching] = useState(false);
 
   /**
-   * 카메라 명령 실행(§9.1 · #79) — **단축키와 상태바 `줌 %` 메뉴가 공유하는 유일한 경로**다.
+   * Runs a camera command (§9.1 · #79): **the only path shared by the shortcuts and the status bar
+   * `Zoom %` menu**.
    *
-   * `선택으로 줌` 에 선택이 없으면 **전체 fit 으로 떨어진다**. 아무 일도 안 일어나는 것보다 낫다 —
-   * 사용자 의도("보여 줘")가 자연스럽게 약해지는 방향이고, draw.io 의 같은 명령도 그렇게 한다.
-   * 거부 배너를 띄우지 않는 이유는 이것이 문서를 안 바꾸는 세션 동작이라서다(P2).
+   * `Zoom to selection` with no selection **falls back to zoom to fit**. That beats doing nothing:
+   * the user's intent ("show me") degrades naturally, and draw.io does the same for that command.
+   * No rejection banner is shown because this is a session action that does not change the document (P2).
    */
   const runCamera = useCallback(
     (cmd: CameraCommand): void => {
@@ -1062,8 +1110,9 @@ export function App() {
   );
 
   /**
-   * 소스 커서 → 캔버스 선택(§2.2). 카메라는 설정을 켰을 때만 따라가고, 아웃라인 과녁과 같이 **배율은
-   * 그대로** 둔다 — 줄을 옮길 때마다 배율이 튀면 읽을 수가 없다.
+   * Source cursor → canvas selection (§2.2). The camera follows only when the setting is on and, like
+   * an outline target, **keeps the zoom level**: if the zoom jumped on every line move, nothing could
+   * be read.
    */
   const selectFromSource = useCallback(
     (t: SelectionTarget | null): void => {
@@ -1076,10 +1125,11 @@ export function App() {
   );
 
   /**
-   * id 바꾸기(§1.5) — 인스펙터 `id` 칸의 커밋.
+   * Rename id (§1.5): the commit of the inspector's `id` field.
    *
-   * **선택을 새 id 로 옮긴다.** 안 옮기면 rename 직후 인스펙터가 없는 노드를 가리켜 백지가 된다
-   * (`pruneSelection` 이 걸러 낸다). 이름이 바뀐 그 노드를 계속 보고 있는 것이 사용자의 기대다.
+   * **The selection moves to the new id.** Without that, the inspector points at a missing node right
+   * after the rename and goes blank (`pruneSelection` filters it out). The user expects to keep
+   * looking at the node that was renamed.
    */
   const renameSelectedNode = useCallback(
     (nodeId: NodeId, newId: string) => {
@@ -1099,12 +1149,14 @@ export function App() {
   );
 
   /**
-   * 방향 반전(§8.2, #85) — 파생 id 가 `{to}->{from}~n` 으로 바뀌므로 선택이 새 id 를 따라가야 한다.
-   * 병합 엣지는 sources 전부를 뒤집는다(#60 선례). 계획은 [[edgeEdits]] `planEdgeReverse`.
+   * Reverse direction (§8.2, #85): the derived id changes to `{to}->{from}~n`, so the selection has to
+   * follow the new id. A merged edge flips all of its sources (precedent: #60). The plan is
+   * [[edgeEdits]] `planEdgeReverse`.
    *
-   * [[editQueue]] 에 세운다. 대상은 누를 때가 아니라 **실행 시점의 선택**에서 읽는다 — 연타한 두 번째가
-   * 누를 때 잡은 옛 id 를 들고 있으면 첫 반전 뒤 그 엣지가 없어 실패한다. 실행 시점에 읽으면 두 번째는
-   * 간격을 두고 누른 것과 같이 원래 방향으로 되돌린다.
+   * It is queued on [[editQueue]]. The target is read from the **selection at execution time**, not at
+   * press time: if the second of two rapid presses held the old id captured at press time, that edge
+   * would be gone after the first flip and it would fail. Read at execution time, the second one
+   * restores the original direction, just like a press made after a pause.
    */
   const reverseEdgeOnce = useCallback(async () => {
     const { model, scene } = store.getState();
@@ -1128,7 +1180,7 @@ export function App() {
   }, [store, announce, selectNow]);
   const reverseEdge = useQueued(editQueue, reverseEdgeOnce);
 
-  // §7.2 자동 저장 — 시계는 [[autoSave]], 디스크 대조·충돌 판정은 스토어가 갖는다.
+  // §7.2 autosave: [[autoSave]] owns the clock; the store owns the disk comparison and conflict check.
   const [autoSaver] = useState(() =>
     createAutoSaver(() =>
       announceRef.current("Autosave failed. Press Mod+S to save; the browser will ask for write permission again"),
@@ -1144,18 +1196,21 @@ export function App() {
   }, [autoSaver, settings.autoSave, snapshot.autoSaveReady, snapshot.source, store]);
   useEffect(() => () => autoSaver.stop(), [autoSaver]);
 
-  // OS 테마가 바뀌면 `system` 일 때만 따라간다([[theme]]).
+  // When the OS theme changes, follow it only in `system` mode ([[theme]]).
   useEffect(() => watchSystemTheme(), []);
 
   /**
-   * §7.2 저장 안전망 — **탭 제목**과 **이탈 가드**. 둘 다 `snapshot.dirty` 하나만 본다(그 필드가
-   * 미커밋 소스 후보·doc 해시·소스 문자열을 이미 합산한다).
+   * §7.2 save safety net: the **tab title** and the **leave guard**. Both look only at
+   * `snapshot.dirty` (that field already sums up the uncommitted source candidate, the doc hash and
+   * the source string).
    *
-   * 가드가 필요한 이유: 자동 저장은 기본이 꺼짐이고 크래시 스냅샷은 미구현이라(§7.2) **저장 안 된 문서가
-   * 탭을 닫는 순간 아무 경고 없이 사라진다**. 실측으로 `beforeunload` 가 리포에 0건이었다.
+   * Why the guard is needed: autosave is off by default and crash snapshots are not implemented (§7.2),
+   * so **an unsaved document disappears without any warning the moment the tab closes**. Measured:
+   * there were 0 uses of `beforeunload` in the repo.
    *
-   * dirty 일 때만 리스너를 단다 — 항상 달아 두고 안에서 분기하면 브라우저가 "이 페이지는 이탈을
-   * 붙잡을 수 있다" 고 표시해 두는 상태가 계속되고, 그것이 뒤로가기 복원(bfcache)을 막는다.
+   * The listener is attached only while dirty. Attaching it always and branching inside would leave
+   * the page permanently marked by the browser as "may block leaving", which prevents back-forward
+   * restoration (bfcache).
    */
   useEffect(() => {
     document.title = documentTitle(snapshot.fileName, snapshot.dirty);
@@ -1163,7 +1218,7 @@ export function App() {
   useEffect(() => {
     if (!snapshot.dirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent): void => {
-      // 최신 브라우저는 문구를 무시하고 자기 대화상자를 띄운다 — `preventDefault` 가 계약이다.
+      // Modern browsers ignore the message and show their own dialog: `preventDefault` is the contract.
       e.preventDefault();
     };
     window.addEventListener("beforeunload", onBeforeUnload);
@@ -1171,17 +1226,17 @@ export function App() {
   }, [snapshot.dirty]);
 
   /**
-   * §1.1: 최소 지원 해상도 1280×800 미만이면 팔레트 자동 접힘.
+   * §1.1: the palette auto-collapses below the minimum supported resolution of 1280×800.
    *
-   * `matchMedia` 를 쓴다 — **임계값 교차에서만** 발화하므로 창을 드래그하는 동안 resize 가
-   * 연발해도 한 번만 온다(`resize` 리스너면 매 프레임 들어온다). 스토어가 같은 값 재지정을
-   * no-op 으로 막긴 하지만, 애초에 안 부르는 편이 싸다.
+   * Uses `matchMedia`: it fires **only when the threshold is crossed**, so it arrives once even while
+   * resize keeps firing during a window drag (a `resize` listener would run every frame). The store
+   * does treat re-setting the same value as a no-op, but not calling at all is cheaper.
    *
-   * 접기 자체는 스토어의 파생 규칙이 한다 — 여기서는 "좁다/넓다" 만 알린다. 그래서 사용자가 좁은
-   * 폭에서 직접 열어 둔 것을 이 effect 가 덮을 방법이 없다.
+   * The collapsing itself is done by a derived rule in the store: here we only report "narrow/wide".
+   * So this effect has no way to override a palette the user opened by hand at a narrow width.
    */
   useEffect(() => {
-    if (typeof window.matchMedia !== "function") return; // 구형·비브라우저 환경
+    if (typeof window.matchMedia !== "function") return; // Old or non-browser environments
     const mq = window.matchMedia(`(max-width: ${MIN_SUPPORTED_WIDTH - 1}px)`);
     setViewportNarrow(mq.matches);
     const onChange = (e: MediaQueryListEvent): void => setViewportNarrow(e.matches);
@@ -1189,7 +1244,7 @@ export function App() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // 시드(fixture) 로드 — StrictMode 이중 호출에도 1회만.
+  // Load the seed (fixture): only once, even with the StrictMode double invocation.
   useEffect(() => {
     if (store !== initialStoreRef.current || seededRef.current) return;
     seededRef.current = true;
@@ -1202,42 +1257,44 @@ export function App() {
       const target = e.target as HTMLElement | null;
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
-      // 한글 입력에서 letter 키는 자모로 온다 — 물리 키로 되돌린다([[keys]]).
+      // With Hangul input, letter keys arrive as jamo: map them back to the physical key ([[keys]]).
       const key = normalizeKey(e.key, e.code);
       /**
-       * 편집 표면 양보를 **키로** 판정한다(#66) — 예전에는 `INPUT`/`TEXTAREA` 면 여기서 통째로
-       * 반환했고 그래서 인스펙터 입력칸에서 `Mod+S` 가 앱에 닿지 않아 **브라우저 페이지 저장
-       * 대화상자**가 열렸다(실측). 상세·근거는 [[keys]] `modKeyBelongsToEditor`.
+       * Whether to yield to an editing surface is decided **per key** (#66). It used to return here
+       * wholesale for `INPUT`/`TEXTAREA`, so `Mod+S` in an inspector input never reached the app and
+       * **the browser's save-page dialog** opened (measured). Details and rationale:
+       * [[keys]] `modKeyBelongsToEditor`.
        */
       if (modKeyBelongsToEditor(target, key)) return;
-      // §1.1·§2.1 패널 토글은 **표 조회**다(Mod+B / Mod+Alt+B / Mod+\) — 분기로 쓰면 Alt 조합이
-      // 순서에 가려진다. 그 함정이 실제로 있었고 주석으로 막아 두고 있었다.
+      // §1.1·§2.1 panel toggles are a **table lookup** (Mod+B / Mod+Alt+B / Mod+\): written as branches,
+      // the Alt combination gets shadowed by ordering. That trap really existed and was patched by comment.
       const panel = panelForShortcut(key, e.altKey, e.code);
       if (panel !== null) {
         e.preventDefault();
         togglePanel(panel);
       } else if (key === "d") {
         /**
-         * §9.1 `Mod+D` 복제. 브라우저 기본이 **북마크 추가**라 `preventDefault` 가 필수다.
+         * §9.1 `Mod+D` duplicate. The browser default is **add bookmark**, so `preventDefault` is required.
          *
-         * **편집 표면에 포커스가 있으면 삼키기만 한다.** 복제는 문서 **구조**를 바꾸는데, 같은
-         * 핸들러가 `g`(그룹)를 편집기에 양보하는 이유가 정확히 *"타이핑 중에 문서 구조가 바뀌면
-         * 안 된다"* 다([[keys]] `modKeyBelongsToEditor`). 그렇다고 양보하면(=조기 반환) 브라우저
-         * 북마크 대화상자가 열린다 — `Mod+S` 가 그 함정에 빠진 선례가 이 파일에 있다. 그래서
-         * **막기만 하고 아무 일도 하지 않는** 쪽을 택한다.
+         * **When an editing surface has focus, the key is only swallowed.** Duplicating changes the document
+         * **structure**, and the reason this same handler yields `g` (group) to the editor is precisely
+         * *"the document structure must not change while typing"* ([[keys]] `modKeyBelongsToEditor`). But
+         * yielding (returning early) would open the browser's bookmark dialog, and `Mod+S` has already
+         * fallen into that trap in this file. So we choose to **block it and do nothing**.
          *
-         * `Mod+Shift+D` 를 따로 보지 않는다 — 스펙에 배정이 없다. 나중에 생기면 여기 한 줄을
-         * 가른다(`key === "s"` 가 shift 를 안 봐서 `Mod+Shift+S` 가 저장으로 새던 선례가 있다).
+         * `Mod+Shift+D` is not checked separately: the spec assigns nothing to it. If it gets a meaning
+         * later, split it with one line here (precedent: `key === "s"` ignored shift, so `Mod+Shift+S`
+         * leaked into save).
          */
         e.preventDefault();
         if (!yieldsToEditor(target)) duplicateSelection(null);
       } else if (key === "g" && e.shiftKey) {
         /**
-         * **`Mod+Shift+G` 를 `Mod+G` 보다 먼저 본다** — 같은 파일의 `key === "s"` 가 shift 를 안 봐서
-         * `Mod+Shift+S` 가 그냥 저장으로 새는 선례가 바로 여기 있다. 순서로 막는다.
+         * **Check `Mod+Shift+G` before `Mod+G`.** The precedent is right here in this file: `key === "s"`
+         * ignores shift, so `Mod+Shift+S` just leaks into save. Ordering prevents that.
          *
-         * 브라우저 기본은 찾기 이전/다음이라 `preventDefault` 가 필수다(§9.1 의 `Mod+F` 가 미구현이라
-         * 사용자가 브라우저 찾기 바를 열어 둔 상태가 정상 시나리오다).
+         * The browser default is find previous/next, so `preventDefault` is required (`Mod+F` of §9.1 is not
+         * implemented, so having the browser find bar open is a normal scenario).
          */
         e.preventDefault();
         if (soleNodeId !== null) ungroupSelection(soleNodeId);
@@ -1246,25 +1303,27 @@ export function App() {
         groupSelection();
       } else if (key === "a") {
         /**
-         * **전체 선택**(§3.1) — *"현재 컨텍스트의 직계 자식 전체"*. #61 로 컨텍스트가 생겨 이제
-         * 스펙 그대로다(예전에는 루트로 축소해 두고 그 이유를 여기 적어 두었다).
+         * **Select all** (§3.1): *"all direct children of the current context"*. #61 introduced contexts, so
+         * this now follows the spec exactly (it used to be narrowed to the root, with the reason noted here).
          *
-         * 자손까지 넣지 않는 것은 스펙의 "직계 자식" 을 지키는 쪽이다. 컨테이너를 고르면 그
-         * 서브트리가 함께 움직이므로(삭제·숨김) 자손을 따로 담는 것은 중복이기도 하다.
+         * Leaving out descendants keeps to the spec's "direct children". Picking a container moves its whole
+         * subtree with it (delete, hide), so listing descendants separately would also be redundant.
          */
         e.preventDefault();
         setRawSelection(selectAllInContext(snapshot.scene, contextId));
       } else if (key === ".") {
         /**
-         * **collapse 토글**(§5.2 트리거 ② · §9.1). 툴바 `접기/펼치기` 버튼과 **같은 동작**이다 —
-         * 그 버튼이 툴팁에 `Mod+.` 을 광고하는데 어디에도 바인딩이 없었다(백로그 #71).
+         * **Collapse toggle** (§5.2 trigger ② · §9.1). It does **the same thing** as the toolbar
+         * `Collapse/Expand` button, whose tooltip advertises `Mod+.` although nothing was bound to it
+         * (backlog #71).
          *
-         * 소스 패널(contenteditable)에 양보하지 **않는다**. 위의 `z`·`a`·`g` 양보는 각각 CM 자체
-         * 히스토리·텍스트 선택·문서 구조 변경이 이유인데, 세션 collapse 는 **문서를 건드리지 않는
-         * 뷰 상태**라(§10.1, dirty 아님) 패널 토글과 같은 부류다. CM 이 `Mod+.` 을 쓰지도 않는다.
+         * It does **not** yield to the source panel (contenteditable). The `z`, `a` and `g` yields above
+         * exist because of CM's own history, text selection and document structure changes respectively,
+         * but session collapse is **view state that does not touch the document** (§10.1, not dirty), so it
+         * belongs with the panel toggles. CM does not use `Mod+.` either.
          *
-         * `normalizeKey` 는 letter 가 아닌 키를 그대로 통과시키므로 `.` 이 그대로 온다([[keys]]).
-         * `Mod+Shift+.` 은 `key` 가 `>` 라 여기 걸리지 않는다 — 의도한 대로 unshifted 전용이다.
+         * `normalizeKey` passes non-letter keys through as they are, so `.` arrives unchanged ([[keys]]).
+         * `Mod+Shift+.` has `key` `>` and does not match here: unshifted only, as intended.
          */
         e.preventDefault();
         if (soleNodeId !== null) void store.toggleSessionCollapse(soleNodeId);
@@ -1284,29 +1343,31 @@ export function App() {
   }, [store, snapshot.scene, soleNodeId, contextId, groupSelection, ungroupSelection, duplicateSelection]);
 
   /**
-   * **`Esc` 중재자**(§3.3 우선순위 · #77) — 이 앱에서 `Esc` 를 소비하는 **유일한 곳**이다.
+   * **`Esc` arbiter** (§3.3 priority · #77): the **only place** in this app that consumes `Esc`.
    *
-   * 예전에는 소비자가 넷이었고 **키보드 `stopPropagation` 이 리포 전체에 0건**이라 한 번 누르면 둘
-   * 이상이 함께 먹었다(재현: 노드 2개 선택 → `E` → `배치 ▾` → `Esc` = 메뉴 닫힘 **+** 도구 꺼짐).
-   * 이제 오버레이는 리스너를 달지 않고 `pushOverlay` 로 신고만 하고, 순서는 순수 함수
-   * [[escape]] `escapeStep` 이 정한다.
+   * There used to be four consumers and **zero keyboard `stopPropagation` calls in the whole repo**,
+   * so one press was eaten by two or more at once (repro: select 2 nodes → `E` → `Layout ▾` → `Esc` =
+   * menu closed **+** tool turned off). Now overlays attach no listener and only register with
+   * `pushOverlay`; the order is decided by the pure function [[escape]] `escapeStep`.
    *
-   * **캡처 단계**여야 한다: 버블 단계면 다른 window 리스너와 등록 순서로 경쟁하게 되고(그 순서는
-   * effect 재등록마다 바뀐다 — `E` 를 누르면 실제로 뒤집힌다), 우리가 먼저 받아 멈춰야 "하나만" 이
-   * 성립한다. 소비했을 때만 `stopPropagation` 한다 — `none` 이면 남의 기본 동작을 막지 않는다.
+   * It must be in the **capture phase**: in the bubble phase it would compete with other window
+   * listeners by registration order (which changes whenever an effect re-registers; pressing `E`
+   * really does flip it), and we must receive it first and stop it for "only one" to hold. Call
+   * `stopPropagation` only when it was consumed; on `none`, others' default behavior is not blocked.
    *
-   * ② 인라인 편집 취소는 **편집 표면이 소유**하므로 `yieldsToEditor` 로 양보한다(그쪽 주석 참조).
+   * ② Cancelling inline editing is **owned by the editing surface**, so it yields via
+   * `yieldsToEditor` (see the comment there).
    */
   useEffect(() => {
     function onEscape(e: KeyboardEvent): void {
       if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (yieldsToEditor(e.target)) return; // ② — 요소 자신의 핸들러가 처리한다
+      if (yieldsToEditor(e.target)) return; // ②: the element's own handler deals with it
       const action = escapeStep({
         overlays: overlayCount(),
         connect: connectEscapeState(connect),
         selection: selectionRef.current.length,
         inContext: contextRef.current !== null,
-        // ⑤ 는 주체가 없다 — `viewState.focus` 를 세팅하는 코드가 아직 없다(`F` 키·포커스 배지 미구현).
+        // ⑤ has no owner: no code sets `viewState.focus` yet (the `F` key and focus badge are unimplemented).
         focusMode: false,
       });
       if (action === "none") return;
@@ -1324,8 +1385,8 @@ export function App() {
           return;
         case "deselect":
           setRawSelection([]);
-          // 포커스도 놓아 준다(#78) — 이것이 캔버스에서 **키보드로 나가는 유일한 길**이다. `Tab` 은
-          // 노드에 포커스가 있는 동안 형제 순환으로 가로채이므로(§3.1), 놓아 주지 않으면 갇힌다.
+          // Release focus too (#78): this is the **only keyboard way out** of the canvas. `Tab` is
+          // intercepted for sibling cycling while a node has focus (§3.1), so without it the user is trapped.
           if (activeIsCanvasNode()) (document.activeElement as HTMLElement).blur();
           return;
         case "exit-context": {
@@ -1335,7 +1396,7 @@ export function App() {
           return;
         }
         case "exit-focus":
-          // 도달 불가(위 `focusMode: false`) — 주체가 생기면 여기에 해제를 넣는다.
+          // Unreachable (`focusMode: false` above): when an owner appears, put the release here.
           return;
       }
     }
@@ -1344,13 +1405,15 @@ export function App() {
   }, [connect, store, announce]);
 
   /**
-   * 연결 도구의 키(§8.1 · §9.1) — `E` 토글, `Tab` kind 순환. (`Esc` 는 위 중재자가 갖는다.)
+   * Connect tool keys (§8.1 · §9.1): `E` toggles, `Tab` cycles the kind. (`Esc` belongs to the
+   * arbiter above.)
    *
-   * 위의 단축키 effect 와 분리한다: 그쪽은 `Mod` 조합 전용(`!mod` 면 즉시 반환)이고 이쪽은
-   * **맨키**다. 한 핸들러에 섞으면 그 조기 반환을 풀어야 해서 기존 분기가 전부 위험해진다.
+   * Kept separate from the shortcut effect above: that one is for `Mod` combinations only (returns
+   * immediately on `!mod`) and this one is for **bare keys**. Mixing them in one handler would mean
+   * lifting that early return, which puts every existing branch at risk.
    *
-   * `Tab` 을 가로채는 것은 도구가 켜져 있을 때뿐이다 — 그 밖에는 브라우저 포커스 이동을 건드리지
-   * 않는다. 도구는 `Esc` 로 언제든 빠져나올 수 있으니 갇히지 않는다.
+   * `Tab` is intercepted only while the tool is on; otherwise browser focus movement is left alone.
+   * The tool can always be left with `Esc`, so there is no trap.
    */
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
@@ -1358,19 +1421,21 @@ export function App() {
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable === true) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      // `Esc` 는 이 핸들러가 다루지 않는다 — 전용 **캡처 단계 중재자**가 소유한다(#77, 아래 effect).
+      // This handler does not deal with `Esc`: the dedicated **capture-phase arbiter** owns it (#77,
+      // effect below).
       /**
-       * §3.3 `Enter` = 선택된 컨테이너에서 컨텍스트 진입 · `Shift+Enter` = 부모 선택.
+       * §3.3 `Enter` = enter the context of the selected container · `Shift+Enter` = select the parent.
        *
-       * §9.1 의 편집 행은 `Enter` 를 **라벨 편집**에도 배정했다(F2 와 함께). 갈래는 **대상 종류**로
-       * 가른다 — 컨테이너면 진입(§3.3), 리프면 라벨 편집(§3.1 더블클릭 행의 리프 갈래와 같은 규칙).
-       * 라벨 편집은 미구현(#66)이라 지금 리프에서는 그 사유를 배너로 말한다. `F2` 는 #66 이 올 때
-       * 무조건 라벨 편집으로 쓰면 되므로 여기서 잡지 않는다.
+       * The editing row of §9.1 also assigns `Enter` to **label editing** (along with F2). The branch is
+       * decided by **target type**: a container is entered (§3.3), a leaf gets label editing (same rule as
+       * the leaf branch of the double-click row in §3.1). Label editing is unimplemented (#66), so for now
+       * a leaf shows that reason in a banner. `F2` can simply be used for label editing when #66 arrives,
+       * so it is not caught here.
        */
       if (e.key === "Enter") {
         e.preventDefault();
         if (e.shiftKey) {
-          // 부모 선택 — 선택을 위로 올린다. 컨텍스트는 건드리지 않는다(§3.3 은 선택만 말한다).
+          // Select parent: moves the selection up. The context is not touched (§3.3 only mentions selection).
           const sole = selectionRef.current.length === 1 ? selectionRef.current[0] : undefined;
           if (sole === undefined || sole.kind !== "node") return;
           const parent = store.getState().scene?.nodes.find((n) => n.id === sole.id)?.parentId ?? null;
@@ -1381,8 +1446,8 @@ export function App() {
         const sole = selectionRef.current.length === 1 ? selectionRef.current[0] : undefined;
         if (sole === undefined || sole.kind !== "node") return;
         /**
-         * 컨테이너면 컨텍스트 진입(§3.3), 리프면 **라벨 편집**(§9.1 의 편집 행 · #66). 갈래를
-         * `labelEditScope` 가 판정하므로 여기서 종류를 다시 묻지 않는다 — 두 벌이면 갈린다.
+         * A container enters its context (§3.3); a leaf gets **label editing** (editing row of §9.1 · #66).
+         * `labelEditScope` decides the branch, so the type is not asked again here: two copies would diverge.
          */
         const scene = store.getState().scene;
         const isContainer = scene?.nodes.find((n) => n.id === sole.id)?.isContainer === true;
@@ -1391,8 +1456,8 @@ export function App() {
         return;
       }
       /**
-       * §9.1 `F2` = 라벨 편집 — **조건이 없다**. 컨테이너 라벨을 고칠 유일한 키다(더블클릭·`Enter` 는
-       * 컨텍스트 진입이 가져갔다). 그래서 `Enter` 와 달리 종류를 묻지 않는다.
+       * §9.1 `F2` = edit label, **unconditionally**. It is the only key that edits a container label
+       * (double-click and `Enter` are taken by context entry). So unlike `Enter`, it does not ask the type.
        */
       if (e.key === "F2") {
         e.preventDefault();
@@ -1401,21 +1466,25 @@ export function App() {
         return;
       }
       /**
-       * §3.1 `Tab` / `Shift+Tab` = 현재 컨텍스트 안 형제 순환.
+       * §3.1 `Tab` / `Shift+Tab` = cycle through siblings in the current context.
        *
-       * **연결 도구가 먼저 가진다** — 위 `connect !== null` 분기가 아니라 아래 `Tab` 처리에서 갈린다
-       * (§9.1 엣지 행의 kind 순환). 도구가 꺼져 있을 때만 형제 순환이다.
+       * **The connect tool takes it first**: the split is not at the `connect !== null` branch above but
+       * in the `Tab` handling below (kind cycling, the edge row of §9.1). Sibling cycling happens only
+       * while the tool is off.
        *
-       * `preventDefault` 가 필수다: RF 가 모든 노드에 `tabIndex=0` 을 박아 두어(실측) 막지 않으면
-       * 브라우저 포커스 이동과 **둘 다** 일어난다. 대가는 캔버스에 포커스가 있는 동안 Tab 으로 UI
-       * 크롬에 못 간다는 것이고, 그 탈출구는 `Esc`(선택 해제 후 포커스가 body 로) 와 마우스다.
-       * 로빙 tabindex 가 옳은 답이지만 그건 접근성 항목으로 따로 세운다(#78).
+       * `preventDefault` is required: RF puts `tabIndex=0` on every node (measured), so without blocking,
+       * browser focus movement happens **as well**. The price is that Tab cannot reach the UI chrome while
+       * the canvas has focus; the ways out are `Esc` (clears the selection, focus goes to body) and the
+       * mouse. A roving tabindex is the right answer, but it is filed separately as an accessibility item
+       * (#78).
        */
       /**
-       * **캔버스 노드에 포커스가 있을 때만 가로챈다**(#78). 그 밖에서는 브라우저 기본 탭 이동이다 —
-       * 안 그러면 툴바·인스펙터로 키보드로 갈 수 없다(로빙 tabindex 를 넣은 이유가 무의미해진다).
+       * **Intercept only when a canvas node has focus** (#78). Elsewhere it is the browser's default tab
+       * navigation; otherwise the toolbar and inspector cannot be reached by keyboard (which would defeat
+       * the point of adding a roving tabindex).
        *
-       * 캔버스에서 **나가는** 길: `Esc`(선택 해제)가 포커스를 놓아 주므로 그다음 `Tab` 은 기본 동작이다.
+       * The way **out** of the canvas: `Esc` (clear selection) releases focus, so the next `Tab` behaves
+       * by default.
        */
       if (e.key === "Tab" && connect === null && activeIsCanvasNode()) {
         e.preventDefault();
@@ -1429,12 +1498,13 @@ export function App() {
         return;
       }
       /**
-       * §9.1 카메라 셋(`Shift+1`/`2`/`0` — #79). `E`·`H` 보다 **먼저** 본다: 저 둘은 단일 문자
-       * 조회라 숫자와 겹치지 않지만, 카메라는 선택 상태를 안 보는 무조건 동작이라 앞에 두는 쪽이
-       * 읽기 쉽다. 표 조회인 이유는 [[align]]·[[panels]] 와 같다 — 분기로 쓰면 Shift 조합이 순서에
-       * 가려지고 그 함정이 이 리포에서 이미 한 번 실물이 됐다.
+       * The three §9.1 cameras (`Shift+1`/`2`/`0`, #79). Checked **before** `E` and `H`: those two are
+       * single-letter lookups and do not collide with digits, but the camera is an unconditional action
+       * that ignores the selection, so putting it first reads better. It is a table lookup for the same
+       * reason as [[align]] and [[panels]]: written as branches, the Shift combination gets shadowed by
+       * ordering, and that trap has already bitten once for real in this repo.
        */
-      // §9.1 치트시트. `?` 는 배열마다 물리 키가 달라 글자로 판정한다.
+      // §9.1 cheat sheet. The physical key of `?` differs by layout, so it is matched by character.
       if (e.key === "?") {
         e.preventDefault();
         setShortcutsOpen(true);
@@ -1446,30 +1516,32 @@ export function App() {
         runCamera(camera);
         return;
       }
-      // 한글 입력 소스에서 letter 키는 **자모**로 온다(`ㄷ`) — `e.key` 만 보면 조용히 죽는다.
-      // 물리 키(`e.code`)로 되돌린다([[keys]]) — `Mod+\` 가 같은 함정에 걸린 적이 있다.
+      // With a Hangul input source, letter keys arrive as **jamo** (`ㄷ`): looking only at `e.key` fails
+      // silently. Map back to the physical key (`e.code`) ([[keys]]): `Mod+\` once hit the same trap.
       if (normalizeKey(e.key, e.code) === "e") {
         e.preventDefault();
         toggleConnect();
         return;
       }
-      // §5.6 개별 숨김 — 선택 후 `H`, `Shift+H` 로 전체 해제. 세션 상태라 dirty 가 아니다.
+      // §5.6 hide individually: select, then `H`; `Shift+H` shows all. Session state, so not dirty.
       if (normalizeKey(e.key, e.code) === "h") {
         e.preventDefault();
         if (e.shiftKey) void store.clearHidden();
-        // 선택 전원을 토글한다 — 다중 선택에서 하나만 숨기면 나머지가 왜 안 숨는지 알 수 없다.
+        // Toggle the whole selection: hiding only one of a multi-selection leaves the user wondering why the
+        // rest stay.
         else for (const id of selectedNodeIds) void store.toggleHidden(id);
         return;
       }
       /**
-       * **키보드 미세 이동**(§4.4). 표 조회인 이유는 [[align]]·[[camera]] 와 같다.
+       * **Keyboard nudge** (§4.4). It is a table lookup for the same reason as [[align]] and [[camera]].
        *
-       * 이 핸들러의 머리 가드가 `Mod`·`Alt` 를 이미 걸러 내므로(`if (e.ctrlKey || e.metaKey ||
-       * e.altKey) return`) 여기 오는 것은 맨 화살표와 `Shift+화살표` 뿐이다. RF 자체 화살표 이동은
-       * 꺼져 있다(`disableKeyboardA11y` · `nodesFocusable={false}`) — 통로가 둘이 되지 않는다.
+       * The guard at the top of this handler already filters out `Mod` and `Alt`
+       * (`if (e.ctrlKey || e.metaKey || e.altKey) return`), so only bare arrows and `Shift+arrows` get
+       * here. RF's own arrow movement is turned off (`disableKeyboardA11y` · `nodesFocusable={false}`), so
+       * there are not two paths.
        *
-       * `preventDefault` 는 **선택이 있을 때만** 부른다. 선택이 없으면 화살표는 브라우저 기본
-       * 스크롤이어야 한다 — 빈 캔버스에서 키를 삼키면 페이지가 굳은 것처럼 보인다.
+       * `preventDefault` is called **only when there is a selection**. Without one, arrows should be the
+       * browser's default scroll: swallowing keys on an empty canvas makes the page look frozen.
        */
       const nudge = nudgeForShortcut(e.key, e.shiftKey, e.code);
       if (nudge !== null) {
@@ -1479,11 +1551,12 @@ export function App() {
         return;
       }
       /**
-       * **삭제**(#54). 03-ux §9.1 은 `Delete` 만 바인딩하는데 Mac 키보드에는 그 키가 없어(Fn+Delete)
-       * `Backspace` 도 함께 받는다 — 스펙 확장이다. 그 키는 React Flow 의 기본 삭제키이기도 해서
-       * Canvas 가 `deleteKeyCode={null}` 로 RF 쪽을 끈다(두 통로가 생기지 않게).
+       * **Delete** (#54). 03-ux §9.1 binds only `Delete`, but Mac keyboards lack that key (Fn+Delete), so
+       * `Backspace` is accepted too: a spec extension. It is also React Flow's default delete key, so
+       * Canvas turns RF's side off with `deleteKeyCode={null}` (to avoid two paths).
        *
-       * IME 걱정은 없다(자모로 오는 letter 키가 아니다). 입력 가드는 이 핸들러 머리에 이미 있다.
+       * No IME concern (it is not a letter key that arrives as jamo). The input guard is already at the
+       * top of this handler.
        */
       if (e.key === "Delete" || e.key === "Backspace") {
         if (selection.length === 0) return;
@@ -1501,15 +1574,16 @@ export function App() {
   }, [toggleConnect, cycleConnectKind, connect, store, selectedNodeIds, selection, deleteSelection, enterContextAt, announce, runCamera, nudgeSelection]);
 
   /**
-   * **정렬 단축키**(§6:723) — `Alt` 전용 세 번째 핸들러다.
+   * **Align shortcuts** (§6:723): a third, `Alt`-only handler.
    *
-   * 기존 둘의 게이트를 **건드리지 않는다**: Mod 핸들러는 `if (!mod) return`, 맨키 핸들러는
-   * `if (e.ctrlKey || e.metaKey || e.altKey) return` 이다. 후자의 `altKey` 조기 반환이
-   * `Alt+H`↔`H`(개별 숨김)와 `Alt+Shift+H`↔`Shift+H`(숨김 전체 해제) 충돌을 막고 있는 **유일한
-   * 장치**라, 거기에 Alt 분기를 넣으면 두 기능이 서로를 삼킨다.
+   * It leaves the gates of the other two **alone**: the Mod handler has `if (!mod) return`, the bare
+   * key handler has `if (e.ctrlKey || e.metaKey || e.altKey) return`. The latter's early `altKey`
+   * return is the **only thing** preventing collisions between `Alt+H`↔`H` (hide individually) and
+   * `Alt+Shift+H`↔`Shift+H` (show all hidden), so adding an Alt branch there would make the two
+   * features swallow each other.
    *
-   * `preventDefault` 를 반드시 부른다 — macOS 에서 Alt+문자는 특수문자 입력이고 브라우저에 따라
-   * 메뉴를 연다.
+   * `preventDefault` must be called: on macOS, Alt+letter types special characters and, depending on
+   * the browser, opens menus.
    */
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
@@ -1552,11 +1626,12 @@ export function App() {
         })();
       });
       setSelection(null);
-      // 연결 도구도 끈다 — 이전 문서의 노드를 소스로 들고 있으면 첫 클릭이 "없는 노드" 로 거부된다.
+      // Turn the connect tool off too: holding a node of the previous document as the source would get the
+      // first click rejected as a "missing node".
       setConnect(null);
       setStore(nextStore);
     } catch {
-      // 사용자가 picker 를 취소한 경우 등 — 무시.
+      // E.g. the user cancelled the picker: ignore.
     }
   }, []);
 
@@ -1599,9 +1674,10 @@ export function App() {
       />
       {shortcutsOpen && <ShortcutSheet onClose={() => setShortcutsOpen(false)} />}
       <div style={{ position: "relative", flex: 1, display: "flex", minHeight: 0 }}>
-        {/* 캔버스에 하한을 둔다 — 인스펙터(304) + 진단(320) 이 둘 다 열리면 `minWidth: 0` 로는
-            캔버스가 0 에 수렴해 노드를 클릭할 수도 없다(스펙 최소폭 1280 미만에서 실측 107px).
-            §1.1 은 좁을 때 크롬을 접는 규칙을 팔레트에만 규정하므로, 여기서는 하한만 지킨다. */}
+        {/* Give the canvas a floor: with both the inspector (304) and diagnostics (320) open, `minWidth: 0`
+            lets the canvas converge to 0 so no node can even be clicked (measured 107px below the spec's
+            minimum width of 1280). §1.1 defines collapsing the chrome on narrow widths only for the palette,
+            so only the floor is enforced here. */}
         {panels.palette && (
           <Palette
             onCreate={createFromPalette}
@@ -1650,8 +1726,8 @@ export function App() {
             {sourceErrors !== null && (
               <div
                 style={{
-                  // §2.1: "캔버스 우상단에 노란 배너". 중앙에 두면 R32 충돌 배너(top:8 중앙)와
-                  // 같은 자리에 겹쳐 택일 버튼을 가린다(리뷰 지적).
+                  // §2.1: "a yellow banner at the top right of the canvas". Centered, it would land on the same spot as
+                  // the R32 conflict banner (top:8, centered) and cover its choice buttons (raised in review).
                   position: "absolute",
                   top: 8,
                   right: 12,
@@ -1667,7 +1743,8 @@ export function App() {
                 Source has errors; the canvas shows the previous state
               </div>
             )}
-            {/* 삭제 결과 알림(#54) — 모달 대신 사후 배너. `key` 로 리마운트해 연속 삭제에서도 눈에 띈다. */}
+            {/* Deletion result notice (#54): an after-the-fact banner instead of a modal. It is remounted via
+                `key` so consecutive deletions stand out too. */}
             {notice !== null && (
               <div
                 key={notice.seq}
@@ -1698,7 +1775,8 @@ export function App() {
               />
             )}
           </div>
-          {/* 소스 패널은 **캔버스 영역 안** 우측이다(§1.1) — 인스펙터는 그 바깥의 별도 컬럼이다. */}
+          {/* The source panel is on the right **inside the canvas area** (§1.1); the inspector is a separate
+              column outside it. */}
           {panels.source && (
             <SourcePanel
               source={snapshot.source}
@@ -1708,19 +1786,21 @@ export function App() {
               onApply={(text) => store.applySourceEdit(text)}
               onIssueCount={setSourceErrors}
               onCandidate={(active) => store.setEditingCandidate(active)}
-              // 캔버스가 보여줄 수 있는 것으로 좁힌다 — 접힌 자손·숨은 노드를 그대로 선택하면
-              // 상태바만 "1개 선택" 이고 링·인스펙터가 없는 유령 상태가 된다.
+              // Narrow to what the canvas can show: selecting collapsed descendants or hidden nodes as they are
+              // leaves a ghost state where only the status bar says "1 node selected", with no ring or inspector.
               narrowTarget={(target) => visibleTarget(snapshot.doc, snapshot.scene, target)}
               onSelectFromSource={selectFromSource}
               onClose={() => togglePanel("source")}
             />
           )}
         </div>
-        {/* 인스펙터는 캔버스 **옆** 컬럼이다 — 위에 띄우면 그 아래 리사이즈 핸들·엣지를 가린다(§1.1). */}
+        {/* The inspector is a column **next to** the canvas: floating it on top would cover the resize handles
+            and edges underneath (§1.1). */}
         <InspectorDock open={panels.inspector}>
           {selection.length > 1 ? (
             <MultiInspector
-              // 선택 구성이 바뀌면 리마운트 — 단일 인스펙터의 `key` 관례와 같은 이유(입력 draft).
+              // Remount when the selection composition changes: same reason as the single inspector's `key`
+              // convention (input drafts).
               key={selection.map((t) => `${t.kind}:${t.id}`).join(",")}
               snapshot={snapshot}
               targets={selection}
@@ -1741,7 +1821,7 @@ export function App() {
             />
           ) : soleNodeId ? (
             <NodeInspector
-              // 선택이 바뀌면 리마운트해 이전 노드의 편집 draft 를 흘리지 않는다.
+              // Remount when the selection changes so the previous node's edit draft does not leak.
               key={soleNodeId}
               snapshot={snapshot}
               nodeId={soleNodeId}
@@ -1762,7 +1842,7 @@ export function App() {
             />
           ) : soleEdgeId ? (
             <EdgeInspector
-              // 선택이 바뀌면 리마운트해 이전 엣지의 label draft 를 흘리지 않는다.
+              // Remount when the selection changes so the previous edge's label draft does not leak.
               key={soleEdgeId}
               snapshot={snapshot}
               edgeId={soleEdgeId}

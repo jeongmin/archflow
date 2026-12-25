@@ -18,7 +18,7 @@ function setup(result: () => Promise<AutoSaveResult> = () => Promise.resolve("sa
 const idle = (ms = AUTO_SAVE_IDLE_MS): Promise<unknown> => vi.advanceTimersByTimeAsync(ms);
 
 describe("createAutoSaver (§7.2)", () => {
-  it("소스가 2초 동안 그대로면 한 번 저장한다", async () => {
+  it("saves once when the source stays unchanged for 2 seconds", async () => {
     const t = setup();
     t.update("a");
     await idle(AUTO_SAVE_IDLE_MS - 1);
@@ -27,29 +27,29 @@ describe("createAutoSaver (§7.2)", () => {
     expect(t.autoSave).toHaveBeenCalledTimes(1);
   });
 
-  it("고칠 때마다 시계가 다시 돈다 — 소스와 무관한 갱신은 시계를 건드리지 않는다", async () => {
+  it("restarts the clock on every edit, and updates unrelated to the source leave the clock alone", async () => {
     const t = setup();
     t.update("a");
     await idle(1500);
-    t.update("b"); // 편집 → 다시 2초
+    t.update("b"); // Edit → another 2 seconds
     await idle(1500);
     expect(t.autoSave).not.toHaveBeenCalled();
-    t.update("b"); // 선택·뷰 전환 같은 갱신
+    t.update("b"); // Updates such as selection or view switching
     await idle(500);
     expect(t.autoSave).toHaveBeenCalledTimes(1);
   });
 
-  it("꺼져 있거나 저장할 수 없는 상태면 걸어 둔 시계도 멈춘다", async () => {
+  it("stops a pending clock too when autosave is off or saving is not possible", async () => {
     const t = setup();
     t.update("a", { enabled: false });
     t.update("a");
-    t.update("a", { ready: false }); // 충돌 배너가 떴다
+    t.update("a", { ready: false }); // The conflict banner appeared
     await idle(AUTO_SAVE_IDLE_MS * 2);
     expect(t.autoSave).not.toHaveBeenCalled();
   });
 
-  it("쓰지 못한 소스는 되풀이해 시도하지 않고, 고치면 다시 시도한다", async () => {
-    const t = setup(() => Promise.reject(new Error("권한 없음")));
+  it("does not retry a source that failed to write, and retries once it is edited", async () => {
+    const t = setup(() => Promise.reject(new Error("permission denied")));
     t.update("a");
     await idle();
     expect(t.onFail).toHaveBeenCalledTimes(1);
@@ -61,7 +61,7 @@ describe("createAutoSaver (§7.2)", () => {
     expect(t.autoSave).toHaveBeenCalledTimes(2);
   });
 
-  it("문서 오류로 거부되면 실패 알림 없이 멈춘다 — 사유는 진단이 이미 말한다", async () => {
+  it("stops without a failure notice when rejected for document errors, since diagnostics give the reason", async () => {
     const t = setup(() => Promise.resolve("refused"));
     t.update("a");
     await idle();
@@ -71,8 +71,8 @@ describe("createAutoSaver (§7.2)", () => {
     expect(t.onFail).not.toHaveBeenCalled();
   });
 
-  it("껐다 켜면 실패했던 소스도 다시 시도한다", async () => {
-    const t = setup(() => Promise.reject(new Error("권한 없음")));
+  it("retries the failed source too after being turned off and on", async () => {
+    const t = setup(() => Promise.reject(new Error("permission denied")));
     t.update("a");
     await idle();
     t.update("a", { enabled: false });
@@ -81,12 +81,12 @@ describe("createAutoSaver (§7.2)", () => {
     expect(t.autoSave).toHaveBeenCalledTimes(2);
   });
 
-  it("저장했던 소스로 되돌아와도 저장한다 (A → B → A)", async () => {
+  it("saves even when the source returns to a previously saved one (A → B → A)", async () => {
     const t = setup();
     for (const s of ["a", "b", "a"]) {
       t.update(s);
       await idle();
-      t.update(s, { ready: false }); // 저장되어 dirty 가 풀렸다
+      t.update(s, { ready: false }); // It was saved and dirty was cleared
     }
     expect(t.autoSave).toHaveBeenCalledTimes(3);
   });

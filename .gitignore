@@ -25,9 +25,9 @@ pnpm-debug.log*
 .env
 .env.*
 
-# Claude Code — 프로젝트 설정(launch.json 등)은 공유하고 개인 override 만 제외한다.
-# `*.local` 은 이것을 잡지 못한다(`.local.json` 으로 끝난다) — 여기 없으면 이 파일이
-# 새 클론에서 추적 후보로 뜬다.
+# Claude Code: share project settings (launch.json and so on), leave out personal overrides only.
+# `*.local` does not match this file (it ends in `.local.json`), so without this entry it
+# shows up as untracked in a fresh clone.
 .claude/settings.local.json
 
 # editor / OS

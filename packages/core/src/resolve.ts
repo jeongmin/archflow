@@ -1,6 +1,6 @@
 /**
- * resolve — 검증 통과한 ArchDoc → ResolvedModel (파생·불변, IR 1단 R27).
- * defaults 주입 · variant extends 병합 · kind resolve · 트리 인덱싱 · EdgeId 파생(R26).
+ * resolve: validated ArchDoc → ResolvedModel (derived, immutable, IR stage 1, R27).
+ * Injects defaults · merges variant extends · resolves kinds · indexes the tree · derives EdgeId (R26).
  */
 import type {
   ArchDoc, ResolvedModel, ResolvedNode, ResolvedEdge, NodeDef,
@@ -11,7 +11,7 @@ import { deriveEdgeId } from "./normalize.js";
 import { hashValue } from "./hash.js";
 import { estimateTextWidth, NODE_PAD, AUTO_WIDTH_MAX } from "./text.js";
 
-// StyleOverride 완전 기본값 (schema §6.2)
+// full StyleOverride defaults (schema §6.2)
 function baseStyle(theme: ArchDoc["theme"]): Required<StyleOverride> {
   const t = { ...DEFAULT_THEME, ...(theme ?? {}) };
   return {
@@ -34,7 +34,7 @@ export function resolve(doc: ArchDoc): ResolvedModel {
   const theme = doc.theme;
   const base = baseStyle(theme);
 
-  // ── variants (builtin + doc), extends 병합 ──
+  // ── variants (builtin + doc), merge extends ──
   const variantDefs: Record<string, VariantDef> = { ...BUILTIN_VARIANTS, ...(doc.variants ?? {}) };
   const styleCache = new Map<string, StyleOverride>();
   const resolveVariant = (name: string, seen = new Set<string>()): StyleOverride => {
@@ -49,7 +49,7 @@ export function resolve(doc: ArchDoc): ResolvedModel {
     return merged;
   };
 
-  // 아이콘 해석 설정(R7 §6.3)
+  // icon resolution settings (R7 §6.3)
   const iconAliases = doc.icons?.aliases ?? {};
   const iconAutoById = doc.icons?.autoById !== false;
 
@@ -57,17 +57,18 @@ export function resolve(doc: ArchDoc): ResolvedModel {
     const variantName = n.variant ?? DEFAULTS.node.variant ?? "default";
     const v = resolveVariant(variantName);
     const s = { ...base, ...v, ...(n.style ?? {}) } as Required<StyleOverride>;
-    // 아이콘 키 해석: def.icon > style/variant icon > autoById(id), 이후 alias 매핑 → 최종 팩 키.
-    // autoById 는 리프에만 적용(컨테이너는 헤더/레이블로 표현 — id 기반 아이콘 폴백 금지).
+    // Icon key: def.icon > style/variant icon > autoById(id), then alias mapping → final pack key.
+    // autoById applies to leaves only (containers use header/label; no id-based icon fallback).
     const isLeaf = !(n.children && n.children.length > 0);
     const rawIcon = n.icon ?? (s.icon || undefined) ?? (iconAutoById && isLeaf ? n.id : undefined);
     s.icon = rawIcon ? (iconAliases[rawIcon] ?? rawIcon) : "";
-    // 라벨 자동 폭 — layout 은 텍스트를 재지 않아 상자 폭이 라벨 길이를 모른다. 라벨이 긴데 크기를 안
-    // 적은 리프(와 항상 카드로 그려지는 문서 collapsed 컨테이너)만 여기서 넓혀 둔다. 넓히기만 하고
-    // 줄이지 않으며(variant 가 정한 폭이 하한), 펼친 컨테이너는 defaultSize 가 최소 폭이라 건드리지 않는다.
-    // `defaultSize` 는 variant 체인·base 가 노드끼리 공유하는 객체라 반드시 새 객체로 갈아 끼운다.
-    // `position` 이 있는 노드는 넓히지 않는다 — 사람이 배치한 레벨이라 형제 좌표가 고정돼 있고(bake 는
-    // position 만 기록한다), 폭이 늘면 이웃 상자를 덮는다.
+    // Automatic label width: layout does not measure text, so box widths ignore label length. Only
+    // leaves with a long label and no size (and document-collapsed containers, always drawn as cards)
+    // are widened here. Only widen, never narrow (the variant width is the floor); expanded containers
+    // are left alone because defaultSize is their minimum width.
+    // `defaultSize` is an object shared between nodes by the variant chain and base, so always swap in a
+    // new object. Nodes with `position` are not widened: a person arranged that level, so sibling
+    // positions are fixed (bake records only position), and a wider box would cover its neighbor.
     const isCard = isLeaf || n.collapsed === true;
     if (isCard && (n.size == null || n.size === "auto") && n.position == null) {
       const fontSize = theme?.fontSize ?? DEFAULT_THEME.fontSize;
@@ -83,7 +84,7 @@ export function resolve(doc: ArchDoc): ResolvedModel {
     return s;
   };
 
-  // ── 노드 트리 인덱싱 (DFS, 문서 순서) ──
+  // ── index the node tree (DFS, document order) ──
   const nodes = new Map<string, ResolvedNode>();
   const rootIds: string[] = [];
   const walk = (list: NodeDef[], parentId: string | null, depth: number) => {
@@ -121,7 +122,7 @@ export function resolve(doc: ArchDoc): ResolvedModel {
   kinds.set("default", { ...BUILTIN_KINDS.default! });
   for (const [name, def] of Object.entries(doc.kinds ?? {})) kinds.set(name, resolveKind(name, def));
 
-  // ── edges: id 파생(R26) + kind 스타일 ──
+  // ── edges: derive ids (R26) + kind styles ──
   const counter = new Map<string, number>();
   const edges: ResolvedEdge[] = (doc.edges ?? []).map((e) => {
     const kind = e.kind ?? DEFAULTS.edge.kind ?? "default";
@@ -130,7 +131,7 @@ export function resolve(doc: ArchDoc): ResolvedModel {
     counter.set(pairKey, n + 1);
     const id = e.id ?? deriveEdgeId(e.from, e.to, n);
     const kindStyle = kinds.get(kind) ?? kinds.get("default")!;
-    // 엣지 인라인 style 오버라이드 병합
+    // merge inline edge style overrides
     const style: Required<KindDef> = { ...kindStyle };
     if (e.style) {
       if (e.style.color != null) style.color = e.style.color;
@@ -152,8 +153,8 @@ export function resolve(doc: ArchDoc): ResolvedModel {
       waypoints: e.waypoints ?? [],
     };
     if (e.label != null) re.label = e.label;
-    // 문서 값을 **그대로** 실어 둔다 — 위에서 `style.routing` 에 덮어썼기 때문에 그것만으로는
-    // "문서가 적었는가" 를 되짚을 수 없다(#15).
+    // Carry the document value **as is**: it was overlaid onto `style.routing` above, so that alone
+    // cannot tell whether the document wrote it (#15).
     if (e.routing != null) re.routing = e.routing;
     return re;
   });

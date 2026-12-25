@@ -4,233 +4,233 @@ created: 2026-08-06
 updated: 2026-12-16
 status: active
 type: guide
-summary: archflow 에디터 사용법 — 제스처·단축키·자동배치와 수동배치가 섞이는 모델. 구현된 것만 적었다.
+summary: How to use the archflow editor: gestures, shortcuts and the model that mixes auto layout with manual placement. Only what is implemented is listed.
 ---
 
-# archflow 에디터 사용법
+# Using the archflow editor
 
-> 이 문서는 **지금 실제로 되는 것만** 적었습니다. 스펙에는 있지만 아직 없는 기능은 §9 에 따로
-> 모아 뒀습니다. 문법은 [`yaml.md`](yaml.md), 에이전트 규칙은 [`AGENTS.md`](../../AGENTS.md).
+> This document covers **only what actually works today**. Features that are in the spec but not built yet
+> are collected separately in §9. For the syntax see [`yaml.md`](yaml.md), for the agent rules see [`AGENTS.md`](../../AGENTS.md).
 
 ---
 
-## 1. 시작하기
+## 1. Getting started
 
 ```bash
 npm run dev
 ```
 
-터미널에 뜨는 주소를 **직접 띄운 브라우저 창**에서 엽니다(Chromium 계열 — Chrome/Edge).
+Open the address printed in the terminal **in a browser window you launched yourself** (a Chromium browser: Chrome or Edge).
 
-> [!important] 백그라운드·숨겨진 탭에서는 브라우저가 `requestAnimationFrame` 을 멈춰서 선이
-> 안 그려집니다. 앱 문제가 아니라 브라우저 동작입니다.
+> [!important] In background or hidden tabs the browser pauses `requestAnimationFrame`, so edges are not
+> drawn. This is browser behavior, not a problem with the app.
 
-예시 문서(`fixtures/platform.arch.yaml`)가 자동으로 열립니다. 내 파일을 열려면 상단바
-**`Open file`** — 이후 `Mod+S` 로 그 파일에 바로 저장됩니다.
-설정(⚙)에서 **자동 저장**을 켜면 편집을 멈추고 2초 뒤에 저장됩니다. 파일을 연 뒤 처음 한 번은 브라우저가 쓰기
-권한을 물으므로 `Mod+S` 를 직접 눌러야 할 수 있습니다.
+The example document (`fixtures/platform.arch.yaml`) opens automatically. To open your own file, use **`Open file`**
+in the top bar. After that, `Mod+S` saves straight back to that file.
+Turn on **Autosave** in Settings (⚙) to save 2 seconds after you stop editing. The first time after opening a file, the browser
+asks for write permission, so you may have to press `Mod+S` yourself.
 
 `Mod` = macOS `⌘` / Windows·Linux `Ctrl`.
 
 ---
 
-## 2. 알아야 할 모델 하나 — 자동배치와 수동배치
+## 2. The one model to know: auto layout and manual placement
 
-이 도구는 **좌표 없이도 그림이 나옵니다**. 그래서 배치에 두 가지 상태가 있고, 이 하나만 알면
-나머지는 직관대로입니다.
+This tool **draws a picture even without coordinates**. So placement has two states, and once you know this
+one thing, everything else works the way you would expect.
 
-| | 문서에 `position` 이 | 배치를 정하는 것 |
+| | `position` in the document | What decides the placement |
 |---|---|---|
-| **자동** | 없음 | 엔진(ELK)이 매번 계산 |
-| **수동** | 있음 | 그 좌표 그대로 |
+| **Auto** | absent | the engine (ELK) computes it every time |
+| **Manual** | present | those coordinates, as written |
 
-**컨테이너 안의 자식들은 한 덩어리로 움직입니다.** 어떤 컨테이너 안에서 노드를 **한 번 끌면**,
-그 순간 형제들의 지금 자리가 문서에 함께 기록됩니다. 그래야 끈 것만 움직이고 나머지가 안 흔들리기
-때문입니다 — draw.io 처럼요.
+**The children of a container move as one block.** When you **drag a node once** inside a container,
+the current positions of its siblings are recorded in the document at that moment. That way only the node you dragged moves
+and the rest do not shift, just as in draw.io.
 
-그때 배너가 한 번 뜹니다:
+A banner appears once when that happens:
 
-> 주변 노드가 밀리지 않게 좌표 4개를 문서에 고정했습니다 — Mod+Z 로 되돌리기
+> Fixed 4 positions in the document so that nearby nodes stay in place · Mod+Z to undo
 
-- **`Mod+Z` 한 번**이면 그 고정까지 전부 원복됩니다.
-- 두 번째 드래그부터는 배너가 안 뜹니다(이미 고정돼 있으므로).
-- **되돌리려면**: 노드를 선택하고 인스펙터 `Placement` 의 **`Back to auto layout`**, 컨테이너면
-  **`Children with a fixed position: N · Clear all`**. 문서가 처음 상태와 정확히 같아집니다.
+- A single **`Mod+Z`** reverts everything, including the fixed positions.
+- The banner does not appear from the second drag on (the positions are already fixed).
+- **To go back to auto layout**: select the node and use **`Back to auto layout`** under `Placement` in the inspector; for a container, use
+  **`Children with a fixed position: N · Clear all`**. The document becomes exactly what it was at the start.
 
-> [!note] YAML 을 직접 쓰거나 AI 에이전트가 파일을 고칠 때는 **좌표가 생기지 않습니다**.
-> 자동배치의 이점은 텍스트 쪽에 그대로 남습니다.
+> [!note] When you write YAML yourself, or an AI agent edits the file, **no coordinates are created**.
+> The benefits of auto layout stay intact on the text side.
 
 ---
 
-## 3. 캔버스 조작
+## 3. Working on the canvas
 
-### 이동·확대
+### Panning and zooming
 
-| 하려는 것 | 방법 |
+| To do this | How |
 |---|---|
-| 화면 이동(팬) | 빈 곳 드래그 · `Space`+드래그(노드 위에서도) · 중클릭/우클릭 드래그 |
-| 확대·축소 | 휠 (커서를 향해 들어갑니다) · **`Mod`+휠 = 천천히** |
-| 테마 | 상태바 오른쪽 `Light / Dark / System` (설정 ⚙ 에도 있습니다) |
-| 확대·축소 | 휠 · `Mod`+휠(정밀) · 좌하단 `+` / `−` |
-| 전체 보기 | `Shift+1` · 좌하단 `⛶` · 상태바 `줌 %` 클릭 |
-| 고른 것만 크게 | `Shift+2` (아무것도 안 골랐으면 전체 보기) |
-| 원래 크기(100%) | `Shift+0` |
+| Pan the view | Drag empty space · `Space`+drag (works over nodes too) · middle- or right-button drag |
+| Zoom | Wheel (zooms toward the cursor) · **`Mod`+wheel = slowly** |
+| Theme | `Light / Dark / System` on the right of the status bar (also in Settings ⚙) |
+| Zoom | Wheel · `Mod`+wheel (precise) · `+` / `−` at the bottom left |
+| See everything | `Shift+1` · `⛶` at the bottom left · click `Zoom %` in the status bar |
+| Zoom to the selection only | `Shift+2` (with nothing selected, shows everything) |
+| Actual size (100%) | `Shift+0` |
 
-> 배치를 바꾸면(`row`/`column`/`grid`) 결과가 화면 밖으로 나가는 일이 잦습니다. 그때 `Shift+1` 이
-> 가장 빠른 복구입니다.
+> Changing the layout (`row`/`column`/`grid`) often pushes the result off screen. When that happens, `Shift+1` is
+> the fastest way to recover.
 
-우하단 미니맵은 캔버스가 좁아지면(소스 패널을 열었을 때 등) 자동으로 접힙니다 — 가리지 않으려고요.
+The minimap at the bottom right collapses automatically when the canvas gets narrow (for example with the source panel open), so that it does not cover your work.
 
-### 선택
+### Selection
 
-| 하려는 것 | 방법 |
+| To do this | How |
 |---|---|
-| 하나 선택 | 클릭 |
-| 여러 개 | `Shift`+클릭으로 토글 |
-| 영역으로 | `Shift`+드래그(러버밴드) |
-| 안쪽 노드 바로 집기 | `Alt`+클릭 |
-| 형제 순환 | `Tab` / `Shift+Tab` |
-| 부모 선택 | `Shift+Enter` |
-| 현재 스코프 전체 | `Mod+A` |
-| 해제 | `Esc` |
+| Select one | Click |
+| Select several | `Shift`+click to toggle |
+| Select an area | `Shift`+drag (rubber band) |
+| Grab an inner node directly | `Alt`+click |
+| Cycle through siblings | `Tab` / `Shift+Tab` |
+| Select the parent | `Shift+Enter` |
+| Everything in the current scope | `Mod+A` |
+| Deselect | `Esc` |
 
-> [!tip] 기본 클릭은 **컨테이너째** 잡습니다. 중첩 안쪽을 고르려면 `Alt`+클릭하거나, 컨테이너를
-> **더블클릭해서 그 안으로 들어가세요**(좌상단에 경로가 뜨고, 그 안에서는 클릭이 자식을 고릅니다).
-> 나올 때는 `Esc` 또는 경로 클릭.
+> [!tip] A plain click grabs **the whole container**. To pick something nested inside, `Alt`+click it, or
+> **double-click the container to enter it** (a path appears at the top left, and inside it a click selects the children).
+> To leave, press `Esc` or click the path.
 
-### 편집
+### Editing
 
-| 하려는 것 | 방법 |
+| To do this | How |
 |---|---|
-| 옮기기 | 드래그 |
-| 크기 | 선택 후 테두리 핸들 드래그 |
-| 부모 바꾸기 | 다른 컨테이너 위로 드래그 (좌하단 아웃라인 트리에서도 됩니다) |
-| 라벨 고치기 | 리프는 **더블클릭**, 컨테이너는 `F2` (또는 `Enter`) |
-| 삭제 | `Delete` / `Backspace` — 자손·엣지·뷰 참조까지 함께 정리하고 개수를 알려 줍니다 |
-| 복제 | `Mod+D` · `Alt`+드래그(끌어다 놓은 자리에 사본) |
-| 미세 이동 | 화살표 1px · `Shift`+화살표 10px |
-| 되돌리기 | `Mod+Z` / `Mod+Shift+Z` |
+| Move | Drag |
+| Resize | Select, then drag a handle on the border |
+| Change the parent | Drag onto another container (also works in the outline tree at the bottom left) |
+| Edit a label | **Double-click** a leaf; `F2` (or `Enter`) for a container |
+| Delete | `Delete` / `Backspace`: also cleans up descendants, edges and view references, and tells you how many |
+| Duplicate | `Mod+D` · `Alt`+drag (the copy lands where you drop it) |
+| Nudge | Arrows 1px · `Shift`+arrows 10px |
+| Undo | `Mod+Z` / `Mod+Shift+Z` |
 
-`row`/`column`/`grid` 컨테이너 안에서 드래그하면 **좌표가 아니라 순서**가 바뀝니다(피그마 Auto
-Layout 프레임과 같습니다). **화살표 키도 같습니다** — `row` 안에서는 ←/→ 가 순서를 바꾸고 ↑/↓ 는
-아무 일도 하지 않습니다(그 방향으로는 자리가 정해져 있지 않기 때문입니다).
+Dragging inside a `row`/`column`/`grid` container changes the **order, not the coordinates** (like a Figma Auto
+Layout frame). **The arrow keys behave the same way**: inside a `row`, ←/→ change the order and ↑/↓ do
+nothing (because there is no place to go in that direction).
 
-복제는 **선택한 것을 그대로** 만듭니다 — 컨테이너를 복제하면 안에 든 것까지 함께 오고, id 는
-`nginx-2` 처럼 뒤에 번호가 붙습니다. 연결선은 복제하지 않습니다(사본을 어디에 이어야 할지 알 수
-없기 때문입니다).
+Duplicating copies **exactly what is selected**: duplicating a container brings everything inside it along, and the id
+gets a number appended, like `nginx-2`. Edges are not duplicated (there is no way to know where the copy should be
+connected).
 
-#### 드래그하면 자동으로 맞춰집니다 (스마트 가이드)
+#### Dragging snaps things into line (smart guides)
 
-자유 배치 컨테이너 안에서 노드를 끌면 **형제와 줄이 맞는 순간 빨간 선**이 나타나고 그 자리에
-**붙습니다**. 맞추는 기준은 여섯 가지입니다 — 왼쪽·가운데·오른쪽, 위·가운데·아래.
+When you drag a node inside a free-layout container, a **red line** appears the moment it lines up with a sibling, and the node
+**snaps** there. There are six alignment references: left, center, right, and top, middle, bottom.
 
-형제 둘 사이로 끌어다 놓으면 **양쪽 간격을 같게** 맞추고 그 값을 빨간 라벨(`20` 처럼)로 보여 줍니다.
+When you drag a node in between two siblings, it makes **the gaps on both sides equal** and shows the value in a red label (such as `20`).
 
-맞출 형제가 없으면 놓는 순간 **8px 격자**에 붙습니다. 크기를 조절할 때도 같습니다. 상태바의 `Snap 8px` 를 누르면 꺼지고,
-간격은 설정(⚙)에서 4·8·16px 중에 고릅니다.
+With no sibling to line up with, the node snaps to an **8px grid** when you drop it. Resizing works the same way. Click `Snap 8px` in the status bar to turn it off,
+and choose the grid size among 4, 8 and 16px in Settings (⚙).
 
-- 정확히 원하는 자리에 두고 싶으면 **`Mod`(⌘/Ctrl)를 누른 채로** 끕니다 — 맞추기가 잠시 꺼집니다.
-  같은 키가 **부모도 고정**합니다: 다른 컨테이너 위를 지나가도 지금 부모에 그대로 머뭅니다.
-  한 문장으로 외우면 됩니다 — **`Mod` 를 누르면 앱이 거들지 않습니다.**
-- `row`/`column`/`grid` 컨테이너 안에서는 나타나지 않습니다 — 거기서는 좌표가 아니라 순서가
-  바뀌기 때문입니다.
-- 다른 컨테이너로 옮기는 중에도 꺼집니다(옮겨 갈 곳의 형제가 아직 정해지지 않았으므로).
+- To put something exactly where you want it, drag while **holding `Mod` (⌘/Ctrl)**: snapping is turned off for that moment.
+  The same key also **keeps the parent**: passing over another container leaves the node in its current parent.
+  One sentence to remember: **while you hold `Mod`, the app does not help.**
+- The guides do not appear inside `row`/`column`/`grid` containers, because there the order changes,
+  not the coordinates.
+- They are also off while you are moving a node into another container (the siblings at the destination are not settled yet).
 
-### 만들기
+### Creating
 
-좌측 팔레트에서 **끌어다 놓으면 그 자리에**, **클릭하면 화면 중앙에** 만들어집니다.
-컨테이너 위에 놓으면 그 자식이 됩니다.
+From the palette on the left, **drag and drop to create a node at that spot**, or **click to create it at the center of the screen**.
+Drop it on a container and it becomes a child of that container.
 
-엣지는 노드에 마우스를 올리면 네 변 가운데에 뜨는 **파란 점을 끌어** 다른 노드에 놓으면 생깁니다. 끄는
-동안 휠이나 `Tab` 으로 선 종류를 바꾸고, 빈 곳에 놓으면 취소됩니다.
+To create an edge, hover over a node, **drag one of the blue dots** that appear at the middle of its four sides, and drop it on another node. While
+dragging, change the edge kind with the wheel or `Tab`; drop on empty space to cancel.
 
-여러 개를 이어서 만들 때는 **연결 도구**(`E` 또는 팔레트 하단 버튼): 소스 노드를 클릭하고 타깃 노드를 클릭합니다.
-`Esc` 로 취소.
+To create several in a row, use the **Connect tool** (`E`, or the button at the bottom of the palette): click the source node, then the target node.
+Press `Esc` to cancel.
 
 ---
 
-## 4. 정리 도구
+## 4. Arranging tools
 
-노드를 **두 개 이상** 선택하면 선택 영역 위에 툴바가 뜹니다.
+Select **two or more** nodes and a toolbar appears above the selection.
 
-| 버튼 | 하는 일 |
+| Button | What it does |
 |---|---|
-| 정렬 6종 | 좌·수평중앙·우 / 상·수직중앙·하 |
-| 분산 2종 | 가로·세로 균등 |
-| `Spacing ▾` | 간격을 직접 입력해 균등하게 — 분산이 안 되는 경우(폭 합이 범위보다 클 때)의 구제책 |
-| `Layout ▾` | 컨테이너를 `To row`·`To column`·`To grid`·`To free layout` 로 전환 |
-| `Group` | 선택을 새 컨테이너로 묶기 |
+| 6 alignments | Left, horizontal center, right / top, vertical center, bottom |
+| 2 distributions | Even horizontally or vertically |
+| `Spacing ▾` | Type a gap to space nodes evenly: the way out when distribution cannot work (the total width exceeds the range) |
+| `Layout ▾` | Convert a container with `To row`, `To column`, `To grid` or `To free layout` |
+| `Group` | Wrap the selection in a new container |
 
-단축키: `Alt+A/H/D` (좌·중앙·우) · `Alt+W/V/S` (상·중앙·하) · `Alt+Shift+H/V` (분산) ·
-`Mod+G` / `Mod+Shift+G` (묶기·해제).
+Shortcuts: `Alt+A/H/D` (left, center, right) · `Alt+W/V/S` (top, middle, bottom) · `Alt+Shift+H/V` (distribute) ·
+`Mod+G` / `Mod+Shift+G` (group, ungroup).
 
-> 정렬이 겹침을 만들 것 같으면 **누르기 전에** 툴팁으로 예보합니다.
+> If an alignment would cause overlap, a tooltip warns you **before you click**.
 
-**배치 변환**(`To row` 등)을 하면 자식들이 200ms 동안 새 자리로 날아갑니다 — 무엇이 일어났는지
-보이라고 넣은 연출입니다. 시스템 설정에서 "동작 줄이기" 를 켜면 즉시 바뀝니다.
+On a **layout conversion** (`To row` and so on), the children fly to their new places over 200ms, an animation added so you can see
+what happened. With "Reduce motion" turned on in your system settings, they move instantly.
 
 ---
 
-## 5. 보기 — 뷰·접기·숨김
+## 5. Seeing: views, collapse, hide
 
-상단바의 **뷰 칩**(`All` `인증` `Bedrock 경로` …)은 문서가 정의한 관점입니다. 누르면 관련 없는
-것이 흐려지거나 숨겨집니다. **파일은 안 바뀝니다.**
+The **view chips** in the top bar (`All` `Auth` `Bedrock path` …) are perspectives defined by the document. Click one and whatever
+is unrelated is dimmed or hidden. **The file does not change.**
 
-| 하려는 것 | 방법 |
+| To do this | How |
 |---|---|
-| 흐리게 ↔ 숨기기 전환 | 상단바 `Dim` / `Hide` 토글 |
-| 컨테이너 접기·펴기 | 선택 후 `Mod+.` · `Alt`+더블클릭 · 상단바 `Collapse/expand` |
-| 개별 숨기기 | 선택 후 `H` |
-| 숨김 전체 해제 | `Shift+H` |
+| Switch between dimming and hiding | The `Dim` / `Hide` toggle in the top bar |
+| Collapse or expand a container | Select it, then `Mod+.` · `Alt`+double-click · `Collapse/expand` in the top bar |
+| Hide individual items | Select, then `H` |
+| Show everything hidden | `Shift+H` |
 
-접기·숨김은 **세션 상태**라 파일에 안 써집니다(상태바가 `Saved` 그대로입니다). 문서에 고정하려면
-YAML 의 `collapsed: true` 나 뷰의 `collapse:` 를 씁니다.
-
----
-
-## 6. 인스펙터 (우측)
-
-노드를 고르면 편집할 수 있는 것:
-
-- **id** — 이 노드의 이름. 바꾸면 **엣지·뷰에 적힌 참조도 함께** 바뀝니다. 소문자 kebab 만 되고
-  (`web-proxy` ○, `Web Proxy` ×) 이미 있는 id 로는 못 바꿉니다 — 안 되면 이유를 알려 줍니다
-- **label · sublabel · endpoint** — 텍스트
-- **variant** — 스타일 프리셋
-- **아이콘** — `Auto` / `None` / `Custom`
-- **크기** — `Auto` / `Custom`(w·h 입력). `Auto` 는 필드를 **지우는 것**입니다
-- **레이아웃** — 컨테이너의 `Free`·`Row`·`Column`·`Grid`
-- **접기 기본값** — `Expanded` / `Collapsed` (이건 파일에 써집니다)
-- **배치** — 부모, 좌표. `Back to auto layout` / `Clear all`(자식 좌표)
-- **tags** — 뷰 필터가 보는 값
-- **그룹 해제** · **삭제**
-
-엣지를 고르면 `kind`·라벨·부착면(`fromSide`/`toSide`)·경로 방식·경유점을 고칠 수 있습니다.
-여러 개를 고르면 공통 값을 한 번에 바꿉니다.
-
-**경유점**: 엣지를 선택하면 선 위에 점이 뜹니다. 끌어서 경로를 손으로 잡을 수 있고, 그때 필요한
-좌표는 자동으로 함께 고정됩니다(배너가 알려 줍니다). 점을 더블클릭하면 지워집니다.
+Collapsing and hiding are **session state** and are not written to the file (the status bar still says `Saved`). To make them stick in the document,
+use `collapsed: true` in the YAML or `collapse:` in a view.
 
 ---
 
-## 7. 소스 패널 (`Mod+\`)
+## 6. Inspector (right side)
 
-오른쪽에 YAML 원문이 열립니다. **양방향입니다** — 캔버스에서 만지면 해당 줄이 하이라이트되고,
-텍스트를 고치면 0.4초 뒤 캔버스에 반영됩니다. 커서를 옮길 때 캔버스도 따라오게 하려면 설정(⚙)의
-**카메라 동기화**를 켭니다.
+What you can edit after selecting a node:
 
-- 문법이 깨진 동안에는 **캔버스가 마지막 정상 상태를 유지**하고 노란 배너가 뜹니다.
-- `Apply to canvas` 으로 즉시 반영, `Lock` 으로 읽기 전용.
-- 상태바 가운데가 `✓ Schema valid` 또는 `N warnings · M errors` 을 보여주고, 클릭하면 문제 목록에서
-  해당 줄로 점프합니다.
+- **id**: the name of this node. Changing it **also updates the references in edges and views**. Only lowercase kebab case is allowed
+  (`web-proxy` ○, `Web Proxy` ×), and you cannot change it to an id that already exists. If a change is refused, you are told why
+- **label · sublabel · endpoint**: text
+- **variant**: style preset
+- **Icon**: `Auto` / `None` / `Custom`
+- **Size**: `Auto` / `Custom` (enter w and h). `Auto` **removes** the field
+- **Layout**: `Free`, `Row`, `Column` or `Grid` for containers
+- **Collapse default**: `Expanded` / `Collapsed` (this one is written to the file)
+- **Placement**: parent and coordinates. `Back to auto layout` / `Clear all` (child coordinates)
+- **tags**: the values view filters look at
+- **Ungroup** · **Delete**
+
+Select an edge to change its `kind`, label, attachment sides (`fromSide`/`toSide`), routing style and waypoints.
+Select several to change shared values at once.
+
+**Waypoints**: select an edge and dots appear on the line. Drag them to shape the route by hand; the coordinates needed
+for that are fixed automatically along with it (a banner tells you). Double-click a dot to remove it.
 
 ---
 
-## 8. 내보내기 · 협업
+## 7. Source panel (`Mod+\`)
 
-상단바 **`SVG`** / **`HTML`** 로 내려받습니다. HTML 은 **자기완결 정적 뷰어**(팬·줌 내장, 외부
-요청 0)라 아무 브라우저에서 더블클릭으로 열립니다.
+The YAML source opens on the right. **It works both ways**: when you work on the canvas, the corresponding line is highlighted,
+and when you edit the text, the canvas updates 0.4 seconds later. To have the canvas follow your cursor as you move it, turn on
+**Camera follows source cursor** in Settings (⚙).
 
-CLI 로도 됩니다:
+- While the syntax is broken, **the canvas keeps the last good state** and a yellow banner appears.
+- `Apply to canvas` applies changes immediately; `Lock` makes the panel read-only.
+- The middle of the status bar shows `✓ Schema valid` or `N warnings · M errors`; click it to jump from the list of problems
+  to the matching line.
+
+---
+
+## 8. Export and collaboration
+
+Download with **`SVG`** / **`HTML`** in the top bar. The HTML is a **self-contained static viewer** (pan and zoom built in, zero external
+requests), so it opens in any browser with a double-click.
+
+You can also do this from the CLI:
 
 ```bash
 npm run cli -- validate my.arch.yaml
@@ -238,61 +238,61 @@ npm run cli -- fmt my.arch.yaml --write
 npm run cli -- export my.arch.yaml --svg out.svg --html out.html
 ```
 
-**AI 에이전트가 같은 파일을 고칠 때**: 에디터가 파일 변경을 감지해 자동으로 다시 읽습니다.
-내 편집이 저장 안 된 상태였다면 충돌 배너가 뜨고 셋 중 고릅니다 — `Load the version on disk` / `Keep my changes` /
-`Merge positions only`(구조는 파일 쪽, 좌표는 내 쪽). 에이전트가 노드의 부모를 바꿨다면 그 노드의 좌표는
-버려집니다(옛 부모 기준 값이라 새 자리에서 다른 뜻이 되므로) — 몇 개가 버려졌는지 알려 줍니다.
+**When an AI agent edits the same file**: the editor detects the file change and reloads it automatically.
+If you had unsaved edits, a conflict banner appears and you pick one of three: `Load the version on disk` / `Keep my changes` /
+`Merge positions only` (structure from the file, coordinates from you). If the agent changed a node's parent, that node's coordinates
+are discarded (they were relative to the old parent, so they would mean something else at the new place). You are told how many were discarded.
 
 ---
 
-## 9. 아직 없는 것
+## 9. Not available yet
 
-스펙에는 있지만 **지금은 안 됩니다**. 찾다가 시간 쓰지 마세요.
+These are in the spec but **do not work yet**. Do not spend time looking for them.
 
-- 커맨드 팔레트(`Mod+K`) · 검색(`Mod+F`) · 필터 바
-- N-hop 포커스 모드(`F`, `1`/`2`/`3`)
-- 전역 자동 배치 미리보기(§4.5)
-- 뷰 만들기·편집 UI (뷰 **전환**과 삭제는 됩니다)
-- 아이콘 카탈로그 · variant 프리셋 브라우저
-- 노드 badges 표시 · 인라인 SVG 아이콘
-- 크래시 복구 스냅샷 (저장 안 된 채로 탭을 닫으면 **경고는 뜹니다**)
+- Command palette (`Mod+K`) · search (`Mod+F`) · filter bar
+- N-hop focus mode (`F`, `1`/`2`/`3`)
+- Global auto layout preview (§4.5)
+- UI for creating and editing views (view **switching** and deletion work)
+- Icon catalog · variant preset browser
+- Display of node badges · inline SVG icons
+- Crash recovery snapshots (closing a tab with unsaved changes **does show a warning**)
 
 ---
 
-## 10. 단축키 요약
+## 10. Shortcut summary
 
 | | |
 |---|---|
-| `?` | 단축키 표 |
-| `Mod+S` | 저장 |
-| `Mod+Z` / `Mod+Shift+Z` | 되돌리기 / 다시 실행 |
-| `Mod+A` | 현재 스코프 전체 선택 |
-| `Mod+G` / `Mod+Shift+G` | 그룹 묶기 / 해제 |
-| `Mod+.` | 접기 토글 |
-| `Mod+\` | 소스 패널 |
-| `Mod+B` / `Mod+Alt+B` | 팔레트 / 인스펙터 접기 |
-| `E` | 연결 도구 |
-| `H` / `Shift+H` | 숨기기 / 전체 해제 |
-| `F2`, `Enter` | 라벨 편집 |
-| `Shift+Enter` | 부모 선택 |
-| `Tab` / `Shift+Tab` | 형제 순환 |
-| `Delete`, `Backspace` | 삭제 |
-| `Esc` | 취소 — 오버레이 → 연결 도구 → 선택 해제 → 컨텍스트 탈출 순 |
-| `Alt+A·H·D` / `Alt+W·V·S` | 정렬(좌·중앙·우 / 상·중앙·하) |
-| `Alt+Shift+H` / `Alt+Shift+V` | 가로·세로 분산 |
-| `Mod`+드래그 | 맞추기·부모 바꾸기 끄기(거들지 않기) |
-| `Mod+D` / `Alt`+드래그 | 복제 |
-| 화살표 / `Shift`+화살표 | 1px / 10px 이동 (자동배치 안에서는 순서) |
-| `Space`+드래그 | 팬 |
-| `Shift`+드래그 | 러버밴드 선택 |
-| `Alt`+클릭 | 안쪽 노드 직접 선택 |
-| `Alt`+더블클릭 | 접기 토글 |
-| `Shift+1` / `Shift+2` / `Shift+0` | 전체 보기 / 선택으로 줌 / 100% |
+| `?` | Shortcut sheet |
+| `Mod+S` | Save |
+| `Mod+Z` / `Mod+Shift+Z` | Undo / redo |
+| `Mod+A` | Select everything in the current scope |
+| `Mod+G` / `Mod+Shift+G` | Group / ungroup |
+| `Mod+.` | Toggle collapse |
+| `Mod+\` | Source panel |
+| `Mod+B` / `Mod+Alt+B` | Collapse the palette / inspector |
+| `E` | Connect tool |
+| `H` / `Shift+H` | Hide / show all |
+| `F2`, `Enter` | Edit label |
+| `Shift+Enter` | Select parent |
+| `Tab` / `Shift+Tab` | Cycle through siblings |
+| `Delete`, `Backspace` | Delete |
+| `Esc` | Cancel, in order: overlay → connect tool → deselect → leave context |
+| `Alt+A·H·D` / `Alt+W·V·S` | Align (left, center, right / top, middle, bottom) |
+| `Alt+Shift+H` / `Alt+Shift+V` | Distribute horizontally / vertically |
+| `Mod`+drag | Turn off snapping and reparenting (no help from the app) |
+| `Mod+D` / `Alt`+drag | Duplicate |
+| Arrows / `Shift`+arrows | Move 1px / 10px (changes order inside auto layout) |
+| `Space`+drag | Pan |
+| `Shift`+drag | Rubber band selection |
+| `Alt`+click | Select an inner node directly |
+| `Alt`+double-click | Toggle collapse |
+| `Shift+1` / `Shift+2` / `Shift+0` | Zoom to fit / zoom to selection / 100% |
 
 ---
 
 ## Related Documents
 
-- [[yaml]] — 문법 레퍼런스
-- [[AGENTS]] — 에이전트 편집 계약
-- [[03-ux]] — UX 스펙(구현 계약 · 미구현 포함)
+- [[yaml]]: syntax reference
+- [[AGENTS]]: agent editing contract
+- [[03-ux]]: UX spec (implementation contract, including what is not built)

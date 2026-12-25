@@ -1,10 +1,11 @@
 /**
- * FloatingEdge 렌더에 필요한 소소한 순수 변환 — dasharray 문자열화, 화살표 marker id 파생.
- * SVG marker 도형 자체는 컴포넌트에 남기되(JSX), 결정론적 값 계산은 여기로 뺀다.
+ * Small pure transforms needed to render FloatingEdge: dasharray stringification and arrow marker id
+ * derivation. The SVG marker shapes stay in the component (JSX); deterministic value computation is
+ * moved here.
  */
 import type { ArrowMarker, Dash, Vec2 } from "@archflow/core";
 
-/** core Dash("solid"|"dashed"|"dotted"|커스텀 SVG dasharray) → CSS strokeDasharray. */
+/** core Dash("solid"|"dashed"|"dotted"|custom SVG dasharray) → CSS strokeDasharray. */
 export function dashArrayFor(dash: Dash): string | undefined {
   switch (dash) {
     case "solid":
@@ -14,16 +15,16 @@ export function dashArrayFor(dash: Dash): string | undefined {
     case "dotted":
       return "2 4";
     default:
-      return dash; // 이미 정규화된 커스텀 dasharray 문자열(types.ts Dash 주석 참조)
+      return dash; // An already normalized custom dasharray string (see the Dash comment in types.ts)
   }
 }
 
-/** 엣지별 화살표 marker <defs> id. arrowEnd="none" 이면 marker 자체를 안 그리므로 호출 불필요. */
+/** Arrow marker <defs> id per edge. With arrowEnd="none" no marker is drawn, so no call needed. */
 export function markerIdFor(edgeId: string, arrowEnd: ArrowMarker): string {
   return `af-arrow-${arrowEnd}-${edgeId}`;
 }
 
-/** labelAnchor 미제공 시(커스텀 라우터 등) 폴백 — 폴리라인 중앙 근사점. */
+/** Fallback when labelAnchor is not provided (custom routers etc.): approximate polyline middle. */
 export function midpointOf(points: readonly Vec2[]): Vec2 | undefined {
   if (points.length === 0) return undefined;
   const lo = Math.floor((points.length - 1) / 2);

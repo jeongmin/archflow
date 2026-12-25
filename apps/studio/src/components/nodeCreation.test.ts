@@ -1,8 +1,9 @@
 /**
- * 팔레트 노드 생성의 순수 계약(§1.3) + `node.add` 가 스토어를 통과하는지.
+ * The pure contract of palette node creation (§1.3) + that `node.add` goes through the store.
  *
- * 이 경로에서 틀리면 **다음 로드에서 문서가 깨진다** — 중복 id 는 스키마 위반이고, 좌표를
- * 부모 상대로 안 바꾸면 컨테이너 안에 만든 노드가 화면 밖으로 날아간다(R10).
+ * A mistake on this path **breaks the document on the next load**: a duplicate id violates the
+ * schema, and if positions are not made parent-relative, a node created inside a container flies off
+ * screen (R10).
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -27,31 +28,31 @@ const rectOf = (store: Awaited<ReturnType<typeof loadedStore>>, id: string) =>
   store.getState().scene!.nodes.find((n) => n.id === id)!.rect;
 
 describe("uniqueNodeId", () => {
-  it("안 쓰인 이름은 그대로", () => {
+  it("keeps an unused name as is", () => {
     expect(uniqueNodeId("node", new Set())).toBe("node");
   });
 
-  it("충돌하면 -2, -3 … 으로 비켜간다", () => {
+  it("steps aside to -2, -3 … on collision", () => {
     expect(uniqueNodeId("node", new Set(["node"]))).toBe("node-2");
     expect(uniqueNodeId("node", new Set(["node", "node-2", "node-3"]))).toBe("node-4");
   });
 });
 
 describe("containerAt", () => {
-  it("컨테이너 안쪽 점은 가장 안쪽 컨테이너를 준다", async () => {
+  it("returns the innermost container for a point inside containers", async () => {
     const store = await loadedStore();
     const svcs = rectOf(store, "svcs");
     const center = { x: svcs.x + svcs.w / 2, y: svcs.y + svcs.h / 2 };
-    // svcs 는 app-server ⊂ cloud 안에 있다 — 가장 안쪽이 잡혀야 한다
+    // svcs is inside app-server ⊂ cloud: the innermost one must be picked
     expect(containerAt(store.getState().scene, store.getState().model, center)).toBe("svcs");
   });
 
-  it("아무 컨테이너 밖은 null — 최상위에 만든다", async () => {
+  it("returns null outside every container, creating at the top level", async () => {
     const store = await loadedStore();
     expect(containerAt(store.getState().scene, store.getState().model, { x: -9999, y: -9999 })).toBeNull();
   });
 
-  it("접힌 컨테이너는 대상에서 빠진다 — 안 보이는 곳에 만들지 않는다", async () => {
+  it("excludes collapsed containers: nothing is created where it cannot be seen", async () => {
     const store = await loadedStore();
     const before = containerAt(store.getState().scene, store.getState().model, centerOf(rectOf(store, "svcs")));
     expect(before).toBe("svcs");
@@ -59,30 +60,31 @@ describe("containerAt", () => {
     await store.toggleSessionCollapse("svcs");
     const after = containerAt(store.getState().scene, store.getState().model, centerOf(rectOf(store, "svcs")));
     expect(after).not.toBe("svcs");
-    // 보이는 조상으로 떨어진다(최상위이거나 그 사이 컨테이너)
+    // Falls back to a visible ancestor (the top level or a container in between)
     expect(after === null || store.getState().scene!.nodes.some((n) => n.id === after && !n.hidden)).toBe(true);
   });
 
-  it("scene 이 없으면 null", () => {
+  it("returns null when there is no scene", () => {
     expect(containerAt(null, null, { x: 0, y: 0 })).toBeNull();
   });
 
-  // 정리 리뷰가 잡은 결함: `resolve` 는 `children.length > 0` 일 때만 `isContainer` 를 세우므로,
-  // 그 플래그로 판정하면 **팔레트로 방금 만든 빈 컨테이너에 아무것도 넣을 수 없다**(실측: 항목 5개
-  // 전부 isContainer=false, 160×84 리프 카드). 판정 기준은 "컨테이너를 선언했는가" 여야 한다.
-  it("방금 만든 **빈** 컨테이너도 드롭 대상이다", async () => {
+  // A defect found in cleanup review: `resolve` sets `isContainer` only when `children.length > 0`, so
+  // judging by that flag means **nothing can be put into an empty container just created from the
+  // palette** (measured: all 5 items had isContainer=false, a 160×84 leaf card). The criterion must be
+  // "did it declare a container".
+  it("accepts drops into a freshly created **empty** container", async () => {
     const store = await loadedStore();
     const item = BASIC_ITEMS.find((i) => i.key === "container-free")!;
     await store.dispatch({ op: "node.add", parentId: null, node: item.make("box") });
 
     const s = store.getState();
     const box = s.scene!.nodes.find((n) => n.id === "box")!;
-    // 전제 확인: scene 은 이걸 컨테이너로 안 본다(자식이 없으니 카드로 그린다 — 그건 옳다)
+    // Precondition: the scene does not treat it as a container (no children, drawn as a card: correct)
     expect(box.isContainer).toBe(false);
-    // 그래도 드롭 대상이어야 한다
+    // It must still be a drop target
     expect(containerAt(s.scene, s.model, centerOf(box.rect))).toBe("box");
 
-    // 실제로 자식이 들어가고, 그 순간부터 진짜 컨테이너가 된다
+    // A child really goes in, and from that moment it is a true container
     await store.dispatch({ op: "node.add", parentId: "box", node: { id: "inner", label: "inner" } });
     const after = store.getState();
     expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -90,7 +92,7 @@ describe("containerAt", () => {
     expect(after.scene!.nodes.find((n) => n.id === "inner")!.parentId).toBe("box");
   });
 
-  it("리프는 드롭 대상이 아니다 — children 을 선언하지 않았다", async () => {
+  it("does not treat a leaf as a drop target: it did not declare children", async () => {
     const store = await loadedStore();
     const s = store.getState();
     const crm = s.scene!.nodes.find((n) => n.id === "crm")!;
@@ -100,8 +102,8 @@ describe("containerAt", () => {
 
 const centerOf = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
-describe("팔레트 항목 → node.add", () => {
-  it("모든 기본 항목이 유효한 문서를 만든다 (진단 0)", async () => {
+describe("palette item → node.add", () => {
+  it("every built-in item produces a valid document (0 diagnostics)", async () => {
     for (const item of BASIC_ITEMS) {
       const store = await loadedStore();
       const id = uniqueNodeId(item.key, store.getState().model!.nodes);
@@ -110,15 +112,16 @@ describe("팔레트 항목 → node.add", () => {
       const s = store.getState();
       expect(s.diagnostics.filter((d) => d.severity === "error"), item.key).toEqual([]);
       expect(s.scene!.nodes.some((n) => n.id === id), item.key).toBe(true);
-      // 소스에도 최소침습으로 들어갔다(P1)
+      // It also went into the source with minimal intrusion (P1)
       expect(s.source, item.key).toContain(id);
     }
   });
 
-  // 정책은 **플래너를 통과해서** 검증한다. 처음엔 여기서 op 를 손으로 조립했는데, 그러다 row
-  // 컨테이너인 `svcs` 에 `position` 을 써 넣어 **정책이 막으려는 동작을 고정**했다(`dispatch` 는
-  // validate 를 다시 안 돌리므로 W303 도 안 떠서 초록불이었다). 정리 리뷰가 잡은 구멍이다.
-  it("자동배치(row) 부모에는 position 을 쓰지 않는다", async () => {
+  // The policy is verified **by going through the planner**. At first the op was hand-built here, which
+  // wrote `position` into `svcs`, a row container, **locking in the behavior the policy is meant to
+  // block** (`dispatch` does not rerun validate, so no W303 fired and it stayed green). The cleanup
+  // review caught this hole.
+  it("writes no position under an auto layout (row) parent", async () => {
     const store = await loadedStore();
     const { model, scene } = store.getState();
     const svcs = rectOf(store, "svcs");
@@ -132,19 +135,21 @@ describe("팔레트 항목 → node.add", () => {
     const op = plan.ops[0]!;
     expect(op.op).toBe("node.add");
     if (op.op !== "node.add") return;
-    expect(op.parentId).toBe("svcs"); // 드롭 지점의 가장 안쪽 컨테이너
-    expect(op.node.position, "row 부모는 자식 좌표를 무시한다").toBeUndefined();
-    // 좌표 대신 **삽입 인덱스**가 실린다(§39). x = svcs.x+40 = 312 는 첫 자식 중점 368 보다
-    // 왼쪽이므로 맨 앞이다 — 예전엔 이 드롭이 무조건 끝에 붙었다.
-    expect(op.index, "auto 부모에는 index 가 실려야 한다").toBe(0);
+    expect(op.parentId).toBe("svcs"); // The innermost container at the drop point
+    expect(op.node.position, "a row parent ignores child positions").toBeUndefined();
+    // An **insertion index** is carried instead of a position (§39). x = svcs.x+40 = 312 is left of the
+    // first child's midpoint 368, so it goes first. This drop used to always append at the end.
+    expect(op.index, "an auto parent must carry an index").toBe(0);
   });
 
-  // §39 의 본론 — 드롭 위치가 **순서**로 반영되는가. 플래너 반환값만 보면 부족하다(index 를
-  // 실어도 io/core 가 다른 자리에 넣을 수 있다). 재컴파일된 문서 순서까지 확인한다.
-  it("자동배치(row) 부모에 드롭한 위치가 children 순서로 반영된다", async () => {
+  // The point of §39: is the drop location reflected as **order**? Checking only the planner's return
+  // value is not enough (io/core could insert elsewhere even with index set), so the recompiled
+  // document order is checked too.
+  it("reflects the drop location on an auto layout (row) parent in the children order", async () => {
     const store = await loadedStore();
     const { model, scene } = store.getState();
-    // blog 중점과 wiki 중점 사이 → index 2. 절대 x 를 박지 않는다 — svcs 원점은 상위 배치가 정한다.
+    // Between the midpoints of blog and wiki → index 2. No absolute x is hardcoded: the parent layout
+    // decides the svcs origin.
     const mag = rectOf(store, "blog");
     const lin = rectOf(store, "wiki");
     const plan = planNodeCreation({
@@ -153,17 +158,17 @@ describe("팔레트 항목 → node.add", () => {
       item: resolvePaletteItem("leaf")!,
       at: { x: (mag.x + mag.w / 2 + lin.x + lin.w / 2) / 2, y: mag.y + 40 },
       toRelative: () => {
-        throw new Error("auto 부모에서는 좌표 변환을 부르지 않아야 한다");
+        throw new Error("an auto parent must not call the coordinate transform");
       },
     });
     const op = plan.ops[0]!;
-    if (op.op !== "node.add") throw new Error("node.add 여야 한다");
+    if (op.op !== "node.add") throw new Error("must be node.add");
     expect(op.index).toBe(2);
 
     await store.dispatch(plan.ops);
     const s = store.getState();
     expect(s.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-    // 문서 순서(SSOT)가 그 자리에 꽂혔다
+    // The document order (source of truth) was inserted at that spot
     expect(s.model!.nodes.get("svcs")!.childIds).toEqual([
       "shop",
       "blog",
@@ -171,13 +176,13 @@ describe("팔레트 항목 → node.add", () => {
       "wiki",
       "chat",
     ]);
-    // 레이아웃도 그 순서로 재배치했다 — blog 오른쪽, wiki 왼쪽
+    // The layout rearranged in that order too: right of blog, left of wiki
     const made = s.scene!.nodes.find((n) => n.id === plan.id)!.rect;
     expect(made.x).toBeGreaterThan(s.scene!.nodes.find((n) => n.id === "blog")!.rect.x);
     expect(made.x).toBeLessThan(s.scene!.nodes.find((n) => n.id === "wiki")!.rect.x);
   });
 
-  it("맨 앞 삽입도 실제로 맨 앞에 꽂힌다 — index 0 이 생략으로 새지 않는다", async () => {
+  it("really inserts at the front too: index 0 is not lost as an omission", async () => {
     const store = await loadedStore();
     const { model, scene } = store.getState();
     const first = rectOf(store, "shop");
@@ -187,11 +192,11 @@ describe("팔레트 항목 → node.add", () => {
       item: resolvePaletteItem("leaf")!,
       at: { x: first.x - 1, y: first.y + 10 },
       toRelative: () => {
-        throw new Error("auto 부모에서는 좌표 변환을 부르지 않아야 한다");
+        throw new Error("an auto parent must not call the coordinate transform");
       },
     });
     const op = plan.ops[0]!;
-    if (op.op !== "node.add") throw new Error("node.add 여야 한다");
+    if (op.op !== "node.add") throw new Error("must be node.add");
     expect(op.index).toBe(0);
     await store.dispatch(plan.ops);
     const s = store.getState();
@@ -199,15 +204,15 @@ describe("팔레트 항목 → node.add", () => {
     expect(s.model!.nodes.get("svcs")!.childIds[0]).toBe(plan.id);
   });
 
-  it("드롭 지점이 NaN 이면 최상위에 만든다 — 근거 없는 부모를 고르지 않는다", async () => {
+  it("creates at the top level if the drop point is NaN: it does not pick a parent without grounds", async () => {
     const store = await loadedStore();
     const { model, scene } = store.getState();
     expect(containerAt(scene, model, { x: Number.NaN, y: Number.NaN })).toBeNull();
   });
 
-  it("자유배치 부모에는 부모 content-box 상대좌표를 쓴다 (R10)", async () => {
+  it("writes parent content-box relative positions under a free layout parent (R10)", async () => {
     const store = await loadedStore();
-    // 자유배치 컨테이너를 하나 만들어 그 안에 드롭한다
+    // Make one free layout container and drop into it
     await store.dispatch({ op: "node.add", parentId: null, node: resolvePaletteItem("container-free")!.make("box") });
     const { model, scene } = store.getState();
     const box = scene!.nodes.find((n) => n.id === "box")!.rect;
@@ -220,18 +225,19 @@ describe("팔레트 항목 → node.add", () => {
       toRelative: (p, a) => store.toRelativePositionIn(p, a),
     });
     const op = plan.ops[0]!;
-    if (op.op !== "node.add") throw new Error("node.add 여야 한다");
+    if (op.op !== "node.add") throw new Error("must be node.add");
     expect(op.parentId).toBe("box");
-    // 좌표와 index 는 배타적이다(§6 해결책 4) — free 부모는 좌표만 쓴다
-    expect(op.index, "free 부모에는 index 를 싣지 않는다").toBeUndefined();
-    // 부모 원점 + content offset 만큼 빠진 값이어야 한다 → 절대좌표보다 작다
+    // Position and index are exclusive (§6 solution 4): a free parent uses only the position
+    expect(op.index, "a free parent carries no index").toBeUndefined();
+    // The value must be reduced by the parent origin + content offset → smaller than the absolute one
     expect(op.node.position).toBeDefined();
     expect(op.node.position!.x).toBeLessThan(at.x);
     expect(op.node.position!.y).toBeLessThan(at.y);
 
-    // App 과 같은 경로로 적용한다 — 생성은 조상 레벨의 형제를 굳힌다(#81). 굳히지 않으면 커진 `box`
-    // 를 최상위 ELK 가 다시 놓아 드롭 지점이 통째로 어긋난다(컨테이너 간 엣지가 최상위 배치에
-    // 반영된 뒤 실측 64px). 이 테스트가 보는 것은 R10 상대좌표 왕복이지 bake 생략 경로가 아니다.
+    // Apply through the same path as App: creation bakes the siblings at ancestor levels (#81). Without
+    // baking, the top-level ELK repositions the grown `box` and the drop point is off entirely (measured
+    // 64px after inter-container edges were reflected in the top-level layout). This test looks at the
+    // R10 relative position round trip, not the path that skips baking.
     const bake = planCreationBake({
       model,
       scene,
@@ -244,15 +250,16 @@ describe("팔레트 항목 → node.add", () => {
     expect(s.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     const made = s.scene!.nodes.find((n) => n.id === plan.id)!;
     expect(made.parentId).toBe("box");
-    // 레이아웃이 되돌린 절대좌표가 드롭 지점과 일치해야 한다(free 는 좌표를 그대로 쓴다)
+    // The absolute position the layout restores must match the drop point (free uses positions as is)
     expect(Math.abs(made.rect.x - at.x)).toBeLessThan(2);
     expect(Math.abs(made.rect.y - at.y)).toBeLessThan(2);
   });
 
-  // 위 케이스는 픽스처(padding 기본 16)를 쓰고 부등호(`< 2`)로 단정해서, 문서가 padding 을 주면
-  // 좌표가 통째로 어긋나는 결함(백로그 #35)을 못 잡았다. 같은 왕복을 `defaults.layout.padding: 40`
-  // 에서 **정수 일치**로 단정한다. 기존 케이스는 16 경로 감시용으로 그대로 둔다.
-  it("자유배치 부모 좌표가 문서 defaults.layout.padding 을 반영한다 (R10 · #35)", async () => {
+  // The case above uses the fixture (padding default 16) and asserts with an inequality (`< 2`), so it
+  // missed the defect where positions shift entirely when the document sets padding (backlog #35).
+  // The same round trip is asserted for **exact integer match** with `defaults.layout.padding: 40`.
+  // The existing case stays to watch the 16 path.
+  it("reflects document defaults.layout.padding in free layout parent positions (R10 · #35)", async () => {
     const source = `version: 1
 meta: {title: pad}
 defaults:
@@ -264,8 +271,8 @@ nodes:
     position: {x: 100, y: 100}
     children: []
 `;
-    // 컨테이너를 **핀한다** — 핀하지 않으면 자식이 들어와 크기가 바뀔 때 루트 ELK 가 다시 돌아
-    // 오라클이 padding 과 무관한 이유로 흔들린다.
+    // **Pin** the container: without a pin, the root ELK reruns when a child enters and changes its size,
+    // and the oracle wobbles for reasons unrelated to padding.
     const store = createEditorStore(new MemoryFilePort("t.arch.yaml", source));
     await store.load(source);
     const { model, scene } = store.getState();
@@ -280,21 +287,21 @@ nodes:
       toRelative: (p, a) => store.toRelativePositionIn(p, a),
     });
     const op = plan.ops[0]!;
-    if (op.op !== "node.add") throw new Error("node.add 여야 한다");
+    if (op.op !== "node.add") throw new Error("must be node.add");
     expect(op.parentId).toBe("box");
-    // contentOffset = (40, 28+40=68) → 상대좌표 (45−40, 75−68) = (5, 7)
-    // 결함이 있던 동안(하드코딩 16) 이 값은 (29, 31) 이었다
+    // contentOffset = (40, 28+40=68) → relative position (45−40, 75−68) = (5, 7)
+    // While the defect existed (hardcoded 16), this value was (29, 31)
     expect(op.node.position).toEqual({ x: 5, y: 7 });
 
     await store.dispatch(plan.ops);
     const s = store.getState();
     expect(s.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-    // 레이아웃이 되돌린 절대좌표가 드롭 지점과 **정확히** 일치해야 한다
+    // The absolute position the layout restores must match the drop point **exactly**
     const made = s.scene!.nodes.find((n) => n.id === plan.id)!.rect;
     expect({ x: made.x, y: made.y }).toEqual(at);
   });
 
-  it("좌표가 없으면(뷰포트 중심 미확보) position 없이 만든다 — ELK 가 배치한다", async () => {
+  it("creates without position when there is none (viewport center unknown): ELK places it", async () => {
     const store = await loadedStore();
     const { model, scene } = store.getState();
     const plan = planNodeCreation({
@@ -303,22 +310,22 @@ nodes:
       item: resolvePaletteItem("leaf")!,
       at: null,
       toRelative: () => {
-        throw new Error("좌표가 없으면 변환을 부르지 않아야 한다");
+        throw new Error("must not call the transform without a position");
       },
     });
     const op = plan.ops[0]!;
-    if (op.op !== "node.add") throw new Error("node.add 여야 한다");
+    if (op.op !== "node.add") throw new Error("must be node.add");
     expect(op.parentId).toBeNull();
     expect(op.node.position).toBeUndefined();
-    expect(op.index, "최상위는 인덱스 해석이 아니다").toBeUndefined();
+    expect(op.index, "the top level is not index-resolved").toBeUndefined();
   });
 
-  it("resolvePaletteItem — 없는 key 는 null", () => {
+  it("resolvePaletteItem: an unknown key is null", () => {
     expect(resolvePaletteItem("nope")).toBeNull();
     expect(resolvePaletteItem("leaf")?.key).toBe("leaf");
   });
 
-  it("중복 id 를 만들지 않는다 — 같은 항목을 두 번 만들면 -2 가 붙는다", async () => {
+  it("creates no duplicate id: creating the same item twice appends -2", async () => {
     const store = await loadedStore();
     const first = uniqueNodeId("leaf", store.getState().model!.nodes);
     await store.dispatch({ op: "node.add", parentId: null, node: { id: first, label: first } });
@@ -328,7 +335,7 @@ nodes:
     expect(store.getState().diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
-  it("undo 로 생성이 되돌아간다", async () => {
+  it("undo reverts the creation", async () => {
     const store = await loadedStore();
     const before = store.getState().source;
     await store.dispatch({ op: "node.add", parentId: null, node: { id: "temp", label: "temp" } });

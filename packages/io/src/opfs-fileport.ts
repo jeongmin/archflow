@@ -1,7 +1,7 @@
 /**
- * OpfsFilePort — Origin Private File System 기반 FilePort.
- * E2E 하네스가 실제 파일 백엔드 대용으로 쓴다(FSAA 는 자동화 불가, R33).
- * 브라우저 전용(navigator.storage.getDirectory). node 유닛에서는 인스턴스화하지 않는다.
+ * OpfsFilePort: FilePort based on the Origin Private File System.
+ * The E2E harness uses it in place of a real file backend (FSAA cannot be automated, R33).
+ * Browser only (navigator.storage.getDirectory). Not instantiated in node unit tests.
  */
 import type { FilePort, FileReadResult, FileVersion } from "./fileport.js";
 import { byteLength, hashContent, readBlobText } from "./fileport.js";
@@ -23,7 +23,7 @@ export class OpfsFilePort implements FilePort {
     this.handle = handle;
   }
 
-  /** OPFS 루트에서 파일 핸들을 열거나 생성한다. */
+  /** Opens or creates a file handle in the OPFS root. */
   static async open(name: string): Promise<OpfsFilePort> {
     const root = await navigator.storage.getDirectory();
     const handle = await root.getFileHandle(name, { create: true });
@@ -40,7 +40,7 @@ export class OpfsFilePort implements FilePort {
   }
 
   async write(content: string): Promise<FileVersion> {
-    // R31: createWritable → write → close (Chromium 원자 교체)
+    // R31: createWritable → write → close (atomic replacement in Chromium)
     const w = await this.handle.createWritable();
     await w.write(content);
     await w.close();

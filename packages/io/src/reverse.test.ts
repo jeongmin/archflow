@@ -1,11 +1,13 @@
 /**
- * `edge.reverse` 의 소스 편집 — 03-ux §8.2 방향 반전 (백로그 #85).
+ * Source edit of `edge.reverse`: 03-ux §8.2 direction reversal (backlog #85).
  *
- * 오라클 셋:
- * 1. **바이트** — 반전은 표기를 바꾸지 않는다. 문자열 엣지는 정렬 컬럼까지, 객체 엣지는 인용·키 순서까지.
- * 2. **core 와 일치** — `applyOps` 결과와 io 결과의 정준 해시가 같아야 한다(스튜디오가 매 dispatch
- *    마다 검사하는 그 조건). 어긋나면 화면과 저장 바이트가 갈린다.
- * 3. **왕복** — 반전한 엣지를 다시 반전하면(역연산) 원래 바이트로 돌아온다.
+ * Three oracles:
+ * 1. **Bytes**: reversal does not change the notation. A string edge down to the alignment columns, an
+ *    object edge down to quotes and key order.
+ * 2. **Agreement with core**: the canonical hashes of the `applyOps` result and the io result must be
+ *    equal (the condition the studio checks on every dispatch). If they differ, the screen and the
+ *    saved bytes diverge.
+ * 3. **Round trip**: reversing a reversed edge again (the inverse op) returns the original bytes.
  */
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
@@ -18,7 +20,7 @@ import { applyOpsToSource, parseDocument } from "./document.js";
 const HEAD = ["version: 1", "kinds:", "  access: {}", "  k: {}", "  x: {}", "  y: {}", "nodes:", "  - {id: user}", "  - {id: circle}", "  - {id: a}", "  - {id: bb}", "edges:"];
 const docOf = (...edges: string[]) => [...HEAD, ...edges, ""].join("\n");
 
-/** io 와 core 를 함께 돌려 결과 소스를 돌려준다 — 둘이 갈리면 실패. */
+/** Runs io and core together and returns the resulting source: fails if the two diverge. */
 function reverse(src: string, id: string): string {
   const next = applyOpsToSource(src, [{ op: "edge.reverse", id }]);
   const io = validate(parseDocument(next).data);
@@ -29,35 +31,36 @@ function reverse(src: string, id: string): string {
   return next;
 }
 
-describe("reverseEdgeString — 제자리 교체", () => {
-  it("정렬 컬럼을 지킨다", () => {
+describe("reverseEdgeString: in-place replacement", () => {
+  it("keeps the alignment columns", () => {
     expect(reverseEdgeString("user   -> circle   : access")).toBe("circle -> user     : access");
   });
-  it("kind 없이 태그·라벨만 있어도 된다", () => {
-    expect(reverseEdgeString("a -> bb #web | 라벨")).toBe("bb -> a #web | 라벨");
+  it("works with only tags and a label, without a kind", () => {
+    expect(reverseEdgeString("a -> bb #web | label")).toBe("bb -> a #web | label");
   });
-  it("뒤에 아무것도 없으면 패딩하지 않는다", () => {
+  it("does not pad when nothing follows", () => {
     expect(reverseEdgeString("a -> bb")).toBe("bb -> a");
   });
-  it("정렬하지 않은 문서에는 공백을 끼워 넣지 않는다 — 길이 합이 같아 구분자 컬럼이 저절로 맞는다", () => {
+  it("inserts no spaces into an unaligned document: the total length is equal, so the separator column lines up by itself", () => {
     expect(reverseEdgeString("a -> circle : k")).toBe("circle -> a : k");
     expect(reverseEdgeString("circle -> a : k")).toBe("a -> circle : k");
   });
-  it("`:` 만 맞춘 문서(픽스처의 표기)는 `:` 컬럼만 지키고 화살표 앞에 공백을 만들지 않는다", () => {
+  it("in a document aligned only on `:` (the fixture's notation), keeps only the `:` column and adds no space before the arrow", () => {
     expect(reverseEdgeString("user -> circle       : access")).toBe("circle -> user       : access");
     expect(reverseEdgeString("circle -> user       : access")).toBe("user -> circle       : access");
   });
-  it("알려진 한계: 화살표까지 맞춘 문서에서 꽉 찬 id 가 출발 자리로 오면 되돌릴 때 화살표 컬럼을 잃는다", () => {
+  it("known limitation: in a document aligned at the arrow too, a full-width id moving to the from place loses the arrow column on reversal back", () => {
     const once = reverseEdgeString("user   -> circle   : access")!;
     expect(once).toBe("circle -> user     : access");
-    // 한 줄만 보면 `circle` 이 화살표 컬럼을 꽉 채운 것인지 정렬이 없는 것인지 구분할 수 없다.
+    // Looking at one line alone, one cannot tell whether `circle` fills the arrow column or there is no
+    // alignment.
     expect(reverseEdgeString(once)).toBe("user -> circle     : access");
   });
-  it("양방향·무방향 화살표는 그대로 둔다", () => {
+  it("leaves bidirectional and undirected arrows as they are", () => {
     expect(reverseEdgeString("a <-> bb : k")).toBe("bb <-> a : k");
     expect(reverseEdgeString("a -- bb")).toBe("bb -- a");
   });
-  it("property: 두 번 반전하면 의미가 원래대로", () => {
+  it("property: reversing twice restores the meaning", () => {
     const id = fc.stringMatching(/^[a-z][a-z0-9-]{0,8}$/);
     const pad = fc.stringMatching(/^ {0,4}$/);
     fc.assert(
@@ -68,27 +71,27 @@ describe("reverseEdgeString — 제자리 교체", () => {
         expect(once).not.toBeNull();
         const twice = reverseEdgeString(once!);
         expect(twice).not.toBeNull();
-        // 폭이 늘어날 수는 있지만 의미(공백 정규화)는 같아야 한다.
+        // The width may grow, but the meaning (whitespace normalized) must be the same.
         expect(twice!.replace(/\s+/g, " ")).toBe(raw.replace(/\s+/g, " "));
       }),
     );
   });
 });
 
-describe("edge.reverse — io 소스 편집", () => {
-  it("문자열 엣지: 따옴표·정렬·주석을 그대로 두고 두 id 만 바꾼다", () => {
-    const src = docOf("  # 로그인", '  - "user -> circle   : access"  # SSO', '  - "a -> bb          : access"');
+describe("edge.reverse: io source edit", () => {
+  it("string edge: leaves quotes, alignment and comments and changes only the two ids", () => {
+    const src = docOf("  # login", '  - "user -> circle   : access"  # SSO', '  - "a -> bb          : access"');
     const out = reverse(src, "user->circle~0");
-    expect(out).toBe(docOf("  # 로그인", '  - "circle -> user   : access"  # SSO', '  - "a -> bb          : access"'));
+    expect(out).toBe(docOf("  # login", '  - "circle -> user   : access"  # SSO', '  - "a -> bb          : access"'));
     expect(reverse(out, "circle->user~0")).toBe(src);
   });
 
-  it("비인용 문자열 엣지도 된다", () => {
+  it("works on an unquoted string edge too", () => {
     const src = docOf("  - a -> bb");
     expect(reverse(src, "a->bb~0")).toBe(docOf("  - bb -> a"));
   });
 
-  it("객체 엣지: from/to·부착변 값을 맞바꾸고, 하나뿐인 부착변은 키 이름을 바꾼다", () => {
+  it("object edge: swaps the from/to and side values, and renames the key of a lone side", () => {
     const src = docOf("  - {from: a, to: bb, fromSide: top, toSide: left}", "  - {from: user, to: circle, fromSide: right}");
     const once = reverse(reverse(src, "a->bb~0"), "user->circle~0");
     expect(once).toBe(
@@ -97,7 +100,7 @@ describe("edge.reverse — io 소스 편집", () => {
     expect(reverse(reverse(once, "bb->a~0"), "circle->user~0")).toBe(src);
   });
 
-  it("객체 엣지: waypoints 순서를 뒤집는다 — 블록 표기도 유지", () => {
+  it("object edge: reverses the waypoints order, keeping block notation", () => {
     const src = docOf(
       "  - from: a",
       "    to: bb",
@@ -113,24 +116,24 @@ describe("edge.reverse — io 소스 편집", () => {
     expect(reverse(out, "bb->a~0")).toBe(src);
   });
 
-  it("평행 엣지: 반전된 것만 새 쌍으로 가고 남은 것이 서수 0 을 물려받는다", () => {
+  it("parallel edges: only the reversed one moves to the new pair and the remaining one inherits ordinal 0", () => {
     const src = docOf('  - "a -> bb : x"', '  - "a -> bb : y"');
     const out = reverse(src, "a->bb~0");
     expect(out).toBe(docOf('  - "bb -> a : x"', '  - "a -> bb : y"'));
   });
 
-  it("앵커가 걸린 엣지는 거부한다 — 공유 값을 바꾸면 core 와 갈린다", () => {
+  it("rejects an edge with an anchor: changing a shared value diverges from core", () => {
     const src = docOf("  - &e {from: a, to: bb}");
     expect(() => applyOpsToSource(src, [{ op: "edge.reverse", id: "a->bb~0" }])).toThrow(/anchor/);
   });
 });
 
-describe("edge.reverse — 실제 픽스처 전수", () => {
+describe("edge.reverse: exhaustive over the real fixtures", () => {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const name of ["platform.arch.yaml", "aws-reference.arch.yaml"]) {
     const path = resolvePath(here, "../../../fixtures", name);
     if (!existsSync(path)) continue;
-    it(`${name}: 모든 엣지를 반전 → core 와 일치, 다시 반전 → 원래 바이트`, () => {
+    it(`${name}: reverse every edge → agrees with core; reverse again → the original bytes`, () => {
       const src = readFileSync(path, "utf-8");
       const doc = validate(parseDocument(src).data).doc as ArchDoc;
       const ids = applyOps(doc, []).doc.edges!.map((_, i) => i);
@@ -146,7 +149,7 @@ describe("edge.reverse — 실제 픽스처 전수", () => {
   }
 });
 
-/** 문서의 i 번째 엣지 id — 파생 규칙(R26)을 core 와 같은 방식으로 센다. */
+/** Id of the i-th edge of the document: the derivation rule (R26) is counted the same way as in core. */
 function edgeIdAt(doc: ArchDoc, i: number): string {
   const seen = new Map<string, number>();
   let out = "";

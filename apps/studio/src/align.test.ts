@@ -1,11 +1,11 @@
 /**
- * 정렬 단축키 표 — §6:723. `panels.ts` 의 표 조회와 같은 함정 셋을 막는다.
+ * Alignment shortcut table: §6:723. Blocks the same three traps as the table lookup in `panels.ts`.
  */
 import { describe, expect, it } from "vitest";
 import { alignForShortcut } from "./align.js";
 
 describe("alignForShortcut", () => {
-  it("여섯 정렬 + 두 분산", () => {
+  it("six alignments + two distributions", () => {
     expect(alignForShortcut("a", false)).toBe("left");
     expect(alignForShortcut("h", false)).toBe("hcenter");
     expect(alignForShortcut("d", false)).toBe("right");
@@ -16,28 +16,28 @@ describe("alignForShortcut", () => {
     expect(alignForShortcut("v", true)).toBe("distributeV");
   });
 
-  it("**macOS 의 Alt 특수문자**를 물리 키로 되돌린다 — Alt+A 는 `å` 로 온다", () => {
+  it("maps **macOS Alt special characters** back to physical keys: Alt+A arrives as `å`", () => {
     expect(alignForShortcut("å", false, "KeyA")).toBe("left");
     expect(alignForShortcut("˙", false, "KeyH")).toBe("hcenter");
     expect(alignForShortcut("˙", true, "KeyH")).toBe("distributeH");
     expect(alignForShortcut("∑", false, "KeyW")).toBe("top");
   });
 
-  it("한글 입력에서 자모가 와도 동작한다", () => {
+  it("works when a Hangul jamo arrives under Korean input", () => {
     expect(alignForShortcut("ㅁ", false, "KeyA")).toBe("left");
   });
 
-  it("Shift 가 조합을 **가린다** — 분기로 썼다면 여기서 틀린다", () => {
-    // shift+h 는 hcenter 가 아니라 distributeH 다.
+  it("Shift **splits** the combination: written as branches, this is where it would go wrong", () => {
+    // shift+h is distributeH, not hcenter.
     expect(alignForShortcut("h", true)).not.toBe("hcenter");
   });
 
-  it("표에 없는 키는 null", () => {
+  it("a key not in the table gives null", () => {
     expect(alignForShortcut("q", false)).toBeNull();
-    expect(alignForShortcut("a", true)).toBeNull(); // shift+a 는 없다
+    expect(alignForShortcut("a", true)).toBeNull(); // There is no shift+a
   });
 
-  it("**상속 멤버를 해석하지 않는다** — `panels.ts` 가 막은 그 구멍", () => {
+  it("**does not resolve inherited members**: the hole `panels.ts` closed", () => {
     expect(alignForShortcut("constructor", false)).toBeNull();
     expect(alignForShortcut("toString", false)).toBeNull();
   });

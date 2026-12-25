@@ -1,6 +1,6 @@
 #!/bin/sh
-# archflow 전역 명령 — 이 파일의 실제 경로(심볼릭 링크 추적)에서 저장소 루트를 구해 CLI를 실행한다.
-# 호출한 쪽의 작업 디렉터리는 바꾸지 않는다(상대 경로 인자가 그대로 동작한다).
+# Global archflow command: finds the repo root from the real path of this file (following symlinks) and runs the CLI.
+# The caller's working directory is left alone, so relative path arguments keep working.
 SRC="$0"
 while [ -h "$SRC" ]; do
   DIR=$(cd -P "$(dirname "$SRC")" && pwd)

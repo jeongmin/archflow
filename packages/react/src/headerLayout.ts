@@ -1,31 +1,33 @@
 /**
- * 컨테이너 헤더의 flex 축 매핑 — `header.align` 을 방향에 맞는 속성으로 옮긴다(백로그 #48).
+ * Flex axis mapping of the container header: moves `header.align` to the property that fits the
+ * direction (backlog #48).
  *
- * 순수 함수로 뺀 이유는 **여기서 실제로 틀렸기 때문**이다. sublabel 두 줄을 넣으면서(#40)
- * `flexDirection` 을 `column` 으로 바꿀 수 있게 했는데, 그때 `justifyContent` 를 상수 `"center"` 로
- * 두어 **row 에서 `header.align` 이 죽었다** — 실측으로 픽스처 컨테이너 4개 전부 좌우 여백이 같아졌다
- * (즉 `start` 인데 중앙 정렬). 방향이 바뀌면 주축과 교차축의 **역할이 서로 바뀐다**는 것이 함정이다.
+ * It was pulled out into a pure function because **it really was wrong here**. Adding the two
+ * sublabel lines (#40) let `flexDirection` become `column`, and `justifyContent` was then left as
+ * the constant `"center"`, which **killed `header.align` in row**: measured, all 4 fixture
+ * containers had equal left and right space (centered although `start`). The trap is that changing
+ * direction **swaps the roles** of the main and cross axes.
  *
- * `packages/react` 에는 컴포넌트 렌더 테스트 기반이 없어서(모든 테스트가 순수 함수다) 이 매핑을
- * 컴포넌트 안에 두면 회귀를 잡을 방법이 없다.
+ * `packages/react` has no component render testing (every test is a pure function), so keeping this
+ * mapping inside the component would leave no way to catch a regression.
  */
 
-/** `HeaderDef.align` 이 취하는 값. 스키마가 세 값으로 닫아 둔다. */
+/** The values `HeaderDef.align` takes. The schema closes it to three values. */
 export type HeaderAlign = "start" | "center" | "end";
 
 export interface HeaderFlexAxes {
   flexDirection: "row" | "column";
-  /** 주축 정렬. */
+  /** Main-axis alignment. */
   justifyContent: "flex-start" | "center" | "flex-end";
-  /** 교차축 정렬. */
+  /** Cross-axis alignment. */
   alignItems: "flex-start" | "center" | "flex-end";
-  /** 잘린 텍스트가 span 안에서 어느 쪽에 붙는가 — ellipsis 가 걸리면 span 이 100% 폭이 된다. */
+  /** Which side truncated text sticks to inside the span: with an ellipsis the span is 100% wide. */
   textAlign: "left" | "center" | "right";
 }
 
 /**
- * `align` 은 언제나 **가로** 정렬 의도다. 그래서 row 에서는 주축(`justifyContent`)이, column 에서는
- * 교차축(`alignItems`)이 그것을 맡고, 나머지 축은 항상 중앙이다.
+ * `align` is always the **horizontal** alignment intent. So in row the main axis (`justifyContent`)
+ * takes it, in column the cross axis (`alignItems`) does, and the other axis is always centered.
  */
 export function headerFlexAxes(align: HeaderAlign, hasSublabel: boolean): HeaderFlexAxes {
   const horizontal = align === "center" ? "center" : align === "end" ? "flex-end" : "flex-start";

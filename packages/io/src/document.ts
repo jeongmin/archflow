@@ -1,12 +1,11 @@
 /**
- * YAML Document 왕복 + DocPatchOp 소스 적용 (WP2, schema §10).
+ * YAML Document round trip + applying DocPatchOps to the source (WP2, schema §10).
  *
- * 원칙(§10 / P6): JS 객체로 역직렬화→재직렬화하지 않는다. 편집은 **소스 텍스트의
- * 타깃 경로만** 최소 침습(minimal-invasive)으로 수정해 주석·키순서·따옴표·flow/block
- * 스타일을 보존한다. 구현은 eemeli/yaml 의 Document(AST) 가 노드마다 제공하는 소스
- * offset(`.range`)을 이용한 **범위 기반 문자열 splice** 로 이뤄진다 — 손대지 않은
- * 영역은 바이트 단위로 그대로 남는다. 순수 roundtrip 은 CST(구문 트리)로 처리해
- * 바이트 동일성을 보장한다.
+ * Principle (§10 / P6): never deserialize to a JS object and re-serialize. An edit modifies **only
+ * the target path in the source text**, minimal-invasively, preserving comments, key order, quotes
+ * and flow/block style. It is implemented as **range-based string splicing** using the source offsets
+ * (`.range`) that eemeli/yaml's Document (AST) provides for each node: untouched regions stay byte
+ * for byte. A pure roundtrip goes through the CST (concrete syntax tree) to guarantee byte identity.
  */
 import * as YAML from "yaml";
 import { detectEol } from "./eol.js";
@@ -34,23 +33,23 @@ type YamlDocument = YAML.Document;
 type YNode = YAML.Node | YAML.Pair;
 
 // ══════════════════════════════════════════════════════════════════
-// 공개 API
+// Public API
 // ══════════════════════════════════════════════════════════════════
 
-/** 파싱 결과: `data` 는 core.validate 에 넘길 순수 값, `doc` 는 편집용 Document(AST). */
+/** Parse result: `data` is the plain value for core.validate, `doc` the Document (AST) for editing. */
 export function parseDocument(source: string): { data: unknown; doc: YamlDocument } {
   const doc = YAML.parseDocument(source, { keepSourceTokens: true });
   return { data: doc.toJS(), doc };
 }
 
-/** Document → 문자열 (Document 재직렬화. 바이트 보존은 roundtrip 을 쓸 것). */
+/** Document → string (re-serializes the Document. Use roundtrip to preserve bytes). */
 export function serialize(doc: YamlDocument): string {
   return doc.toString();
 }
 
 /**
- * parse 후 그대로 stringify — **바이트 동일**(주석·키순서·따옴표·정렬 공백 보존).
- * CST 왕복이라 Document.toString 의 flow 재정렬 손실이 없다.
+ * Parse, then stringify as is: **byte-identical** (comments, key order, quotes and alignment spaces
+ * preserved). Being a CST round trip, it has none of the flow reformatting loss of Document.toString.
  */
 export function roundtrip(source: string): string {
   const tokens = Array.from(new YAML.Parser().parse(source));
@@ -60,25 +59,28 @@ export function roundtrip(source: string): string {
 }
 
 /**
- * DocPatchOp 목록을 소스에 최소 침습 적용. op 사이에는 재파싱(offset 무효화 방지).
+ * Applies a list of DocPatchOps to the source minimal-invasively. Re-parses between ops (to avoid
+ * stale offsets).
  *
- * 각 op 결과를 다시 읽어 **입력에 없던 YAML 오류가 생기면 던진다**. 범위 기반 splice 는
- * 표기(블록/flow·들여쓰기·앵커·주석)에 따라 유효하지 않은 편집을 낼 수 있고, 그런 손상은
- * 재파싱이 관대해서 진단 없이 통과하기 쉽다 — 조용히 깨진 소스를 반환하는 대신 실패한다.
- * 입력이 이미 갖고 있던 오류는 기준선으로 빼서, 깨진 문서를 편집하는 것 자체는 막지 않는다.
+ * Each op's result is read back, and **it throws if a YAML error appears that the input did not
+ * have**. Range-based splicing can produce invalid edits depending on the notation (block/flow,
+ * indentation, anchors, comments), and the lenient re-parse lets such corruption pass without
+ * diagnostics: fail instead of returning a silently broken source. Errors the input already had are
+ * subtracted as a baseline, so editing a broken document is not itself blocked.
  */
 export function applyOpsToSource(source: string, ops: DocPatchOp[]): string {
   return applyOpsToSourceReported(source, ops).source;
 }
 
-/** 편집이 소스에 무엇을 했는지 — UI 가 사후에 알릴 거리. */
+/** What the edit did to the source: things the UI can report afterwards. */
 export interface SourcePatchReport {
   /**
-   * **전개로 리터럴이 박힌 별칭 자리 수.** 0 이 아니면 이 편집이 YAML 앵커 공유를 끊었다는 뜻이고,
-   * 그것은 사용자가 화면에서 볼 수 없는 결과라 알려야 한다(ADR 0006 Phase 2).
+   * **Number of alias sites that had a literal put in by expansion.** Non-zero means this edit broke
+   * YAML anchor sharing, a result the user cannot see on screen, so they must be told (ADR 0006
+   * Phase 2).
    *
-   * 별칭 pair 를 **삭제**한 것은 세지 않는다 — 그건 사용자가 시킨 일이라 놀랍지 않다. 그래서
-   * 그래프의 별칭 수 감소를 스토어가 세는 대신 io 가 "전개했다" 만 보고한다.
+   * **Deleted** alias pairs are not counted: the user asked for that, so it is no surprise. That is why
+   * io reports only "I expanded" instead of the store counting the drop in aliases in the graph.
    */
   expandedAliases: number;
 }
@@ -101,20 +103,20 @@ export function applyOpsToSourceReported(
   return { source: src, report };
 }
 
-/** 값을 만들 수 없는 상태까지 포함한 소스의 YAML 오류 코드. */
+/** YAML error codes of a source, including the state where no value can be produced. */
 function yamlErrorCodes(src: string): string[] {
   const doc = YAML.parseDocument(src, { keepSourceTokens: true });
   const codes = doc.errors.map((e) => e.code as string);
   try {
     doc.toJS();
   } catch {
-    // 미해소 별칭 등 — errors 에는 안 잡히지만 문서를 읽을 수 없다.
+    // Unresolved aliases and the like: not caught in errors, but the document cannot be read.
     codes.push("UNREADABLE");
   }
   return codes;
 }
 
-/** after 에서 baseline 을 다중집합으로 뺀 나머지(같은 코드가 늘어난 것도 신규로 센다). */
+/** What is left of after once baseline is subtracted as a multiset (extra copies of a code count as new). */
 function newErrorCodes(after: string[], baseline: string[]): string[] {
   const remaining = [...baseline];
   const introduced: string[] = [];
@@ -126,30 +128,33 @@ function newErrorCodes(after: string[], baseline: string[]): string[] {
   return introduced;
 }
 
-/** 소스 텍스트의 반열린 구간 `[start, end)`. */
+/** A half-open range `[start, end)` of the source text. */
 export interface SourceSpan {
   start: number;
   end: number;
 }
 
 /**
- * id → 그 정의가 차지하는 소스 범위. 선택 동기화(03-ux §2.2)가 쓰는 source map.
+ * id → the source range its definition occupies. The source map used by selection sync (03-ux §2.2).
  *
- * 노드는 컨테이너·리프 모두(자손 재귀), 엣지는 `edges` 항목이다. 엣지 키는 `deriveEdgeId` 와 같은
- * 규칙으로 만들어(R26 `{from}->{to}~{n}`) scene/model 의 EdgeId 와 그대로 맞물린다.
+ * Nodes cover both containers and leaves (recursing into descendants); edges are the `edges` items.
+ * Edge keys are built by the same rule as `deriveEdgeId` (R26 `{from}->{to}~{n}`), so they line up
+ * with the EdgeId of scene/model.
  *
- * 범위는 `Node.range` 의 `[start, value-end, node-end]` 중 **`value-end`** 를 쓴다 — 세 번째 값은
- * 뒤따르는 주석·빈 줄까지 포함해서, 그걸 쓰면 하이라이트가 다음 항목까지 번진다.
+ * The range uses **`value-end`** of `[start, value-end, node-end]` in `Node.range`: the third value
+ * includes trailing comments and blank lines, and using it makes the highlight bleed into the next
+ * item.
  */
 export interface SourceMap {
   nodes: Map<string, SourceSpan>;
   edges: Map<string, SourceSpan>;
   /**
-   * 항목이 **별칭**(`nodes: [*tpl]`)이라 소스에서 직접 고칠 수 없는 노드 — 별칭 안의 자손 포함.
+   * Nodes that cannot be edited directly in the source because the item is an **alias**
+   * (`nodes: [*tpl]`), including descendants inside the alias.
    *
-   * 이 노드들도 `nodes` 에 있다(span 은 별칭 자리, 백로그 #57). 선택 동기화는 별칭 자리를 가리키면
-   * 되지만, 값을 쓰는 쪽은 그 자리에 쓸 수 없다 — 쓰면 정의(`x-tpl:`)를 바꾸게 된다. 그래서 스토어의
-   * `writableNodes` 는 `nodes` 에서 이 집합을 뺀다.
+   * These nodes are in `nodes` too (the span is the alias site, backlog #57). Selection sync only has
+   * to point at the alias site, but the writing side cannot write there: writing would change the
+   * definition (`x-tpl:`). So the store's `writableNodes` subtracts this set from `nodes`.
    */
   aliasedNodes: Set<string>;
 }
@@ -162,16 +167,17 @@ export function buildSourceMap(source: string): SourceMap {
   try {
     doc = YAML.parseDocument(source, { keepSourceTokens: true });
   } catch {
-    return { nodes, edges, aliasedNodes }; // 소스가 깨진 동안은 빈 맵 — 하이라이트만 사라진다
+    return { nodes, edges, aliasedNodes }; // an empty map while the source is broken: only the highlight disappears
   }
 
   /**
-   * `viaAlias` 는 이 시퀀스가 **별칭을 거쳐** 닿은 것일 때 그 별칭 자리다.
+   * `viaAlias` is the alias site when this sequence was reached **through an alias**.
    *
-   * 별칭 항목(`- *tpl`)은 정의를 resolve 해 id·children 을 읽되, span 은 **별칭 자리**를 준다
-   * (백로그 #57). 정의 자리를 주면 `x-tpl:` 줄이 하이라이트되는데, 사용자가 캔버스에서 고른 것은
-   * `nodes` 안의 그 자리다. 별칭 안의 자손도 같은 별칭 자리를 받는다 — 소스에 그들만의 자리가 없다.
-   * 부모와 자손이 같은 span 을 가지면 `findSpanOwner` 가 먼저 스캔된 부모를 고른다(완전 동률 규칙).
+   * An alias item (`- *tpl`) resolves the definition to read id and children, but gives the **alias
+   * site** as its span (backlog #57). Giving the definition site would highlight the `x-tpl:` line,
+   * whereas what the user picked on the canvas is that place inside `nodes`. Descendants inside the
+   * alias get the same alias site too: they have no place of their own in the source. When parent and
+   * descendants share a span, `findSpanOwner` picks the parent, scanned first (exact tie rule).
    */
   const walk = (seq: unknown, viaAlias: SourceSpan | null): void => {
     if (!YAML.isSeq(seq)) return;
@@ -205,36 +211,39 @@ export function buildSourceMap(source: string): SourceMap {
   return { nodes, edges, aliasedNodes };
 }
 
-/** `buildSourceMap` 의 역방향 조회 결과. */
+/** Result of the reverse lookup of `buildSourceMap`. */
 export interface SpanOwner {
   kind: "node" | "edge";
   id: string;
 }
 
 /**
- * 소스 위치 → 그 위치를 감싸는 **가장 안쪽** 정의(03-ux §2.2 소스 → 캔버스 방향).
+ * Source position → the **innermost** definition enclosing it (03-ux §2.2, source → canvas).
  *
- * 컨테이너 span 은 자손을 통째로 감싸므로 자식 안의 위치는 양쪽에 포함된다 — 더 좁은 쪽을 고르는
- * 것이 "가장 안쪽" 의 구현이다. 노드와 엣지 span 은 겹치지 않아(엣지는 `edges:` 아래에만 있다)
- * 둘 사이의 동폭 경합은 생기지 않는다.
+ * A container span wraps all its descendants, so a position inside a child belongs to both; picking
+ * the narrower one implements "innermost". Node and edge spans do not overlap (edges are only under
+ * `edges:`), so there is no equal-width contest between them.
  *
- * **줄 특이성이 먼저, 그 안에서 문자 히트.** span 은 YAML **값 범위**라서 `- ` 불릿·들여쓰기·꼬리
- * 주석이 밖에 있는데, 하이라이트는 **줄 단위**다(§2.2 가 "블록 전체 배경" 을 요구한다). 문자
- * 단위로만 보면 하이라이트된 줄 안에서 Home 을 누르는 순간 선택이 풀렸다 — 리뷰 실측으로 픽스처
- * 정의 32개 전부, 엣지는 Home·End 양쪽에서. 그래서 후보를 이렇게 고른다:
+ * **Line specificity first, then character hit.** A span is a YAML **value range**, so the `- `
+ * bullet, indentation and trailing comment fall outside it, while the highlight is **per line** (§2.2
+ * requires "a background for the whole block"). Judging by characters only, the selection was cleared
+ * the moment Home was pressed inside a highlighted line: measured in review on all 32 definitions of
+ * the fixture, and on both Home and End for edges. So candidates are chosen like this:
  *
- * 1. **자격**: span 의 **줄 범위**가 위치를 담는 정의(문자 범위보다 넓다 — 불릿·들여쓰기·줄 끝·
- *    꼬리 주석을 그 줄의 정의로 귀속시킨다).
- * 2. **줄 범위가 가장 좁은 것**으로 좁힌다. 이게 "가장 안쪽" 의 본체다 — 부모 컨테이너는 자손
- *    줄까지 덮으므로 항상 더 넓다. (문자 히트를 먼저 보면 안 된다: 자식의 불릿 위치는 부모의
- *    문자 범위 **안**이라 부모가 이겨 버린다 — 실측으로 `- id: svcs` 의 Home 이 `app-server` 를 줬다.)
- * 3. 그 안에서 **문자 히트**를 우선하고, 그다음 문자 범위가 좁은 것. 한 줄에 여러 형제가 있는
- *    flow 시퀀스(`children: [{id: aa}, {id: bb}]`)를 이 단계가 가른다.
+ * 1. **Eligibility**: definitions whose span's **line range** contains the position (wider than the
+ *    character range: it attributes the bullet, indentation, line end and trailing comment to that
+ *    line's definition).
+ * 2. Narrow to **the smallest line range**. This is the core of "innermost": a parent container
+ *    covers the descendant lines too, so it is always wider. (Checking the character hit first does
+ *    not work: a child's bullet position is **inside** the parent's character range, so the parent
+ *    wins. Measured: Home on `- id: svcs` gave `app-server`.)
+ * 3. Within those, prefer a **character hit**, then the narrower character range. This step separates
+ *    flow sequences with several siblings on one line (`children: [{id: aa}, {id: bb}]`).
  *
- * `end` 는 **배타**다 — 블록 노드의 end 는 줄바꿈 뒤를 가리키므로, 다음 형제의 첫 글자에 캐럿을
- * 두면 앞 항목이 잡히지 않는다(같은 성질이 하이라이트에서는 형제 번짐으로 나타났다).
- * 어느 정의의 줄에도 속하지 않는 위치(`meta:`, `version:`, 빈 줄)는 `null` — 호출자가 선택
- * 해제로 해석한다.
+ * `end` is **exclusive**: a block node's end points past the newline, so a caret on the first
+ * character of the next sibling does not pick up the previous item (in the highlight, the same
+ * property showed up as bleeding into the sibling). A position belonging to no definition's lines
+ * (`meta:`, `version:`, a blank line) is `null`, which the caller reads as deselect.
  */
 export function findSpanOwner(map: SourceMap, pos: number, source: string): SpanOwner | null {
   let best: SpanOwner | null = null;
@@ -251,7 +260,7 @@ export function findSpanOwner(map: SourceMap, pos: number, source: string): Span
     for (let i = 0; i < key.length; i++) {
       if (key[i]! < bestKey[i]!) break;
       if (key[i]! > bestKey[i]!) return;
-      if (i === key.length - 1) return; // 완전 동률 — 먼저 스캔된 것(문서 순)을 유지
+      if (i === key.length - 1) return; // exact tie: keep the one scanned first (document order)
     }
     best = { kind, id };
     bestKey = key;
@@ -262,31 +271,34 @@ export function findSpanOwner(map: SourceMap, pos: number, source: string): Span
   return best;
 }
 
-/** span 을 줄 경계까지 넓힌다 — 끝은 줄바꿈을 포함해 줄 끝(End) 캐럿도 담는다. */
+/** Widens the span to line boundaries: the end includes the newline, so an End-of-line caret fits too. */
 function lineRangeOf(source: string, span: SourceSpan): SourceSpan {
   const start = source.lastIndexOf("\n", Math.max(0, span.start - 1)) + 1;
-  // end 는 배타이고 블록 노드에서는 줄바꿈 **뒤**를 가리킨다 — 한 글자 물려야 마지막 줄이 잡힌다.
+  // end is exclusive and on a block node points **past** the newline: step back one character to
+  // catch the last line.
   const nl = source.indexOf("\n", Math.max(start, span.end - 1));
   return { start, end: nl === -1 ? source.length : nl + 1 };
 }
 
 /**
- * 소스 후보 검사 — 편집 파이프라인(03-ux §2.1)이 "이 텍스트를 모델로 받아도 되는가" 를 묻는 곳.
+ * Checks a candidate source: where the edit pipeline (03-ux §2.1) asks "may I take this text as the
+ * model?".
  *
- * 세 층을 순서대로 본다:
- * 1. 파스 자체가 던지는 경우(순환 별칭 등) → E000 한 건.
- * 2. YAML 문법 오류(`doc.errors`) → E000 + 파서가 준 `pos` 를 span 으로. **문법이 깨졌으면 스키마
- *    검증은 돌리지 않는다** — 반쯤 파싱된 데이터에 스키마를 대면 오류가 수십 개로 증폭돼
- *    (version 없음, nodes 없음, …) 진짜 원인이 묻힌다.
- * 3. 스키마·의미 검증(`core.validate`) + R4 태그 소실 검출 → 각 진단의 `path` 를 AST(`getIn(path).range`)로 소스
- *    범위로 해석한다 — `Diagnostic.path` 주석이 예정해 둔 바로 그 변환이다.
+ * Three layers are checked in order:
+ * 1. The parse itself throws (cyclic alias etc.) → a single E000.
+ * 2. YAML syntax errors (`doc.errors`) → E000 + the parser's `pos` as the span. **With broken syntax,
+ *    schema validation is not run**: applying the schema to half-parsed data multiplies the errors
+ *    into dozens (no version, no nodes, …) and buries the real cause.
+ * 3. Schema and semantic validation (`core.validate`) + R4 tag loss detection → each diagnostic's
+ *    `path` is resolved to a source range through the AST (`getIn(path).range`), the very conversion
+ *    the `Diagnostic.path` comment anticipated.
  *
- * `ok` 는 "커밋해도 되는가" 다: doc 이 만들어졌고 severity `error` 가 0건. 경고는 통과시킨다
- * (캔버스 파이프라인도 경고는 막지 않는다).
+ * `ok` means "may this be committed?": a doc was produced and there are 0 diagnostics of severity
+ * `error`. Warnings pass (the canvas pipeline does not block on warnings either).
  */
 export interface SourceIssue {
   diagnostic: Diagnostic;
-  /** 소스 범위 — 해석 불가(파스 전멸·경로 미해석)면 null. */
+  /** Source range: null when it cannot be resolved (nothing parsed, or the path is unresolved). */
   span: SourceSpan | null;
 }
 
@@ -295,7 +307,7 @@ export interface SourceCheck {
   issues: SourceIssue[];
 }
 
-/** 기준선에 이미 있던 오류를 경고로 강등할 때 붙이는 꼬리말. */
+/** Suffix added when an error already in the baseline is downgraded to a warning. */
 const PREEXISTING_NOTE = " (already present; does not block the change)";
 
 export function checkSource(source: string, baselineSource?: string): SourceCheck {
@@ -313,10 +325,11 @@ export function checkSource(source: string, baselineSource?: string): SourceChec
   }
 
   if (ydoc.errors.length > 0) {
-    // 기준선(현재 커밋된 소스)이 **이미 갖고 있던** 문법 오류는 경고로 강등한다 — 손상 가드
-    // (`applyOpsToSource`)와 같은 철학이다. 안 그러면 중복 키 같은 오류를 품은 채 멀쩡히 열리는
-    // 파일이(로드 경로는 `ydoc.errors` 를 안 본다) 소스 패널에서는 주석 한 글자도 못 고치는
-    // 문서가 된다(리뷰 실측). **새로** 생긴 오류만 커밋을 막는다.
+    // Syntax errors the baseline (the currently committed source) **already had** are downgraded to
+    // warnings, the same philosophy as the corruption guard (`applyOpsToSource`). Otherwise a file that
+    // opens fine while carrying an error such as a duplicate key (the load path does not look at
+    // `ydoc.errors`) becomes a document in which not even one character of a comment can be fixed from
+    // the source panel (measured in review). Only **newly** introduced errors block the commit.
     const baseline = baselineSource === undefined ? [] : yamlErrorCodes(baselineSource);
     const budget = new Map<string, number>();
     for (const code of baseline) budget.set(code, (budget.get(code) ?? 0) + 1);
@@ -331,7 +344,8 @@ export function checkSource(source: string, baselineSource?: string): SourceChec
         diagnostic: {
           code: "E000",
           severity: preexisting ? ("warning" as const) : ("error" as const),
-          // 파서 메시지는 여러 줄(코드 프레임 포함)이라 첫 줄만 — 위치는 span 이 말해준다.
+          // Parser messages span several lines (code frame included), so take only the first: the span gives
+          // the location.
           message: (e.message.split("\n")[0] ?? e.message) + (preexisting ? PREEXISTING_NOTE : ""),
           path: [],
         },
@@ -339,7 +353,7 @@ export function checkSource(source: string, baselineSource?: string): SourceChec
       };
     });
     if (hasNew) return { ok: false, issues };
-    // 전부 기존 오류 — 스키마 검증으로 계속 가되 경고는 갖고 간다.
+    // All existing errors: go on to schema validation, carrying the warnings along.
     const rest = checkData(ydoc, data, source, baselineSource);
     return { ok: rest.ok, issues: [...issues, ...rest.issues] };
   }
@@ -348,12 +362,13 @@ export function checkSource(source: string, baselineSource?: string): SourceChec
 }
 
 /**
- * 기준선 소스가 **이미 갖고 있던** error 를 코드별로 센다(#55).
+ * Counts, per code, the errors the baseline source **already had** (#55).
  *
- * 문법 오류에만 있던 기준선 강등을 **의미 오류로 확장**하기 위한 예산이다. 없으면 E201 하나를
- * 품은 채 열리는 파일이 소스 패널에서 **주석 한 글자도 못 고치는 문서**가 된다 — 문법 쪽에서
- * 이미 한 번 고친 그 실패 양식 그대로다(위 주석 참조). 코드별 **개수**로 세는 것도 문법 쪽과
- * 같은 방식이다: path 로 대조하면 항목이 하나 밀리기만 해도 "새 오류" 로 오판한다.
+ * A budget for **extending to semantic errors** the baseline downgrade that only syntax errors had.
+ * Without it, a file that opens with a single E201 becomes **a document in which not even one
+ * character of a comment can be fixed** from the source panel: exactly the failure mode already
+ * fixed once on the syntax side (see the comment above). Counting the **number** per code matches the
+ * syntax side too: comparing by path would misjudge a mere one-item shift as a "new error".
  */
 function semanticErrorBudget(baselineSource: string | undefined): Map<string, number> {
   const budget = new Map<string, number>();
@@ -365,21 +380,21 @@ function semanticErrorBudget(baselineSource: string | undefined): Map<string, nu
       budget.set(d.code, (budget.get(d.code) ?? 0) + 1);
     }
   } catch {
-    // 기준선이 파싱조차 안 되면 예산 0 — 후보를 더 엄격히 본다(안전한 쪽).
+    // If the baseline does not even parse, the budget is 0: judge the candidate more strictly (the safe side).
   }
   return budget;
 }
 
-/** 문법 통과 후의 검사 절반 — 스키마·의미 검증 + R4 태그 소실 검출. */
+/** The second half of the check, after syntax passes: schema and semantic validation + R4 tag loss. */
 function checkData(ydoc: YamlDocument, data: unknown, source: string, baselineSource?: string): SourceCheck {
   let doc: unknown;
   let diagnostics: Diagnostic[];
   try {
     ({ doc, diagnostics } = validate(data));
   } catch (err) {
-    // validate 는 타이핑 중간 상태에 방어적이지 않다 — 실측: `to` 없는 객체 엣지, 스칼라
-    // match.nodes 등에서 TypeError. 여기서 안 잡으면 편집 파이프라인이 아무 표시 없이 죽는다
-    // (unhandled rejection). 위치를 못 주는 대신 커밋만 막는다.
+    // validate is not defensive against half-typed states. Measured: TypeError on an object edge without
+    // `to`, a scalar match.nodes and so on. Uncaught here, the edit pipeline dies with no indication
+    // (unhandled rejection). It cannot give a position, so it only blocks the commit.
     const message = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -396,13 +411,13 @@ function checkData(ydoc: YamlDocument, data: unknown, source: string, baselineSo
       ],
     };
   }
-  // R4: 비인용 EdgeString 의 ` #tag` 는 YAML 주석으로 **조용히 소실**된다 — validate 는 파싱된
-  // 데이터만 보므로 여기서만 잡을 수 있다. **원문**으로 검사한다(Document.toString 은 재직렬화라
-  // 따옴표가 달라질 수 있다). 로드 경로(studio load)와 같은 검출기다.
+  // R4: the ` #tag` of an unquoted EdgeString is **silently lost** as a YAML comment. validate sees
+  // only the parsed data, so it can only be caught here. The check runs on the **source text**
+  // (Document.toString re-serializes, so quotes may differ). Same detector as the load path (studio load).
   const r4 = detectUnquotedEdgeTag(source);
   const all = [...diagnostics, ...r4];
 
-  // 기준선에 이미 있던 error 는 경고로 강등한다 — **새로** 생긴 것만 커밋을 막는다(#55).
+  // Errors already in the baseline are downgraded to warnings: only **new** ones block the commit (#55).
   const budget = semanticErrorBudget(baselineSource);
   let hasNew = false;
   const issues = all.map((diagnostic) => {
@@ -411,7 +426,7 @@ function checkData(ydoc: YamlDocument, data: unknown, source: string, baselineSo
       const left = budget.get(diagnostic.code) ?? 0;
       if (left > 0) {
         budget.set(diagnostic.code, left - 1);
-        // 강등해도 **보이기는 해야 한다** — 사라지면 사용자가 고칠 대상을 잃는다.
+        // Even when downgraded it **must still be visible**: if it disappears the user loses what to fix.
         shown = { ...diagnostic, severity: "warning", message: diagnostic.message + PREEXISTING_NOTE };
       } else {
         hasNew = true;
@@ -422,7 +437,7 @@ function checkData(ydoc: YamlDocument, data: unknown, source: string, baselineSo
   return { ok: doc !== undefined && !hasNew, issues };
 }
 
-/** 파서 오류의 `pos`(`[start, end]` — 타입상 필수지만 방어적으로 검사) → span. 빈 구간은 1자로 벌린다. */
+/** Parser error `pos` (`[start, end]`, required by type but checked defensively) → span. An empty range is widened to 1 char. */
 function spanForErrorPos(pos: unknown): SourceSpan | null {
   if (!Array.isArray(pos) || typeof pos[0] !== "number") return null;
   const start = pos[0];
@@ -430,11 +445,11 @@ function spanForErrorPos(pos: unknown): SourceSpan | null {
   return { start, end: Math.max(end, start + 1) };
 }
 
-/** 진단 `path` → 소스 범위. 경로가 CST 에 없으면(정규화로 생긴 경로 등) null. */
+/** Diagnostic `path` → source range. null when the path is not in the CST (e.g. created by normalization). */
 function spanForPath(ydoc: YamlDocument, path: readonly (string | number)[]): SourceSpan | null {
   if (path.length === 0) return null;
-  // 정확한 경로 → 부모 → … 순으로 물러난다: validate 의 경로는 정규화된 구조 기준이라
-  // 원문 AST 에 그 잎이 없을 수 있다(예: 문자열 단축 표기가 배열로 정규화된 경우).
+  // Fall back in order: exact path → parent → …. validate's paths follow the normalized structure, so
+  // the leaf may not exist in the source AST (e.g. a string shorthand normalized into an array).
   for (let n = path.length; n > 0; n--) {
     const node = ydoc.getIn(path.slice(0, n), true);
     if (YAML.isNode(node) && node.range) return { start: node.range[0], end: node.range[1] };
@@ -443,8 +458,8 @@ function spanForPath(ydoc: YamlDocument, path: readonly (string | number)[]): So
 }
 
 /**
- * R4: 비인용 EdgeString 에서 ` #tag` 가 YAML 주석으로 소실되는 경우 감지.
- * 예: `- a -> b : k #tag` (따옴표 없음) → 에러. `- "a -> b : k #tag"` → 안전.
+ * R4: detects the case where ` #tag` in an unquoted EdgeString is lost as a YAML comment.
+ * E.g. `- a -> b : k #tag` (no quotes) → error. `- "a -> b : k #tag"` → safe.
  */
 export function detectUnquotedEdgeTag(source: string): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -456,9 +471,9 @@ export function detectUnquotedEdgeTag(source: string): Diagnostic[] {
     if (!range) return;
     const raw = source.slice(range[0], range[2]).replace(/\r?\n$/, "");
     const trimmed = raw.trimStart();
-    // 인용된 EdgeString 은 안전 — #tag 가 값 안에 그대로 남는다.
+    // A quoted EdgeString is safe: #tag stays inside the value.
     if (trimmed.startsWith('"') || trimmed.startsWith("'")) return;
-    // 비인용 + ` #<tagchar>` → 그 `#…` 는 YAML 주석으로 소실된 tag.
+    // Unquoted + ` #<tagchar>` → that `#…` is a tag lost as a YAML comment.
     if (/\s#[A-Za-z0-9_-]/.test(raw)) {
       out.push({
         code: "E106",
@@ -473,7 +488,7 @@ export function detectUnquotedEdgeTag(source: string): Diagnostic[] {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// 소스 splice 인프라
+// Source splice infrastructure
 // ══════════════════════════════════════════════════════════════════
 
 interface Edit {
@@ -482,7 +497,7 @@ interface Edit {
   text: string;
 }
 
-/** 겹치지 않는 편집들을 뒤(offset 큰 순)에서 적용 — 앞쪽 offset 이 안 밀린다. */
+/** Applies non-overlapping edits from the back (largest offset first), so earlier offsets do not shift. */
 function applyEdits(src: string, edits: Edit[]): string {
   const sorted = [...edits].sort((a, b) => b.start - a.start);
   let out = src;
@@ -496,7 +511,7 @@ function lineStartOf(src: string, offset: number): number {
   return i;
 }
 
-/** 행 시작에서 이어지는 공백 개수(= 들여쓰기 칸). */
+/** Number of consecutive spaces from the start of the line (= indent width). */
 function leadingSpaces(src: string, lineStart: number): number {
   let i = lineStart;
   while (i < src.length && src[i] === " ") i++;
@@ -511,18 +526,19 @@ function pad(n: number): string {
   return " ".repeat(Math.max(0, n));
 }
 
-/** offset 직전의 줄 종결자(`\r\n`/`\n`). 없으면 빈 문자열. */
+/** The line terminator (`\r\n`/`\n`) just before offset. Empty string if none. */
 function trailingEol(src: string, end: number): string {
   if (src[end - 1] !== "\n") return "";
   return src[end - 2] === "\r" ? "\r\n" : "\n";
 }
 
 /**
- * 노드를 flow 한 줄로 치환하는 편집 (시퀀스 항목 등 키가 없는 자리).
+ * Edit that replaces a node with a one-line flow value (keyless places such as sequence items).
  *
- * 블록 스타일 노드는 끝 줄종결자를 range 안에 포함하므로, 종결자 없는 flow 텍스트로 그대로
- * 갈아끼우면 다음 형제 항목이 값 줄에 붙어 문서가 깨진다. 원래 종결자를 되돌려 붙인다(CRLF 보존).
- * flow 컬렉션·plain·인용 스칼라는 range 에 종결자가 없어 영향이 없다.
+ * A block-style node includes its trailing line terminator in the range, so swapping in flow text
+ * without a terminator glues the next sibling item onto the value line and breaks the document. The
+ * original terminator is put back (CRLF preserved). Flow collections and plain or quoted scalars have
+ * no terminator in the range, so they are unaffected.
  */
 function replaceValueEdit(src: string, node: YNode, text: string): Edit {
   const r = requireRange(node);
@@ -530,63 +546,73 @@ function replaceValueEdit(src: string, node: YNode, text: string): Edit {
 }
 
 /**
- * 매핑 pair 의 값을 치환하는 편집.
+ * Edit that replaces the value of a map pair.
  *
- * 값이 키와 같은 줄에 폭을 갖고 있으면 제자리 치환한다(주변 바이트 보존).
- * 그렇지 않은 두 경우는 **콜론 직후부터** 값 끝까지를 한 번에 갈아끼워 값이 항상 키 줄에 놓이게 한다
- * (블록 값을 블록으로 다시 쓰는 아래 `blockBody` 분기에 걸리지 않았을 때 — 즉 flow 로 떨어질 때다):
- *  - 블록 컬렉션 값은 키 다음 줄에서 시작한다. YAML 은 블록 시퀀스가 키와 **같은 열**에 오는 것을
- *    허용하는데(`tags:` 아래 같은 열의 `- a`), 그 자리에 flow 텍스트를 두면 매핑 값으로 성립하지
- *    못한다. 값을 키 줄로 끌어올리면 들여쓰기 스타일과 무관하게 유효해진다.
- *  - 값이 없는 키(`layout:`)의 값 노드는 폭 0 이라 제자리 치환이 콜론에 그대로 붙는다(`layout:{...}`).
+ * If the value has width on the same line as the key, replace it in place (surrounding bytes are
+ * preserved). The other two cases swap everything **from right after the colon** to the value end in
+ * one go, so the value always lands on the key line (when the `blockBody` branch below, which
+ * rewrites a block value as block, does not take it, i.e. when falling back to flow):
+ *  - A block collection value starts on the line after the key. YAML allows a block sequence in the
+ *    **same column** as the key (`- a` in the same column under `tags:`), and flow text placed there
+ *    is not a valid mapping value. Pulling the value up to the key line makes it valid whatever the
+ *    indentation style.
+ *  - The value node of a valueless key (`layout:`) has width 0, so an in-place replacement sticks to
+ *    the colon (`layout:{...}`).
  *
- * **폭 0 값에서는 콜론 직후에 삽입만 한다**(백로그 #11). 값이 없는 키에 줄끝 주석이 있으면
- * (`label: # todo`) 파서가 주는 null 값의 range 시작이 `#` 위치라, `end` 를 그 range 끝까지 밀면
- * 콜론과 `#` 사이 공백을 먹어 **주석이 값에 흡수된다** — `node.set label "L"` 이 `label: L# todo`
- * 를 만들고 그 값은 `"L# todo"` 로 읽힌다(YAML 오류 0건 · 손상 가드 통과 · `core.applyOps` 와
- * 의미 분기). 삽입만 하면 주석은 **원문 자리·원문 공백 그대로** 남는다.
+ * **For a width-0 value, only insert right after the colon** (backlog #11). When a valueless key has
+ * an end-of-line comment (`label: # todo`), the range start of the null value the parser gives is at
+ * the `#`, so pushing `end` to the end of that range eats the space between the colon and `#` and
+ * **the comment is absorbed into the value**: `node.set label "L"` produces `label: L# todo`, read as
+ * the value `"L# todo"` (0 YAML errors, passes the corruption guard, diverges in meaning from
+ * `core.applyOps`). Insertion alone leaves the comment **in its original place with its original
+ * spacing**.
  *
- * **`blockBody` 를 주면 블록 값은 블록으로 다시 쓴다**(#51). 그 분기는 `[valR[0], valR[1])` 만
- * 갈아끼우므로 **키 줄을 아예 안 건드린다** — 콜론과 값 사이에 있던 것(줄끝 주석 `# 손으로 맞춘 값`
- * · 앵커 `&p` · 태그 `!!map`)이 그대로 남는다. 그것들이 지금까지 조용히 사라지던 것이 #51 의
- * 실체였다(실측: 셋 다 소멸, 재파싱 오류 0건이라 손상 가드가 침묵). flow 값은 같은 줄 제자리
- * 치환이라 원래 살아남았다 — 손실은 블록 값에서만 나는 비대칭이었다.
+ * **Given `blockBody`, a block value is rewritten as block** (#51). That branch swaps only
+ * `[valR[0], valR[1])`, so it **does not touch the key line at all**: whatever sat between the colon
+ * and the value (an end-of-line comment `# hand-tuned value`, an anchor `&p`, a tag `!!map`) stays.
+ * Their silent disappearance until now was the substance of #51 (measured: all three vanished, and
+ * with 0 re-parse errors the corruption guard stayed silent). A flow value is replaced in place on
+ * the same line, so it survived: the loss was an asymmetry of block values only.
  *
- * 종료는 **`valR[1]`** 이다(`valR[2]` 아님). 값과 **같은 열**의 뒤따르는 주석은 `r1..r2` 에 있어
- * 오늘도 살아남고(실측 `[48,64,84]`), 값보다 **깊은** 주석은 `r0..r1` 안이라 오늘도 지워진다 —
- * 어느 쪽도 이 분기가 바꾸지 않는다.
+ * The end is **`valR[1]`** (not `valR[2]`). A following comment in the **same column** as the value
+ * lies in `r1..r2` and survives today too (measured `[48,64,84]`), and a comment **deeper** than the
+ * value lies inside `r0..r1` and is erased today too: this branch changes neither.
  */
 function replacePairValueEdit(
   src: string,
   pair: YAML.Pair,
   text: string,
-  /** 블록으로 다시 쓸 본문 줄들. `null` 이면 기존 flow 경로로 떨어진다. */
+  /** Body lines to rewrite as block. `null` falls back to the existing flow path. */
   blockBody?: (col: number, step: number) => string[] | null,
 ): Edit {
   const keyR = requireRange(pair.key as YNode);
   const valR = pair.value ? requireRange(pair.value as YNode) : null;
   const sameLine = valR !== null && lineStartOf(src, keyR[0]) === lineStartOf(src, valR[0]);
 
-  // ── 블록 보존(#51). `sameLine` 이 블록 스칼라(`label: |-`)와 별칭 자리를 함께 걸러 준다 —
-  // 둘 다 range 가 키 줄에서 시작한다(실측). 폭 0 값(`position:`)은 #11 의 콜론 직후 삽입 규약에
-  // 남겨야 하므로 제외한다.
+  // ── Block preservation (#51). `sameLine` filters out both block scalars (`label: |-`) and alias
+  // sites: in both the range starts on the key line (measured). A width-0 value (`position:`) is
+  // excluded because it must stay under the #11 rule of inserting right after the colon.
   //
-  // **이 셋은 서로 중복이다** — mutant 스윕에서 하나씩 지우면 전부 살아남는다(각각을 나머지가
-  // 덮는다). 보호가 실제로 뚫리는 조합은 `!sameLine` + `!isAlias` + 판정 출처를 `old` 로 바꾸기를
-  // **함께** 했을 때고, 그때는 별칭 자리에 블록 본문이 박혀 테스트가 잡는다. 실패가 조용한
-  // 경로(잘못 들여쓴 블록은 재파싱 오류 0건이다)라 중복을 남겨 둔다.
+  // **These three are redundant with each other**: in a mutant sweep, removing any one of them
+  // survives (the others cover each). The combination that really breaks the protection is `!sameLine`
+  // + `!isAlias` + switching the decision source to `old`, **together**; then a block body lands in the
+  // alias site and a test catches it. The failure path is quiet (a wrongly indented block gives 0
+  // re-parse errors), so the redundancy is kept.
   if (blockBody !== undefined && valR !== null && !sameLine && valR[1] > valR[0] && !YAML.isAlias(pair.value)) {
     const col = columnOf(src, valR[0]);
     const keyCol = columnOf(src, keyR[0]);
-    // 들여쓰기 폭은 **이 문서가 쓰던 값**을 그대로 쓴다(2칸 가정 없음). 블록 시퀀스가 키와 같은
-    // 열에 오는 표기에서는 폭이 0 이라 측정이 안 되므로 그때만 2 로 둔다.
+    // The indent width is **the one this document used** (no 2-space assumption). In the notation where
+    // a block sequence sits in the same column as its key the width is 0 and cannot be measured, so only
+    // then it is 2.
     const lines = blockBody(col, col > keyCol ? col - keyCol : 2);
     if (lines !== null) {
       const eol = trailingEol(src, valR[1]);
-      // 파일 끝에 개행이 없으면(`eol === ""`) 줄 사이 종결자를 문서 전체에서 찾는다 — 없던 개행을
-      // 파일 끝에 새로 만들지 않으면서 CRLF 문서에 LF 를 섞지 않는다(R32).
+      // With no newline at the end of the file (`eol === ""`), find the terminator between lines from the
+      // whole document: this neither creates a new newline at the end of the file nor mixes LF into a CRLF
+      // document (R32).
       const sep = eol === "" ? detectEol(src) : eol;
-      // 0번 줄은 bare — 소스가 `valR[0]` 앞에 이미 들여쓰기를 갖고 있다(`serializeSeqItem` 과 같다).
+      // Line 0 is bare: the source already has the indentation before `valR[0]` (same as
+      // `serializeSeqItem`).
       const body = lines.map((l, i) => (i === 0 ? l.slice(col) : l)).join(sep);
       return { start: valR[0], end: valR[1], text: body + eol };
     }
@@ -601,7 +627,7 @@ function replacePairValueEdit(
   return { start: colon + 1, end, text: ` ${text}${trailingEol(src, end)}` };
 }
 
-/** 키 범위 뒤의 `:` offset. */
+/** Offset of the `:` after the key range. */
 function colonAfterKey(src: string, keyR: readonly [number, number, number]): number {
   const colon = src.indexOf(":", keyR[1]);
   if (colon < 0) throw new SourcePatchError("Could not find ':' after the key");
@@ -610,9 +636,9 @@ function colonAfterKey(src: string, keyR: readonly [number, number, number]): nu
 
 class SourcePatchError extends Error {}
 
-// ── 값 직렬화 (flow inline) ────────────────────────────────────────
+// ── Value serialization (flow inline) ──────────────────────────────
 
-/** 임의 값 → YAML flow 인라인 문자열 (position 등). 안전을 위해 애매하면 JSON 인용. */
+/** Any value → YAML flow inline string (position etc.). Uses JSON quoting when in doubt, for safety. */
 function yamlFlow(v: unknown): string {
   if (v === null || v === undefined) return "null";
   const t = typeof v;
@@ -628,11 +654,13 @@ function yamlFlow(v: unknown): string {
 }
 
 /**
- * `{x,y}`(vec2) 또는 `{w,h}`(size) → 스키마가 정한 순서의 2원소 배열. 그 밖은 `null`.
+ * `{x,y}` (vec2) or `{w,h}` (size) → a 2-element array in the order the schema defines. Anything else
+ * gives `null`.
  *
- * **키가 정확히 둘일 때만** 인정한다 — `{x, y, z}` 를 배열로 접으면 `z` 가 사라진다. 유한 수만
- * 인정하는 것도 같은 이유다(`yamlFlow` 는 비유한 수를 `null` 로 쓰므로 배열로 접으면 `[null, null]`
- * 이 되어 스키마의 `prefixItems: number` 를 깬다 — 그 경우는 기존 경로에 맡긴다).
+ * Accepted **only with exactly two keys**: folding `{x, y, z}` into an array loses `z`. Accepting only
+ * finite numbers is for the same reason (`yamlFlow` writes a non-finite number as `null`, so folding
+ * into an array would give `[null, null]` and break the schema's `prefixItems: number`; that case is
+ * left to the existing path).
  */
 function numberPairOf(v: unknown): [number, number] | null {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return null;
@@ -651,7 +679,7 @@ function numberPairOf(v: unknown): [number, number] | null {
   return null;
 }
 
-/** 2원소 숫자 시퀀스로 적혀 있는가 — `[280, 20]` 또는 블록 `- 280 / - 20`. */
+/** Is it written as a 2-element number sequence: `[280, 20]` or block `- 280 / - 20`. */
 function isNumberPairSeq(n: unknown): boolean {
   return (
     YAML.isSeq(n) &&
@@ -661,26 +689,31 @@ function isNumberPairSeq(n: unknown): boolean {
 }
 
 /**
- * 새 값을 **기존에 적혀 있던 표기로** 쓴다. 지킬 수 없으면 `yamlFlow` 로 떨어진다.
+ * Writes the new value **in the notation that was already there**. Falls back to `yamlFlow` when it
+ * cannot be kept.
  *
- * 없던 동안 무슨 일이 있었나(백로그 #50): `yamlFlow` 는 JS 값의 모양만 보므로, `position: [280, 20]`
- * 단축 표기(스키마 `vec2` 의 두 번째 형식)를 가진 노드를 캔버스에서 **한 번 끌기만 해도**
- * `position: {x: …, y: …}` 로 바뀌고 undo 가 그것을 되돌리지 못했다 — P1(최소 침습)·P6(바이트 보존)
- * 위반이고 픽스처에도 그런 노드가 셋 있었다. 의미 동치 property 테스트는 doc 동일성만 보므로
- * 침묵했다. 같은 결함이 `size: [w, h]` 와 **`waypoints` 배열 안의 각 좌표**에도 있었다.
+ * What happened while this was missing (backlog #50): `yamlFlow` looks only at the shape of the JS
+ * value, so **dragging once** on the canvas a node with the `position: [280, 20]` shorthand (the
+ * second form of the schema's `vec2`) turned it into `position: {x: …, y: …}` and undo could not
+ * restore it: a violation of P1 (minimal intrusion) and P6 (byte preservation), and the fixture had
+ * three such nodes. The semantic equivalence property test looks only at doc equality, so it was
+ * silent. The same defect was in `size: [w, h]` and in **each position inside a `waypoints` array**.
  *
- * 지키는 것과 못 지키는 것을 분명히 해 둔다:
- * - **컬렉션 종류는 지킨다** — 시퀀스로 적힌 좌표 쌍은 시퀀스로, 맵은 맵으로 나간다.
- * - **block/flow 스타일은 여기서 안 지킨다** — 이 함수는 **한 줄**을 돌려주는 계약이다. 블록은
- *   `blockLines` 가 맡고(#51), 그 각 잎이 다시 이 함수를 부른다.
+ * To be clear about what is kept and what cannot be:
+ * - **The collection kind is kept**: a position pair written as a sequence goes out as a sequence, a
+ *   map as a map.
+ * - **block/flow style is not kept here**: this function's contract is to return **one line**. Block
+ *   is handled by `blockLines` (#51), and each of its leaves calls this function again.
  *
- * 이 파일은 이미 같은 원칙을 다른 곳에서 쓴다 — `fillEmptySeqEdit` 의 *"시퀀스 자체가 flow 면 사람이
- * 고른 표기다"*, `edgeStringIfExpressible` 의 EdgeString 유지·강등.
+ * This file already applies the same principle elsewhere: *"if the sequence itself is flow, that is
+ * the notation a person chose"* in `fillEmptySeqEdit`, and the EdgeString keep or downgrade in
+ * `edgeStringIfExpressible`.
  */
 function styledValue(old: unknown, v: unknown): string {
   const pair = numberPairOf(v);
   if (pair !== null && isNumberPairSeq(old)) return `[${pair[0]}, ${pair[1]}]`;
-  // 배열은 항목별로 재귀한다 — `waypoints: [[100, 200], …]` 처럼 표기가 **안쪽에** 있는 경우.
+  // Arrays recurse item by item: for cases where the notation is **inside**, such as
+  // `waypoints: [[100, 200], …]`.
   if (Array.isArray(v) && YAML.isSeq(old)) {
     return "[" + v.map((item, i) => styledValue(old.items[i], item)).join(", ") + "]";
   }
@@ -688,28 +721,36 @@ function styledValue(old: unknown, v: unknown): string {
 }
 
 /**
- * 블록으로 적힌 컬렉션인가 — 파서는 block 을 `undefined`, flow 를 `true` 로 준다(`false` 는 안 온다).
+ * Is it a collection written as block: the parser gives `undefined` for block and `true` for flow
+ * (`false` never comes).
  */
 function isBlockCollection(n: unknown): n is YAML.YAMLMap | YAML.YAMLSeq {
   return (YAML.isMap(n) || YAML.isSeq(n)) && n.flow !== true;
 }
 
 /**
- * 블록으로 적혀 있던 값을 **블록 그대로** 다시 쓴다 — 줄 배열. 못/안 쓰면 `null`(호출부가 flow 로).
+ * Rewrites a value written as block **as block**: an array of lines. `null` if it cannot or should
+ * not (the caller then uses flow).
  *
- * `styledValue` 가 컬렉션 **종류**를 지키는 것의 세로 판(#50 → #51). 표기 판정은 반드시 **쓰는
- * 자리의 노드**(`pair.value`)에서 뽑아야 한다 — `styledValue` 가 쓰는 `old` 는 별칭이면 해소된
- * *정의* 노드라 위치를 모른다(실측: 별칭 pair 는 값이 키 줄에 있어 여러 줄을 넣으면 즉시 깨진다).
+ * The vertical counterpart of `styledValue` keeping the collection **kind** (#50 → #51). The notation
+ * must be judged from **the node at the place being written** (`pair.value`): the `old` used by
+ * `styledValue` is, for an alias, the resolved *definition* node, which knows nothing of the position
+ * (measured: an alias pair has its value on the key line, so inserting several lines breaks at once).
  *
- * - `col`  = 이 컬렉션 내용이 놓일 열. 0번 줄도 들여쓴 채로 돌려주고 bare 처리는 호출부가 한다.
- * - `step` = 맵 한 단을 내려갈 때의 들여쓰기 폭. **문서에서 측정한 값**이라 4칸 문서는 4칸으로 남는다.
- *   시퀀스 항목은 `- ` 가 정확히 2칸이라 구조적으로 `col + 2` 다(문서 취향과 무관).
- * - 잎과 flow 가지는 `styledValue` 에 위임한다 → #50 의 표기 보존이 안쪽까지 그대로 산다.
- * - **빈 컬렉션은 `null`** — `tags:` 만 남기면 `[]` 가 아니라 `null` 로 파싱된다.
- * - 원문보다 항목이 늘면 `old.items[i]` 가 없어 `yamlFlow` 로 나간다(`waypoints` 판례와 같은 양보).
+ * - `col`  = the column where this collection's content goes. Line 0 is returned indented too; the
+ *   caller does the bare handling.
+ * - `step` = indent width when going down one map level. It is **measured from the document**, so a
+ *   4-space document stays 4-space. A sequence item is structurally `col + 2` because `- ` is exactly
+ *   2 columns (whatever the document's taste).
+ * - Leaves and flow branches are delegated to `styledValue` → the notation preservation of #50 holds
+ *   all the way inside.
+ * - **An empty collection gives `null`**: leaving just `tags:` parses as `null`, not `[]`.
+ * - If there are more items than in the source, `old.items[i]` does not exist and they go out through
+ *   `yamlFlow` (the same concession as the `waypoints` precedent).
  *
- * **블록 값 안의 주석·앵커는 못 지킨다** — 값을 재직렬화하는 한 불가능하고, 살리려면 스칼라 자리마다
- * 최소 편집으로 가야 해서 `Edit` 이 연속 구간 하나라는 제약을 깨야 한다. 지금과 같다(그때도 사라진다).
+ * **Comments and anchors inside a block value cannot be kept**: it is impossible as long as the value
+ * is re-serialized. Keeping them would require minimal edits per scalar position, breaking the
+ * constraint that an `Edit` is one contiguous range. This is as it is now (they disappeared then too).
  */
 function blockLines(old: unknown, v: unknown, col: number, step: number): string[] | null {
   if (!isBlockCollection(old)) return null;
@@ -727,7 +768,8 @@ function blockLines(old: unknown, v: unknown, col: number, step: number): string
     }
     return out;
   }
-  // 시퀀스로 적힌 좌표 쌍은 `{x, y}` 를 받아도 시퀀스로 나간다 — `styledValue` 와 **같은 규칙**이다.
+  // A position pair written as a sequence goes out as a sequence even when given `{x, y}`: the **same
+  // rule** as `styledValue`.
   const asPair = numberPairOf(v);
   const items: readonly unknown[] | null = Array.isArray(v)
     ? v
@@ -746,53 +788,57 @@ function blockLines(old: unknown, v: unknown, col: number, step: number): string
 }
 
 /**
- * plain(비인용) 으로 써도 안전한가 — **키·값 공용**.
+ * Is it safe to write as plain (unquoted): **shared by keys and values**.
  *
- * ## 정규식이 아니라 왕복으로 판정한다
+ * ## Judged by round trip, not by regex
  *
- * 예전에는 `/^[A-Za-z][A-Za-z0-9_-]*$/` 를 먼저 통과시켰다. 그 규칙은 YAML 이 허용하는 plain
- * 스칼라보다 **훨씬 좁아서** 한글·공백·괄호·슬래시가 전부 인용됐다 — 실측: 픽스처가 인용 없이 적은
- * `label`/`sublabel`/`endpoint` 32개 중 **25개**가 그 규칙이면 인용된다(`리버스 프록시` ·
- * `AWS 운영망` · `앱 서버 (EC2)` · `/auth/session` …). 출하된 라벨 편집(#66)이 한글 문서에서
- * 매번 그 줄에 따옴표를 더하고 있었다(백로그 #84).
+ * `/^[A-Za-z][A-Za-z0-9_-]*$/` used to be checked first. That rule is **far narrower** than the plain
+ * scalars YAML allows, so Hangul, spaces, parentheses and slashes were all quoted. Measured: of the
+ * 32 `label`/`sublabel`/`endpoint` values the fixture writes unquoted, **25** would be quoted under
+ * that rule (`리버스 프록시` · `AWS 운영망` · `앱 서버 (EC2)` · `/auth/session` …). The shipped label
+ * editing (#66) was adding quotes to the line every time in a Korean document (backlog #84).
  *
- * 그래서 **그 문자열을 그대로 썼다가 다시 읽어 같은 문자열이 나오는지**만 본다. 예약어 목록도,
- * 인디케이터 목록도 손으로 유지하지 않는다 — 그 함수의 옛 주석이 *"PLAIN_RE 를 나중에 완화해도
- * 판정이 따라온다"* 고 적어 뒀던 그 길이다.
+ * So the only question is **whether writing the string as is and reading it back gives the same
+ * string**. Neither a reserved word list nor an indicator list is maintained by hand: the path that
+ * function's old comment described, *"even if PLAIN_RE is relaxed later, the judgment follows"*.
  *
- * ## 왜 **flow** 자리로 묻는가
+ * ## Why ask for a **flow** position
  *
- * plain 스칼라 규칙은 자리마다 다르다: block 값에서는 `a, b`·`a [b]`·`a {b}` 가 유효한데 flow
- * 컬렉션 안(`{k: a, b}`)에서는 `,`·`[]`·`{}` 가 구분자라 깨진다. 이 함수의 결과는 **두 자리 모두**에
- * 쓰이므로(같은 `yamlFlow` 출력이 `key: …` 뒤에도 가고 `{…}` 안에도 간다) **더 엄격한 flow 로
- * 묻는다** — 실측으로 확인: flow 를 통과하는 문자열은 block 도 전부 통과한다(역은 성립하지 않는다).
+ * The plain scalar rules differ by position: `a, b`, `a [b]` and `a {b}` are valid as block values,
+ * but inside a flow collection (`{k: a, b}`) `,`, `[]` and `{}` are delimiters and it breaks. The
+ * result of this function is used in **both positions** (the same `yamlFlow` output goes after
+ * `key: …` and inside `{…}`), so it **asks with the stricter flow**. Confirmed by measurement: every
+ * string that passes in flow also passes in block (the converse does not hold).
  *
- * 대가는 `a, b` 같은 문자열이 block 자리에서도 인용되는 것뿐인데, 그건 **예전과 같은 동작**이라
- * 나빠지는 경우가 없다. 컨텍스트를 인자로 흘리는 대신 이 한 규칙을 택했다.
+ * The only price is that strings like `a, b` are quoted in block positions too, and that is **the
+ * same behavior as before**, so no case gets worse. This single rule was chosen over passing the
+ * context as an argument.
  *
- * 키 자리도 같은 판정으로 안전하다(실측: `a b`·`a:b`·`한글키`·`a#b` 는 plain 으로, `a,b`·`a: b`·
- * `12`·`true`·`- a` 는 인용으로 나가고 둘 다 재파싱 키가 원본과 같다).
+ * Key positions are safe under the same judgment (measured: `a b`, `a:b`, `한글키` and `a#b` go out
+ * plain; `a,b`, `a: b`, `12`, `true` and `- a` go out quoted, and both re-parse to the original key).
  *
- * 기준은 YAML 1.2 core — 문서 계약(schema §0)이 정한 버전이고 파서 기본값이다. `%YAML 1.1`
- * 지시자를 단 문서는 계약 밖이다(그 문서에선 `y`/`no` 가 bool 이 되지만, 1.1 은 우리가 쓰는
- * `{x, y}` 키까지 bool 로 만들어 인용으로는 보호할 수 없다 — 검출·거부가 옳은 대응이다).
+ * The standard is YAML 1.2 core: the version set by the document contract (schema §0) and the parser
+ * default. A document with a `%YAML 1.1` directive is outside the contract (there `y`/`no` become
+ * bools, but 1.1 also makes the `{x, y}` keys we write bools, which quoting cannot protect; detecting
+ * and rejecting is the right response).
  *
- * 특수 케이스에 가드를 따로 두지 않는다 — 왕복이 이미 잡는다. 빈 문자열은 `{k: }` 가 null 로
- * 읽혀 `!== ""` 이고, 여러 줄은 flow 가 개행을 공백으로 접어 원본과 달라지고, `}` 를 품은 값은
- * 파스가 깨진다. (빈 문자열 가드를 따로 뒀다가 mutant 스윕에서 살아남아 지웠다.)
+ * No separate guards for special cases: the round trip already catches them. An empty string is read
+ * as null from `{k: }`, so `!== ""`; multi-line text differs from the original because flow folds
+ * newlines into spaces; and a value containing `}` breaks the parse. (A separate empty-string guard
+ * existed, survived a mutant sweep and was removed.)
  */
 function isPlainSafe(s: string): boolean {
   try {
     return (YAML.parse(`{k: ${s}}`) as { k?: unknown })?.k === s;
   } catch {
-    return false; // 파스 실패 = plain 으로 못 쓴다
+    return false; // parse failure = cannot be written as plain
   }
 }
 function plainOrQuoted(s: string): string {
   return isPlainSafe(s) ? s : JSON.stringify(s);
 }
 
-/** 노드/뷰 객체 → block YAML seq item (dashIndent 칸 들여쓰기). 끝에 개행 포함. */
+/** Node or view object → block YAML seq item (indented by dashIndent columns). Ends with a newline. */
 function serializeSeqItem(value: unknown, dashIndent: number): string {
   const frag = YAML.stringify(value, { indent: 2 }).replace(/\n+$/, "");
   const lines = frag.split("\n");
@@ -802,7 +848,7 @@ function serializeSeqItem(value: unknown, dashIndent: number): string {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// AST 탐색
+// AST traversal
 // ══════════════════════════════════════════════════════════════════
 
 function rootMap(doc: YamlDocument): YAML.YAMLMap {
@@ -831,11 +877,11 @@ interface NodeLoc {
   map: YAML.YAMLMap;
   parentSeq: YAML.YAMLSeq;
   index: number;
-  /** parentSeq 를 값으로 갖는 pair — 자손이면 그 노드의 `children:`, 루트면 최상위 `nodes:`. */
+  /** The pair whose value is parentSeq: that node's `children:` for descendants, top-level `nodes:` for the root. */
   ownerPair: YAML.Pair | null;
 }
 
-/** id 로 노드 맵을 재귀 탐색 (컨테이너·리프 모두). 부모 seq·인덱스·소유 children pair 포함. */
+/** Recursively finds a node map by id (containers and leaves). Includes the parent seq, index and owning children pair. */
 function findNodeLoc(nodesSeq: YAML.YAMLSeq, id: string, ownerPair: YAML.Pair | null = null): NodeLoc | null {
   for (let i = 0; i < nodesSeq.items.length; i++) {
     const it = nodesSeq.items[i];
@@ -850,7 +896,7 @@ function findNodeLoc(nodesSeq: YAML.YAMLSeq, id: string, ownerPair: YAML.Pair | 
   return null;
 }
 
-/** 최상위 `nodes` 로부터 id 로 노드를 찾는다. ownerPair 는 루트면 최상위 `nodes:` pair. */
+/** Finds a node by id from the top-level `nodes`. ownerPair is the top-level `nodes:` pair for a root node. */
 function locateNode(doc: YamlDocument, id: string): NodeLoc | null {
   return findNodeLoc(nodesSeqOf(doc), id, pairOf(rootMap(doc), "nodes") ?? null);
 }
@@ -861,7 +907,7 @@ function nodesSeqOf(doc: YamlDocument): YAML.YAMLSeq {
   return seq;
 }
 
-/** 부모 seq 의 아이템 들여쓰기(dash 칸). 아이템이 있을 때만. */
+/** Item indentation (dash column) of the parent seq. Only when it has items. */
 function seqItemIndent(src: string, seq: YAML.YAMLSeq): number {
   const first = seq.items[0];
   if (!first) return 0;
@@ -870,36 +916,40 @@ function seqItemIndent(src: string, seq: YAML.YAMLSeq): number {
   return leadingSpaces(src, ls);
 }
 
-/** 시퀀스 끝(마지막 아이템 뒤) 삽입 offset. */
+/** Insertion offset at the end of the sequence (after the last item). */
 function seqAppendOffset(src: string, seq: YAML.YAMLSeq): number {
   const last = seq.items[seq.items.length - 1];
   if (!last) return requireRange(seq)[2];
   return requireRange(last as YNode)[2];
 }
 
-/** dash 아이템 라인 시작 offset (제거 기준). */
+/** Start offset of a dash item's line (the basis for removal). */
 function itemLineStart(src: string, item: YNode): number {
   return lineStartOf(src, requireRange(item)[0]);
 }
 
 /**
- * **index 삽입점** — 대상 항목의 **앞줄 주석 블록보다 앞**(백로그 #38).
+ * **Index insertion point**: **before the comment block preceding** the target item (backlog #38).
  *
- * YAML 에서 항목 앞 자기 줄에 있는 `#` 주석은 그 항목의 `commentBefore` 다. 그런데 주석 줄은 항목
- * **range 밖**이라 `itemLineStart` 로 삽입하면 주석과 그 주인 사이를 파고들고, 결과적으로 **주석이
- * 새 항목의 것으로 바뀐다**. 결과 YAML 이 유효해서 손상 가드(ADR 0005)도 진단도 침묵한다 — 저장하면
- * 주석의 의미가 조용히 달라진다.
+ * In YAML a `#` comment on its own line before an item is that item's `commentBefore`. But the comment
+ * line is **outside the item range**, so inserting with `itemLineStart` wedges between the comment and
+ * its owner, and **the comment becomes the new item's**. The resulting YAML is valid, so both the
+ * corruption guard (ADR 0005) and the diagnostics stay silent: on save the comment's meaning changes
+ * silently.
  *
- * 뒤에서 앞으로 연속된 **주석·빈 줄**을 훑고, 그 런에 주석이 하나라도 있으면 런의 시작을 준다.
- * 빈 줄을 함께 넘기는 이유는 `빈 줄 + 주석 + 항목` 이 하나의 시각적 묶음이기 때문이다 — 그 사이에
- * 끼우면 빈 줄이 새 항목의 위쪽 여백이 되어 그룹이 갈라진다.
+ * It scans consecutive **comment and blank lines** backwards, and if the run has at least one comment,
+ * returns the start of the run. Blank lines are passed over too because `blank line + comment + item`
+ * is one visual group: inserting inside it turns the blank line into the new item's top margin and
+ * splits the group.
  *
- * **주석이 없으면 예전 동작 그대로**다(빈 줄만 있는 런은 건드리지 않는다) — 빈 줄은 의미를 옮기지
- * 않으므로 고칠 결함이 없고, 건드리면 기존 바이트 단정들이 흔들린다.
+ * **Without comments the behavior is unchanged** (a run of only blank lines is left alone): blank
+ * lines carry no meaning, so there is no defect to fix, and touching them would shake existing byte
+ * assertions.
  *
- * 이 함수는 삽입 쪽만 본다. **제거·이동-출발은 일부러 대칭으로 만들지 않았다**(백로그 #52) —
- * 파서는 구역 헤더(`# ── 외부 ──`)와 항목 설명을 구분할 수 없어서, 항목과 함께 지우면 눈에 보이지
- * 않는 데이터 손실이 된다. 남기면 diff 에 보이고 되돌릴 수 있다.
+ * This function looks only at the insertion side. **Removal and move-source were deliberately not
+ * made symmetric** (backlog #52): the parser cannot tell a section header (`# ── External ──`) from
+ * an item description, so deleting it with the item would be an invisible data loss. Keeping it shows
+ * in the diff and can be undone.
  */
 function insertPointBefore(src: string, item: YNode): number {
   const at = itemLineStart(src, item);
@@ -907,7 +957,7 @@ function insertPointBefore(src: string, item: YNode): number {
   let sawComment = false;
   while (run > 0) {
     const lineStart = lineStartOf(src, run - 1);
-    const line = src.slice(lineStart, run - 1).trim(); // 개행 제외. CRLF 의 `\r` 은 trim 이 먹는다
+    const line = src.slice(lineStart, run - 1).trim(); // newline excluded. The `\r` of CRLF is eaten by trim
     if (line.startsWith("#")) sawComment = true;
     else if (line !== "") break;
     run = lineStart;
@@ -919,7 +969,7 @@ function pairOf(map: YAML.YAMLMap, key: string): YAML.Pair | undefined {
   return map.items.find((p) => keyName(p) === key);
 }
 
-/** 값이 빈 시퀀스(`key: []`)이거나 null(`key:` / `key: ~`)인 pair 인가 — 항목을 이어붙일 자리가 없다. */
+/** Is it a pair whose value is an empty sequence (`key: []`) or null (`key:` / `key: ~`), with nowhere to append an item. */
 function isEmptySeqPair(pair: YAML.Pair): boolean {
   const v = pair.value;
   if (YAML.isSeq(v)) return v.items.length === 0;
@@ -927,16 +977,17 @@ function isEmptySeqPair(pair: YAML.Pair): boolean {
 }
 
 /**
- * 비어 있는 시퀀스 값에 첫 항목을 채우는 편집.
+ * Edit that fills the first item into an empty sequence value.
  *
- * 빈 시퀀스에는 들여쓰기를 유도할 형제 항목이 없고, 값 뒤에 이어붙이면 항목이 컬럼 0 에 놓인다.
- * 그렇다고 "키 없음" 으로 보고 키를 새로 쓰면 같은 키가 두 번 생긴다(DUPLICATE_KEY).
- * 값 자체를 갈아끼우는 것이 유일하게 맞는 편집이다.
+ * An empty sequence has no sibling item to derive indentation from, and appending after the value
+ * puts the item in column 0. Treating it as "no key" and writing the key anew yields the same key
+ * twice (DUPLICATE_KEY). Swapping out the value itself is the only correct edit.
  *
- * `map` 이 flow 면 블록 시퀀스를 쓸 수 없으므로(`BLOCK_IN_FLOW`) 스타일을 유지해 인라인으로 채운다.
- * 블록이면 키 열 + 2 들여쓰기의 블록 시퀀스로 치환하고, 키 줄의 나머지(앵커 `&a`·태그 `!!seq`·
- * 줄끝 주석)는 키 줄에 되돌려 붙인다 — 그대로 두면 삽입된 항목의 마지막 줄로 밀려나고, 그 줄이
- * 블록 스칼라 안이면 주석 텍스트가 문자열 값에 흡수된다.
+ * If `map` is flow, a block sequence cannot be used (`BLOCK_IN_FLOW`), so keep the style and fill
+ * inline. If block, replace with a block sequence indented at key column + 2, and put the rest of the
+ * key line (anchor `&a`, tag `!!seq`, end-of-line comment) back on the key line: left alone, it would
+ * be pushed to the last line of the inserted item, and if that line is inside a block scalar the
+ * comment text is absorbed into the string value.
  */
 function fillEmptySeqEdit(
   src: string,
@@ -945,7 +996,8 @@ function fillEmptySeqEdit(
   items: unknown[],
   blockItem: (dashIndent: number) => string,
 ): Edit {
-  // 소유 맵이 flow 면 블록을 쓸 수 없고, 시퀀스 자체가 flow(`key: []`)면 사람이 고른 표기다.
+  // If the owning map is flow, block cannot be used; if the sequence itself is flow (`key: []`), that
+  // is the notation a person chose.
   if (map.flow === true || (YAML.isSeq(pair.value) && pair.value.flow === true)) {
     return replacePairValueEdit(src, pair, yamlFlow(items));
   }
@@ -955,8 +1007,9 @@ function fillEmptySeqEdit(
   const valR = requireRange(pair.value as YNode);
   const nl = src.indexOf("\n", valR[1]);
   const lineEnd = nl < 0 ? src.length : nl;
-  // 키 줄에서 값을 뺀 나머지를 되살린다 — 앵커·태그는 값 앞, 주석은 뒤. 공백은 정규화한다
-  // (값이 없는 키는 파서가 값 range 를 공백 뒤에 두므로 그대로 이으면 `children:# 주석` 이 된다).
+  // Restore what is on the key line besides the value: anchor and tag before the value, comment after.
+  // Whitespace is normalized (for a valueless key the parser puts the value range after the spaces, so
+  // joining as is gives `children:# comment`).
   const props = src.slice(colon + 1, valR[0]).trim();
   const comment = src.slice(valR[1], lineEnd).trim();
   const eol = nl >= 0 && src[nl - 1] === "\r" ? "\r\n" : "\n";
@@ -969,7 +1022,7 @@ function fillEmptySeqEdit(
 }
 
 // ══════════════════════════════════════════════════════════════════
-// 엣지 id 파생 (core.applyOps 와 동일 규칙)
+// Edge id derivation (same rule as core.applyOps)
 // ══════════════════════════════════════════════════════════════════
 
 interface EdgeItemInfo {
@@ -978,7 +1031,7 @@ interface EdgeItemInfo {
   id: string;
   from: string;
   to: string;
-  base: EdgeDef; // 파싱된 엣지(문자열/객체 공통)
+  base: EdgeDef; // Parsed edge (common to string and object)
 }
 
 function readEdgeBase(item: YNode, doc: YamlDocument): EdgeDef | null {
@@ -1016,7 +1069,7 @@ function edgeInfos(doc: YamlDocument): EdgeItemInfo[] {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// op → 소스 편집
+// op → source edit
 // ══════════════════════════════════════════════════════════════════
 
 function applyOneToSource(
@@ -1025,10 +1078,12 @@ function applyOneToSource(
   batch: readonly DocPatchOp[],
   report: SourcePatchReport,
 ): string {
-  // 앵커된 값에 쓰는 op 는 **배치 전체를 보고** 정책이 갈린다(ADR 0006 Phase 2, `anchorwrite.ts`).
-  // 전개는 실제 편집 **앞에** 별도 패스로 적용한다 — 그래야 그 뒤의 평범한 경로가 별칭이 하나도
-  // 없는 문서를 보게 되고, 특히 삭제에서 Phase 1 의 미해소 가드가 자연히 통과한다.
-  // `&` 가 아예 없으면 앵커도 없다 — 캔버스 드래그마다 도는 경로라 여분의 파스를 아낀다.
+  // For ops that write to an anchored value, the policy depends on **the whole batch** (ADR 0006
+  // Phase 2, `anchorwrite.ts`). Expansion is applied as a separate pass **before** the actual edits, so
+  // that the ordinary path afterwards sees a document with no aliases at all, and in particular
+  // deletion passes Phase 1's unresolved guard naturally.
+  // With no `&` at all there is no anchor either: this path runs on every canvas drag, so skip the
+  // extra parse.
   if ((op.op === "node.set" || op.op === "edge.set") && src.includes("&")) {
     const plan = planAnchorWrite(src, ...anchorWriteContext(src, op, batch));
     if (plan.kind === "skip") return src;
@@ -1038,9 +1093,10 @@ function applyOneToSource(
     }
   }
   const { doc } = parseDocument(src);
-  // 삽입 index 의 정의역은 **core 와 같은 술어**로 본다 — 두 해석기가 각자 규칙을 갖는 것이
-  // doc↔source 분기의 원인이었다(백로그 #11, `isValidInsertIndex` 의 주석 참조). 여기서 막지 않으면
-  // 소수 index 는 삽입점 계산에서 생 `TypeError` 로, 음수는 조용한 append 로 나간다.
+  // The domain of the insertion index uses **the same predicate as core**: two interpreters each having
+  // their own rule was the cause of the doc↔source divergence (backlog #11, see the comment on
+  // `isValidInsertIndex`). Without blocking here, a decimal index surfaces as a raw `TypeError` from the
+  // insertion point calculation and a negative one as a silent append.
   if ((op.op === "node.add" || op.op === "node.move" || op.op === "edge.add") && !isValidInsertIndex(op.index)) {
     throw new SourcePatchError(`${op.op} needs an index that is an integer of 0 or more: ${String(op.index)}`);
   }
@@ -1074,11 +1130,11 @@ function applyOneToSource(
   }
 }
 
-// ── 앵커된 값 쓰기 (ADR 0006 Phase 2) ──────────────────────────────
+// ── Writing anchored values (ADR 0006 Phase 2) ─────────────────────
 
 /**
- * `node.set`/`edge.set` 이 **치환할** 값 노드의 range. 새로 만드는 키·없는 대상은 `null` —
- * 지울 값이 없으니 앵커 사이트일 수도 없다.
+ * Range of the value node that `node.set`/`edge.set` will **replace**. `null` for a key being created
+ * or a missing target: with no value to erase, it cannot be an anchor site either.
  */
 type SetOp = Extract<DocPatchOp, { op: "node.set" | "edge.set" }>;
 
@@ -1089,18 +1145,19 @@ function setValueRange(doc: YamlDocument, op: SetOp): readonly [number, number] 
   } else {
     const item = edgeInfos(doc).find((e) => e.id === op.id)?.item;
     /**
-     * **스칼라 EdgeString 은 항목 자체가 값 노드다**(백로그 #60 에서 실측으로 잡았다).
+     * **For a scalar EdgeString, the item itself is the value node** (caught by measurement in backlog #60).
      *
-     * 예전에는 `isMap` 만 보고 스칼라에는 `null` 을 돌려줬다. 그러면 `planAnchorWrite` 가
-     * `self.range === null` 로 즉시 `plain` 이 되어 **ADR 0006 Phase 2 의 앵커 쓰기 정책이 통째로
-     * 우회된다** — `&shared "a -> b : call"` 의 kind 를 바꾸면 별칭 자리도 따라 바뀌어 core(정의만
-     * 바뀜)와 io(별칭도 바뀜)가 **진단 0건·`expandedAliases: 0` 으로 조용히 갈렸다**(실측:
-     * core `a->b:call`, io `a->b:auth` — 화면과 저장 바이트가 다르다). #56 Phase 2 가 선언한
-     * "조용한 분기 0건" 계약이 EdgeString 표면에서만 열려 있었다.
+     * It used to check only `isMap` and return `null` for scalars. Then `planAnchorWrite` immediately
+     * became `plain` with `self.range === null`, so **the whole anchor write policy of ADR 0006 Phase 2
+     * was bypassed**: changing the kind of `&shared "a -> b : call"` changed the alias site along with it,
+     * and core (only the definition changed) and io (the alias changed too) **diverged silently, with 0
+     * diagnostics and `expandedAliases: 0`** (measured: core `a->b:call`, io `a->b:auth`, so the screen
+     * and the saved bytes differ). The "0 silent divergences" contract declared by #56 Phase 2 was open
+     * only on the EdgeString surface.
      *
-     * `setEdgeField` 가 스칼라 엣지를 `replaceValueEdit(src, item, …)` 로 **항목 전체를 치환**하므로
-     * 치환 대상 range 도 항목의 range 다 — 그것을 그대로 돌려주면 앵커 그래프의 정의·별칭 사이트와
-     * 좌표계가 맞아 정책(전개/건너뛰기)이 정상 작동한다.
+     * `setEdgeField` **replaces the whole item** of a scalar edge with `replaceValueEdit(src, item, …)`,
+     * so the range to be replaced is also the item's range. Returning it as is matches the coordinates of
+     * the definition and alias sites of the anchor graph, and the policy (expand or skip) works.
      */
     if (YAML.isScalar(item)) {
       const r = (item as YAML.Node).range;
@@ -1115,10 +1172,12 @@ function setValueRange(doc: YamlDocument, op: SetOp): readonly [number, number] 
 }
 
 /**
- * 이 op 의 앵커 쓰기 계획에 필요한 것들 — 그 시점 소스에서 새로 뽑는다(ADR 0006 소비자 계약).
+ * What the anchor write plan of this op needs, freshly derived from the source at that moment (ADR
+ * 0006 consumer contract).
  *
- * 배치의 **모든** 쓰기 op 를 같은 파스에 환원하는 것이 요점이다. "이 별칭도 배치가 덮는가" 는
- * 배치를 봐야만 답할 수 있고, 그것이 [이 자리만](전개)과 [공유 전부](건너뛰기)를 가른다.
+ * The point is to reduce **all** write ops of the batch against the same parse. "Does the batch cover
+ * this alias too?" can only be answered by looking at the batch, and that is what separates [this place
+ * only] (expand) from [all shared places] (skip).
  */
 function anchorWriteContext(
   src: string,
@@ -1148,12 +1207,13 @@ function setNodeField(
 }
 
 /**
- * 정준 순서표에서 이 키의 위치. 표에 없으면 `Infinity`(맨 뒤).
+ * Position of this key in the canonical order table. `Infinity` (last) if not in the table.
  *
- * 순서의 SSOT 는 `KNOWN_KEYS`(core) 다 — 같은 순서가 이미 코드에 네 번 있어서(스키마 선언 순서 ·
- * KNOWN_KEYS · `NodeDef` 인터페이스 · 01-schema §3.1 표) 다섯 번째를 만들면 드리프트 지점만 늘어난다.
- * `KNOWN_KEYS` 는 원래 did-you-mean 용 허용 목록이었으므로, 순서 계약으로도 쓰기 시작한 것을
- * `keyorder.test.ts` 의 SSOT 가드가 스키마 선언 순서에 묶어 둔다.
+ * The SSOT of the order is `KNOWN_KEYS` (core). The same order already appears four times in the code
+ * (schema declaration order, KNOWN_KEYS, the `NodeDef` interface, the table in 01-schema §3.1), so a
+ * fifth would only add a drift point. `KNOWN_KEYS` was originally an allow list for did-you-mean, so
+ * its new use as an order contract is tied to the schema declaration order by the SSOT guard in
+ * `keyorder.test.ts`.
  */
 const rankOf = (order: readonly string[] | undefined, key: string): number => {
   if (order === undefined) return Infinity;
@@ -1162,10 +1222,11 @@ const rankOf = (order: readonly string[] | undefined, key: string): number => {
 };
 
 /**
- * 맵에 key 를 추가/치환/삭제하는 최소 편집 1개.
+ * One minimal edit that adds, replaces or deletes a key in a map.
  *
- * `order` 를 주면 **새 키**를 정준 순서표 자리에 넣는다(§10.2 첫 불릿 — 기존 키는 절대 재배열하지
- * 않는다). 안 주면 예전처럼 block 은 첫 pair 뒤, flow 는 맨 뒤다.
+ * Given `order`, a **new key** is placed by the canonical order table (first bullet of §10.2: existing
+ * keys are never reordered). Without it, as before: after the first pair for block, at the end for
+ * flow.
  */
 function setMapField(
   src: string,
@@ -1177,20 +1238,22 @@ function setMapField(
 ): Edit {
   const pair = map.items.find((p) => keyName(p) === field);
 
-  // 삭제
+  // delete
   if (value === undefined) {
     if (!pair) return { start: 0, end: 0, text: "" }; // no-op
     return removePair(src, doc, map, pair);
   }
 
-  // 치환 — 키가 이미 있으면 값이 비어 있어도(`layout:`) 이 경로다. 아래 추가 경로로 흘리면
-  // 같은 키를 두 번 쓰게 된다. **기존 표기를 지킨다**(`styledValue`, #50) — 추가 경로에는 지킬
-  // 표기가 없으므로 `yamlFlow` 그대로다.
+  // Replace: if the key already exists this is the path even when the value is empty (`layout:`).
+  // Letting it fall to the add path below writes the same key twice. **Keep the existing notation**
+  // (`styledValue`, #50). The add path has no notation to keep, so plain `yamlFlow`.
   if (pair) {
-    // 별칭 자리(`position: *p`)는 그 자체로는 표기를 모른다 — **정의 노드의** 표기를 봐야
-    // `[10, 20]` 이 `{x, y}` 로 뒤집히지 않는다(#50 이 고친 결함의 앵커 경로 판).
+    // An alias site (`position: *p`) does not know the notation by itself: the **definition node's**
+    // notation must be checked so `[10, 20]` does not flip to `{x, y}` (the anchor path version of the
+    // defect #50 fixed).
     const old = YAML.isAlias(pair.value) ? pair.value.resolve(doc) : pair.value;
-    // 블록 표기는 **쓰는 자리**(`pair.value`)에서 판정한다 — `old` 는 별칭이면 다른 곳의 정의 노드다(#51).
+    // Block notation is judged at **the place being written** (`pair.value`): for an alias, `old` is the
+    // definition node somewhere else (#51).
     return replacePairValueEdit(src, pair, styledValue(old, value), (col, step) =>
       blockLines(pair.value, value, col, step),
     );
@@ -1198,11 +1261,12 @@ function setMapField(
 
   const valueText = yamlFlow(value);
 
-  // 추가
+  // add
   const rank = rankOf(order, field);
   if (map.flow === true) {
-    // 랭크가 더 뒤인 첫 pair **앞**에 끼운다. 그 pair 의 키 offset 에 넣으므로 앞쪽 정렬 공백은
-    // 그대로 새 키에 붙고(`{id: a,   label: A,   variant: x, children: []}`) 손대지 않는다.
+    // Insert **before** the first pair with a later rank. It goes at that pair's key offset, so the
+    // alignment spaces in front stay attached to the new key
+    // (`{id: a,   label: A,   variant: x, children: []}`) and are not touched.
     const after = map.items.find((p) => rankOf(order, keyName(p) ?? "") > rank);
     if (after !== undefined) {
       const at = requireRange(after.key as YNode)[0];
@@ -1212,31 +1276,33 @@ function setMapField(
     const sep = map.items.length > 0 ? ", " : "";
     return { start: close, end: close, text: `${sep}${field}: ${valueText}` };
   }
-  // block 맵: **앵커 pair 의 값 끝**에 새 라인을 붙인다.
+  // Block map: append a new line at **the value end of the anchor pair**.
   //
-  // 빈 block 맵 분기는 두지 않는다 — **도달할 수 없다**(#11 조사). YAML 은 빈 block 맵을 표기할
-  // 수단이 없고(`{}` 는 늘 `flow === true` 라 위 분기로 간다), 이 함수의 호출자 넷은 모두 `id` 로
-  // 찾은 노드 맵이나 `from`/`to` 를 가진 엣지 맵을 넘기므로 `items[0]` 이 항상 있다. 예전에
-  // 있던 "빈 block 맵 — 드묾" 분기는 그래서 죽은 코드였다.
+  // There is no branch for an empty block map: **it is unreachable** (#11 investigation). YAML has no
+  // way to write an empty block map (`{}` is always `flow === true` and takes the branch above), and all
+  // four callers of this function pass a node map found by `id` or an edge map with `from`/`to`, so
+  // `items[0]` always exists. The old "empty block map, rare" branch was therefore dead code.
   const first = map.items[0];
   if (!first) throw new SourcePatchError(`Cannot add a key to an empty map: ${field}`);
-  // 앵커 = 랭크가 새 키보다 **앞이거나 같은** 마지막 pair. 없으면 첫 pair 로 clamp 한다(노드는
-  // `id` 가 늘 맨 앞이라 실무에서 도달하지 않는다).
+  // Anchor = the last pair whose rank is **before or equal to** the new key. If none, clamp to the first
+  // pair (a node always has `id` first, so this is not reached in practice).
   //
-  // 같은 랭크(`<=`)를 포함하는 이유: 순서표에 없는 키는 전부 랭크 `Infinity` 라, `<` 로 두면 미지 키를
-  // 두 개 넣을 때 **두 번째가 첫 번째 앞에 꽂힌다**(마지막 유한 랭크 키 뒤로 가므로). mutant 스윕이
-  // 그것을 드러냈다. 같은 랭크의 **알려진** 키끼리는 여기 도달하지 않는다 — 이름이 같으면 위의 치환
-  // 경로로 갔다.
+  // Why equal rank (`<=`) is included: all keys not in the order table have rank `Infinity`, so with `<`,
+  // adding two unknown keys **puts the second before the first** (it goes after the last finite-rank
+  // key). A mutant sweep exposed this. **Known** keys of equal rank never reach here: with the same name
+  // they took the replace path above.
   //
-  // **다음 키 앞에 삽입하지 않고 이전 키 뒤에 붙이는 것이 핵심이다.** 다음 키의 줄 앞에 넣으면 그
-  // 키에 달린 앞 주석이 새 키 위로 올라가 **주석이 다른 키에 재귀속**된다 — 백로그 #38 이 시퀀스
-  // 항목에서 겪고 있는 그 결함이다.
+  // **The key point is to append after the previous key rather than insert before the next key.**
+  // Inserting before the next key's line moves the leading comment of that key above the new key, so
+  // **the comment is reattributed to another key**: the defect backlog #38 is dealing with for sequence
+  // items.
   let anchorPair = first;
   for (const p of map.items) {
     if (rankOf(order, keyName(p) ?? "") <= rank) anchorPair = p;
   }
-  // 형제 키는 같은 컬럼이므로 앵커가 아니라 첫 pair 에서 뽑아도 같다(mutant 로 등가 확인) —
-  // 첫 pair 는 앵커 계산과 무관하게 늘 존재하므로 그쪽을 쓴다.
+  // Sibling keys share a column, so taking it from the first pair rather than the anchor gives the same
+  // result (equivalence confirmed by mutant). The first pair always exists regardless of the anchor
+  // calculation, so use it.
   const keyIndent = columnOf(src, requireRange(first.key as YNode)[0]);
   const anchor = (anchorPair.value ?? anchorPair.key) as YNode;
   const insOff = requireRange(anchor)[2];
@@ -1244,7 +1310,7 @@ function setMapField(
   return { start: insOff, end: insOff, text: `${prefix}${pad(keyIndent)}${field}: ${valueText}\n` };
 }
 
-/** flow 컬렉션의 닫는 괄호 offset. */
+/** Offset of a flow collection's closing bracket. */
 function flowCloseOffset(src: string, node: YAML.YAMLMap | YAML.YAMLSeq, close: "}" | "]"): number {
   let i = requireRange(node)[1] - 1;
   while (i >= 0 && /\s/.test(src[i] ?? "")) i--;
@@ -1252,34 +1318,38 @@ function flowCloseOffset(src: string, node: YAML.YAMLMap | YAML.YAMLSeq, close: 
   return i;
 }
 
-/** pair 삭제 편집. flow 는 구분 `,` 까지, block 은 라인 전체. */
+/** Pair deletion edit. Flow takes up to the separating `,`, block the whole line. */
 /**
- * flow 컬렉션에서 항목·pair 를 지울 때 **구분자 하나**를 함께 먹는 스팬(`removeFlowSeqItem` 과
- * `removePair` 의 flow 분기가 공유한다 — 백로그 #11 의 "중복" 이 가리킨 그 로직이다).
+ * Span that takes **one separator** along when deleting an item or pair from a flow collection
+ * (shared by `removeFlowSeqItem` and the flow branch of `removePair`: the logic the "duplication" of
+ * backlog #11 pointed at).
  *
- * 앞의 `, ` 를 먹고, 첫 항목이면 뒤의 `,` 를 먹는다. **주석을 공백처럼 다루는 것이 핵심이다** —
- * 예전에는 앞뒤 스캔이 `/\s/` 라 `#` 에서 멈춰 두 가지로 문서를 깨뜨렸다:
+ * It eats the preceding `, `, or the following `,` for the first item. **The key is treating comments
+ * like whitespace**: the scans used to be `/\s/`, stopped at `#` and broke the document in two ways:
  *
- * - 구분자가 주석 **뒤** 줄에 있으면(`[{id: a} # 설명\n  , {id: b}]`) 쉼표를 못 찾아 고아로
- *   남기고 `[ , {id: b}]` → `UNEXPECTED_TOKEN`.
- * - 구분자 **뒤** 같은 줄에 주석이 있으면(`[{id: a}, # 설명\n  {id: b}]`) 구분자 뒤 공백을 전부
- *   먹어 `[#` 이 되고, YAML 주석은 앞에 공백을 요구하므로 `MISSING_CHAR`.
+ * - With the separator on a line **after** a comment (`[{id: a} # note\n  , {id: b}]`), the comma was
+ *   not found and stayed orphaned, `[ , {id: b}]` → `UNEXPECTED_TOKEN`.
+ * - With a comment on the same line **after** the separator (`[{id: a}, # note\n  {id: b}]`), all the
+ *   space after the separator was eaten, giving `[#`, and a YAML comment requires a preceding space,
+ *   so `MISSING_CHAR`.
  *
- * 손상 가드(ADR 0005)가 잡아 파일은 안 망가지지만 studio 에서는 op 가 취소되고 E999 만 떠서
- * **그 노드를 지울 수도 옮길 수도 없다**. 두 증상 다 `flowsep.test.ts` 가 고정한다.
+ * The corruption guard (ADR 0005) catches it so the file is not damaged, but in the studio the op is
+ * cancelled with only an E999, so **that node can be neither deleted nor moved**. Both symptoms are
+ * pinned by `flowsep.test.ts`.
  *
- * 구분자를 먹을 때 그 사이 주석은 함께 지운다 — 그 주석은 지워지는 항목과 구분자 사이에 있으니
- * 그 항목의 것이다. 남기려면 스팬을 둘로 쪼개야 하는데(`Edit` 는 연속 구간 하나다) 그렇게 하면
- * "주석을 어디로 옮기는가" 라는 #52 판단을 새로 만든다. 뒤쪽 주석은 건드리지 않는다(고아로
- * 남지만 유효하고, 남기는 것이 #52 의 현행 선택과 같다).
+ * When eating a separator, the comments in between are deleted too: they sit between the deleted item
+ * and the separator, so they belong to that item. Keeping them would require splitting the span in two
+ * (an `Edit` is one contiguous range), which would create a new #52 judgment of "where to move the
+ * comment". Trailing comments are not touched (they are left orphaned but valid, and keeping them
+ * matches the current choice of #52).
  */
 function flowSeparatorSpan(src: string, start: number, end: number): { start: number; end: number } {
-  // 앞의 ", " 흡수
+  // absorb the preceding ", "
   let b = start - 1;
   while (b >= 0 && /\s/.test(src[b] ?? "")) b--;
   if (src[b] === ",") return { start: b, end };
 
-  // 첫 항목 — 뒤의 "," 흡수. 주석은 건너뛴다.
+  // first item: absorb the following ",". Comments are skipped over.
   let f = end;
   for (;;) {
     while (f < src.length && /\s/.test(src[f] ?? "")) f++;
@@ -1290,7 +1360,7 @@ function flowSeparatorSpan(src: string, start: number, end: number): { start: nu
   }
   if (src[f] !== ",") return { start, end };
   let e = f + 1;
-  // 구분자 뒤 공백까지 먹되 **주석 앞 한 칸은 남긴다**.
+  // Eat the space after the separator too, but **keep one column before a comment**.
   while (e < src.length && /[ \t]/.test(src[e] ?? "") && src[e + 1] !== "#") e++;
   return { start, end: e };
 }
@@ -1299,11 +1369,12 @@ function removePair(src: string, doc: YamlDocument, map: YAML.YAMLMap, pair: YAM
   const keyR = requireRange(pair.key as YNode);
   const valR = pair.value ? requireRange(pair.value as YNode) : keyR;
   /**
-   * 통일 규칙(ADR 0006) — pair 를 지우면 **키·값 어느 쪽 앵커든** 사라진다. 별칭이 밖에 남으면
-   * 거부한다. 없으면 아래에서 앵커 토큰째 지운다(#53).
+   * Unified rule (ADR 0006): deleting a pair removes **the anchor on either key or value**. If aliases
+   * remain outside, reject. If not, delete the anchor token along with it below (#53).
    *
-   * 이 가드가 없으면 손상 가드가 `UNREADABLE` 로 사후에 잡는데, 그 메시지는 **왜** 인지를 말하지
-   * 않는다 — "조용한 분기 금지" 만큼이나 "이유를 말하는 거부" 가 이 ADR 의 목표다.
+   * Without this guard the corruption guard catches it afterwards as `UNREADABLE`, and that message does
+   * not say **why**. "A rejection that states its reason" is a goal of this ADR as much as "no silent
+   * divergence".
    */
   const graph = extractAnchorGraph(doc, src);
   if (graph.entries.length > 0) {
@@ -1312,17 +1383,17 @@ function removePair(src: string, doc: YamlDocument, map: YAML.YAMLMap, pair: YAM
   }
   if (map.flow === true) {
     /**
-     * "key: value" 와 앞뒤 구분자 하나 제거. **키의 props 부터** 시작한다(#53).
+     * Removes "key: value" and one adjacent separator. **Starts from the key's props** (#53).
      *
-     * 키 앵커는 키 range 밖이라 `keyR[0]` 부터 지우면 남는다 — `{id: a, &k label: L}` 에서
-     * label 을 지우면 `{id: a, &k }` 가 되어 **없던 `""` 키**가 생기고(E102), 뒤에 다른 pair 가
-     * 있으면 `&k` 가 **그 pair 에 재바인딩**되어 `*k` 의 해소값이 조용히 바뀐다(진단 0건).
-     * 값 앵커는 이미 스팬 안이라 손댈 것이 없다.
+     * A key anchor is outside the key range, so deleting from `keyR[0]` leaves it behind: deleting label
+     * in `{id: a, &k label: L}` gives `{id: a, &k }`, which **creates a `""` key that was not there**
+     * (E102), and if another pair follows, `&k` **rebinds to that pair** and the resolved value of `*k`
+     * silently changes (0 diagnostics). A value anchor is already inside the span, so nothing to do.
      */
     const from = YAML.isNode(pair.key) ? nodeStartWithProps(src, pair.key) : keyR[0];
     return { ...flowSeparatorSpan(src, from, valR[1]), text: "" };
   }
-  // block: 라인 시작 ~ 값 끝(개행 포함)
+  // block: from the line start to the value end (newline included)
   const ls = lineStartOf(src, keyR[0]);
   return { start: ls, end: valR[2], text: "" };
 }
@@ -1347,12 +1418,13 @@ function addNode(
   const loc = locateNode(doc, parentId);
   if (!loc) throw new SourcePatchError(`No such parent node: ${parentId}`);
   const chPair = pairOf(loc.map, "children");
-  // children 키가 아예 없다 — flow 맵엔 블록 키를 붙일 수 없어 setMapField 의 flow 경로로 보낸다.
+  // There is no children key at all: a block key cannot be attached to a flow map, so go through the
+  // flow path of setMapField.
   if (!chPair) {
     if (loc.map.flow === true) return setMapField(src, doc, loc.map, "children", [node]);
     return addChildrenKey(src, loc.map, node);
   }
-  // children 키는 있는데 비어 있다 — 키를 새로 쓰면 중복 키가 된다.
+  // The children key exists but is empty: writing the key anew would give a duplicate key.
   if (isEmptySeqPair(chPair)) {
     return fillEmptySeqEdit(src, loc.map, chPair, [node], (i) => serializeSeqItem(node, i));
   }
@@ -1360,7 +1432,7 @@ function addNode(
   return insertSeqItem(src, chPair.value, node, index);
 }
 
-/** children 키가 아예 없는 **블록** 부모에 children + 첫 자식을 생성. */
+/** Creates children + the first child on a **block** parent that has no children key at all. */
 function addChildrenKey(src: string, parent: YAML.YAMLMap, node: NodeDef): Edit {
   const first = parent.items[0];
   const keyIndent = first ? columnOf(src, requireRange(first.key as YNode)[0]) : columnOf(src, requireRange(parent)[0]);
@@ -1371,9 +1443,9 @@ function addChildrenKey(src: string, parent: YAML.YAMLMap, node: NodeDef): Edit 
   return { start: insOff, end: insOff, text: `${prefix}${pad(keyIndent)}children:\n${item}` };
 }
 
-/** seq 에 node/edge item 을 index 위치(없으면 끝)에 삽입. */
+/** Inserts a node or edge item into a seq at the index position (at the end if none). */
 function insertSeqItem(src: string, seq: YAML.YAMLSeq, value: unknown, index?: number): Edit {
-  // flow 시퀀스에는 블록 dash 항목을 붙일 수 없다 — 스타일을 유지해 인라인으로 넣는다.
+  // A block dash item cannot be appended to a flow sequence: keep the style and insert inline.
   if (seq.flow === true) return insertFlowSeqItem(src, seq, yamlFlow(value), index);
   const dashIndent = seqItemIndent(src, seq);
   const text = serializeSeqItem(value, dashIndent);
@@ -1396,46 +1468,53 @@ function removeNode(src: string, doc: YamlDocument, id: string): Edit {
 }
 
 /**
- * 노드 제거 편집. 컨테이너의 **유일한 자식**을 제거하면 빈 `children:` (→ null 파싱)
- * 대신 `children: []` 로 치환해 core.applyOps(빈 배열 유지)와 의미를 맞춘다.
+ * Node removal edit. When removing a container's **only child**, replaces with `children: []` instead
+ * of leaving an empty `children:` (→ parsed as null), to match the meaning of core.applyOps (keeps an
+ * empty array).
  */
 function nodeRemovalEdit(src: string, doc: YamlDocument, loc: NodeLoc, guard: RemovalGuard = "remove"): Edit {
   return removeSeqItemEdit(src, doc, loc.parentSeq, loc.map, loc.ownerPair, guard);
 }
 
 /**
- * 항목을 지우는 **이유** — 앵커 가드가 무엇을 막을지가 이유마다 다르다(백로그 #70).
+ * The **reason** an item is being removed: what the anchor guard should block differs by reason
+ * (backlog #70).
  *
- * - `remove`: 정말로 지운다. 밖에 별칭이 남는 앵커는 지우지 않는다(ADR 0006 통일 규칙).
- * - `relocate`: 원문을 들어 옮기는 이동의 앞 절반이다. 앵커 토큰도 함께 옮겨지므로 "지우면 별칭이
- *   해소되지 않는다" 는 거짓이다. 이동의 진짜 위험(별칭이 정의보다 앞에 놓임)은 옮긴 **뒤에**
- *   `assertAliasesAfterAnchors` 가 본다.
- * - `move-reserialize`: 원문을 옮길 수 없어 다시 쓰는 이동이다. 재직렬화는 앵커를 잃으므로 가드를
- *   그대로 돌리되, 메시지가 "제거" 가 아니라 "이동" 이라고 말해야 한다.
+ * - `remove`: really deletes. An anchor whose aliases remain outside is not deleted (ADR 0006 unified
+ *   rule).
+ * - `relocate`: the first half of a move that lifts the source text. The anchor token moves along, so
+ *   "deleting it leaves the alias unresolved" is false. The real danger of a move (an alias placed
+ *   before its definition) is checked **after** the move by `assertAliasesAfterAnchors`.
+ * - `move-reserialize`: a move that rewrites because the source text cannot be moved.
+ *   Re-serialization loses anchors, so the guard runs as is, but the message must say "move", not
+ *   "remove".
  */
 type RemovalGuard = "remove" | "relocate" | "move-reserialize";
 
 /**
- * 시퀀스에서 항목 하나를 제거하는 편집.
+ * Edit that removes one item from a sequence.
  *
- * 유일 항목이면 값 전체를 `[]` 로 치환한다 — 라인만 지우면 `edges:` 처럼 키가 값 없이 남아
- * 스키마가 기대하는 array 가 아니게 되고(E104), `core.applyOps`(빈 배열 유지)와도 의미가 갈린다.
- * flow 시퀀스는 라인 단위로 지울 수 없으므로 항목과 구분자 하나만 걷어낸다.
+ * For the only item, replaces the whole value with `[]`: deleting just the line leaves a key without a
+ * value, like `edges:`, which is not the array the schema expects (E104) and also differs in meaning
+ * from `core.applyOps` (keeps an empty array). A flow sequence cannot be deleted line by line, so only
+ * the item and one separator are removed.
  */
 /**
- * **앵커 통일 규칙**(ADR 0006) — 여섯 자리가 공유하는 유일한 판정.
+ * **Unified anchor rule** (ADR 0006): the single judgment shared by six places.
  *
- *   > 별칭이 편집 스팬 **밖**에 남는 앵커 정의는 지우지도 대체하지도 않는다.
+ *   > An anchor definition whose aliases remain **outside** the edit span is neither deleted nor replaced.
  *
- * 전에는 자리마다 규칙이 달랐다: flow 시퀀스 항목은 앵커만 있으면 **무조건 거부**, block 시퀀스
- * 항목은 **조용히 삭제**, 맵 pair 는 **앵커를 남겨** 없던 `""` 키를 만들었다. 같은 문서에서
- * 항목이 2개면 거부인데 1개면 삭제되는 비일관도 있었다(1개 경로는 `emptySeqValueEdit` 가 가로챈다).
+ * Each place used to have its own rule: a flow sequence item was **rejected outright** if it merely had
+ * an anchor, a block sequence item was **silently deleted**, and a map pair **left the anchor behind**,
+ * creating a `""` key that was not there. In one document there was even the inconsistency of being
+ * rejected with 2 items but deleted with 1 (the 1-item path is intercepted by `emptySeqValueEdit`).
  *
- * 판정 대상은 **스팬 안의 모든 앵커**다 — 지우는 항목 자신뿐 아니라 그 **후손·키**의 앵커까지.
- * 서브트리를 통째로 지울 때 안쪽 `label: &a L` 이 밖에서 별칭되고 있으면 그것도 끊긴다(실측).
+ * The judgment covers **every anchor inside the span**: not only that of the item being deleted but
+ * those of its **descendants and keys**. When a whole subtree is deleted, an inner `label: &a L`
+ * aliased from outside is broken too (measured).
  *
- * `graph` 를 인자로 받지 않고 여기서 뽑는 이유: op 배치 안에서는 소스가 op 마다 바뀌므로
- * **바깥에서 만든 그래프는 언제나 낡았다**(ADR 의 호출자 계약).
+ * Why `graph` is derived here instead of taken as an argument: within an op batch the source changes
+ * with every op, so **a graph built outside is always stale** (the ADR's caller contract).
  */
 function assertNoDanglingAliases(src: string, graph: AnchorGraph, start: number, end: number, what: string): void {
   const hits = danglingAliases(graph, start, end);
@@ -1448,7 +1527,7 @@ function assertNoDanglingAliases(src: string, graph: AnchorGraph, start: number,
   );
 }
 
-/** 이 스팬 안에 **불투명한**(토큰을 특정 못 한) 앵커가 있는가 — 있으면 바이트를 옮기지 않는다. */
+/** Is there an **opaque** anchor (token not pinned down) in this span: if so, do not move the bytes. */
 function opaqueAnchorIn(graph: AnchorGraph, start: number, end: number): string | null {
   for (const e of graph.entries) {
     if (e.token !== null) continue;
@@ -1466,23 +1545,25 @@ function removeSeqItemEdit(
   guard: RemovalGuard = "remove",
 ): Edit {
   /**
-   * 가드는 **세 분기 앞**에 둔다 — 1항목 분기(`emptySeqValueEdit`)가 먼저 가로채므로 각 분기
-   * 안에 두면 그 경로는 여전히 앵커를 조용히 지운다(실측).
+   * The guard sits **before the three branches**: the 1-item branch (`emptySeqValueEdit`) intercepts
+   * first, so a guard inside each branch would still let that path silently delete the anchor
+   * (measured).
    *
-   * 스팬은 "이 항목이 차지하는 자리" 다: block 은 줄 시작부터, flow 는 항목 range 부터. 앵커
-   * 토큰이 그 앞에 있으면 포함한다 — 토큰이 남으면 다음 항목에 재바인딩된다.
+   * The span is "the place this item occupies": from the line start for block, from the item range for
+   * flow. An anchor token in front of it is included: a token left behind rebinds to the next item.
    */
   const graph = guard === "relocate" ? null : extractAnchorGraph(doc, src);
   if (graph !== null && graph.entries.length > 0) {
     /**
-     * 판정 범위는 **항목 자신의 range** 다 — 실제로 지워지는 바이트 구간(block 은 줄 시작부터)이
-     * 아니라. 두 이유가 있다:
+     * The judged range is **the item's own range**, not the byte span actually deleted (from the line
+     * start for block). Two reasons:
      *
-     * 1. block 시퀀스의 range 는 **첫 항목의 `-` 에서 시작**한다. 줄 시작까지 넓히면 그 `-` 가
-     *    들어와 **시퀀스 자신의 앵커**(`nodes: &nl` 의 `&nl`)가 "지워진다" 고 오판한다. 실제로는
-     *    유일 항목 경로(`emptySeqValueEdit`)가 그 앵커를 **되살려 붙인다**.
-     * 2. 위험한 것은 "이 항목(과 그 후손)에 달린 앵커" 뿐이다. 항목 range 안에 정의가 들어오는
-     *    것이 정확히 그 조건이고, 서브트리 안쪽 `label: &a L` 도 같은 식으로 걸린다.
+     * 1. A block sequence's range **starts at the `-` of the first item**. Widening to the line start pulls
+     *    that `-` in and misjudges that **the sequence's own anchor** (the `&nl` in `nodes: &nl`) "gets
+     *    deleted". In fact the only-item path (`emptySeqValueEdit`) **puts that anchor back**.
+     * 2. The only danger is "an anchor attached to this item (and its descendants)". A definition falling
+     *    inside the item range is exactly that condition, and an inner `label: &a L` of the subtree is
+     *    caught the same way.
      */
     const r = requireRange(item);
     if (guard === "move-reserialize") {
@@ -1507,11 +1588,12 @@ function removeSeqItemEdit(
 }
 
 /**
- * 시퀀스 값을 `[]` 로 비우는 편집.
+ * Edit that empties a sequence value to `[]`.
  *
- * 콜론과 값 사이에 있는 것들을 되살려 붙인다 — 앵커(`&a`)를 잃으면 다른 곳의 별칭(`*a`)이
- * 해소되지 않아 재파싱이 **예외로 실패**하고, 키 줄끝 주석은 픽스처에 실제로 쓰이는 표기다.
- * 앵커·태그는 값 앞에, 주석은 값 뒤에 놓아야 각각 제 역할을 유지한다.
+ * Restores what was between the colon and the value: losing an anchor (`&a`) leaves an alias (`*a`)
+ * elsewhere unresolved and the re-parse **fails with an exception**, and an end-of-line comment on the
+ * key is a notation the fixture really uses. The anchor and tag go before the value and the comment
+ * after it so that each keeps its role.
  */
 function emptySeqValueEdit(src: string, pair: YAML.Pair): Edit {
   const keyR = requireRange(pair.key as YNode);
@@ -1523,21 +1605,24 @@ function emptySeqValueEdit(src: string, pair: YAML.Pair): Edit {
   const colon = colonAfterKey(src, keyR);
   const between = src.slice(colon + 1, valR[0]);
   const hash = between.indexOf("#");
-  const props = (hash < 0 ? between : between.slice(0, hash)).trim(); // 앵커·태그
-  const comment = hash < 0 ? "" : between.slice(hash).replace(/\s+$/, ""); // 키 줄끝 주석
+  const props = (hash < 0 ? between : between.slice(0, hash)).trim(); // anchor and tag
+  const comment = hash < 0 ? "" : between.slice(hash).replace(/\s+$/, ""); // end-of-line comment of the key
   const text = `${props ? ` ${props}` : ""} []${comment ? `  ${comment}` : ""}${eol}`;
   return { start: colon + 1, end: valR[1], text };
 }
 
 /**
- * flow 시퀀스에서 항목 + 구분자 `,` 하나를 제거. 스팬 계산은 `removePair` 와 공유한다.
+ * Removes an item + one separating `,` from a flow sequence. The span calculation is shared with
+ * `removePair`.
  *
- * **props(앵커·태그)까지 스팬에 넣는다** — range 밖이라 그냥 두면 남아서 **다음 항목에
- * 재바인딩된다**. 앵커는 별칭 의미가 바뀌고 태그는 타입이 바뀐다(실측: `[!!map {id: x}, {id: y}]`
- * 에서 x 를 지우면 `[!!map {id: y}]`). 둘 다 결과가 유효한 YAML 이라 손상 가드도 진단도 침묵한다.
+ * **The props (anchor, tag) are included in the span**: they are outside the range, so left alone they
+ * remain and **rebind to the next item**. An anchor changes what an alias means and a tag changes the
+ * type (measured: deleting x in `[!!map {id: x}, {id: y}]` gives `[!!map {id: y}]`). Both results are
+ * valid YAML, so the corruption guard and the diagnostics stay silent.
  *
- * 예전에는 앵커·태그가 있으면 **무조건 거부**했다. 이제 별칭이 밖에 남는 경우만
- * `removeSeqItemEdit` 의 통일 가드가 거르고, 나머지는 props 째 지운다.
+ * It used to be **rejected outright** when there was an anchor or tag. Now only the case where aliases
+ * remain outside is filtered by the unified guard of `removeSeqItemEdit`; the rest is deleted, props
+ * and all.
  */
 function removeFlowSeqItem(src: string, seq: YAML.YAMLSeq, item: YNode): Edit {
   const r = requireRange(item);
@@ -1546,12 +1631,14 @@ function removeFlowSeqItem(src: string, seq: YAML.YAMLSeq, item: YNode): Edit {
 }
 
 /**
- * seq 아이템(노드/엣지) 라인 전체 제거 — block 시퀀스 전용.
+ * Removes the whole line of a seq item (node or edge): block sequences only.
  *
- * 끝은 `range[2]` 가 아니라 **줄 단위 경계**(`itemChunk`)다. 블록 맵의 `range[2]` 는 뒤따르는 얕은 주석
- * — 다음 형제의 설명이나 최상위 구역 주석 — 까지 먹어서, 그것을 함께 지우고 다음 형제 줄의 들여쓰기까지
- * 잘라 냈다(실측: 마지막 자식에 꼬리 주석이 있는 컨테이너를 지우면 `# c 설명` 이 사라지고 `- {id: c}` 가
- * 0칸으로 밀렸다). 앞쪽은 그대로 항목 줄에서 시작한다 — 위쪽 주석을 남기는 #52 의 결정은 바꾸지 않는다.
+ * The end is not `range[2]` but a **line boundary** (`itemChunk`). A block map's `range[2]` also eats
+ * following shallower comments (the next sibling's description or a top-level section comment), so
+ * they were deleted along with it and even the indentation of the next sibling's line was cut off
+ * (measured: deleting a container whose last child has a trailing comment removed `# c description`
+ * and pushed `- {id: c}` to column 0). The front still starts at the item line: the #52 decision to
+ * keep the comment above is unchanged.
  */
 function removeSeqItem(src: string, item: YNode): Edit {
   const start = itemLineStart(src, item);
@@ -1559,24 +1646,27 @@ function removeSeqItem(src: string, item: YNode): Edit {
 }
 
 /**
- * flow 시퀀스에 인라인 항목 삽입 (index 지정 시 그 앞).
+ * Inserts an inline item into a flow sequence (before the index, if given).
  *
- * append 는 닫는 `]` 앞이 아니라 **마지막 항목의 끝**에 붙인다. `]` 이 자기 줄에 있으면
- * (여러 줄 flow 표기) 새 항목이 그 열에 놓여 flow 연속행 들여쓰기 규칙을 위반하고, 항목이
- * 조용히 소실된다. 마지막 항목과 같은 줄에 두면 표기와 무관하게 항상 유효하다.
- * YAML 은 후행 쉼표(`[a,]`)를 허용하므로 이미 있으면 구분자를 또 넣지 않는다.
+ * Append goes not before the closing `]` but at **the end of the last item**. If `]` is on its own
+ * line (multi-line flow notation), the new item lands in that column, violates the flow
+ * continuation-line indent rule and is silently lost. Keeping it on the same line as the last item is
+ * always valid, whatever the notation. YAML allows a trailing comma (`[a,]`), so if one is there
+ * already no separator is added.
  */
 function insertFlowSeqItem(src: string, seq: YAML.YAMLSeq, text: string, index?: number): Edit {
   if (index !== undefined && index >= 0 && index < seq.items.length) {
     /**
-     * 삽입점은 대상 항목의 **props 앞**이다(#39).
+     * The insertion point is **before the props** of the target item (#39).
      *
-     * `range[0]` 에 넣으면 앵커·태그가 range 밖이라 **새 항목이 그것을 가로챈다** —
-     * `[&x one, two]` 에 index 0 으로 넣으면 `[&x NEW, one, two]` 가 되어 `*x` 가 `NEW` 를
-     * 가리킨다(실측). 결과가 유효한 YAML 이라 손상 가드도 진단도 침묵한다. 게다가 그 역연산은
-     * 앵커 붙은 항목 제거라 예전 거부에 걸려 **`Mod+Z` 가 막다른 길**이었다.
+     * Inserting at `range[0]`, the anchor and tag are outside the range, so **the new item steals them**:
+     * inserting at index 0 into `[&x one, two]` gives `[&x NEW, one, two]` and `*x` points at `NEW`
+     * (measured). The result is valid YAML, so both the corruption guard and the diagnostics stay silent.
+     * Moreover its inverse is the removal of an anchored item, which hit the old rejection, so **`Mod+Z`
+     * was a dead end**.
      *
-     * block 시퀀스 삽입은 `insertPointBefore`→`itemLineStart` 라 **이미 앵커 앞**이다. 손대지 않는다.
+     * Block sequence insertion goes through `insertPointBefore`→`itemLineStart`, so it is **already before
+     * the anchor**. Not touched.
      */
     const target = seq.items[index] as YNode;
     const at = YAML.isNode(target) ? nodeStartWithProps(src, target) : requireRange(target)[0];
@@ -1588,7 +1678,7 @@ function insertFlowSeqItem(src: string, seq: YAML.YAMLSeq, text: string, index?:
   const itemEnd = requireRange(last as YNode)[1];
   const comma = src.slice(itemEnd, close).indexOf(",");
   if (comma >= 0) {
-    const at = itemEnd + comma + 1; // 후행 쉼표 뒤
+    const at = itemEnd + comma + 1; // after the trailing comma
     return { start: at, end: at, text: ` ${text}` };
   }
   return { start: itemEnd, end: itemEnd, text: `, ${text}` };
@@ -1601,16 +1691,18 @@ function moveNode(src: string, id: string, parentId: string | null, index?: numb
   const loc = locateNode(doc, id);
   if (!loc) throw new SourcePatchError(`No such node: ${id}`);
 
-  // 이동은 원본 텍스트를 **그대로 들어 옮긴다**(P1·P6). 재직렬화하면 서식이 파괴된다 — 실측:
-  // flow 한 줄 `- {id: a, label: A}          # 첫째` 가 block 여러 줄이 되고 **주석이 사라지고**
-  // 왕복해도 복원되지 않는다. 이동은 드래그로 자주 일어나므로 그 손상이 누적된다.
+  // A move **lifts the source text as is** (P1·P6). Re-serializing destroys the formatting. Measured:
+  // a one-line flow `- {id: a, label: A}          # first` became several block lines, **the comment
+  // disappeared** and a round trip did not restore it. Moves happen often by dragging, so the damage
+  // accumulates.
   const relocated = relocateNode(src, doc, loc, parentId, index);
   if (relocated !== null) {
     if (relocated !== src) assertAliasesAfterAnchors(relocated, id);
     return relocated;
   }
 
-  // 텍스트 이전이 성립하지 않는 경우(flow 시퀀스 · 대상이 빈 시퀀스 · 들여쓰기 부족)만 재직렬화.
+  // Re-serialize only when transferring the text does not work (flow sequence, empty target sequence,
+  // not enough indentation).
   const moved = loc.map.toJS(doc) as NodeDef;
   const removed = applyEdits(src, [nodeRemovalEdit(src, doc, loc, "move-reserialize")]);
   const { doc: doc2 } = parseDocument(removed);
@@ -1618,14 +1710,17 @@ function moveNode(src: string, id: string, parentId: string | null, index?: numb
 }
 
 /**
- * 항목의 **원본 텍스트 그대로** 위치를 바꾼다 — 같은 부모(순서 변경, #42)와 다른 부모(reparent, #47)
- * 둘 다. 조건이 안 맞으면 `null`(호출자가 재직렬화 폴백).
+ * Changes the position of an item's **source text as is**: both within the same parent (reordering,
+ * #42) and into another parent (reparent, #47). `null` if the conditions are not met (the caller
+ * falls back to re-serialization).
  *
- * 부모가 바뀌면 dash 칸이 달라지므로 캡처한 텍스트를 **일괄 시프트**한다. block 시퀀스 항목은
- * 이어지는 줄이 dash 보다 더 들여쓰기되어 있으므로 균일 시프트가 구조를 보존한다(블록 스칼라
- * 내용도 상대 들여쓰기라 함께 옮겨지는 것이 옳다). 같은 부모면 시프트가 0 이라 순수 이전이다.
+ * A different parent means a different dash column, so the captured text is **shifted as a whole**. In
+ * a block sequence item the continuation lines are indented more than the dash, so a uniform shift
+ * preserves the structure (block scalar content is relatively indented too, so moving it along is
+ * right). With the same parent the shift is 0: a pure transfer.
  *
- * `index` 는 `node.move` 계약대로 **제거 후** 리스트 기준이다(실측으로 core·io 일치 확인).
+ * `index` is relative to the list **after removal**, per the `node.move` contract (core and io
+ * confirmed to agree by measurement).
  */
 function relocateNode(
   src: string,
@@ -1634,36 +1729,39 @@ function relocateNode(
   parentId: string | null,
   index?: number,
 ): string | null {
-  if (loc.parentSeq.flow === true) return null; // 원본이 flow — 라인 단위 이전이 성립하지 않는다
+  if (loc.parentSeq.flow === true) return null; // the source is flow: a line-based transfer does not work
   const targetSeq = targetChildSeq(doc, parentId);
   if (targetSeq === null || targetSeq.flow === true) return null;
   const sameSeq = targetSeq === loc.parentSeq;
-  // 대상이 빈 시퀀스면 dash 칸도 삽입점도 없다 — `addNode` 의 빈 시퀀스 채우기 경로로 보낸다.
+  // An empty target sequence has no dash column and no insertion point: send it to the empty sequence
+  // filling path of `addNode`.
   if (targetSeq.items.length === 0) return null;
 
   const items = loc.parentSeq.items as YNode[];
-  if (sameSeq && items.length <= 1) return src; // 형제가 자기뿐 — 옮길 곳이 없다
+  if (sameSeq && items.length <= 1) return src; // it has no sibling but itself: nowhere to move
 
   const from = loc.index;
   const captured = src.slice(itemLineStart(src, items[from]!), requireRange(items[from]!)[2]);
   const shift = seqItemIndent(src, targetSeq) - seqItemIndent(src, loc.parentSeq);
   const text = shiftIndent(captured, shift);
-  if (text === null) return null; // 내어쓸 공백이 부족 — 손상 위험, 폴백으로
+  if (text === null) return null; // not enough space to outdent: risk of corruption, go to the fallback
 
   if (sameSeq) {
     const after = items.filter((_, i) => i !== from);
     const to = index === undefined ? after.length : Math.max(0, Math.min(index, after.length));
-    if (to === from) return src; // 제자리 — 바이트를 건드리지 않는다
+    if (to === from) return src; // same place: do not touch the bytes
   }
 
-  // 제거 → 재파싱 → 대상 시퀀스의 `index` 위치에 원문 삽입. 오프셋을 손으로 계산하지 않는다.
-  // 앵커 토큰도 캡처한 원문에 들어 있어 함께 옮겨진다 — 그래서 제거 가드는 돌리지 않는다(#70).
+  // Remove → re-parse → insert the source text at `index` of the target sequence. No offsets are
+  // computed by hand. The anchor token is in the captured text and moves along, so the removal guard is
+  // not run (#70).
   const removed = applyEdits(src, [nodeRemovalEdit(src, doc, loc, "relocate")]);
-  // 중간 상태는 앵커 정의가 빠져 별칭이 해소되지 않을 수 있다(정의 노드를 옮기는 중이다). 값을 만들지
-  // 않고(`toJS` 없이) 구조만 읽는다 — 원문을 다시 넣으면 해소되고, 안 되면 `assertAliasesAfterAnchors` 가 말한다.
+  // In the intermediate state the anchor definition is missing and aliases may not resolve (the
+  // defining node is being moved). Read only the structure without producing values (no `toJS`):
+  // putting the text back resolves them, and if not, `assertAliasesAfterAnchors` will say so.
   const doc2 = YAML.parseDocument(removed, { keepSourceTokens: true });
   const seq2 = targetChildSeq(doc2, parentId);
-  if (seq2 === null || seq2.items.length === 0) return null; // 제거로 비었다(같은 부모 유일 항목)
+  if (seq2 === null || seq2.items.length === 0) return null; // emptied by the removal (only item of the same parent)
   const items2 = seq2.items as YNode[];
   const to = index === undefined ? items2.length : Math.max(0, Math.min(index, items2.length));
   const at = to >= items2.length ? requireRange(items2[items2.length - 1]!)[2] : insertPointBefore(removed, items2[to]!);
@@ -1671,18 +1769,21 @@ function relocateNode(
 }
 
 /**
- * 이동 뒤에 **모든 별칭이 자기 앵커 정의보다 뒤에** 있는가(YAML 은 정의가 먼저 나와야 한다).
+ * After a move, does **every alias come after its own anchor definition** (YAML requires the
+ * definition to come first).
  *
- * 이것이 원문 이동의 유일한 앵커 위험이다(백로그 #70). 예전에는 이동이 제거 가드를 그대로 타서,
- * 앵커 정의 노드를 다른 컨테이너로 옮기기만 해도 "지우면 별칭이 해소되지 않는다" 로 거부됐고,
- * 반대로 별칭을 정의 앞으로 옮기면 손상 가드가 이유 없이 `UNREADABLE` 만 냈다.
+ * This is the only anchor risk of a source text move (backlog #70). A move used to go through the
+ * removal guard as is, so merely moving a node with an anchor definition into another container was
+ * rejected with "deleting it leaves the alias unresolved", while moving an alias before its definition
+ * made the corruption guard emit just `UNREADABLE` with no reason.
  *
- * 판정은 오프셋 순서다. 같은 이름의 앵커가 여럿이면 별칭보다 앞선 것이 하나라도 있으면 해소된다
- * (어느 것에 묶이는지가 바뀌는 재바인딩은 보지 않는다 — 같은 이름을 두 번 정의한 문서에서만 생긴다).
+ * The judgment is by offset order. With several anchors of the same name, it resolves if at least one
+ * precedes the alias (rebinding that changes which one it binds to is not checked; that only happens
+ * in a document that defines the same name twice).
  */
 function assertAliasesAfterAnchors(src: string, movedId: string, verb = "Move"): void {
   const doc = YAML.parseDocument(src, { keepSourceTokens: true });
-  const anchors = new Map<string, number>(); // 이름 → 가장 앞선 정의 offset
+  const anchors = new Map<string, number>(); // name → earliest definition offset
   const aliases: { name: string; at: number }[] = [];
   const noteAnchor = (n: YAML.Node): void => {
     if (n.anchor && n.range) anchors.set(n.anchor, Math.min(anchors.get(n.anchor) ?? Infinity, n.range[0]));
@@ -1708,7 +1809,7 @@ function assertAliasesAfterAnchors(src: string, movedId: string, verb = "Move"):
   }
 }
 
-/** 그 부모의 자식 시퀀스(루트면 `nodes:`). 없거나 시퀀스가 아니면 `null`. */
+/** That parent's child sequence (`nodes:` for the root). `null` if missing or not a sequence. */
 function targetChildSeq(doc: YamlDocument, parentId: string | null): YAML.YAMLSeq | null {
   if (parentId === null) {
     const v = pairOf(rootMap(doc), "nodes")?.value;
@@ -1721,19 +1822,20 @@ function targetChildSeq(doc: YamlDocument, parentId: string | null): YAML.YAMLSe
 }
 
 /**
- * 캡처한 항목 텍스트를 `shift` 칸만큼 들여쓰기 이동. 내어쓸 공백이 부족한 줄이 있으면 `null` —
- * 억지로 자르면 YAML 구조가 깨지므로 폴백이 낫다.
+ * Shifts the indentation of the captured item text by `shift` columns. `null` if some line has not
+ * enough space to outdent: cutting by force breaks the YAML structure, so the fallback is better.
  */
 function shiftIndent(text: string, shift: number): string | null {
   if (shift === 0) return text;
-  // **빈 줄 판정은 `trim()` 으로 한다.** `split("\n")` 은 CRLF 소스에서 줄 끝 `\r` 을 남기므로
-  // CRLF 의 빈 줄은 `""` 가 아니라 `"\r"` 이다. 그것을 내용 있는 줄로 보면 선행 공백이 1칸(=`\r`)
-  // 뿐이라 내어쓰기 폭에 미달해 이 함수가 `null` 을 돌려주고, 호출자가 재직렬화 폴백으로 떨어져
-  // **주석과 빈 줄을 잃는다**(실측: CRLF 파일에서 빈 줄이 있는 노드를 옮기면 주석이 사라지고
-  // 혼합 EOL 이 생겼다. LF 에서는 같은 op 가 온전했다).
+  // **Blank lines are detected with `trim()`.** `split("\n")` leaves the trailing `\r` in a CRLF
+  // source, so a blank line in CRLF is `"\r"`, not `""`. Seen as a line with content, its leading
+  // space is only 1 column (= `\r`), short of the outdent width, so this function returns `null`, the
+  // caller falls back to re-serialization and **loses comments and blank lines** (measured: moving a
+  // node with a blank line in a CRLF file lost the comment and produced mixed EOL. The same op was
+  // intact with LF).
   //
-  // 빈 줄은 들여쓰기가 의미 없으므로 **그대로 통과시킨다** — 그러면 줄 끝 `\r` 도 함께 살아
-  // EOL 이 유지되고, 늘리는 방향에서 빈 줄에 후행 공백이 생기지도 않는다.
+  // Indentation means nothing on a blank line, so **pass it through as is**: the trailing `\r` survives
+  // too, keeping the EOL, and no trailing spaces appear on blank lines when indenting further.
   const isBlank = (l: string): boolean => l.trim() === "";
   const lines = text.split("\n");
   if (shift > 0) {
@@ -1761,13 +1863,13 @@ function renameNode(src: string, doc: YamlDocument, id: string, newId: string): 
   if (locateNode(doc, newId)) throw new SourcePatchError(`The id already exists: ${newId}`);
   const edits: Edit[] = [];
 
-  // 1) 노드 id 값 치환
+  // 1) replace the node id value
   const idPair = loc.map.items.find((p) => keyName(p) === "id");
   if (idPair && idPair.value) {
     edits.push(replaceValueEdit(src, idPair.value as YNode, plainOrQuoted(newId)));
   }
 
-  // 2) 엣지 from/to rewrite
+  // 2) rewrite edge from/to
   for (const info of edgeInfos(doc)) {
     if (info.from !== id && info.to !== id) continue;
     const next: EdgeDef = { ...info.base };
@@ -1782,7 +1884,7 @@ function renameNode(src: string, doc: YamlDocument, id: string, newId: string): 
     }
   }
 
-  // 3) 뷰 collapse/expand/match.nodes rewrite
+  // 3) rewrite view collapse/expand/match.nodes
   const views = doc.get("views", true);
   if (YAML.isSeq(views)) {
     for (const v of views.items) {
@@ -1815,18 +1917,18 @@ function rewriteScalarSeq(src: string, seq: YAML.YAMLSeq, from: string, to: stri
 
 function addEdge(src: string, doc: YamlDocument, edge: EdgeDef, index?: number): Edit {
   const str = serializeEdgeString(edge);
-  const quoted = JSON.stringify(str); // R4: 항상 인용해 #tag 소실 방지
+  const quoted = JSON.stringify(str); // R4: always quote so #tag is not lost
   const edgeItem = (dashIndent: number): string => `${pad(dashIndent)}- ${quoted}\n`;
   const root = rootMap(doc);
   const edgesPair = pairOf(root, "edges");
   if (edgesPair && isEmptySeqPair(edgesPair)) {
-    // edges 키는 있는데 비어 있다 — 키를 새로 쓰면 중복 키가 된다.
+    // The edges key exists but is empty: writing the key anew would give a duplicate key.
     return fillEmptySeqEdit(src, root, edgesPair, [str], edgeItem);
   }
-  // 빈 시퀀스는 위에서 처리했으므로 여기 오는 seq 는 항목이 있다.
+  // Empty sequences were handled above, so a seq reaching here has items.
   const seq = edgesPair?.value;
   if (YAML.isSeq(seq)) {
-    // flow 시퀀스에는 블록 dash 항목을 붙일 수 없다 — 스타일을 유지해 인라인으로 넣는다.
+    // A block dash item cannot be appended to a flow sequence: keep the style and insert inline.
     if (seq.flow === true) return insertFlowSeqItem(src, seq, quoted, index);
     const text = edgeItem(seqItemIndent(src, seq));
     if (index !== undefined && index >= 0 && index < seq.items.length) {
@@ -1838,7 +1940,7 @@ function addEdge(src: string, doc: YamlDocument, edge: EdgeDef, index?: number):
     const prefix = at > 0 && src[at - 1] !== "\n" ? "\n" : "";
     return { start: at, end: at, text: prefix + text };
   }
-  // edges 키 없음 → 문서 끝에 생성
+  // no edges key → create at the end of the document
   const rootEnd = requireRange(rootMap(doc))[2];
   const insOff = Math.min(rootEnd, src.length);
   const prefix = insOff > 0 && src[insOff - 1] !== "\n" ? "\n" : "";
@@ -1854,10 +1956,10 @@ function removeEdge(src: string, doc: YamlDocument, id: string): Edit {
   return removeSeqItemEdit(src, doc, seq, info.item, pair ?? null);
 }
 
-/** EdgeString 문법으로 표현 가능한 필드 집합(§10). 이 밖의 필드가 있으면 객체 표기 필수. */
+/** Set of fields expressible in EdgeString syntax (§10). Any other field requires object notation. */
 const EDGE_STRING_FIELDS = new Set(["from", "to", "kind", "tags", "label"]);
 
-/** 변경 결과가 EdgeString 으로 무손실 왕복되면 그 문자열을, 아니면 null. */
+/** The string if the result of the change round-trips losslessly as EdgeString, else null. */
 function edgeStringIfExpressible(next: Record<string, unknown>): string | null {
   if (!Object.keys(next).every((k) => EDGE_STRING_FIELDS.has(k))) return null;
   const s = serializeEdgeString(next as unknown as EdgeDef);
@@ -1876,17 +1978,20 @@ function edgeStringIfExpressible(next: Record<string, unknown>): string | null {
 }
 
 /**
- * 이 항목이 **문자열 표기로 옮길 수 없는 것**을 갖고 있는가 — 주석·앵커·태그.
+ * Does this item hold **something that cannot move to string notation**: comments, anchors, tags.
  *
- * §10.1 은 객체 엣지의 강등을 *"승격의 대칭 — 문자열 표기로 강등 … **무손실 왕복이 확인될 때만**"*
- * 으로 조건화했는데, `edgeStringIfExpressible` 은 **필드 표현 가능성만** 확인하고 주석은 세지 않았다.
- * 그래서 항목을 통째로 문자열로 갈아치우며 그 안 주석이 조용히 사라졌다 — 진단 0건, 손상 가드도
- * 유효 YAML 이라 침묵. **출하된 버튼 둘이 오늘 그 경로를 밟는다**: 엣지 인스펙터의 waypoints
- * "모두 제거" 와 마지막 waypoint 더블클릭 제거(백로그 #11 조사에서 실측).
+ * §10.1 conditions the downgrade of an object edge on *"the mirror of promotion: downgrade to string
+ * notation … **only when a lossless round trip is confirmed**"*, but `edgeStringIfExpressible` checked
+ * **only field expressibility** and did not count comments. So it replaced the whole item with a
+ * string and the comments inside silently vanished: 0 diagnostics, and the corruption guard stayed
+ * silent since the YAML was valid. **Two shipped buttons take that path today**: "Remove all"
+ * waypoints in the edge inspector and removing the last waypoint by double-click (measured in the
+ * backlog #11 investigation).
  *
- * 그러므로 강등하지 않고 객체 표기를 유지한다 — §10.1 의 조건을 글자 그대로 구현하는 것이고,
- * 주석을 어디로 옮길지 정하는 #52 판단을 새로 만들지 않는다(옮기지 않으니까). 대가는 규범 표기가
- * 아닌 객체 엣지가 남는 것인데, 그것은 같은 문장이 이미 허용한 결과다.
+ * So it does not downgrade and keeps object notation: this implements the condition of §10.1
+ * literally, and does not create a new #52 judgment about where to move the comment (because it is
+ * not moved). The price is an object edge left in non-canonical notation, a result the same sentence
+ * already allows.
  */
 function hasUnportableTrivia(node: YNode): boolean {
   let found = false;
@@ -1915,43 +2020,50 @@ function setEdgeField(src: string, doc: YamlDocument, id: string, field: string,
 
   if (YAML.isMap(item)) {
     /**
-     * 객체 엣지 → 문자열 표기 **강등**. §10.1 의 조건을 글자대로 구현한다(백로그 #76, 결정 (a)):
+     * **Downgrade** of an object edge → string notation. Implements the condition of §10.1 literally
+     * (backlog #76, decision (a)):
      *
-     * > *"객체 엣지에서 EdgeString **표현 불가 필드를 제거** … `waypoints`/`style` 등을 지워
-     * > `from/to/kind/tags/label` 만 남으면 규범 표기인 문자열로 되돌린다(무손실 왕복이 확인될 때만)"*
+     * > *"**Removing a field that EdgeString cannot express** from an object edge … when `waypoints`/`style`
+     * > etc. are deleted and only `from/to/kind/tags/label` remain, return it to the string, which is the
+     * > canonical notation (only when a lossless round trip is confirmed)"*
      *
-     * **강등은 제거가 촉발한다 — 값 편집은 표기를 건드리지 않는다.** 예전에는 무엇을 했는지 보지
-     * 않고 **사후 필드 집합**만 봤다. 그래서 손으로 맵 표기를 고른 엣지에서 `kind` 를 한 번 바꾸면
-     * 항목이 통째로 한 줄 문자열이 됐다(실측):
+     * **Downgrade is triggered by removal: value edits leave the notation alone.** It used to ignore what
+     * had been done and looked only at **the resulting set of fields**. So changing `kind` once on an edge
+     * whose map notation was chosen by hand turned the whole item into a one-line string (measured):
      *
-     *     - {from: a, to: b, kind: auth, label: "세션"}   →   - "a -> b : data | 세션"
+     *     - {from: a, to: b, kind: auth, label: "session"}   →   - "a -> b : data | session"
      *
-     * 표 머리가 `(그 외 무변경)` 이고 §10.2 가 diff 안정성을 두 번 근거로 드는 문서에서 그것은
-     * 과잉이다 — 게다가 **undo 는 값·부모를 되돌리지만 표기는 되돌리지 않는다**(#74 와 같은 부류의
-     * 손실). 그 충돌에 판례가 없어 #76 으로 세웠고 (a) 로 결정했다.
+     * In a document where the table header says `(everything else unchanged)` and §10.2 cites diff
+     * stability twice, that is excessive; moreover **undo restores the value and the parent but not the
+     * notation** (the same class of loss as #74). There was no precedent for that conflict, so #76 was
+     * raised and decided as (a).
      *
-     * 조건 둘을 모두 만족해야 강등한다:
-     * 1. 이번 op 이 건드린 필드가 **EdgeString 으로 표현 불가**다(`waypoints`·`style`·`fromSide` 등).
-     *    표현 가능한 필드(`label` 등)를 지운 것은 스펙이 말한 촉발 조건이 아니다.
-     * 2. 남은 필드가 전부 표현 가능하고(`edgeStringIfExpressible`) 항목에 주석·앵커·태그가 없다
-     *    (`hasUnportableTrivia` — 무손실 왕복 조건, 백로그 #11 에서 실측한 그 손실).
+     * Downgrade only when both conditions hold:
+     * 1. The field this op touched **cannot be expressed in EdgeString** (`waypoints`, `style`,
+     *    `fromSide` etc.). Deleting an expressible field (`label` etc.) is not the trigger the spec means.
+     * 2. All remaining fields are expressible (`edgeStringIfExpressible`) and the item has no comment,
+     *    anchor or tag (`hasUnportableTrivia`: the lossless round trip condition, the loss measured in
+     *    backlog #11).
      *
-     * **`value === undefined`(제거인가)를 따로 보지 않는다.** 표현 불가 필드에 값을 *넣으면* 그 키가
-     * `next` 에 남아 `edgeStringIfExpressible` 이 어차피 `null` 을 준다 — 즉 "제거" 조건은 아래
-     * 표현 가능성 검사에 이미 포함돼 있다. 두 번 쓰면 한쪽만 고쳐질 자리가 생기고, mutant 검증에서
-     * 그 절을 지워도 아무 테스트가 깨지지 않는 것으로 확인했다(#60 의 `verified` 와 같은 판단).
+     * **`value === undefined` (is it a removal) is not checked separately.** If a value is *put* into an
+     * inexpressible field, that key remains in `next` and `edgeStringIfExpressible` gives `null` anyway,
+     * so the "removal" condition is already included in the expressibility check below. Writing it twice
+     * creates a place where only one side gets fixed, and mutant verification confirmed that deleting that
+     * clause breaks no test (the same judgment as `verified` in #60).
      */
     const fieldIsUnportable = !EDGE_STRING_FIELDS.has(field);
     const demoted =
       fieldIsUnportable && !hasUnportableTrivia(item) ? edgeStringIfExpressible(next) : null;
     if (demoted !== null) return replaceValueEdit(src, item, JSON.stringify(demoted));
-    // 아니면 해당 키만 최소 편집 — 표기는 사람이 고른 그대로 남는다.
+    // Otherwise, a minimal edit of just that key: the notation stays as the person chose it.
     return setMapField(src, doc, item, field, value, KNOWN_KEYS.edge);
   }
-  // 문자열 엣지: 변경 후에도 문자열로 표현 가능하면 문자열 유지, 아니면 객체(flow map) 승격 (§10)
+  // String edge: keep the string if it is still expressible after the change, otherwise promote to an
+  // object (flow map) (§10)
   const asString = edgeStringIfExpressible(next);
-  // **먼저 제자리 교체를 시도한다**(백로그 #60) — 값 전체를 재직렬화하면 사람이 맞춘 정렬 공백이
-  // 사라진다. 확신할 수 없는 형태는 `null` 이 되어 아래 재직렬화로 후퇴한다.
+  // **Try in-place replacement first** (backlog #60): re-serializing the whole value loses the
+  // alignment spaces a person set. A shape it cannot be sure of returns `null` and falls back to the
+  // re-serialization below.
   if (asString !== null && YAML.isScalar(item)) {
     const inPlace = inPlaceEdgeFieldEdit(src, item, field, value);
     if (inPlace !== null) return inPlace;
@@ -1961,28 +2073,34 @@ function setEdgeField(src: string, doc: YamlDocument, id: string, field: string,
 }
 
 /**
- * EdgeString 스칼라 안에서 **한 필드만** 바꾸는 최소 편집 — 원문 정렬·공백을 그대로 둔다.
+ * Minimal edit that changes **just one field** inside an EdgeString scalar, leaving the source
+ * alignment and spaces as they are.
  *
- * 3단으로 확신을 쌓고, 어느 단계든 확신이 안 서면 `null` 을 돌려 호출자가 재직렬화로 후퇴한다
- * (`anchors.ts` 의 *"불투명으로 후퇴해 거부"* 와 같은 규율 — 틀린 오프셋으로 바이트를 자르지 않는다).
+ * Confidence is built in three steps; if any step is unsure, it returns `null` and the caller falls
+ * back to re-serialization (the same discipline as *"retreat to opaque and reject"* in `anchors.ts`:
+ * never cut bytes at a wrong offset).
  *
- * 1. **값 오프셋 확정** — 인용 스타일마다 값이 시작하는 자리가 다르다. 이스케이프·줄접힘이 있으면
- *    소스 슬라이스와 파싱된 값이 달라지므로 거부한다(그때 스팬 산술이 어긋난다).
- * 2. **스팬 확정** — `edgeStringFieldSpan`(core)이 파서의 벗기기 순서를 되짚어 준다. 그 함수가
- *    자기검증까지 하므로 여기서 값 수준의 의미는 이미 보장돼 있다.
- * 3. **사후 재파싱** — YAML 수준의 함정이 남는다. 비인용 스칼라에서 공백 뒤 `#` 는 **주석**이라
- *    라벨·태그가 조용히 잘린다(실측: `- a -> b:k | 라벨` 의 라벨을 `샵 #포함` 으로 바꾸면 YAML 오류
- *    0건인데 값이 `샵` 이 된다). 편집한 소스를 다시 파싱해 **그 항목이 여전히 같은 엣지이고 의도한
- *    값이 살아남았는지** 확인한 뒤에만 돌려준다.
+ * 1. **Fix the value offset**: where the value starts differs per quoting style. With escapes or line
+ *    folding the source slice differs from the parsed value, so reject (the span arithmetic would be
+ *    off).
+ * 2. **Fix the span**: `edgeStringFieldSpan` (core) traces back the parser's stripping order. It even
+ *    verifies itself, so value-level meaning is already guaranteed here.
+ * 3. **Re-parse afterwards**: YAML-level traps remain. In an unquoted scalar a `#` after a space is a
+ *    **comment**, so the label or tag is silently cut off (measured: changing the label of
+ *    `- a -> b:k | label` to `shop #item` gives 0 YAML errors but the value becomes `shop`). Return
+ *    only after re-parsing the edited source and confirming **the item is still the same edge and the
+ *    intended value survived**.
  *
- * > [!note] mutant 스윕이 이 방어를 **층으로** 확인했다 — 개별 제거가 서로에게 가려진다
- * > `1)` 의 인용 오프셋 검사와 `3)` 의 YAML 오류 검사를 각각 지워 봐도 테스트가 깨지지 않았다.
- * > 다른 층이 같은 입력을 잡기 때문이다(오프셋이 어긋나면 사후 재파싱이 걸러 내고, 그 반대도 된다).
- * > 그래서 **남긴다** — 논리적으로 서로를 포함하지 않고, 열거하지 못한 입력(단일 인용 `''`·블록
- * > 스칼라·flow 시퀀스)에서 각자 다른 실패를 막는 값싼 선행조건이다. `anchors.ts` 가 *"찾은 이름이
- * > `node.anchor` 와 다르면 불투명으로 후퇴해 거부"* 로 같은 규율을 쓴다: **틀린 오프셋으로 바이트를
- * > 자르지 않는다.** 반대로 `edgeStringFieldSpan` 에 뒀던 태그 전용 가드는 자기검증에 **논리적으로
- * > 포함돼** 지웠다(그 파일의 주석 참조) — 구분 기준은 "지우면 조용히 깨지는가" 다.
+ * > [!note] A mutant sweep confirmed this defense **as layers**: individual removals mask each other
+ * > Removing the quote offset check of `1)` or the YAML error check of `3)` on its own broke no test,
+ * > because another layer catches the same input (a wrong offset is filtered by the after-the-fact
+ * > re-parse, and vice versa). So they are **kept**: neither logically contains the other, and they
+ * > are cheap preconditions that each block a different failure on inputs not enumerated (single-quote
+ * > `''`, block scalars, flow sequences). `anchors.ts` follows the same discipline with *"if the name
+ * > found differs from `node.anchor`, retreat to opaque and reject"*: **never cut bytes at a wrong
+ * > offset.** By contrast, the tag-only guard that was in `edgeStringFieldSpan` was **logically
+ * > contained** in the self-verification and was removed (see the comment in that file). The
+ * > criterion is "does removing it break silently".
  */
 function inPlaceEdgeFieldEdit(
   src: string,
@@ -1996,25 +2114,26 @@ function inPlaceEdgeFieldEdit(
   const r = (item as YAML.Node).range;
   if (r == null) return null;
 
-  // ── 1) 값 오프셋
+  // ── 1) value offset
   let valueStart: number;
   const style = item.type;
   if (style === "QUOTE_DOUBLE" || style === "QUOTE_SINGLE") {
-    // 인용 부호 안쪽이 값과 **글자 그대로** 같을 때만 — 이스케이프가 있으면 오프셋이 밀린다.
+    // Only when the inside of the quotes equals the value **character for character**: escapes shift the
+    // offset.
     if (src.slice(r[0] + 1, r[1] - 1) !== raw) return null;
     valueStart = r[0] + 1;
   } else if (style === "PLAIN") {
     if (src.slice(r[0], r[0] + raw.length) !== raw) return null;
     valueStart = r[0];
   } else {
-    return null; // BLOCK_LITERAL/BLOCK_FOLDED — 줄바꿈이 섞여 스팬을 신뢰할 수 없다
+    return null; // BLOCK_LITERAL/BLOCK_FOLDED: newlines are mixed in, so the span cannot be trusted
   }
 
-  // ── 2) 스팬
+  // ── 2) span
   const span = edgeStringFieldSpan(raw, field, value as string | readonly string[] | undefined);
   if (span === null) return null;
-  // 새 텍스트를 호스트 인용 스타일로 이스케이프한다. 예전 경로는 `JSON.stringify(전체)` 라 이 문제를
-  // 공짜로 피하고 있었으므로 빼먹으면 회귀다.
+  // Escape the new text in the host quoting style. The old path was `JSON.stringify(whole)` and avoided
+  // this problem for free, so omitting it is a regression.
   let text = span.text;
   if (style === "QUOTE_DOUBLE") text = JSON.stringify(text).slice(1, -1);
   else if (style === "QUOTE_SINGLE") {
@@ -2023,7 +2142,7 @@ function inPlaceEdgeFieldEdit(
   }
   const edit: Edit = { start: valueStart + span.start, end: valueStart + span.end, text };
 
-  // ── 3) 사후 재파싱 — 이 항목이 여전히 같은 엣지인가
+  // ── 3) re-parse afterwards: is this item still the same edge
   const patched = src.slice(0, edit.start) + edit.text + src.slice(edit.end);
   let check: { data: unknown; doc: YamlDocument };
   try {
@@ -2039,11 +2158,12 @@ function inPlaceEdgeFieldEdit(
   const reparsed = parseEdgeString(String(found.item.value));
   if ("error" in reparsed) return null;
   /**
-   * **의도한 값이 살아남았는가** — 여기까지 왔어도 YAML 이 값을 먹을 수 있다.
+   * **Did the intended value survive**: even having got this far, YAML can eat the value.
    *
-   * 비인용 스칼라에서 `#` 는 **주석**이다: `- a -> b:k | L` 의 라벨을 `has#hash` 로 바꾸면 소스는
-   * 문법 오류 없이 통과하는데 값이 `a -> b:k | has` 로 잘려 라벨이 `has` 가 된다(실측). 위 셋만
-   * 보면(오류 0 · 스칼라 유지 · 파싱 성공) 그 손실을 못 잡는다.
+   * In an unquoted scalar `#` is a **comment**: changing the label of `- a -> b:k | L` to `has#hash`
+   * passes with no syntax error, but the value is cut to `a -> b:k | has` and the label becomes `has`
+   * (measured). Looking only at the three above (0 errors, still a scalar, parses) cannot catch that
+   * loss.
    */
   const got = field === "kind" ? reparsed.edge.kind : field === "tags" ? reparsed.edge.tags : reparsed.edge.label;
   const want = field === "tags" ? (Array.isArray(value) ? [...(value as string[])] : value) : value;
@@ -2053,7 +2173,7 @@ function inPlaceEdgeFieldEdit(
 
 // ── edge.reverse ───────────────────────────────────────────────────
 
-/** 항목 안에 앵커나 별칭이 있는가 — 있으면 자리를 맞바꾸는 편집이 공유 값을 건드리거나 순서를 깬다. */
+/** Is there an anchor or alias inside the item: if so, a swap edit would touch shared values or break order. */
 function hasAnchorOrAlias(node: YNode): boolean {
   let found = Boolean((node as YAML.Node).anchor) || YAML.isAlias(node);
   YAML.visit(node as YAML.Node, {
@@ -2073,18 +2193,20 @@ function hasAnchorOrAlias(node: YNode): boolean {
 }
 
 /**
- * 방향 반전의 소스 편집(03-ux §8.2, 백로그 #85) — 표기를 바꾸지 않고 **자리만** 맞바꾼다.
+ * Source edit for reversing direction (03-ux §8.2, backlog #85): swaps **only the places**, without
+ * changing the notation.
  *
- * - 문자열 엣지: `reverseEdgeString`(core)이 두 id 자리를 원래 폭 그대로 바꾼다. 확신이 안 서면
- *   재직렬화로 후퇴한다(`setEdgeField` 와 같은 순서).
- * - 객체 엣지: `from`·`to` 값의 **원문 조각**을 맞바꾼다. 인용 스타일까지 그대로 옮겨 간다.
- *   `fromSide`/`toSide` 는 둘 다 있으면 값을, 하나만 있으면 키 이름을 바꾼다(core `reverseEdgeDef`
- *   가 존재 여부까지 맞바꾸는 것과 같은 결과). `waypoints` 는 다시 파싱한 뒤 `setEdgeField` 로
- *   뒤집은 목록을 쓴다.
+ * - String edge: `reverseEdgeString` (core) swaps the two id places at their original widths. If
+ *   unsure, falls back to re-serialization (the same order as `setEdgeField`).
+ * - Object edge: swaps the **source text pieces** of the `from` and `to` values. The quoting style
+ *   moves along. For `fromSide`/`toSide`, swaps the values if both exist and renames the key if only
+ *   one does (the same result as core `reverseEdgeDef` swapping presence too). For `waypoints`,
+ *   re-parses and then writes the reversed list with `setEdgeField`.
  *
- * 앵커·별칭이 걸린 항목은 거부한다. 앵커 정의를 바꾸면 별칭 자리도 따라 바뀌는데 core 는 이 항목만
- * 바꾸므로 doc↔source 가 갈린다(ADR 0006 이 막는 "조용한 분기"). 별칭 항목(`- *e`)은 애초에
- * `edgeInfos` 가 보지 않아 "엣지 없음" 으로 끝난다.
+ * Items involving anchors or aliases are rejected. Changing an anchor definition changes the alias
+ * sites too, while core changes only this item, so doc↔source diverge (the "silent divergence" ADR
+ * 0006 blocks). An alias item (`- *e`) is not seen by `edgeInfos` in the first place and ends as
+ * "no such edge".
  */
 function reverseEdge(src: string, doc: YamlDocument, id: string): string {
   const info = edgeInfos(doc).find((e) => e.id === id);
@@ -2117,7 +2239,8 @@ function reverseEdge(src: string, doc: YamlDocument, id: string): string {
     throw new SourcePatchError(`This edge notation cannot be reversed: ${id}`);
   }
 
-  // 사후 확인 — 같은 자리의 엣지가 의도한 정의가 됐는가. 어긋나면 바이트를 내보내지 않는다.
+  // Check afterwards: did the edge in the same place become the intended definition. If not, emit no
+  // bytes.
   const { doc: after } = parseDocument(out);
   const got = edgeInfos(after).find((e) => e.index === info.index)?.base;
   const norm = (e: EdgeDef | undefined) => {
@@ -2130,7 +2253,7 @@ function reverseEdge(src: string, doc: YamlDocument, id: string): string {
   return out;
 }
 
-/** EdgeString 스칼라의 두 id 자리를 제자리에서 맞바꾼다. 확신이 안 서면 `null`(`inPlaceEdgeFieldEdit` 와 같은 규율). */
+/** Swaps the two id places of an EdgeString scalar in place. `null` if unsure (same discipline as `inPlaceEdgeFieldEdit`). */
 function inPlaceReverseEdit(src: string, item: YAML.Scalar): Edit | null {
   if (typeof item.value !== "string") return null;
   const raw = item.value;
@@ -2155,7 +2278,7 @@ function inPlaceReverseEdit(src: string, item: YAML.Scalar): Edit | null {
   return { start: valueStart, end: valueStart + raw.length, text };
 }
 
-/** 객체 엣지의 `from`/`to`(·`fromSide`/`toSide`) 자리를 맞바꾸는 편집들. */
+/** Edits that swap the `from`/`to` (and `fromSide`/`toSide`) places of an object edge. */
 function swapMapEndpoints(src: string, map: YAML.YAMLMap): Edit[] {
   const pair = (k: string) => map.items.find((p) => keyName(p) === k);
   const slice = (n: unknown): { start: number; end: number; text: string } => {
@@ -2185,10 +2308,12 @@ function swapMapEndpoints(src: string, map: YAML.YAMLMap): Edit[] {
 // ── view.upsert / remove ───────────────────────────────────────────
 
 /**
- * 값 하나가 같은가 — 키 순서에 무관한 깊은 비교. **안 바뀐 필드를 건드리지 않기 위한 판정**이다.
+ * Are two values equal: a deep comparison independent of key order. It is **the test for not touching
+ * unchanged fields**.
  *
- * `JSON.stringify` 비교로는 부족하다: `{kinds: [a], mode: any}` 와 `{mode: any, kinds: [a]}` 는
- * 같은 뷰인데 문자열이 다르다. 그 차이로 편집을 내면 안 바뀐 필드의 바이트가 재작성된다.
+ * A `JSON.stringify` comparison is not enough: `{kinds: [a], mode: any}` and `{mode: any, kinds: [a]}`
+ * are the same view but different strings. Emitting an edit for that difference rewrites the bytes of
+ * an unchanged field.
  */
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -2204,50 +2329,57 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * 기존 뷰 항목을 **필드 단위로** 고친다 — 항목을 통째로 다시 쓰지 않는다(백로그 #80).
+ * Modifies an existing view item **field by field**, without rewriting the whole item (backlog #80).
  *
- * ## 왜 통째 재작성이 문제였나
+ * ## Why rewriting the whole item was a problem
  *
- * `serializeSeqItem` 은 원문 표기를 아예 보지 않는다. 그래서 값을 **한 글자도 안 바꾼**
- * `view.upsert` 만으로도 출하 픽스처가 다시 써졌다(실측): 한 줄 flow 뷰
- * `- {id: auth-view, label: 인증, match: {kinds: [auth]}, default: true}` 가 **6줄 블록으로
- * 폭발**하고(101줄 → 106줄), 이미 블록인 뷰도 안쪽 `match: {tags: [bedrock]}` 이 3줄로 터졌다.
- * 항목 안 줄끝 주석도 함께 사라졌다.
+ * `serializeSeqItem` does not look at the source notation at all. So a `view.upsert` that changed **not
+ * one character** of the values rewrote the shipped fixture (measured): the one-line flow view
+ * `- {id: auth-view, label: Auth, match: {kinds: [auth]}, default: true}` **blew up into a 6-line
+ * block** (101 lines → 106 lines), and in a view already in block style the inner
+ * `match: {tags: [bedrock]}` burst into 3 lines. End-of-line comments inside the item vanished too.
  *
- * ## 왜 지금까지 안 고쳤나 — 그리고 무엇이 바뀌었나
+ * ## Why it was not fixed until now, and what changed
  *
- * `comments.test.ts` 가 이 동작을 **현행 고정**으로 잠가 두고 근거 셋을 적어 뒀다. 그중 둘이 닫혔다:
- * - 필드 단위는 앵커를 **보존**하게 되어 #9(앵커 값 치환의 doc↔source 의미 분기)에 들어간다 →
- *   **#9 는 #56 Phase 2 가 닫았다.** 이제 `planAnchorWrite`(ADR 0006 Phase 2)가 그 정책을 갖는다.
- * - 주석 "소실" 을 "낡음" 으로 바꾸는 판단은 #52 미결 → **#52 는 (a) 현행 유지로 확정**됐다.
+ * `comments.test.ts` locked this behavior as **the pinned status quo** and listed three reasons. Two
+ * were closed:
+ * - Field granularity **preserves** anchors and so runs into #9 (doc↔source semantic divergence on
+ *   anchored value replacement) → **#9 was closed by #56 Phase 2.** `planAnchorWrite` (ADR 0006
+ *   Phase 2) now holds that policy.
+ * - The judgment to turn comment "loss" into "staleness" was #52, undecided → **#52 was settled as
+ *   (a) keep the current behavior.**
  *
- * 셋째 지적("core 는 `structuredClone` 통째 교체라 필드 단위는 op 의미의 재정의다")은 살아 있고,
- * **결과 문서가 같으면 계약 위반이 아니다** 로 답한다: 아래 루프는 원문에만 있는 키를 지우고
- * 새 값에만 있는 키를 넣으므로 doc 결과가 통째 교체와 동일하다(테스트가 `hashValue` 로 고정).
+ * The third point ("core replaces the whole thing via `structuredClone`, so field granularity
+ * redefines the op's meaning") is still live, and the answer is **it is no contract violation if the
+ * resulting document is the same**: the loop below deletes keys that exist only in the source and adds
+ * keys that exist only in the new value, so the doc result is identical to whole replacement (a test
+ * pins this with `hashValue`).
  *
- * ## 왜 편집마다 다시 파싱하나
+ * ## Why re-parse on every edit
  *
- * `setMapField` 는 **추가**할 때 앵커 pair 의 값 끝에 줄을 붙인다. 필드 둘을 한꺼번에 추가하면
- * 같은 offset 을 두 편집이 노려 순서가 불안정해진다. op 사이에 재파싱하는 `applyOpsToSourceReported`
- * 와 같은 이유로 여기서도 필드마다 다시 읽는다 — 뷰 필드는 최대 11개라 비용이 무의미하다.
+ * When **adding**, `setMapField` appends a line at the value end of the anchor pair. Adding two fields
+ * at once, two edits aim at the same offset and the order becomes unstable. For the same reason as
+ * `applyOpsToSourceReported`, which re-parses between ops, it is re-read per field here too: a view has
+ * at most 11 fields, so the cost is negligible.
  */
 function upsertViewFields(src: string, viewId: string, next: Record<string, unknown>): string {
   let out = src;
   for (const field of viewFieldsToTouch(src, viewId, next)) {
     const { data, doc } = parseDocument(out);
     const map = findViewMap(doc, viewId);
-    // 도달할 수 없다 — 호출부가 찾아서 넘기고 `id` 는 `sameValue` 가 걸러 안 바뀐다. 그래도
-    // `break` 로 조용히 멈추면 **반쯤 편집된 소스**가 나가므로 던진다(손상 가드가 op 를 취소한다).
+    // Unreachable: the caller finds and passes it, and `id` is filtered by `sameValue` and does not
+    // change. Still, stopping quietly with `break` would emit a **half-edited source**, so throw (the
+    // corruption guard cancels the op).
     if (map === undefined) throw new SourcePatchError(`No such view: ${viewId}`);
     const cur = (findViewData(data, viewId) ?? {})[field];
     const want = next[field];
-    if (sameValue(cur, want)) continue; // **안 바뀐 필드는 바이트를 건드리지 않는다**
+    if (sameValue(cur, want)) continue; // **Unchanged fields: do not touch their bytes**
     out = applyEdits(out, [setMapField(out, doc, map, field, want, KNOWN_KEYS.view)]);
   }
   return out;
 }
 
-/** 손댈 필드 = (원문에 있는 키) ∪ (새 값의 키). 전자만 있으면 삭제, 후자만 있으면 추가다. */
+/** Fields to touch = (keys in the source) ∪ (keys of the new value). Only in the former: delete; only in the latter: add. */
 function viewFieldsToTouch(src: string, viewId: string, next: Record<string, unknown>): string[] {
   const map = findViewMap(parseDocument(src).doc, viewId);
   const existing = map === undefined ? [] : map.items.map((p) => keyName(p) ?? "").filter((k) => k !== "");
@@ -2271,20 +2403,21 @@ function upsertView(src: string, doc: YamlDocument, view: ViewDef): string {
   const root = rootMap(doc);
   const viewsPair = pairOf(root, "views");
   if (viewsPair && isEmptySeqPair(viewsPair)) {
-    // views 키는 있는데 비어 있다 — 키를 새로 쓰면 중복 키가 된다.
+    // The views key exists but is empty: writing the key anew would give a duplicate key.
     return applyEdits(src, [fillEmptySeqEdit(src, root, viewsPair, [view], (i) => serializeSeqItem(view, i))]);
   }
-  // 빈 시퀀스는 위에서 처리했으므로 여기 오는 seq 는 항목이 있다.
+  // Empty sequences were handled above, so a seq reaching here has items.
   const views = viewsPair?.value;
   if (YAML.isSeq(views)) {
     const idx = views.items.findIndex((v) => YAML.isMap(v) && getStr(v, "id") === view.id);
     if (idx >= 0) {
-      // **기존 항목은 필드 단위로 고친다**(#80) — flow 든 block 이든 원문 표기가 그대로 남는다.
+      // **Existing items are modified field by field** (#80): flow or block, the source notation stays.
       return upsertViewFields(src, view.id, view as unknown as Record<string, unknown>);
     }
     return applyEdits(src, [insertSeqItem(src, views, view)]);
   }
-  // views 키 없음 → 문서 끝 생성. 지킬 원문이 없으므로 재직렬화가 맞다.
+  // no views key → create at the end of the document. There is no source to keep, so re-serialization
+  // is right.
   const rootEnd = requireRange(rootMap(doc))[2];
   const insOff = Math.min(rootEnd, src.length);
   const prefix = insOff > 0 && src[insOff - 1] !== "\n" ? "\n" : "";
@@ -2300,32 +2433,37 @@ function removeView(src: string, doc: YamlDocument, id: string): Edit {
   return removeSeqItemEdit(src, doc, views, target as YNode, pair ?? null);
 }
 
-// ── node.wrap / unwrap (백로그 #67) ───────────────────────────────
+// ── node.wrap / unwrap (backlog #67) ──────────────────────────────
 //
-// 둘 다 **원문을 들어 옮긴다** — `relocateNode` 와 같은 이유다(재직렬화는 주석·flow 표기·컬럼 정렬을
-// 지운다). 원문 이전이 성립하지 않는 표기(flow 시퀀스·flow 컨테이너·내어쓸 공백 부족)에서는 기존 op 의
-// 합성으로 떨어진다. 합성은 각 op 의 기존 가드와 폴백을 그대로 물려받으므로, 빠른 경로가 판단하기
-// 어려운 경우를 거기 맡기면 된다.
+// Both **lift the source text**, for the same reason as `relocateNode` (re-serialization erases
+// comments, flow notation and column alignment). For notations where a source transfer does not work
+// (flow sequence, flow container, not enough space to outdent) they drop to a composition of the
+// existing ops. The composition inherits each op's existing guards and fallbacks, so cases the fast
+// path finds hard to judge can be left to it.
 //
-// **주석은 항목을 따라간다.** 예전 합성(`node.add` + `node.move` × n)은 이동이 주석을 출발지에 남기는
-// 규칙(#52 (a)) 때문에, 묶인 항목 위의 주석이 그룹 블록 아래로 밀려 다음 형제를 설명하는 것처럼
-// 남았다. 여기서는 항목마다 "자기 몫" 을 잘라 함께 옮긴다(`itemChunk`). 이동과 규칙이 다른 이유는,
-// 묶기는 주석과 주인이 **나란히 같은 곳으로** 가기 때문이다 — 구역 헤더든 항목 설명이든 여전히 그
-// 항목 바로 위에 있고, 없어지는 바이트가 없다.
+// **Comments follow their items.** In the old composition (`node.add` + `node.move` × n), because a
+// move leaves comments at the source (#52 (a)), a comment above a grouped item was pushed below the
+// group block and remained as if describing the next sibling. Here each item's "own share" is cut and
+// moved with it (`itemChunk`). The rule differs from a move because in grouping the comment and its
+// owner go **side by side to the same place**: section header or item description, it is still right
+// above that item, and no bytes disappear.
 
 /**
- * 항목의 **자기 몫** — 위쪽 주석 런 + 본문 + 본문보다 깊게 들여쓴 꼬리 주석.
+ * An item's **own share**: the comment run above + the body + trailing comments indented deeper than
+ * the body.
  *
- * `range[2]` 를 쓰지 않는 이유(실측): 블록 맵 항목의 `range[2]` 는 **다음 항목의 설명 주석과 그 줄의
- * 들여쓰기까지** 먹는다(`- id: b ... # c 설명\n  ` 에서 끝난다). 그래서 경계를 들여쓰기로 직접 가른다.
+ * Why `range[2]` is not used (measured): a block map item's `range[2]` eats **up to the next item's
+ * description comment and that line's indentation** (it ends at `- id: b ... # c description\n  `).
+ * So the boundary is cut by indentation directly.
  *
- * - 위쪽: dash 칸 이하로 들여쓴 주석 줄은 이 항목의 것이다(#38 의 `insertPointBefore` 와 같은 판정에
- *   들여쓰기 조건을 더했다). 런 맨 앞의 빈 줄은 넣지 않는다 — 넣으면 `children:` 바로 아래가 빈 줄로
- *   시작한다. 런 **가운데**의 빈 줄은 주석 사이에 있으므로 함께 간다.
- * - 아래쪽: dash 칸보다 **깊게** 들여쓴 줄은 전부 이 항목의 것이다. 주석도 마찬가지라, 깊은 주석은
- *   안쪽 꼬리로 따라오고 얕은 주석은 다음 항목의 설명으로 남는다.
+ * - Above: comment lines indented at or below the dash column belong to this item (the same test as
+ *   `insertPointBefore` of #38, plus an indentation condition). Blank lines at the head of the run are
+ *   left out: including them would start right under `children:` with a blank line. Blank lines **in
+ *   the middle** of the run are between comments, so they go along.
+ * - Below: every line indented **deeper** than the dash column belongs to this item. Comments too, so a
+ *   deep comment follows as an inner tail and a shallow one stays as the next item's description.
  *
- * 끝은 언제나 줄 시작이다(마지막 줄에 개행이 없는 파일 끝만 예외).
+ * The end is always a line start (except at the end of a file whose last line has no newline).
  */
 function itemChunk(src: string, item: YNode, dashCol: number): { start: number; end: number } {
   const r = requireRange(item);
@@ -2337,15 +2475,16 @@ function itemChunk(src: string, item: YNode, dashCol: number): { start: number; 
     const line = src.slice(ls, run - 1);
     const t = line.trim();
     if (t.startsWith("#")) {
-      if (leadingSpaces(src, ls) > dashCol) break; // 앞 항목 안쪽의 꼬리 주석
+      if (leadingSpaces(src, ls) > dashCol) break; // the trailing comment inside the previous item
       start = ls;
     } else if (t !== "") break;
     run = ls;
   }
-  // 아래쪽은 **줄 단위로만** 가른다 — dash 칸보다 깊게 들여쓴 줄은 전부 이 항목의 것이다(본문 연속행,
-  // 블록 스칼라 내용, 안쪽 꼬리 주석). `range[1]` 도 믿지 않는다: 자식 seq 의 마지막 항목 뒤에 꼬리
-  // 주석이 있으면 컨테이너의 `range[1]` 이 다음 형제 줄 한가운데서 끝난다(실측). 빈 줄은 뒤에 깊은
-  // 줄이 또 올 때만 함께 간다(블록 스칼라 안의 빈 줄).
+  // Below is cut **by lines only**: every line indented deeper than the dash column belongs to this item
+  // (body continuation lines, block scalar content, inner trailing comments). `range[1]` is not trusted
+  // either: with a trailing comment after the last item of a child seq, the container's `range[1]` ends
+  // in the middle of the next sibling's line (measured). A blank line goes along only when a deeper line
+  // follows it (a blank line inside a block scalar).
   let end = lineEndAfter(src, Math.max(r[0], lineStart));
   let probe = end;
   while (probe < src.length) {
@@ -2361,18 +2500,18 @@ function itemChunk(src: string, item: YNode, dashCol: number): { start: number; 
   return { start, end };
 }
 
-/** `at` 이 든 줄의 끝(개행 다음). 개행이 없으면 파일 끝. */
+/** End of the line containing `at` (after the newline). End of file if there is no newline. */
 function lineEndAfter(src: string, at: number): number {
   const nl = src.indexOf("\n", at);
   return nl < 0 ? src.length : nl + 1;
 }
 
-/** 원문 조각들을 이어 붙인다 — 파일 끝에서 잘려 개행이 없는 조각에 개행을 채운다. */
+/** Joins source pieces, adding a newline to a piece cut at the end of the file without one. */
 function joinChunks(chunks: readonly string[]): string {
   return chunks.map((c) => (c.endsWith("\n") ? c : `${c}\n`)).join("");
 }
 
-/** 그 노드의 부모 id(루트면 `null`). 없으면 `undefined`. */
+/** That node's parent id (`null` for the root). `undefined` if there is no such node. */
 function parentIdOf(seq: YAML.YAMLSeq, id: string, parent: string | null = null): string | null | undefined {
   for (const it of seq.items) {
     if (!YAML.isMap(it)) continue;
@@ -2387,8 +2526,9 @@ function parentIdOf(seq: YAML.YAMLSeq, id: string, parent: string | null = null)
 }
 
 /**
- * `node.wrap` — core 와 같은 가드(빈 목록·중복·없는 노드·형제 아님·컨테이너 id 충돌)를 먼저 본다.
- * 컨테이너는 **첫 항목(문서 순서) 자리**에 들어가고, 자식 순서는 `ids` 순서다(core 계약).
+ * `node.wrap`: checks the same guards as core first (empty list, duplicates, missing node, not
+ * siblings, container id conflict). The container goes into **the first item's position (document
+ * order)**, and the children are ordered as in `ids` (core contract).
  */
 function wrapNode(src: string, doc: YamlDocument, ids: readonly string[], container: NodeDef): string {
   if (ids.length === 0) throw new SourcePatchError("Nothing to wrap");
@@ -2408,7 +2548,8 @@ function wrapNode(src: string, doc: YamlDocument, ids: readonly string[], contai
     assertAliasesAfterAnchors(inPlace, ids.join(", "), "Group");
     return inPlace;
   }
-  // 합성 폴백 — 플레이스홀더 자식을 둔다(빈 컨테이너로 옮기면 이동이 재직렬화로 떨어진다, `grouping.ts`).
+  // Composition fallback: keep a placeholder child (moving into an empty container drops the move to
+  // re-serialization, `grouping.ts`).
   const parentId = parentIdOf(nodesSeqOf(doc), ids[0]!) ?? null;
   let tmp = `${container.id}-tmp`;
   while (locateNode(doc, tmp)) tmp = `${tmp}_`;
@@ -2421,11 +2562,12 @@ function wrapNode(src: string, doc: YamlDocument, ids: readonly string[], contai
 }
 
 /**
- * 원문 이전 경로. 성립하지 않으면 `null`.
+ * Source transfer path. `null` if it does not work.
  *
- * 문서 순서로 이웃한 두 항목을 함께 묶으면, 뒤 항목의 몫은 **앞 항목의 끝에서** 시작한다 — 사이의 빈
- * 줄·주석이 전부 따라간다. 그래서 연속 선택의 몫은 원문의 한 구간이 되고, 풀면(`unwrapInPlace`) 같은
- * 바이트가 같은 자리로 돌아온다.
+ * When two items adjacent in document order are grouped together, the later item's share starts **at
+ * the end of the earlier one**: all blank lines and comments between them follow. So the share of a
+ * contiguous selection is one section of the source, and ungrouping (`unwrapInPlace`) returns the
+ * same bytes to the same place.
  */
 function wrapInPlace(src: string, seq: YAML.YAMLSeq, locs: readonly NodeLoc[], head: Omit<NodeDef, "children">): string | null {
   if (seq.flow === true) return null;
@@ -2438,7 +2580,8 @@ function wrapInPlace(src: string, seq: YAML.YAMLSeq, locs: readonly NodeLoc[], h
     const prev = chunkAt.get(i - 1);
     chunkAt.set(i, prev ? { start: prev.end, end: own.end } : own);
   }
-  // 컨테이너의 키는 dash + 2 칸, 자식 dash 는 키 칸 + 2(`addChildrenKey` 와 같은 관례) — 그래서 +4.
+  // The container's keys are at dash + 2 columns and the child dash at key column + 2 (same convention
+  // as `addChildrenKey`), hence +4.
   const shift = 4;
   const children: string[] = [];
   for (const l of locs) {
@@ -2454,15 +2597,17 @@ function wrapInPlace(src: string, seq: YAML.YAMLSeq, locs: readonly NodeLoc[], h
 }
 
 /**
- * `node.unwrap` — 컨테이너를 자식들로 치환한다(순서 유지). 컨테이너 자신의 위쪽 주석은 그 자리에
- * 남고, 컨테이너의 다른 키는 컨테이너와 함께 사라진다(core 도 그 정의를 버리고 역연산에만 싣는다).
+ * `node.unwrap`: replaces the container with its children (order kept). The comment above the
+ * container stays in place, and the container's other keys disappear with it (core discards that
+ * definition too and carries it only in the inverse op).
  */
 function unwrapNode(src: string, doc: YamlDocument, id: string): string {
   const loc = locateNode(doc, id);
   if (!loc) throw new SourcePatchError(`No such node: ${id}`);
   const inPlace = unwrapInPlace(src, doc, loc);
   if (inPlace !== null) return inPlace;
-  // 합성 폴백 — 자식을 하나씩 컨테이너 자리 앞으로 올리고, 빈 컨테이너를 지운다.
+  // Composition fallback: lift the children one by one in front of the container's position, then delete
+  // the empty container.
   const parentId = parentIdOf(nodesSeqOf(doc), id) ?? null;
   const ch = pairOf(loc.map, "children")?.value;
   const childIds = YAML.isSeq(ch) ? ch.items.filter(YAML.isMap).map((m) => getStr(m, "id")!) : [];
@@ -2481,13 +2626,14 @@ function unwrapInPlace(src: string, doc: YamlDocument, loc: NodeLoc): string | n
   const childDash = seqItemIndent(src, ch);
   const items = ch.items as YNode[];
   const outer = itemChunk(src, loc.map, dash);
-  // `children` 가 마지막 키면 컨테이너 몫의 끝까지(자식 뒤에 붙은 컨테이너 수준 주석 포함) 올린다.
-  // 아니면 뒤따르는 키는 컨테이너 데이터라 함께 버린다.
+  // If `children` is the last key, lift up to the end of the container's share (including
+  // container-level comments after the children). Otherwise the following keys are container data and
+  // are discarded with it.
   const isLast = loc.map.items[loc.map.items.length - 1] === chPair;
   const liftStart = itemChunk(src, items[0]!, childDash).start;
   const liftEnd = isLast ? outer.end : itemChunk(src, items[items.length - 1]!, childDash).end;
-  // 사라지는 부분(컨테이너 머리·다른 키)에 앵커가 있으면 합성으로 보낸다 — `node.remove` 의 가드가
-  // 별칭이 남는지 판정하고 사유를 말한다.
+  // If the disappearing part (container head, other keys) has an anchor, send it to the composition:
+  // the guard of `node.remove` judges whether aliases remain and states the reason.
   const graph = extractAnchorGraph(doc, src);
   const ownStart = itemLineStart(src, loc.map);
   if (graph.entries.some((e) => e.definition.range[0] >= ownStart && e.definition.range[0] < outer.end && (e.definition.range[0] < liftStart || e.definition.range[0] >= liftEnd))) {

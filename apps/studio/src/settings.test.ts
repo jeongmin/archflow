@@ -4,15 +4,15 @@ import { DEFAULT_SETTINGS, getSettings, gridStep, parseSettings, setSettings, su
 afterEach(() => setSettings(DEFAULT_SETTINGS));
 
 describe("parseSettings", () => {
-  it("저장값이 없거나 JSON 이 아니면 기본값이다", () => {
+  it("gives the defaults when there is no stored value or it is not JSON", () => {
     for (const raw of [null, "", "{", "null", "3", "[]"]) expect(parseSettings(raw), String(raw)).toEqual(DEFAULT_SETTINGS);
   });
 
-  it("기본값은 스펙을 따른다 — 스냅 8px 켬, 자동 저장·카메라 동기화 끔", () => {
+  it("the defaults follow the spec: snap 8px on, autosave and camera sync off", () => {
     expect(DEFAULT_SETTINGS).toEqual({ snap: true, snapStep: 8, autoSave: false, cameraSync: false });
   });
 
-  it("손상된 항목만 기본값으로 바꾸고 나머지는 지킨다", () => {
+  it("replaces only corrupted items with defaults and keeps the rest", () => {
     expect(parseSettings('{"snap":"no","snapStep":7,"autoSave":true,"cameraSync":true}')).toEqual({
       snap: true,
       snapStep: 8,
@@ -22,8 +22,8 @@ describe("parseSettings", () => {
   });
 });
 
-describe("설정 스토어", () => {
-  it("바뀐 때만 새 참조를 만들고 통지한다 (useSyncExternalStore 계약)", () => {
+describe("settings store", () => {
+  it("creates a new reference and notifies only on change (useSyncExternalStore contract)", () => {
     const before = getSettings();
     const seen = vi.fn();
     const off = subscribeSettings(seen);
@@ -36,7 +36,7 @@ describe("설정 스토어", () => {
     off();
   });
 
-  it("스냅을 껐다 켜도 간격을 기억한다", () => {
+  it("remembers the spacing across turning snap off and on", () => {
     setSettings({ snapStep: 16 });
     setSettings({ snap: false });
     expect(gridStep()).toBe(1);

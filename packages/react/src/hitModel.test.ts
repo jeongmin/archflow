@@ -1,14 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { pointerEventsFor, hitTestContainer } from "./hitModel.js";
 
-describe("pointerEventsFor — spike-rf-hit.md 채택안", () => {
-  it("fill => none (내부 채움은 투과)", () => {
+describe("pointerEventsFor: the option adopted in spike-rf-hit.md", () => {
+  it("fill => none (the inner fill passes through)", () => {
     expect(pointerEventsFor("fill")).toBe("none");
   });
-  it("border => auto (보더 프레임은 그립)", () => {
+  it("border => auto (the border frame is a grip)", () => {
     expect(pointerEventsFor("border")).toBe("auto");
   });
-  it("header => auto (헤더 스트립은 그립)", () => {
+  it("header => auto (the header strip is a grip)", () => {
     expect(pointerEventsFor("header")).toBe("auto");
   });
 });
@@ -16,33 +16,33 @@ describe("pointerEventsFor — spike-rf-hit.md 채택안", () => {
 describe("hitTestContainer", () => {
   const rect = { x: 0, y: 0, w: 200, h: 120 };
 
-  it("헤더 스트립 내부 포인트 => header", () => {
+  it("a point inside the header strip => header", () => {
     expect(hitTestContainer({ rect, point: { x: 100, y: 5 }, borderWidth: 8, headerHeight: 28 })).toBe(
       "header",
     );
   });
 
-  it("보더 링 내부(헤더 아래) 포인트 => border", () => {
+  it("a point inside the border ring (below the header) => border", () => {
     expect(hitTestContainer({ rect, point: { x: 2, y: 80 }, borderWidth: 8, headerHeight: 28 })).toBe(
       "border",
     );
-    // 우측 보더
+    // Right border
     expect(hitTestContainer({ rect, point: { x: 198, y: 80 }, borderWidth: 8, headerHeight: 28 })).toBe(
       "border",
     );
-    // 하단 보더
+    // Bottom border
     expect(hitTestContainer({ rect, point: { x: 100, y: 118 }, borderWidth: 8, headerHeight: 28 })).toBe(
       "border",
     );
   });
 
-  it("내부 빈 영역 포인트 => fill (투과 대상)", () => {
+  it("a point in the empty inner area => fill (passes through)", () => {
     expect(hitTestContainer({ rect, point: { x: 100, y: 80 }, borderWidth: 8, headerHeight: 28 })).toBe(
       "fill",
     );
   });
 
-  it("사각형 밖 포인트 => outside", () => {
+  it("a point outside the rectangle => outside", () => {
     expect(hitTestContainer({ rect, point: { x: -5, y: 50 }, borderWidth: 8, headerHeight: 28 })).toBe(
       "outside",
     );
@@ -51,7 +51,7 @@ describe("hitTestContainer", () => {
     );
   });
 
-  it("headerHeight 생략(0) — collapsed 카드처럼 헤더 없는 경우 상단도 border 판정", () => {
+  it("with headerHeight omitted (0), as in headerless collapsed cards, the top counts as border too", () => {
     expect(hitTestContainer({ rect, point: { x: 100, y: 2 }, borderWidth: 8 })).toBe("border");
   });
 });

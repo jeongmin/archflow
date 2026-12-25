@@ -1,7 +1,8 @@
 /**
- * 폴백 straight 라우터 — 두 사각형 중심을 직선으로 잇는다.
- * compile 은 시그니처상 router 를 필수로 받지만, 무주입/테스트 편의를 위해 이 구현을 기본값으로 둔다.
- * 실전 직교 라우팅은 @archflow/routing 이 RouteFn 을 구현해 주입한다.
+ * Fallback straight router: joins the centers of the two rectangles with a straight line.
+ * By signature compile requires a router, but this implementation is the default for convenience
+ * without injection and in tests. Real orthogonal routing is a RouteFn that @archflow/routing
+ * implements and injects.
  */
 import type { RouteFn } from "@archflow/core";
 import { center, sideToward } from "./geometry.js";

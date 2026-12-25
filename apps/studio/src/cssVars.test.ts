@@ -1,9 +1,10 @@
 /**
- * 디자인 토큰 드리프트 가드.
+ * Design token drift guard.
  *
- * `schema.sync.test.ts` 가 core SCHEMA ↔ 루트 JSON 을 강제하는 것과 같은 장치다. 이 리포는 값이
- * 두 곳에 적히면 한쪽만 고쳐지는 것을 반복해서 겪었다(#83 · #84 · 진단 카탈로그 · Alt 재배정).
- * 토큰은 정의상 여러 곳이 참조하는 값이라 가드가 없으면 같은 일이 또 생긴다.
+ * The same device as `schema.sync.test.ts` enforcing core SCHEMA ↔ root JSON. This repo has
+ * repeatedly seen values written in two places get fixed in only one (#83, #84, the diagnostic
+ * catalog, the Alt reassignment). Tokens are by definition values referenced from many places, so
+ * without a guard the same would happen again.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -23,8 +24,8 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe("라이트·다크 램프가 같은 구조다", () => {
-  it("키 집합이 정확히 같다 — 한쪽에만 토큰이 늘면 그 자리가 테마에서 빈다", () => {
+describe("the light and dark ramps have the same structure", () => {
+  it("the key sets match exactly: a token added to only one side leaves that spot empty in a theme", () => {
     const keys = (o: unknown, p = ""): string[] =>
       typeof o === "object" && o !== null
         ? Object.entries(o).flatMap(([k, v]) => keys(v, `${p}.${k}`))
@@ -32,7 +33,7 @@ describe("라이트·다크 램프가 같은 구조다", () => {
     expect(keys(DARK).sort()).toEqual(keys(LIGHT).sort());
   });
 
-  it("모든 값이 비지 않은 문자열이다", () => {
+  it("every value is a non-empty string", () => {
     for (const [name, pairs] of [
       ["light", cssVarPairs(LIGHT)],
       ["dark", cssVarPairs(DARK)],
@@ -41,22 +42,22 @@ describe("라이트·다크 램프가 같은 구조다", () => {
     }
   });
 
-  it("**다크가 라이트의 복사가 아니다** — 색은 전부 다르고 서체는 공유한다", () => {
+  it("**dark is not a copy of light**: all colors differ, fonts are shared", () => {
     const color = (pairs: [string, string][]) => pairs.filter(([k]) => !k.startsWith("--af-font"));
     const l = new Map(color(cssVarPairs(LIGHT)));
     for (const [k, v] of color(cssVarPairs(DARK))) expect(v, k).not.toBe(l.get(k));
-    // 서체는 테마와 무관하다 — 두 램프가 같은 값을 공유해야 한다.
+    // Fonts do not depend on the theme: the two ramps must share the same values.
     expect(DARK.font).toEqual(LIGHT.font);
   });
 
-  it("chromeFor 가 이름을 램프로 옮긴다", () => {
+  it("chromeFor maps a name to its ramp", () => {
     expect(chromeFor("light")).toBe(LIGHT);
     expect(chromeFor("dark")).toBe(DARK);
   });
 });
 
-describe("CSS 변수 이름", () => {
-  it("전부 `--af-` 로 시작하고 중첩이 하이픈으로 평면화된다", () => {
+describe("CSS variable names", () => {
+  it("all start with `--af-`, with nesting flattened by hyphens", () => {
     const names = cssVarPairs(LIGHT).map(([k]) => k);
     for (const n of names) expect(n).toMatch(/^--af(-[a-z]+)+$/);
     expect(names).toContain("--af-surface-canvas");
@@ -64,39 +65,39 @@ describe("CSS 변수 이름", () => {
     expect(names).toContain("--af-font-ui");
   });
 
-  it("이름이 중복되지 않는다", () => {
+  it("names are not duplicated", () => {
     const names = cssVarPairs(LIGHT).map(([k]) => k);
     expect(new Set(names).size).toBe(names.length);
   });
 });
 
 describe("resolveTheme", () => {
-  it("light·dark 는 그대로", () => {
+  it("light and dark pass through", () => {
     expect(resolveTheme("light")).toBe("light");
     expect(resolveTheme("dark")).toBe("dark");
   });
 
-  it("matchMedia 가 없으면 system 은 light — 구형·비브라우저 방어", () => {
-    // 이 테스트 환경(vitest node)에는 window 가 없다. 그 경로를 그대로 태운다.
+  it("without matchMedia, system resolves to light: defense for old and non-browser environments", () => {
+    // This test environment (vitest node) has no window. Exercise that path as is.
     expect(resolveTheme("system")).toBe("light");
   });
 });
 
 /**
- * **하드코딩 hex 가 다시 늘어나면 여기서 막는다.**
+ * **Stops hardcoded hex from creeping back.**
  *
- * 마이그레이션 전 실측 176개(서로 다른 값 26개)를 0으로 만들었다. 예외는 `styles.css` 의 FOUC
- * 폴백 셋뿐이고 그것은 아래 절이 따로 잠근다.
+ * The 176 measured before the migration (26 distinct values) were brought to 0. The only exceptions
+ * are the three FOUC fallbacks in `styles.css`, locked separately in the section below.
  */
-describe("studio 에 하드코딩 색이 없다", () => {
+describe("studio has no hardcoded colors", () => {
   const files = walk(here).filter((f) => !/\.test\.tsx?$/.test(f) && !f.endsWith("tokens.ts"));
 
-  it("소스 어디에도 hex 리터럴이 없다", () => {
+  it("no hex literal anywhere in the source", () => {
     const offenders: string[] = [];
     for (const f of files) {
       const src = readFileSync(f, "utf-8");
       for (const line of src.split("\n")) {
-        // 주석은 뺀다 — 문서에 옛 값을 인용하는 자리가 있다(왜 바꿨는지 적으려면 필요하다).
+        // Comments are excluded: some places quote old values (needed to record why they changed).
         const code = line.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "");
         const hit = /#[0-9a-fA-F]{3,8}\b/.exec(code);
         if (hit !== null) offenders.push(`${f.slice(here.length + 1)}: ${hit[0]}`);
@@ -105,12 +106,12 @@ describe("studio 에 하드코딩 색이 없다", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("`rgba(` 리터럴도 없다 — 반투명도 토큰이다", () => {
+  it("no `rgba(` literals either: translucency is a token too", () => {
     const offenders: string[] = [];
     for (const f of files) {
       for (const line of readFileSync(f, "utf-8").split("\n")) {
         const code = line.replace(/\/\/.*$/, "").replace(/^\s*\*.*$/, "");
-        // 그림자는 예외다 — 색이 아니라 깊이 표현이고 토큰 어휘에 없다(아래 주석 참조).
+        // Shadows are an exception: they express depth, not color, and are not in the token vocabulary (see below).
         if (/rgba\(/.test(code) && !/boxShadow|box-shadow|shadow/.test(line)) offenders.push(`${f.slice(here.length + 1)}: ${code.trim()}`);
       }
     }
@@ -119,13 +120,15 @@ describe("studio 에 하드코딩 색이 없다", () => {
 });
 
 /**
- * **대비 하한.** 램프를 만질 때 이 테스트가 없으면 조용히 읽을 수 없는 글자가 생긴다 — 실측으로
- * 라이트의 `ink.faint` 가 slate-400 이었을 때 흰 패널 대비 **2.56** 이었다(UI 하한 3.0 미달).
+ * **Contrast floor.** Without this test, editing the ramps silently produces unreadable text.
+ * Measured: when `ink.faint` in light was slate-400, contrast on a white panel was **2.56** (below
+ * the UI floor of 3.0).
  *
- * 기준은 WCAG 2.1: 본문 글자 4.5, 큰 글자·UI 요소 3.0. 힌트(`faint`)는 작은 글자라 4.5 를 노리고
- * 싶지만 `muted`(4.76)보다 옅어야 하는 제약이 있어 라이트에서는 3.0 하한만 요구한다.
+ * The standard is WCAG 2.1: 4.5 for body text, 3.0 for large text and UI elements. Hints (`faint`)
+ * are small text, so 4.5 would be desirable, but they must be lighter than `muted` (4.76), so light
+ * only requires the 3.0 floor.
  */
-describe("대비 하한 (WCAG 2.1)", () => {
+describe("contrast floor (WCAG 2.1)", () => {
   const lin = (c: number): number => {
     const x = c / 255;
     return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
@@ -141,9 +144,9 @@ describe("대비 하한 (WCAG 2.1)", () => {
     return (hi! + 0.05) / (lo! + 0.05);
   };
 
-  for (const [name, T] of [["라이트", LIGHT], ["다크", DARK]] as const) {
+  for (const [name, T] of [["light", LIGHT], ["dark", DARK]] as const) {
     describe(name, () => {
-      it("본문·중간·보조 글자는 두 표면 모두에서 AA(4.5) 이상", () => {
+      it("body, medium and muted text is AA (4.5) or better on both surfaces", () => {
         for (const surface of [T.surface.panel, T.surface.canvas]) {
           for (const ink of [T.ink.strong, T.ink.body, T.ink.muted]) {
             expect(ratio(ink, surface), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
@@ -151,19 +154,19 @@ describe("대비 하한 (WCAG 2.1)", () => {
         }
       });
 
-      it("힌트 글자는 UI 하한(3.0) 이상 — 그리고 보조보다 **옅다**(위계)", () => {
+      it("hint text meets the UI floor (3.0) and is **lighter** than muted (hierarchy)", () => {
         for (const surface of [T.surface.panel, T.surface.canvas]) {
           expect(ratio(T.ink.faint, surface), `faint on ${surface}`).toBeGreaterThanOrEqual(3);
           expect(ratio(T.ink.faint, surface)).toBeLessThan(ratio(T.ink.muted, surface));
         }
       });
 
-      it("강조 위 글자와 강조색 자체가 AA 이상", () => {
+      it("text on the accent and the accent color itself are AA or better", () => {
         expect(ratio(T.ink.inverse, T.accent.base)).toBeGreaterThanOrEqual(4.5);
         expect(ratio(T.accent.base, T.surface.panel)).toBeGreaterThanOrEqual(4.5);
       });
 
-      it("상태 램프의 글자가 자기 배경에서 AA 이상", () => {
+      it("status ramp text is AA or better on its own background", () => {
         expect(ratio(T.state.danger.text, T.state.danger.bg)).toBeGreaterThanOrEqual(4.5);
         expect(ratio(T.state.warn.text, T.state.warn.bg)).toBeGreaterThanOrEqual(4.5);
         expect(ratio(T.state.ok.text, T.surface.panel)).toBeGreaterThanOrEqual(4.5);
@@ -172,25 +175,26 @@ describe("대비 하한 (WCAG 2.1)", () => {
   }
 });
 
-describe("styles.css 의 FOUC 폴백이 토큰과 같다", () => {
+describe("the FOUC fallbacks in styles.css match the tokens", () => {
   const css = readFileSync(resolvePath(here, "styles.css"), "utf-8");
 
   /**
-   * 모듈 스크립트는 defer 라 CSS 가 먼저 적용되고 그 순간 `--af-*` 가 없다. `body` 의 세 값만
-   * 폴백을 함께 적는데, 값을 두 번 적는 것은 드리프트의 씨앗이므로 여기서 강제한다.
+   * Module scripts are deferred, so CSS applies first and at that moment there is no `--af-*`. Only
+   * three values of `body` write a fallback alongside, and writing a value twice seeds drift, so it is
+   * enforced here.
    */
-  it("본문 글자·캔버스 배경 폴백이 라이트 램프와 일치한다", () => {
+  it("body text and canvas background fallbacks match the light ramp", () => {
     expect(css).toContain(`var(--af-ink-strong, ${LIGHT.ink.strong})`);
     expect(css).toContain(`var(--af-surface-canvas, ${LIGHT.surface.canvas})`);
   });
 
-  it("서체 폴백이 라이트 램프와 일치한다", () => {
-    // CSS 는 줄바꿈·들여쓰기가 섞이므로 공백을 접어서 비교한다.
+  it("font fallbacks match the light ramp", () => {
+    // CSS mixes line breaks and indentation, so collapse whitespace before comparing.
     const flat = css.replace(/\s+/g, " ");
     expect(flat).toContain(`var( --af-font-ui, ${LIGHT.font.ui} )`.replace(/\s+/g, " "));
   });
 
-  it("그 셋 말고는 css 에 hex 가 없다", () => {
+  it("no hex in css apart from those three", () => {
     const hexes = css.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [];
     expect(hexes.sort()).toEqual([LIGHT.ink.strong, LIGHT.surface.canvas].sort());
   });

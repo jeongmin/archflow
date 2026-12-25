@@ -1,19 +1,23 @@
 /**
- * 컨텍스트 브레드크럼 — 03-ux §1.4 *"좌상단 오버레이(캔버스 내부, Panel): **컨텍스트 브레드크럼** —
- * 컨테이너 진입 시 `루트 > 앱 서버 (EC2) > 서비스` 표시, 각 세그먼트 클릭으로 해당 스코프 복귀(3.3)"*.
+ * Context breadcrumb: 03-ux §1.4 *"top-left overlay (inside the canvas, Panel): **context
+ * breadcrumb**. On entering a container, shows `Root > App server (EC2) > Services`; clicking each
+ * segment returns to that scope (3.3)"*.
  *
- * **`Panel` 이다**(`ViewportPortal` 이 아니다). 스펙이 그 단어를 썼고, 그래야 화면 좌표에 고정돼
- * 팬·줌과 무관하게 좌상단에 남는다. `ViewportPortal` 은 flow 좌표계라 캔버스를 끌면 같이 흘러가고,
- * 게다가 `z-index: auto` 라 모든 노드 아래에 깔린다(#63 에서 정렬 툴바가 그 함정에 빠져 `zIndex:
- * 5000` 이 필요했다). `.react-flow__panel` 은 z-index 5 로 `.react-flow__renderer`(4) 위라 그 문제가 없다.
+ * **It is a `Panel`** (not a `ViewportPortal`). The spec used that word, and it keeps it fixed in
+ * screen coordinates at the top left regardless of pan and zoom. `ViewportPortal` is in flow
+ * coordinates, so it would drift when the canvas is dragged, and with `z-index: auto` it sits under
+ * every node (in #63 the align toolbar fell into that trap and needed `zIndex: 5000`).
+ * `.react-flow__panel` is z-index 5, above `.react-flow__renderer` (4), so there is no such problem.
  *
- * `nopan`·`nodrag` 를 붙인다 — 이 위에서 드래그가 캔버스를 팬하면 세그먼트를 누르려다 화면이 움직인다.
+ * `nopan` and `nodrag` are added: if a drag over it panned the canvas, the screen would move while
+ * trying to press a segment.
  *
- * **02-boxmodel §5-4 는 이것을 인스펙터에 두라고 적었다.** 판결이 없던 충돌이라 **R43** 으로 §1.4 를
- * 채택했다: 컨텍스트는 선택과 독립이라 **선택이 없을 때도 보여야** 하는데 인스펙터는 그때 비어 있다.
+ * **02-boxmodel §5-4 said to put this in the inspector.** It was an undecided conflict, so **R43**
+ * adopted §1.4: context is independent of selection and must be **visible even with no selection**,
+ * when the inspector is empty.
  *
- * 루트만일 때는 **그리지 않는다** — 항상 `루트` 한 조각이 떠 있으면 빈 상태에서 노이즈이고, 스펙도
- * *"컨테이너 진입 시"* 라고 조건을 달았다.
+ * It is **not drawn** when only the root: a lone `Root` segment always floating would be noise in the
+ * empty state, and the spec also conditions it *"on entering a container"*.
  */
 import type { CSSProperties } from "react";
 import { ELEVATION, INK, LINE, SURFACE } from "@archflow/core";
@@ -23,7 +27,7 @@ import { contextChain, type ContextId } from "./selectionContext.js";
 export interface BreadcrumbProps {
   scene: Scene | null;
   contextId: ContextId;
-  /** 세그먼트 클릭 — `null` = 루트로 복귀. */
+  /** Segment click: `null` = return to root. */
   onJump(next: ContextId): void;
 }
 
@@ -47,7 +51,7 @@ export function Breadcrumb({ scene, contextId, onJump }: BreadcrumbProps) {
   const chain = contextChain(scene, contextId);
   if (chain.length === 0) return null;
 
-  // 라벨은 scene 에서 읽고 없으면 id — 아웃라인(`outlineRows`)이 쓰는 것과 같은 폴백이다.
+  // The label is read from the scene, falling back to id: the same fallback the outline (`outlineRows`) uses.
   const labelOf = (id: string): string => scene?.nodes.find((n) => n.id === id)?.label ?? id;
 
   return (

@@ -21,19 +21,19 @@ function baseDoc(source: string): ArchDoc {
 }
 
 /**
- * 패치 결과를 다시 읽어 문법·의미 모두 온전한지 확인하고 doc 을 돌려준다.
- * 소스가 깨졌으면 여기서 실패해 호출부의 단정이 undefined 를 비교하는 일이 없다.
+ * Re-reads the patch result to confirm it is intact both syntactically and semantically, and returns
+ * the doc. A broken source fails here, so callers' assertions never compare undefined.
  */
 function reparseValid(out: string): ArchDoc {
   const { data, doc: parsed } = parseDocument(out);
   expect(parsed.errors.map((e) => e.code)).toEqual([]);
   const { doc, diagnostics } = validate(data);
   expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-  if (!doc) throw new Error("validate 가 doc 을 반환하지 않음");
+  if (!doc) throw new Error("validate did not return a doc");
   return doc;
 }
 
-/** 중첩 깊이와 무관하게 id 로 노드 찾기. */
+/** Finds a node by id at any nesting depth. */
 function findNodeDeep(nodes: readonly NodeDef[], id: string): NodeDef | undefined {
   for (const n of nodes) {
     if (n.id === id) return n;
@@ -43,7 +43,7 @@ function findNodeDeep(nodes: readonly NodeDef[], id: string): NodeDef | undefine
   return undefined;
 }
 
-/** 두 경로(core.applyOps vs applyOpsToSource) 를 모두 validate 로 정규화 후 해시 비교. */
+/** Normalizes both paths (core.applyOps vs applyOpsToSource) with validate, then compares hashes. */
 function semanticHashes(source: string, base: ArchDoc, ops: DocPatchOp[]): { a: string; b: string; out: string } {
   const docA = validate(applyOps(base, ops).doc).doc;
   const out = applyOpsToSource(source, ops);
@@ -53,44 +53,44 @@ function semanticHashes(source: string, base: ArchDoc, ops: DocPatchOp[]): { a: 
 }
 
 // ══════════════════════════════════════════════════════════════════
-describe("roundtrip — 바이트 보존", () => {
-  it("fixture 를 바이트 동일하게 복원 (주석·키순서·정렬 공백·따옴표)", () => {
+describe("roundtrip: byte preservation", () => {
+  it("restores the fixture byte for byte (comments, key order, alignment spaces, quotes)", () => {
     expect(roundtrip(src)).toBe(src);
   });
 
-  // EOL 변형 카나리(#32). **오늘 이미 전부 통과한다** — 수정이 아니라 회귀 감시다.
-  // `roundtrip` 은 CST 토큰을 그대로 다시 쓰므로 줄종결자를 볼 일이 없고, 그 성질이 studio 의
-  // "내부는 LF, 저장 시 복원" 경계가 서는 전제다. 여기가 깨지면 `cli fmt --write` 가 조용히
-  // 파일의 EOL 을 바꾼다(`fmt` 는 `roundtrip` 만 쓴다).
-  describe("EOL 변형 — 카나리", () => {
+  // EOL variant canary (#32). **All of these already pass today**: a regression watch, not a fix.
+  // `roundtrip` writes the CST tokens back as they are, so it never has to look at line terminators,
+  // and that property is the premise of the studio boundary "LF inside, restored on save". If this
+  // breaks, `cli fmt --write` silently changes the file's EOL (`fmt` uses only `roundtrip`).
+  describe("EOL variants: canary", () => {
     const lf = src.replace(/\r\n/g, "\n");
     const variants: [string, string][] = [
       ["CRLF", lf.replace(/\n/g, "\r\n")],
       ["CR-only", lf.replace(/\n/g, "\r")],
       ["BOM+CRLF", "﻿" + lf.replace(/\n/g, "\r\n")],
-      ["혼합(CRLF 지배 + 단독 LF 2)", lf.replace(/\n/g, "\r\n").replace("\r\n", "\n").replace("\r\n", "\n")],
-      ["트레일링 개행 없음(CRLF)", lf.replace(/\n/g, "\r\n").replace(/\r\n$/, "")],
+      ["mixed (mostly CRLF + 2 bare LF)", lf.replace(/\n/g, "\r\n").replace("\r\n", "\n").replace("\r\n", "\n")],
+      ["no trailing newline (CRLF)", lf.replace(/\n/g, "\r\n").replace(/\r\n$/, "")],
     ];
     for (const [name, variant] of variants) {
-      it(`바이트 동일 — ${name}`, () => {
+      it(`byte-identical: ${name}`, () => {
         expect(roundtrip(variant)).toBe(variant);
       });
-      it(`applyOpsToSource(op 0개) 도 바이트 동일 — ${name}`, () => {
+      it(`applyOpsToSource (0 ops) is byte-identical too: ${name}`, () => {
         expect(applyOpsToSource(variant, [])).toBe(variant);
       });
     }
   });
 
-  it("minimal fixture 도 바이트 동일", () => {
+  it("the minimal fixture is byte-identical too", () => {
     expect(roundtrip(minimalSrc)).toBe(minimalSrc);
   });
 
-  it("트레일링 개행 없는 소스도 바이트 동일", () => {
+  it("a source without a trailing newline is byte-identical too", () => {
     const noTrail = "version: 1\nnodes:\n  - {id: a}";
     expect(roundtrip(noTrail)).toBe(noTrail);
   });
 
-  it("앵커·flow 정렬을 보존", () => {
+  it("preserves anchors and flow alignment", () => {
     const s = "version: 1\nnodes:\n  - {id: a,   label: A}\n  - {id: b}\n";
     expect(roundtrip(s)).toBe(s);
   });
@@ -98,7 +98,7 @@ describe("roundtrip — 바이트 보존", () => {
 
 // ══════════════════════════════════════════════════════════════════
 describe("parseDocument / serialize", () => {
-  it("data 는 core.validate 로 유효 ArchDoc 이 된다", () => {
+  it("data becomes a valid ArchDoc through core.validate", () => {
     const { data, doc } = parseDocument(src);
     expect(doc).toBeDefined();
     const { doc: validated, diagnostics } = validate(data);
@@ -106,7 +106,7 @@ describe("parseDocument / serialize", () => {
     expect(diagnostics.some((d) => d.severity === "error")).toBe(false);
   });
 
-  it("serialize 는 Document 를 문자열로 반환", () => {
+  it("serialize returns the Document as a string", () => {
     const { doc } = parseDocument(minimalSrc);
     expect(typeof serialize(doc)).toBe("string");
     expect(serialize(doc)).toContain("version: 1");
@@ -115,7 +115,7 @@ describe("parseDocument / serialize", () => {
 
 // ══════════════════════════════════════════════════════════════════
 describe("detectUnquotedEdgeTag — R4", () => {
-  it("비인용 #tag 소스에서 에러 반환", () => {
+  it("returns an error for a source with an unquoted #tag", () => {
     const bad = ["version: 1", "nodes:", "  - {id: a}", "  - {id: b}", "edges:", "  - a -> b : k #tag", ""].join("\n");
     const diags = detectUnquotedEdgeTag(bad);
     expect(diags.length).toBeGreaterThan(0);
@@ -124,23 +124,23 @@ describe("detectUnquotedEdgeTag — R4", () => {
     expect(diags[0]!.path).toEqual(["edges", 0]);
   });
 
-  it("인용된 EdgeString 은 안전 (에러 없음)", () => {
+  it("a quoted EdgeString is safe (no error)", () => {
     const good = ["version: 1", "nodes:", "  - {id: a}", "  - {id: b}", "edges:", '  - "a -> b : k #tag"', ""].join("\n");
     expect(detectUnquotedEdgeTag(good)).toHaveLength(0);
   });
 
-  it("fixture(전부 인용) 는 진단 없음", () => {
+  it("the fixture (all quoted) has no diagnostics", () => {
     expect(detectUnquotedEdgeTag(src)).toHaveLength(0);
   });
 
-  it("비인용이지만 tag 없는 엣지는 오탐하지 않음", () => {
+  it("does not false-positive on an unquoted edge without a tag", () => {
     const s = ["version: 1", "nodes:", "  - {id: a}", "  - {id: b}", "edges:", "  - a -> b", ""].join("\n");
     expect(detectUnquotedEdgeTag(s)).toHaveLength(0);
   });
 });
 
 // ══════════════════════════════════════════════════════════════════
-describe("applyOpsToSource — 위치 보존 (minimal-invasive)", () => {
+describe("applyOpsToSource: position preservation (minimal-invasive)", () => {
   function diffLines(a: string, b: string): number[] {
     const la = a.split("\n");
     const lb = b.split("\n");
@@ -150,18 +150,19 @@ describe("applyOpsToSource — 위치 보존 (minimal-invasive)", () => {
     return changed;
   }
 
-  it("node.set position (기존 position 치환) 은 한 라인만 바꾼다", () => {
+  it("node.set position (replacing an existing position) changes only one line", () => {
     const out = applyOpsToSource(src, [{ op: "node.set", id: "nginx", field: "position", value: { x: 300, y: 40 } }]);
     const changed = diffLines(src, out);
     expect(changed).toHaveLength(1);
     const line = out.split("\n")[changed[0]!]!;
     expect(line).toContain("nginx");
-    // **적혀 있던 표기를 지킨다**(#50) — 픽스처의 nginx 는 `position: [280, 20]` 단축 표기다.
-    // 예전에는 `{x: 300, y: 40}` 로 바뀌어, 값만 바뀌어야 할 diff 에 구두점 변경이 섞였다.
+    // **Keeps the notation that was written** (#50): nginx in the fixture uses the `position: [280, 20]`
+    // shorthand. It used to become `{x: 300, y: 40}`, mixing punctuation changes into a diff where only
+    // the value should change.
     expect(line).toContain("[300, 40]");
   });
 
-  it("node.set position (position 없던 flow 노드에 추가) 은 한 라인만 바꾼다", () => {
+  it("node.set position (added to a flow node that had none) changes only one line", () => {
     const out = applyOpsToSource(src, [{ op: "node.set", id: "rds", field: "position", value: { x: 5, y: 6 } }]);
     const changed = diffLines(src, out);
     expect(changed).toHaveLength(1);
@@ -170,19 +171,20 @@ describe("applyOpsToSource — 위치 보존 (minimal-invasive)", () => {
     expect(line).toContain("position: {x: 5, y: 6}");
   });
 
-  it("주석·다른 노드 라인은 불변", () => {
+  it("leaves comments and other node lines unchanged", () => {
     const out = applyOpsToSource(src, [{ op: "node.set", id: "nginx", field: "position", value: { x: 1, y: 2 } }]);
-    expect(out).toContain("# ── 외부 ──────────────────────────────");
-    expect(out).toContain("- {id: user,   label: 사용자, variant: external, position: [40, 470]}");
+    expect(out).toContain("# ── External ──────────────────────────────");
+    expect(out).toContain("- {id: user,   label: User, variant: external, position: [40, 470]}");
     expect(out).toContain('"svcs -> apigw        : call #bedrock"');
   });
 });
 
 // ══════════════════════════════════════════════════════════════════
-// 블록 스타일 값은 끝 줄종결자를 value range 안에 포함한다 — flow 한 줄로 치환할 때 그 종결자를
-// 되돌려주지 않으면 다음 형제 키·항목이 값 줄에 붙어 문서가 깨진다. 값 치환 경로 전부를 덮는다.
-describe("applyOpsToSource — 블록 스타일 값 치환", () => {
-  it("블록 맵(layout)을 치환해도 다음 형제 키가 값 줄에 붙지 않는다", () => {
+// A block-style value includes its trailing line terminator in the value range: when replacing it
+// with a one-line flow value, failing to give the terminator back glues the next sibling key or item
+// onto the value line and breaks the document. These cover every value replacement path.
+describe("applyOpsToSource: replacing block-style values", () => {
+  it("replacing a block map (layout) does not glue the next sibling key onto the value line", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -198,11 +200,11 @@ nodes:
     );
     const grp = findNodeDeep(reparseValid(out).nodes, "grp");
     expect(grp?.layout).toEqual({ mode: "column", gap: 8 });
-    expect(grp?.variant).toBe("band"); // 형제 키 보존
+    expect(grp?.variant).toBe("band"); // sibling keys preserved
     expect(grp?.children).toHaveLength(1);
   });
 
-  it("블록 시퀀스(tags)를 치환해도 형제 키가 보존된다", () => {
+  it("replacing a block sequence (tags) preserves sibling keys", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -219,23 +221,23 @@ nodes:
     expect(leaf?.variant).toBe("external");
   });
 
-  it("블록 스칼라(folded label)를 치환해도 형제 키가 보존된다", () => {
+  it("replacing a block scalar (folded label) preserves sibling keys", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
   - id: leaf
     label: >-
-      아주 긴 라벨
+      a very long label
     variant: external
 `,
-      [{ op: "node.set", id: "leaf", field: "label", value: "짧은라벨" }],
+      [{ op: "node.set", id: "leaf", field: "label", value: "short" }],
     );
     const leaf = findNodeDeep(reparseValid(out).nodes, "leaf");
-    expect(leaf?.label).toBe("짧은라벨");
+    expect(leaf?.label).toBe("short");
     expect(leaf?.variant).toBe("external");
   });
 
-  it("블록 맵이 노드의 마지막 키여도 깨지지 않는다", () => {
+  it("does not break when the block map is the node's last key", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -250,7 +252,7 @@ nodes:
     expect(findNodeDeep(reparseValid(out).nodes, "grp")?.layout).toEqual({ mode: "grid", cols: 2 });
   });
 
-  it("블록 맵 엣지의 waypoints 를 지워 문자열로 강등해도 다음 엣지가 살아남는다", () => {
+  it("keeps the next edge alive when deleting a block-map edge's waypoints downgrades it to a string", () => {
     const out = applyOpsToSource(
       `version: 1
 kinds:
@@ -276,7 +278,7 @@ edges:
     expect(doc.edges?.[1]).toMatchObject({ from: "a", to: "b", kind: "data" });
   });
 
-  it("블록 스칼라 엣지 문자열을 객체로 승격해도 다음 엣지가 살아남는다", () => {
+  it("keeps the next edge alive when a block-scalar edge string is promoted to an object", () => {
     const out = applyOpsToSource(
       `version: 1
 kinds:
@@ -298,7 +300,7 @@ edges:
     expect(doc.edges?.[1]).toMatchObject({ kind: "data" });
   });
 
-  it("블록 스칼라 id 를 rename 해도 형제 키가 보존된다", () => {
+  it("renaming a block-scalar id preserves sibling keys", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -313,10 +315,10 @@ nodes:
     expect(findNodeDeep(doc.nodes, "grp")).toBeUndefined();
   });
 
-  // YAML 은 블록 시퀀스가 키와 같은 열에 오는 것을 허용한다(js-yaml/pyyaml 기본 덤프, k8s 매니페스트).
-  // 이 스타일에서 값은 키 다음 줄·같은 열에서 시작하므로, 그 자리에 flow 를 두면 매핑 값으로
-  // 성립하지 못한다 — 값을 키 줄로 끌어올려야 한다.
-  it("블록 시퀀스가 키와 같은 열이어도(표준 스타일) 치환이 유효하다", () => {
+  // YAML allows a block sequence in the same column as its key (the js-yaml/pyyaml default dump, k8s
+  // manifests). In this style the value starts on the line after the key, in the same column, so a
+  // flow value placed there is not a valid mapping value: the value must be pulled up to the key line.
+  it("replacement is valid even with a block sequence in the same column as the key (standard style)", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -333,7 +335,7 @@ nodes:
     expect(leaf?.variant).toBe("external");
   });
 
-  it("같은 열 블록 시퀀스가 마지막 키여도 유효하다", () => {
+  it("valid even when the same-column block sequence is the last key", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -349,9 +351,10 @@ nodes:
     expect(leaf?.variant).toBe("external");
   });
 
-  // `layout:` 처럼 값이 비면 yaml 이 폭 0 값 노드를 만든다. 제자리 치환하면 콜론에 그대로 붙어
-  // `layout:{mode: row}` 가 되고, 파싱은 되지만 키가 뭉개져 조용히 데이터가 사라진다.
-  it("값이 비어 있는 키를 치환해도 콜론 뒤 구분 공백이 들어간다", () => {
+  // An empty value, as in `layout:`, makes yaml create a zero-width value node. Replacing it in place
+  // glues it to the colon, giving `layout:{mode: row}`, which parses but mangles the key and silently
+  // loses data.
+  it("inserts the separating space after the colon when replacing a key with an empty value", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -367,7 +370,7 @@ nodes:
     expect(grp?.children).toHaveLength(1);
   });
 
-  it("값이 비어 있는 스칼라 키도 같은 키를 두 번 쓰지 않는다", () => {
+  it("does not write the same key twice for a scalar key with an empty value either", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -375,15 +378,15 @@ nodes:
     label:
     variant: external
 `,
-      [{ op: "node.set", id: "leaf", field: "label", value: "새 라벨" }],
+      [{ op: "node.set", id: "leaf", field: "label", value: "new label" }],
     );
     expect(out.match(/^\s*label:/gm)).toHaveLength(1);
     const leaf = findNodeDeep(reparseValid(out).nodes, "leaf");
-    expect(leaf?.label).toBe("새 라벨");
+    expect(leaf?.label).toBe("new label");
     expect(leaf?.variant).toBe("external");
   });
 
-  it("flow 값 치환은 개행을 끼워넣지 않는다 (한 라인 유지)", () => {
+  it("replacing a flow value inserts no newline (stays on one line)", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -391,26 +394,28 @@ nodes:
 `,
       [{ op: "node.set", id: "leaf", field: "position", value: { x: 1, y: 2 } }],
     );
-    // 이 테스트의 요지는 "개행이 끼어들지 않는다" 이고 그것은 그대로다. 값 표기는 원문을 따른다(#50).
+    // The point of this test is that no newline slips in, and that still holds. The value notation
+    // follows the source (#50).
     expect(out).toBe(`version: 1
 nodes:
   - {id: leaf, position: [1, 2], variant: external}
 `);
   });
 
-  it("CRLF 소스의 줄종결자를 LF 로 바꾸지 않는다", () => {
+  it("does not turn the line terminators of a CRLF source into LF", () => {
     const crlf = "version: 1\r\nnodes:\r\n  - id: leaf\r\n    tags:\r\n      - a\r\n    variant: external\r\n";
     const out = applyOpsToSource(crlf, [{ op: "node.set", id: "leaf", field: "tags", value: ["b"] }]);
-    expect(out).not.toMatch(/[^\r]\n/); // 모든 개행이 CRLF
+    expect(out).not.toMatch(/[^\r]\n/); // every newline is CRLF
     expect(findNodeDeep(reparseValid(out).nodes, "leaf")?.tags).toEqual(["b"]);
   });
 });
 
 // ══════════════════════════════════════════════════════════════════
-// 빈 시퀀스에는 들여쓰기를 유도할 형제 항목이 없고, "키 없음" 으로 보고 키를 새로 쓰면 같은 키가
-// 두 번 생긴다(DUPLICATE_KEY). 값 자체를 블록 시퀀스로 치환해야 한다.
-describe("applyOpsToSource — 빈 시퀀스에 항목 삽입", () => {
-  it("빈 children 에 node.add — children 키가 두 번 생기지 않는다", () => {
+// An empty sequence has no sibling item to derive indentation from, and treating it as "no key" and
+// writing the key anew yields the same key twice (DUPLICATE_KEY). The value itself must be replaced
+// with a block sequence.
+describe("applyOpsToSource: inserting an item into an empty sequence", () => {
+  it("node.add into empty children does not create the children key twice", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -424,7 +429,7 @@ nodes:
     expect(grp?.children).toEqual([{ id: "leaf" }]);
   });
 
-  it("값이 없는 children 키(`children:`)에 node.add", () => {
+  it("node.add into a children key without a value (`children:`)", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -437,7 +442,7 @@ nodes:
     expect(findNodeDeep(reparseValid(out).nodes, "grp")?.children).toEqual([{ id: "leaf" }]);
   });
 
-  it("빈 최상위 nodes 에 node.add — 항목이 컬럼 0 에 놓이지 않는다", () => {
+  it("node.add into empty top-level nodes does not place the item in column 0", () => {
     const out = applyOpsToSource(`version: 1\nnodes: []\n`, [
       { op: "node.add", parentId: null, node: { id: "leaf" } },
     ]);
@@ -445,7 +450,7 @@ nodes:
     expect(reparseValid(out).nodes).toEqual([{ id: "leaf" }]);
   });
 
-  it("빈 edges 에 edge.add — edges 키가 두 번 생기지 않는다", () => {
+  it("edge.add into empty edges does not create the edges key twice", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -459,7 +464,7 @@ edges: []
     expect(reparseValid(out).edges).toEqual([{ from: "a", to: "b" }]);
   });
 
-  it("빈 views 에 view.upsert — views 키가 두 번 생기지 않는다", () => {
+  it("view.upsert into empty views does not create the views key twice", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -472,9 +477,9 @@ views: []
     expect(reparseValid(out).views).toEqual([{ id: "v1", label: "V" }]);
   });
 
-  // flow 맵 안에는 블록 시퀀스를 쓸 수 없다(BLOCK_IN_FLOW). minimal 픽스처는 노드 전부가
-  // flow 맵이라 이 경로가 현실이다 — 스타일을 유지해 인라인으로 채워야 한다.
-  it("flow 맵 부모의 빈 children 은 인라인으로 채운다", () => {
+  // A block sequence cannot be written inside a flow map (BLOCK_IN_FLOW). Every node in the minimal
+  // fixture is a flow map, so this path is real: the style must be kept and filled inline.
+  it("fills the empty children of a flow-map parent inline", () => {
     const out = applyOpsToSource(`version: 1\nnodes:\n  - {id: grp, children: []}\n`, [
       { op: "node.add", parentId: "grp", node: { id: "leaf" } },
     ]);
@@ -482,50 +487,51 @@ views: []
     expect(findNodeDeep(reparseValid(out).nodes, "grp")?.children).toEqual([{ id: "leaf" }]);
   });
 
-  it("flow 맵 부모에 children 키가 없으면 인라인 키를 추가한다", () => {
+  it("adds an inline key when the flow-map parent has no children key", () => {
     const out = applyOpsToSource(`version: 1\nnodes:\n  - {id: web, label: Web}\n`, [
       { op: "node.add", parentId: "web", node: { id: "side" } },
     ]);
     expect(findNodeDeep(reparseValid(out).nodes, "web")?.children).toEqual([{ id: "side" }]);
   });
 
-  it("minimal 픽스처(노드 전부 flow 맵)에 자식을 추가해도 깨지지 않는다", () => {
+  it("adding a child to the minimal fixture (all nodes are flow maps) does not break it", () => {
     const out = applyOpsToSource(minimalSrc, [
       { op: "node.add", parentId: "web", node: { id: "sidecar" } },
     ]);
     expect(findNodeDeep(reparseValid(out).nodes, "web")?.children).toEqual([{ id: "sidecar" }]);
   });
 
-  // flow 로 쓰인 `[]` 는 flow 로 채우므로 주석이 값 뒤 제자리에 남는다.
-  it("flow 빈 시퀀스를 채워도 줄끝 주석이 남는다", () => {
+  // A `[]` written as flow is filled as flow, so the comment stays in place after the value.
+  it("keeps the end-of-line comment when filling an empty flow sequence", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
   - id: grp
-    children: []  # 아직 없음
+    children: []  # none yet
 `,
       [{ op: "node.add", parentId: "grp", node: { id: "leaf", label: "l1\nl2" } }],
     );
-    expect(out).toContain("# 아직 없음");
+    expect(out).toContain("# none yet");
     expect(findNodeDeep(reparseValid(out).nodes, "leaf")?.label).toBe("l1\nl2");
   });
 
-  // 값이 아예 없는 키(block)는 블록 시퀀스로 채운다 — 이때 주석은 항목 줄로 밀리면 안 되고
-  // (블록 스칼라 안이면 문자열 값에 흡수된다) 키 줄에 남아야 한다.
-  it("값 없는 키를 블록으로 채울 때 줄끝 주석은 키 줄에 남는다", () => {
+  // A key with no value at all (block) is filled with a block sequence. The comment must not be pushed
+  // to the item line (inside a block scalar it would be absorbed into the string value) but stay on
+  // the key line.
+  it("keeps the end-of-line comment on the key line when filling a valueless key as block", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
   - id: grp
-    children:  # 아직 없음
+    children:  # none yet
 `,
       [{ op: "node.add", parentId: "grp", node: { id: "leaf", label: "l1\nl2" } }],
     );
-    expect(out).toContain("children:  # 아직 없음");
+    expect(out).toContain("children:  # none yet");
     expect(findNodeDeep(reparseValid(out).nodes, "leaf")?.label).toBe("l1\nl2");
   });
 
-  it("빈 시퀀스 값의 앵커는 보존된다", () => {
+  it("preserves the anchor on an empty sequence value", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -538,7 +544,7 @@ nodes:
     expect(findNodeDeep(reparseValid(out).nodes, "grp")?.children).toEqual([{ id: "leaf" }]);
   });
 
-  it("CRLF 소스의 빈 시퀀스를 채워도 줄종결자가 유지된다", () => {
+  it("keeps line terminators when filling an empty sequence in a CRLF source", () => {
     const out = applyOpsToSource("version: 1\r\nnodes:\r\n  - id: grp\r\n    children: []\r\n", [
       { op: "node.add", parentId: "grp", node: { id: "leaf" } },
     ]);
@@ -546,7 +552,7 @@ nodes:
     expect(findNodeDeep(reparseValid(out).nodes, "grp")?.children).toEqual([{ id: "leaf" }]);
   });
 
-  it("children 값이 시퀀스가 아니면 도메인 오류로 실패한다 (조용한 손상 금지)", () => {
+  it("fails with a domain error when the children value is not a sequence (no silent corruption)", () => {
     for (const bad of ["nope", "{}"]) {
       expect(() =>
         applyOpsToSource(`version: 1\nnodes:\n  - id: grp\n    children: ${bad}\n`, [
@@ -556,7 +562,7 @@ nodes:
     }
   });
 
-  it("비어 있지 않은 시퀀스 삽입은 기존 동작을 유지한다", () => {
+  it("insertion into a non-empty sequence keeps the existing behavior", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -577,10 +583,11 @@ nodes:
 });
 
 // ══════════════════════════════════════════════════════════════════
-// 유일 항목을 라인 단위로 지우면 `edges:` 처럼 키가 값 없이 남아 array 가 아니게 되고(E104),
-// core.applyOps(빈 배열 유지)와도 의미가 갈린다 — 값 전체를 `[]` 로 치환해야 한다.
-describe("applyOpsToSource — 유일 항목 제거는 빈 컬렉션을 남긴다", () => {
-  it("edges 의 마지막 엣지를 지우면 `edges: []` 가 된다", () => {
+// Deleting the only item line by line leaves a key without a value, like `edges:`, which is no longer
+// an array (E104) and also differs in meaning from core.applyOps (which keeps an empty array): the
+// whole value must be replaced with `[]`.
+describe("applyOpsToSource: removing the only item leaves an empty collection", () => {
+  it("deleting the last edge in edges gives `edges: []`", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -594,7 +601,7 @@ edges:
     expect(reparseValid(out).edges).toEqual([]);
   });
 
-  it("views 의 마지막 뷰를 지우면 `views: []` 가 된다", () => {
+  it("deleting the last view in views gives `views: []`", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
@@ -607,12 +614,12 @@ views:
     expect(reparseValid(out).views).toEqual([]);
   });
 
-  it("최상위 nodes 의 마지막 노드를 지우면 `nodes: []` 가 된다", () => {
+  it("deleting the last node in the top-level nodes gives `nodes: []`", () => {
     const out = applyOpsToSource(`version: 1\nnodes:\n  - {id: a}\n`, [{ op: "node.remove", id: "a" }]);
     expect(reparseValid(out).nodes).toEqual([]);
   });
 
-  it("항목이 둘 이상이면 라인만 지운다 (기존 동작)", () => {
+  it("removes only the line when there are two or more items (existing behavior)", () => {
     const out = applyOpsToSource(`version: 1\nnodes:\n  - {id: a}\n  - {id: b}\n`, [
       { op: "node.remove", id: "b" },
     ]);
@@ -621,29 +628,31 @@ views:
 });
 
 // ══════════════════════════════════════════════════════════════════
-// flow 시퀀스는 라인 단위로 다룰 수 없다 — 항목을 라인째 지우면 컬렉션이 통째로 사라지고,
-// 블록 dash 항목을 붙이면 대괄호 안에 블록이 끼어 문서가 깨진다.
-describe("applyOpsToSource — flow 시퀀스 삽입·제거", () => {
-  it("flow nodes 에서 항목을 제거해도 컬렉션이 유지된다", () => {
+// A flow sequence cannot be handled line by line: deleting an item's line removes the whole
+// collection, and appending a block dash item wedges a block inside the brackets and breaks the
+// document.
+describe("applyOpsToSource: insertion and removal in flow sequences", () => {
+  it("removing an item from flow nodes keeps the collection", () => {
     const out = applyOpsToSource(`version: 1\nnodes: [{id: a}, {id: b}]\n`, [{ op: "node.remove", id: "b" }]);
     expect(out).toBe(`version: 1\nnodes: [{id: a}]\n`);
   });
 
-  it("flow nodes 첫 항목 제거는 뒤의 구분자와 공백까지 흡수한다", () => {
+  it("removing the first item of flow nodes also absorbs the following separator and space", () => {
     const out = applyOpsToSource(`version: 1\nnodes: [{id: a}, {id: b}]\n`, [{ op: "node.remove", id: "a" }]);
     expect(out).toBe(`version: 1\nnodes: [{id: b}]\n`);
   });
 
-  // 닫는 `]` 앞에 삽입하면 `]` 이 자기 줄에 있을 때 새 항목이 그 열에 놓여 flow 연속행
-  // 들여쓰기 규칙을 위반하고 항목이 조용히 소실된다 — 마지막 항목 끝에 붙여야 한다.
-  it("닫는 `]` 이 자기 줄에 있는 여러 줄 flow 에 append 해도 유효하다", () => {
+  // Inserting before the closing `]` when `]` is on its own line puts the new item in that column,
+  // violating the flow continuation-line indent rule, and the item is silently lost: it must be
+  // appended to the end of the last item.
+  it("appending to a multi-line flow with the closing `]` on its own line stays valid", () => {
     const out = applyOpsToSource(`version: 1\nnodes: [\n  {id: a},\n  {id: b}\n]\n`, [
       { op: "node.add", parentId: null, node: { id: "zz" } },
     ]);
     expect(reparseValid(out).nodes.map((n) => n.id)).toEqual(["a", "b", "zz"]);
   });
 
-  it("닫는 `]` 이 키 열에 정렬된 children 에 append 해도 유효하다", () => {
+  it("appending to children whose closing `]` is aligned with the key column stays valid", () => {
     const out = applyOpsToSource(
       `version: 1\nnodes:\n  - id: p\n    children: [\n      {id: a}\n    ]\n`,
       [{ op: "node.add", parentId: "p", node: { id: "b" } }],
@@ -651,7 +660,7 @@ describe("applyOpsToSource — flow 시퀀스 삽입·제거", () => {
     expect(findNodeDeep(reparseValid(out).nodes, "p")?.children?.map((c) => c.id)).toEqual(["a", "b"]);
   });
 
-  it("여러 줄 flow edges·views 에 append 해도 유효하다", () => {
+  it("appending to multi-line flow edges and views stays valid", () => {
     const e = applyOpsToSource(`version: 1\nnodes:\n  - {id: a}\n  - {id: b}\nedges: [\n  "a -> b"\n]\n`, [
       { op: "edge.add", edge: { from: "b", to: "a" } },
     ]);
@@ -662,15 +671,15 @@ describe("applyOpsToSource — flow 시퀀스 삽입·제거", () => {
     expect(reparseValid(v).views).toHaveLength(2);
   });
 
-  // YAML 은 후행 쉼표를 허용한다 — 구분자를 또 넣으면 `,,` 가 되어 파스 에러.
-  it("후행 쉼표가 있는 flow 에 append 해도 `,,` 를 만들지 않는다", () => {
+  // YAML allows a trailing comma: adding another separator gives `,,`, a parse error.
+  it("appending to a flow with a trailing comma does not produce `,,`", () => {
     const out = applyOpsToSource(`version: 1\nnodes: [{id: a},]\n`, [
       { op: "node.add", parentId: null, node: { id: "b" } },
     ]);
     expect(out).toBe(`version: 1\nnodes: [{id: a}, {id: b}]\n`);
   });
 
-  it("flow 로 쓰인 빈 시퀀스는 다시 채울 때도 flow 를 유지한다", () => {
+  it("an empty sequence written as flow stays flow when refilled", () => {
     const out = applyOpsToSource(`version: 1\nnodes: [{id: a}]\n`, [
       { op: "node.remove", id: "a" },
       { op: "node.add", parentId: null, node: { id: "b" } },
@@ -679,68 +688,68 @@ describe("applyOpsToSource — flow 시퀀스 삽입·제거", () => {
   });
 
   /**
-   * 예전에는 **앵커·태그가 있으면 무조건** 거부했다. 이제 판정은 "별칭이 남는가" 다(ADR 0006) —
-   * 별칭이 없으면 앵커째 지우는 것이 안전하고, 같은 문서에서 항목이 1개일 때는 원래도 조용히
-   * 지우고 있었다(그 비일관을 없앤다).
+   * This used to be rejected **whenever there was an anchor or tag**. The test is now "does an alias
+   * remain?" (ADR 0006): with no alias, deleting the anchor along with the item is safe, and when the
+   * same document had a single item it was already being deleted silently (that inconsistency is gone).
    */
-  it("별칭이 밖에 남는 앵커 항목 제거는 거부한다", () => {
+  it("rejects removing an anchored item whose alias remains outside", () => {
     expect(() =>
       applyOpsToSource(`version: 1\nnodes: [&a {id: x}, {id: y}]\nx-ref: *a\n`, [{ op: "node.remove", id: "x" }]),
     ).toThrow(/alias \*a/);
   });
 
-  it("별칭이 없으면 앵커 토큰까지 함께 지운다 — 남기면 다음 항목에 재바인딩된다", () => {
+  it("deletes the anchor token too when there is no alias: leaving it would rebind it to the next item", () => {
     const out = applyOpsToSource(`version: 1\nnodes: [&a {id: x}, {id: y}]\n`, [{ op: "node.remove", id: "x" }]);
-    // 예전 거부를 그냥 풀었다면 `nodes: [&a {id: y}]` 가 나왔을 것이다 — 유효한 YAML 이라 가드도
-    // 진단도 침묵하는 조용한 재바인딩이다.
+    // Simply lifting the old rejection would have produced `nodes: [&a {id: y}]`: valid YAML, so a
+    // silent rebinding on which both the guard and the diagnostics stay quiet.
     expect(out).toBe(`version: 1\nnodes: [{id: y}]\n`);
   });
 
-  it("태그만 있는 항목은 이제 통과한다 — 태그는 별칭 대상이 아니다", () => {
+  it("an item with only a tag now passes: a tag cannot be aliased", () => {
     const out = applyOpsToSource(`version: 1\nnodes: [!!map {id: x}, {id: y}]\n`, [{ op: "node.remove", id: "x" }]);
     expect(out).toBe(`version: 1\nnodes: [{id: y}]\n`);
   });
 });
 
 // ══════════════════════════════════════════════════════════════════
-describe("applyOpsToSource — 빈 컬렉션 치환은 키 줄을 보존한다", () => {
-  it("시퀀스 값의 앵커를 지우지 않는다 (별칭이 해소되어야 한다)", () => {
+describe("applyOpsToSource: replacing an empty collection preserves the key line", () => {
+  it("does not delete the anchor on a sequence value (aliases must resolve)", () => {
     const out = applyOpsToSource(`version: 1\nmeta: {title: T}\nnodes: &nl\n  - {id: a}\n`, [
       { op: "node.remove", id: "a" },
     ]);
     expect(out).toContain("nodes: &nl []");
-    expect(reparseValid(out).nodes).toEqual([]); // 별칭 해소 실패면 여기서 예외
+    expect(reparseValid(out).nodes).toEqual([]); // throws here if the alias fails to resolve
   });
 
-  it("컬렉션 키 줄끝 주석을 지우지 않는다", () => {
+  it("does not delete the end-of-line comment on a collection key", () => {
     const out = applyOpsToSource(
       `version: 1
 nodes:
   - id: g
-    children:            # free 모드
+    children:            # free mode
       - {id: rds}
 `,
       [{ op: "node.remove", id: "rds" }],
     );
-    expect(out).toContain("children: []  # free 모드");
+    expect(out).toContain("children: []  # free mode");
     expect(findNodeDeep(reparseValid(out).nodes, "g")?.children).toEqual([]);
   });
 
-  it("flow nodes 에 인라인으로 삽입한다", () => {
+  it("inserts inline into flow nodes", () => {
     const out = applyOpsToSource(`version: 1\nnodes: [{id: a}]\n`, [
       { op: "node.add", parentId: null, node: { id: "b" } },
     ]);
     expect(out).toBe(`version: 1\nnodes: [{id: a}, {id: b}]\n`);
   });
 
-  it("flow nodes 에 index 를 지정하면 그 앞에 삽입한다", () => {
+  it("inserts before the given index in flow nodes", () => {
     const out = applyOpsToSource(`version: 1\nnodes: [{id: a}, {id: c}]\n`, [
       { op: "node.add", parentId: null, node: { id: "b" }, index: 1 },
     ]);
     expect(reparseValid(out).nodes.map((n) => n.id)).toEqual(["a", "b", "c"]);
   });
 
-  it("flow edges 에 인라인으로 삽입한다", () => {
+  it("inserts inline into flow edges", () => {
     const out = applyOpsToSource(
       `version: 1\nnodes:\n  - {id: a}\n  - {id: b}\nedges: ["a -> b"]\n`,
       [{ op: "edge.add", edge: { from: "b", to: "a" } }],
@@ -749,14 +758,14 @@ nodes:
     expect(reparseValid(out).edges).toHaveLength(2);
   });
 
-  it("flow views 의 기존 뷰를 인라인으로 치환한다", () => {
+  it("replaces an existing view in flow views inline", () => {
     const out = applyOpsToSource(`version: 1\nnodes:\n  - {id: a}\nviews: [{id: v1, label: Old}]\n`, [
       { op: "view.upsert", view: { id: "v1", label: "New" } },
     ]);
     expect(reparseValid(out).views).toEqual([{ id: "v1", label: "New" }]);
   });
 
-  it("flow 맵 안 유일 자식을 지우면 `children: []` 가 된다", () => {
+  it("deleting the only child inside a flow map gives `children: []`", () => {
     const out = applyOpsToSource(`version: 1\nnodes:\n  - {id: grp, children: [{id: c}]}\n`, [
       { op: "node.remove", id: "c" },
     ]);
@@ -765,10 +774,11 @@ nodes:
 });
 
 // ══════════════════════════════════════════════════════════════════
-// 범위 기반 splice 는 표기에 따라 유효하지 않은 편집을 낼 수 있고, 재파싱이 관대해서 그 손상이
-// 진단 없이 통과하기 쉽다. 조용히 깨진 소스를 반환하는 대신 실패한다.
-describe("applyOpsToSource — 손상 검출 가드", () => {
-  it("컬렉션 키가 시퀀스가 아니면 중복 키를 만들지 않고 던진다", () => {
+// Range-based splicing can produce invalid edits depending on the notation, and the lenient
+// re-parse lets that corruption pass without diagnostics. Fail instead of returning a silently
+// broken source.
+describe("applyOpsToSource: corruption detection guard", () => {
+  it("throws without creating a duplicate key when the collection key is not a sequence", () => {
     for (const [collection, op] of [
       ["views: {}", { op: "view.upsert", view: { id: "v1", label: "V" } } as DocPatchOp],
       ["views: nope", { op: "view.upsert", view: { id: "v1", label: "V" } } as DocPatchOp],
@@ -781,27 +791,28 @@ describe("applyOpsToSource — 손상 검출 가드", () => {
     }
   });
 
-  it("입력이 이미 갖고 있던 YAML 오류는 기준선으로 빼서 편집을 막지 않는다", () => {
-    // 뒤쪽에 들여쓰기 오류가 있는 문서 — 앞쪽 노드 편집은 계속 되어야 한다.
+  it("excludes YAML errors the input already had as a baseline, so editing is not blocked", () => {
+    // A document with an indentation error further down: editing the nodes above must still work.
     const broken = `version: 1\nnodes:\n  - {id: a}\nzz: [1, 2\n`;
     expect(YAML.parseDocument(broken).errors.length).toBeGreaterThan(0);
     const out = applyOpsToSource(broken, [{ op: "node.set", id: "a", field: "label", value: "L" }]);
     expect(out).toContain("label: L");
-    // 오류 개수가 늘지 않았다
+    // the number of errors did not grow
     expect(YAML.parseDocument(out).errors.map((e) => e.code)).toEqual(
       YAML.parseDocument(broken).errors.map((e) => e.code),
     );
   });
 
-  it("탭 들여쓰기 오류가 있는 문서도 편집된다", () => {
+  it("edits a document that has a tab indentation error too", () => {
     const broken = "version: 1\nnodes:\n  - {id: a}\nzz:\n\tbad: 1\n";
     const out = applyOpsToSource(broken, [{ op: "node.set", id: "a", field: "label", value: "L" }]);
     expect(out).toContain("label: L");
   });
 
-  it("문서를 읽을 수 없게 만드는 편집(미해소 별칭)도 잡는다", () => {
-    // 앵커가 사라지면 doc.errors 에는 안 잡히지만 toJS 가 던진다 — UNREADABLE 로 센다.
-    // (현재 구현은 앵커를 보존하므로 이 경로는 통과해야 한다 — 가드가 과잉 발동하지 않는지 확인)
+  it("also catches an edit that makes the document unreadable (unresolved alias)", () => {
+    // If the anchor disappears, doc.errors does not catch it but toJS throws: counted as UNREADABLE.
+    // (The current implementation preserves anchors, so this path must pass: it checks that the guard
+    // does not over-trigger.)
     const out = applyOpsToSource(`version: 1\nmeta: {t: T}\nnodes: &nl\n  - {id: a}\nx: *nl\n`, [
       { op: "node.remove", id: "a" },
     ]);
@@ -810,10 +821,10 @@ describe("applyOpsToSource — 손상 검출 가드", () => {
 });
 
 // ══════════════════════════════════════════════════════════════════
-describe("applyOpsToSource — YAML 예약 스칼라 인용", () => {
-  // 비인용으로 나가면 재파싱 때 bool·null 로 태그되어 문자열이 아니게 되는 값들.
+describe("applyOpsToSource: quoting YAML reserved scalars", () => {
+  // Values that, written unquoted, would be tagged bool or null on re-parse and stop being strings.
   for (const value of ["true", "True", "TRUE", "false", "False", "FALSE", "null", "Null", "NULL"]) {
-    it(`label ${JSON.stringify(value)} 는 인용되어 문자열로 되살아난다`, () => {
+    it(`label ${JSON.stringify(value)} is quoted and comes back as a string`, () => {
       const out = applyOpsToSource(src, [{ op: "node.set", id: "nginx", field: "label", value }]);
       const nginx = findNodeDeep(reparseValid(out).nodes, "nginx");
       expect(typeof nginx?.label).toBe("string");
@@ -821,17 +832,17 @@ describe("applyOpsToSource — YAML 예약 스칼라 인용", () => {
     });
   }
 
-  // 계약은 YAML 1.2 core(schema §0) — yes/no/on/off 는 1.1 전용 bool 이라 core 에선 문자열이다.
-  // 과잉 인용하지 않는다. `%YAML 1.1` 문서는 계약 밖(우리가 쓰는 `{x, y}` 키까지 bool 이 되어
-  // 인용으로 보호할 수 없다).
-  it("YAML 1.1 전용 토큰(yes/no/on/off)은 core 에서 문자열이라 인용하지 않는다", () => {
+  // The contract is YAML 1.2 core (schema §0): yes/no/on/off are 1.1-only bools, so they are strings
+  // in core. No over-quoting. A `%YAML 1.1` document is outside the contract (even the `{x, y}` keys
+  // we write become bools, so quoting cannot protect it).
+  it("does not quote YAML 1.1-only tokens (yes/no/on/off), which are strings in core", () => {
     const out = applyOpsToSource(src, [{ op: "node.set", id: "nginx", field: "label", value: "no" }]);
     expect(out).toContain("label: no");
     expect(findNodeDeep(reparseValid(out).nodes, "nginx")?.label).toBe("no");
-    expect(YAML.parse("k: no")).toEqual({ k: "no" }); // 1.2 core 기준 근거
+    expect(YAML.parse("k: no")).toEqual({ k: "no" }); // grounds under 1.2 core
   });
 
-  it("예약어가 아닌 plain 값은 계속 비인용이다 (불필요한 인용 없음)", () => {
+  it("plain values that are not reserved words stay unquoted (no needless quotes)", () => {
     const out = applyOpsToSource(src, [{ op: "node.set", id: "nginx", field: "variant", value: "service" }]);
     expect(out).toContain("variant: service");
     expect(out).not.toContain('variant: "service"');
@@ -839,7 +850,7 @@ describe("applyOpsToSource — YAML 예약 스칼라 인용", () => {
 });
 
 // ══════════════════════════════════════════════════════════════════
-describe("applyOpsToSource — 개별 op 의미 동치성 (core.applyOps 대비)", () => {
+describe("applyOpsToSource: semantic equivalence per op (against core.applyOps)", () => {
   const base = baseDoc(src);
 
   it("node.set position", () => {
@@ -849,24 +860,25 @@ describe("applyOpsToSource — 개별 op 의미 동치성 (core.applyOps 대비)
     expect(a).toBe(b);
   });
 
-  it("node.add (루트)", () => {
+  it("node.add (root)", () => {
     const { a, b } = semanticHashes(src, base, [
       { op: "node.add", parentId: null, node: { id: "newsvc", label: "New Service" } },
     ]);
     expect(a).toBe(b);
   });
 
-  it("node.add (기존 컨테이너 children)", () => {
+  it("node.add (children of an existing container)", () => {
     const { a, b } = semanticHashes(src, base, [
       { op: "node.add", parentId: "svcs", node: { id: "extra", label: "Extra", variant: "service" } },
     ]);
     expect(a).toBe(b);
   });
 
-  // #34(자동배치 컨테이너 드롭 = 삽입 인덱스)가 `index` 를 처음 실제로 쓴다. 그전까지 이 파일은
-  // append 만 검증해서 **중간 삽입 경로가 doc↔source 동치인지 확인된 적이 없었다**.
-  // `svcs` 는 자식 4개(shop·blog·wiki·chat)가 flow 맵으로 적힌 block 시퀀스다.
-  describe("node.add index — 중간 삽입도 doc↔source 동치", () => {
+  // #34 (drop into an auto-layout container = insertion index) is the first real use of `index`.
+  // Until then this file verified only append, so **the mid-sequence insertion path had never been
+  // checked for doc↔source equivalence**. `svcs` is a block sequence with 4 children (shop, blog,
+  // wiki, chat) written as flow maps.
+  describe("node.add index: mid-sequence insertion is doc↔source equivalent too", () => {
     for (const index of [0, 1, 2, 3, 4]) {
       it(`index=${index}`, () => {
         const { a, b } = semanticHashes(src, base, [
@@ -876,9 +888,10 @@ describe("applyOpsToSource — 개별 op 의미 동치성 (core.applyOps 대비)
       });
     }
 
-    // 범위 초과는 **양쪽 다** 끝으로 clamp 해야 한다. 음수는 갈리므로(core=splice(-1) 의미,
-    // io=append) `autoInsertionIndex` 가 그 정의역을 구조적으로 배제한다 — 백로그 #11.
-    it("범위 초과(99)는 양쪽 다 끝으로", () => {
+    // An out-of-range index must be clamped to the end on **both** sides. Negatives diverge (core has
+    // splice(-1) semantics, io appends), so `autoInsertionIndex` structurally excludes that domain:
+    // backlog #11.
+    it("out of range (99) goes to the end on both sides", () => {
       const { a, b } = semanticHashes(src, base, [
         { op: "node.add", parentId: "svcs", index: 99, node: { id: "ins", label: "Ins", variant: "service" } },
       ]);
@@ -886,14 +899,14 @@ describe("applyOpsToSource — 개별 op 의미 동치성 (core.applyOps 대비)
     });
   });
 
-  it("edge.add (kind 지정)", () => {
+  it("edge.add (with kind)", () => {
     const { a, b } = semanticHashes(src, base, [
       { op: "edge.add", edge: { from: "crm", to: "rds", kind: "data" } },
     ]);
     expect(a).toBe(b);
   });
 
-  it("edge.add (tag 포함 — 인용되어 R4 안전)", () => {
+  it("edge.add (with tag: quoted, so safe under R4)", () => {
     const { a, b, out } = semanticHashes(src, base, [
       { op: "edge.add", edge: { from: "nginx", to: "rds", kind: "call", tags: ["bedrock"] } },
     ]);
@@ -901,53 +914,53 @@ describe("applyOpsToSource — 개별 op 의미 동치성 (core.applyOps 대비)
     expect(detectUnquotedEdgeTag(out)).toHaveLength(0);
   });
 
-  it("node.remove (리프)", () => {
+  it("node.remove (leaf)", () => {
     const { a, b } = semanticHashes(src, base, [{ op: "node.remove", id: "lambda" }]);
     expect(a).toBe(b);
   });
 
-  it("node.remove (컨테이너 서브트리)", () => {
+  it("node.remove (container subtree)", () => {
     const { a, b } = semanticHashes(src, base, [{ op: "node.remove", id: "crm-server" }]);
     expect(a).toBe(b);
   });
 
-  it("node.rename (엣지·뷰 참조 rewrite)", () => {
+  it("node.rename (rewrites edge and view references)", () => {
     const { a, b } = semanticHashes(src, base, [{ op: "node.rename", id: "svcs", newId: "svcs-new" }]);
     expect(a).toBe(b);
   });
 
-  it("node.rename (리프, 엣지 rewrite)", () => {
+  it("node.rename (leaf, rewrites edges)", () => {
     const { a, b } = semanticHashes(src, base, [{ op: "node.rename", id: "nginx", newId: "nginx2" }]);
     expect(a).toBe(b);
   });
 
-  it("node.move (컨테이너 자식 → 루트)", () => {
+  it("node.move (container child → root)", () => {
     const { a, b } = semanticHashes(src, base, [{ op: "node.move", id: "lambda", parentId: null }]);
     expect(a).toBe(b);
   });
 
-  it("edge.remove (파생 id)", () => {
+  it("edge.remove (derived id)", () => {
     const { a, b } = semanticHashes(src, base, [{ op: "edge.remove", id: "nginx->crm~0" }]);
     expect(a).toBe(b);
   });
 
-  it("edge.set (문자열 엣지 → 객체 승격 후 label)", () => {
+  it("edge.set (string edge → promoted to object, then label)", () => {
     const { a, b } = semanticHashes(src, base, [
-      { op: "edge.set", id: "user->vpn~0", field: "label", value: "접속" },
+      { op: "edge.set", id: "user->vpn~0", field: "label", value: "Access" },
     ]);
     expect(a).toBe(b);
   });
 
-  it("view.upsert (신규)", () => {
+  it("view.upsert (new)", () => {
     const { a, b } = semanticHashes(src, base, [
-      { op: "view.upsert", view: { id: "svc-view", label: "서비스", match: { tags: ["svc"] } } },
+      { op: "view.upsert", view: { id: "svc-view", label: "Service", match: { tags: ["svc"] } } },
     ]);
     expect(a).toBe(b);
   });
 
-  it("view.upsert (기존 치환)", () => {
+  it("view.upsert (replaces an existing one)", () => {
     const { a, b } = semanticHashes(src, base, [
-      { op: "view.upsert", view: { id: "auth-view", label: "인증(수정)", match: { kinds: ["auth"] } } },
+      { op: "view.upsert", view: { id: "auth-view", label: "Auth (edited)", match: { kinds: ["auth"] } } },
     ]);
     expect(a).toBe(b);
   });
@@ -957,7 +970,7 @@ describe("applyOpsToSource — 개별 op 의미 동치성 (core.applyOps 대비)
     expect(a).toBe(b);
   });
 
-  it("복합 op 열 (add → set → edge.add → remove)", () => {
+  it("composite op sequence (add → set → edge.add → remove)", () => {
     const { a, b } = semanticHashes(src, base, [
       { op: "node.add", parentId: null, node: { id: "gw", label: "Gateway" } },
       { op: "node.set", id: "gw", field: "position", value: { x: 100, y: 200 } },
@@ -969,10 +982,10 @@ describe("applyOpsToSource — 개별 op 의미 동치성 (core.applyOps 대비)
 });
 
 // ══════════════════════════════════════════════════════════════════
-describe("applyOpsToSource — 동치성 property (fast-check)", () => {
+describe("applyOpsToSource: equivalence property (fast-check)", () => {
   const base = baseDoc(src);
 
-  // base 의 리프 id 목록 (컨테이너는 제외 — remove 캐스케이드 회피)
+  // ids of the base leaves (containers excluded to avoid remove cascades)
   function collectLeaves(nodes: ArchDoc["nodes"]): string[] {
     const out: string[] = [];
     for (const n of nodes) {
@@ -992,7 +1005,7 @@ describe("applyOpsToSource — 동치성 property (fast-check)", () => {
     k: number;
   }
 
-  /** 커맨드 시드 → 항상 유효한 op 열 (live id 추적). */
+  /** Command seeds → an always-valid op sequence (tracks live ids). */
   function buildOps(seeds: Cmd[]): DocPatchOp[] {
     const live = collectLeaves(base.nodes);
     const ops: DocPatchOp[] = [];
@@ -1000,16 +1013,17 @@ describe("applyOpsToSource — 동치성 property (fast-check)", () => {
     const pick = (idx: number) => live[((idx % live.length) + live.length) % live.length]!;
     for (const c of seeds) {
       let t = c.t % 4;
-      if (live.length === 0) t = 1; // 반드시 add
+      if (live.length === 0) t = 1; // must add
       if (t === 0) {
         ops.push({ op: "node.set", id: pick(c.i), field: "position", value: { x: c.x, y: c.y } });
       } else if (t === 1) {
         const id = `gen-${counter++}`;
-        // `index` 를 섞는다 — #34(자동배치 컨테이너 드롭 = 삽입 인덱스)가 이 필드를 처음 실제로
-        // 쓰기 시작했고, 그 전까지 이 property 는 append 만 훑어서 **중간 삽입 경로를 한 번도
-        // 밟지 않았다**. 0…7 은 in-range 와 범위 초과를 함께 덮는다(초과는 양쪽 다 끝으로 clamp).
-        // 음수·소수는 **일부러 넣지 않는다** — 거기서는 core 와 io 가 실제로 갈리고(백로그 #11),
-        // 그 정의역은 `autoInsertionIndex` 가 카운팅으로 구조적으로 배제한다.
+        // Mixes in `index`: #34 (drop into an auto-layout container = insertion index) started using this
+        // field for real, and until then this property only swept append, so **it had never taken the
+        // mid-sequence insertion path**. 0…7 covers both in-range and out-of-range (both sides clamp an
+        // overflow to the end). Negatives and decimals are **deliberately left out**: there core and io
+        // really do diverge (backlog #11), and `autoInsertionIndex` structurally excludes that domain by
+        // counting.
         ops.push({ op: "node.add", parentId: null, index: c.j % 8, node: { id, label: `L${counter}` } });
         live.push(id);
       } else if (t === 2) {
@@ -1042,7 +1056,7 @@ describe("applyOpsToSource — 동치성 property (fast-check)", () => {
     k: fc.nat({ max: 100 }),
   });
 
-  it("임의 op 열: parseDocument(applyOpsToSource).data 는 core.applyOps 와 의미 동일", () => {
+  it("arbitrary op sequence: parseDocument(applyOpsToSource).data means the same as core.applyOps", () => {
     fc.assert(
       fc.property(fc.array(cmdArb, { minLength: 1, maxLength: 12 }), (seeds) => {
         const ops = buildOps(seeds);
@@ -1053,7 +1067,7 @@ describe("applyOpsToSource — 동치성 property (fast-check)", () => {
     );
   });
 
-  it("커버리지: 4대 op 종류를 모두 포함하는 열이 통과", () => {
+  it("coverage: a sequence containing all 4 major op types passes", () => {
     const ops: DocPatchOp[] = [
       { op: "node.add", parentId: null, node: { id: "cov1", label: "Cov" } },
       { op: "node.set", id: "cov1", field: "position", value: { x: 7, y: 8 } },
@@ -1066,11 +1080,11 @@ describe("applyOpsToSource — 동치성 property (fast-check)", () => {
 });
 
 // ══════════════════════════════════════════════════════════════════
-// edge.set 제자리 교체 — 정렬 보존 + 앵커 정책 (백로그 #60)
+// edge.set in-place replacement: alignment preservation + anchor policy (backlog #60)
 // ══════════════════════════════════════════════════════════════════
 
-describe("edge.set 이 EdgeString 정렬을 보존한다 (#60)", () => {
-  /** 픽스처 엣지 줄의 `:` 컬럼 — 사람이 손으로 맞춘 것이고 P6·§10.1 이 지키라고 한 그것이다. */
+describe("edge.set preserves EdgeString alignment (#60)", () => {
+  /** The `:` column of the fixture's edge lines: aligned by hand, and what P6 and §10.1 say to keep. */
   const colonColumns = (source: string): number[] =>
     source
       .split("\n")
@@ -1078,15 +1092,15 @@ describe("edge.set 이 EdgeString 정렬을 보존한다 (#60)", () => {
       .map((l) => l.indexOf(" : "))
       .filter((i) => i >= 0);
 
-  it("단일 kind 변경이 컬럼을 흩지 않는다", () => {
+  it("changing a single kind does not scatter the columns", () => {
     const before = colonColumns(src);
-    expect(new Set(before).size, "픽스처가 컬럼을 맞춰 두고 있어야 이 테스트가 의미 있다").toBe(1);
+    expect(new Set(before).size, "this test only means something if the fixture aligns its columns").toBe(1);
     const out = applyOpsToSource(src, [{ op: "edge.set", id: "user->vpn~0", field: "kind", value: "data" }]);
     expect(colonColumns(out)).toEqual(before);
     expect(out).toContain('"user -> vpn          : data"');
   });
 
-  it("**14개 일괄 변경**도 컬럼을 흩지 않는다 — #60 이 만드는 실제 시나리오", () => {
+  it("a **bulk change of 14** does not scatter the columns either: the real scenario #60 creates", () => {
     const doc = baseDoc(src);
     const ops: DocPatchOp[] = (doc.edges ?? []).map((e, i) => ({
       op: "edge.set",
@@ -1096,17 +1110,17 @@ describe("edge.set 이 EdgeString 정렬을 보존한다 (#60)", () => {
     }));
     const out = applyOpsToSource(src, ops);
     expect(colonColumns(out)).toEqual(colonColumns(src));
-    // 전부 auth 가 됐다.
+    // all of them became auth.
     expect(reparseValid(out).edges!.every((e) => e.kind === "auth")).toBe(true);
   });
 
-  it("`#tag` 와 줄끝 주석이 살아남는다", () => {
+  it("`#tag` and end-of-line comments survive", () => {
     const out = applyOpsToSource(src, [{ op: "edge.set", id: "svcs->apigw~0", field: "kind", value: "auth" }]);
     expect(out).toContain(": auth #bedrock");
-    expect(out).toContain("# ← 컨테이너(row 밴드)가 엔드포인트");
+    expect(out).toContain("# ← a container (row band) as an endpoint");
   });
 
-  it("**undo 가 바이트를 정확히 복원한다** — 재직렬화 경로는 72바이트를 잃었다", () => {
+  it("**undo restores the bytes exactly**: the re-serialization path lost 72 bytes", () => {
     const doc = baseDoc(src);
     const ops: DocPatchOp[] = [{ op: "edge.set", id: "user->vpn~0", field: "kind", value: "data" }];
     const fwd = applyOps(doc, ops);
@@ -1115,17 +1129,17 @@ describe("edge.set 이 EdgeString 정렬을 보존한다 (#60)", () => {
     expect(applyOpsToSource(mid, fwd.inverse)).toBe(src);
   });
 
-  it("확신할 수 없는 형태는 재직렬화로 후퇴한다 — 태그가 kind 를 가른 경우", () => {
+  it("falls back to re-serialization for shapes it cannot be sure of: a tag splitting the kind", () => {
     const weird = ["version: 1", "kinds:", "  x: {}", "nodes: [{id: a}, {id: b}]", "edges:", '  - "a -> b : k1 #t k2"', ""].join("\n");
-    // 폴백이라도 **의미는 옳아야** 한다(정렬만 잃는다).
+    // Even on fallback the **meaning must be right** (only alignment is lost).
     const out = applyOpsToSource(weird, [{ op: "edge.set", id: "a->b~0", field: "kind", value: "x" }]);
     const doc = reparseValid(out);
     expect(doc.edges![0]!.kind).toBe("x");
   });
 
-  it("**이스케이프된 인용 값은 오프셋을 신뢰할 수 없다** — 폴백해도 의미는 옳다", () => {
-    // `src.slice(r[0]+1, r[1]-1)` 이 파싱된 값과 다르므로(백슬래시가 접힌다) 스팬 산술이 어긋난다.
-    // 오프셋 검사를 지우면 여기서 **엉뚱한 바이트를 자른다**.
+  it("**offsets cannot be trusted for an escaped quoted value**: the meaning is right even on fallback", () => {
+    // `src.slice(r[0]+1, r[1]-1)` differs from the parsed value (backslashes are folded), so the span
+    // arithmetic is off. Removing the offset check here **cuts the wrong bytes**.
     const esc = [
       "version: 1",
       "kinds:",
@@ -1140,44 +1154,45 @@ describe("edge.set 이 EdgeString 정렬을 보존한다 (#60)", () => {
     expect(before.edges![0]!.label).toBe('q"uote');
     const out = applyOpsToSource(esc, [{ op: "edge.set", id: "a->b~0", field: "kind", value: "x" }]);
     const after = reparseValid(out);
-    // 의미가 온전해야 한다 — kind 만 바뀌고 라벨의 따옴표가 살아 있어야 한다.
+    // The meaning must be intact: only the kind changes and the quotes in the label must survive.
     expect(after.edges![0]!.kind).toBe("x");
     expect(after.edges![0]!.label).toBe('q"uote');
     expect(after.edges![0]!.from).toBe("a");
   });
 
-  it("**비인용 스칼라에서 `#` 는 주석이다** — 사후 값 비교만이 그 손실을 잡는다", () => {
-    // 비인용 + 콜론에 공백이 없어야 YAML 이 스칼라로 읽는다(` : ` 면 매핑이 된다).
+  it("**`#` in an unquoted scalar is a comment**: only an after-the-fact value comparison catches the loss", () => {
+    // It must be unquoted with no space after the colon for YAML to read it as a scalar (` : ` makes it
+    // a mapping).
     const plain = [
       "version: 1",
       "kinds:",
       "  k: {}",
       "nodes: [{id: a}, {id: b}]",
       "edges:",
-      "  - a -> b:k | 라벨",
+      "  - a -> b:k | label",
       "",
     ].join("\n");
-    expect(reparseValid(plain).edges![0]!.label).toBe("라벨");
-    // **공백 뒤의 `#`** 여야 YAML 주석이 된다(`샵#포함` 은 주석이 아니다). 제자리 교체 결과가
-    // 주석에 먹히므로 폴백해서 인용 문자열로 써야 한다.
-    const out = applyOpsToSource(plain, [{ op: "edge.set", id: "a->b~0", field: "label", value: "샵 #포함" }]);
+    expect(reparseValid(plain).edges![0]!.label).toBe("label");
+    // Only a **`#` after a space** becomes a YAML comment (`shop#item`, with no space, is not one). The
+    // in-place replacement would be swallowed by the comment, so fall back and write a quoted string.
+    const out = applyOpsToSource(plain, [{ op: "edge.set", id: "a->b~0", field: "label", value: "has #hash" }]);
     const after = reparseValid(out);
-    expect(after.edges![0]!.label, "라벨이 주석에 먹히면 안 된다").toBe("샵 #포함");
+    expect(after.edges![0]!.label, "the label must not be swallowed as a comment").toBe("has #hash");
   });
 
-  it("kind 제거는 정준화된다 — 콜론이 사라지므로 정렬 보존이 불가능하다", () => {
+  it("removing the kind canonicalizes: the colon disappears, so alignment cannot be preserved", () => {
     const out = applyOpsToSource(src, [{ op: "edge.set", id: "user->vpn~0", field: "kind", value: undefined }]);
     expect(out).toContain('"user -> vpn"');
     expect(reparseValid(out).edges![0]!.kind).toBeUndefined();
   });
 });
 
-describe("앵커된 EdgeString 도 ADR 0006 정책을 탄다 (#60 이 잡은 조용한 분기)", () => {
+describe("an anchored EdgeString follows the ADR 0006 policy too (silent divergence caught by #60)", () => {
   const anchored = [
     "version: 1",
     "kinds:",
-    "  call: {label: 호출}",
-    "  auth: {label: 인증}",
+    "  call: {label: Call}",
+    "  auth: {label: Auth}",
     "nodes: [{id: a}, {id: b}, {id: c}]",
     "edges:",
     '  - &shared "a -> b : call"',
@@ -1186,19 +1201,20 @@ describe("앵커된 EdgeString 도 ADR 0006 정책을 탄다 (#60 이 잡은 조
     "",
   ].join("\n");
 
-  it("정의 자리를 쓰면 **별칭이 전개된다** — core 와 갈리지 않는다", () => {
+  it("writing the definition site **expands the aliases**: no divergence from core", () => {
     const doc = baseDoc(anchored);
     const ops: DocPatchOp[] = [{ op: "edge.set", id: "a->b~0", field: "kind", value: "auth" }];
     const out = applyOpsToSource(anchored, ops);
-    // 별칭 자리에 옛 값이 리터럴로 전개되고 정의만 새 값이 된다.
+    // The old value is expanded as a literal into the alias site and only the definition gets the new one.
     expect(out).toContain('&shared "a -> b : auth"');
     expect(out).not.toContain("*shared");
     expect(hashValue(applyOps(doc, ops).doc)).toBe(hashValue(reparseValid(out)));
   });
 
-  it("고치기 전이라면 갈렸다 — 이 성질을 잃으면 화면과 저장 바이트가 달라진다", () => {
-    // `setValueRange` 가 스칼라에 null 을 돌려주던 동안에는 `planAnchorWrite` 가 `plain` 이 되어
-    // 별칭이 정의를 따라가 **core(정의만) ≠ io(둘 다)** 였다(진단 0건). 위 테스트가 그 회귀 가드다.
+  it("would have diverged before the fix: losing this property makes the screen and saved bytes differ", () => {
+    // While `setValueRange` returned null for scalars, `planAnchorWrite` came out as `plain`, so the
+    // alias followed the definition: **core (definition only) ≠ io (both)** (0 diagnostics). The test
+    // above is the regression guard.
     const doc = baseDoc(anchored);
     const ops: DocPatchOp[] = [{ op: "edge.set", id: "a->b~0", field: "kind", value: "auth" }];
     const io = reparseValid(applyOpsToSource(anchored, ops));
@@ -1208,58 +1224,58 @@ describe("앵커된 EdgeString 도 ADR 0006 정책을 탄다 (#60 이 잡은 조
 });
 
 // ══════════════════════════════════════════════════════════════════
-// #76 — 강등은 **제거가 촉발한다**. 값 편집은 표기를 건드리지 않는다 (§10.1, 결정 (a))
+// #76: downgrade is **triggered by removal**. Value edits leave the notation alone (§10.1, decision (a))
 // ══════════════════════════════════════════════════════════════════
 
-/** flow 맵으로 적힌 엣지 하나. `label` 은 EdgeString 표현 가능, `waypoints` 는 불가. */
+/** One edge written as a flow map. `label` is expressible as EdgeString, `waypoints` is not. */
 const MAP_EDGE = [
   "version: 1",
   "nodes:",
   "  - {id: a, label: A}",
   "  - {id: b, label: B}",
   "kinds:",
-  "  auth: {label: 인증}",
-  "  data: {label: 데이터}",
+  "  auth: {label: Auth}",
+  "  data: {label: Data}",
   "edges:",
-  '  - {from: a, to: b, kind: auth, label: "세션"}',
+  '  - {from: a, to: b, kind: auth, label: "Session"}',
   "",
 ].join("\n");
 
-describe("#76 값 편집은 맵 표기를 지킨다", () => {
+describe("#76 value edits keep the map notation", () => {
   const base = () => baseDoc(MAP_EDGE);
 
-  it("**kind 를 바꿔도 맵으로 남는다** — 이것이 #76 이 고친 동작이다", () => {
-    // 예전: `- {from: a, to: b, kind: auth, label: "세션"}` → `- "a -> b : data | 세션"` (실측)
+  it("**stays a map even when kind changes**: this is the behavior #76 fixed", () => {
+    // Before: `- {from: a, to: b, kind: auth, label: "session"}` → `- "a -> b : data | session"` (measured)
     const ops: DocPatchOp[] = [{ op: "edge.set", id: "a->b~0", field: "kind", value: "data" }];
     const out = applyOpsToSource(MAP_EDGE, ops);
     expect(out).toContain("{from: a, to: b, kind: data");
     expect(out).not.toContain('"a -> b');
     const { a, b } = semanticHashes(MAP_EDGE, base(), ops);
-    expect(a).toBe(b); // 표기는 지켜도 두 장부는 같은 문서를 말한다
+    expect(a).toBe(b); // The notation is kept, and the two ledgers still describe the same document
   });
 
-  it("label 을 바꿔도 맵으로 남는다", () => {
-    const out = applyOpsToSource(MAP_EDGE, [{ op: "edge.set", id: "a->b~0", field: "label", value: "재인증" }]);
+  it("stays a map when label changes too", () => {
+    const out = applyOpsToSource(MAP_EDGE, [{ op: "edge.set", id: "a->b~0", field: "label", value: "Re-auth" }]);
     expect(out).toContain("{from: a, to: b, kind: auth");
-    expect(out).toContain("재인증");
+    expect(out).toContain("Re-auth");
     expect(out).not.toContain('"a -> b');
   });
 
-  it("표현 불가 필드를 **추가**해도 맵으로 남는다(원래도 그랬다)", () => {
+  it("stays a map even when an inexpressible field is **added** (as it already did)", () => {
     const out = applyOpsToSource(MAP_EDGE, [{ op: "edge.set", id: "a->b~0", field: "fromSide", value: "top" }]);
     expect(out).toContain("fromSide: top");
     expect(out).not.toContain('"a -> b');
   });
 
-  it("블록 맵으로 적힌 엣지도 값 편집 후 블록으로 남는다", () => {
+  it("an edge written as a block map stays block after a value edit too", () => {
     const block = [
       "version: 1",
       "nodes:",
       "  - {id: a, label: A}",
       "  - {id: b, label: B}",
       "kinds:",
-      "  auth: {label: 인증}",
-      "  data: {label: 데이터}",
+      "  auth: {label: Auth}",
+      "  data: {label: Data}",
       "edges:",
       "  - from: a",
       "    to: b",
@@ -1273,8 +1289,9 @@ describe("#76 값 편집은 맵 표기를 지킨다", () => {
     reparseValid(out);
   });
 
-  it("**표현 가능한 필드를 지운 것은 촉발 조건이 아니다** — label 제거로 강등하지 않는다", () => {
-    // 남은 필드가 {from,to,kind} 라 표현은 가능하지만, §10.1 이 말한 것은 *표현 불가* 필드의 제거다.
+  it("**deleting an expressible field is not a trigger**: removing label does not downgrade", () => {
+    // The remaining fields {from,to,kind} are expressible, but §10.1 speaks of removing an
+    // *inexpressible* field.
     const out = applyOpsToSource(MAP_EDGE, [{ op: "edge.set", id: "a->b~0", field: "label", value: undefined }]);
     expect(out).toContain("{from: a, to: b, kind: auth}");
     expect(out).not.toContain('"a -> b');
@@ -1282,20 +1299,20 @@ describe("#76 값 편집은 맵 표기를 지킨다", () => {
   });
 });
 
-describe("#76 표현 불가 필드를 지우면 여전히 강등한다 — 스펙의 그 조건", () => {
+describe("#76 deleting an inexpressible field still downgrades: the condition in the spec", () => {
   const withWp = [
     "version: 1",
     "nodes:",
     "  - {id: a, label: A}",
     "  - {id: b, label: B}",
     "kinds:",
-    "  auth: {label: 인증}",
+    "  auth: {label: Auth}",
     "edges:",
     '  - {from: a, to: b, kind: auth, waypoints: [[10, 20]]}',
     "",
   ].join("\n");
 
-  it("waypoints 제거 → 문자열 표기로 되돌아온다", () => {
+  it("removing waypoints → returns to string notation", () => {
     const ops: DocPatchOp[] = [{ op: "edge.set", id: "a->b~0", field: "waypoints", value: undefined }];
     const out = applyOpsToSource(withWp, ops);
     expect(out).toContain('"a -> b : auth"');
@@ -1304,26 +1321,26 @@ describe("#76 표현 불가 필드를 지우면 여전히 강등한다 — 스�
     expect(a).toBe(b);
   });
 
-  it("fromSide 제거도 촉발한다 — EdgeString 이 담을 수 없는 필드다", () => {
+  it("removing fromSide triggers it too: EdgeString cannot hold that field", () => {
     const withSide = withWp.replace("waypoints: [[10, 20]]", "fromSide: top");
     const out = applyOpsToSource(withSide, [{ op: "edge.set", id: "a->b~0", field: "fromSide", value: undefined }]);
     expect(out).toContain('"a -> b : auth"');
   });
 
-  it("표현 불가 필드가 **남아 있으면** 강등하지 않는다", () => {
+  it("does not downgrade while an inexpressible field **remains**", () => {
     const two = withWp.replace("waypoints: [[10, 20]]", "waypoints: [[10, 20]], fromSide: top");
     const out = applyOpsToSource(two, [{ op: "edge.set", id: "a->b~0", field: "waypoints", value: undefined }]);
     expect(out).toContain("fromSide: top");
     expect(out).not.toContain('"a -> b');
   });
 
-  it("주석이 붙어 있으면 강등하지 않는다 — 무손실 조건(#11)", () => {
+  it("does not downgrade when comments are attached: lossless condition (#11)", () => {
     const commented = withWp.replace(
       '  - {from: a, to: b, kind: auth, waypoints: [[10, 20]]}',
-      '  - {from: a, to: b, kind: auth, waypoints: [[10, 20]]} # 손으로 맞춘 경유점',
+      '  - {from: a, to: b, kind: auth, waypoints: [[10, 20]]} # waypoint tuned by hand',
     );
     const out = applyOpsToSource(commented, [{ op: "edge.set", id: "a->b~0", field: "waypoints", value: undefined }]);
-    expect(out).toContain("손으로 맞춘 경유점");
+    expect(out).toContain("waypoint tuned by hand");
     expect(out).not.toContain('"a -> b');
   });
 });

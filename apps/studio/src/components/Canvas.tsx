@@ -49,60 +49,65 @@ import { effectiveTheme, getTheme, subscribeTheme } from "../theme.js";
 import type { CanvasApiRef } from "../canvasApi.js";
 import type { EditorSnapshot, EditorStore } from "../store/editorStore.js";
 
-/** 노드/엣지 배타 선택 — App 의 단일 상태를 그대로 받는다. */
-/** @deprecated 단일 선택 시절의 별칭 — 정본은 `SelectionTarget`(selectionVisibility.ts). */
+/** Exclusive node/edge selection: takes App's single state as is. */
+/** @deprecated Alias from the single-selection days; the source of truth is `SelectionTarget` (selectionVisibility.ts). */
 export type CanvasSelection = SelectionTarget | null;
 
-/** RF 가 드래그 핸들러에 넘기는 이벤트에서 우리가 보는 수식키만. */
+/** Only the modifier keys we look at on the event RF passes to the drag handler. */
 type DragModifiers = { altKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
 
 /**
- * **`Mod` 홀드 = "거들지 마라"** — 스냅 해제(§4.1) + 부모 고정(§1). R25 "Alt 키 재배정" 의 집행부다.
+ * **Holding `Mod` = "do not help"**: snap off (§4.1) + keep parent (§1). This implements R25 "Alt key
+ * reassignment".
  *
- * ## 왜 `Alt` 가 아닌가
+ * ## Why not `Alt`
  *
- * §4.1 문장은 `Alt` 홀드를 스냅 해제로 적었고 부모 고정도 `Alt` 로 구현돼 있었다. 그런데 **R25 가
- * 이미 그 셋을 갈라 놨다** — `Alt+드래그 = 복제` · `Ctrl(드래그 중) = 스냅 해제` · reparent 억제는
- * 모디파이어 없이. `Alt` 를 계속 쓰면 복제를 구현하는 순간 같은 제스처에서 정면으로 부딪힌다.
+ * §4.1 described holding `Alt` as turning snap off, and keep parent was also implemented with `Alt`.
+ * But **R25 had already separated the three**: `Alt+drag = duplicate` · `Ctrl (while dragging) = snap
+ * off` · reparent suppression without a modifier. Keeping `Alt` would collide head-on with duplicate on
+ * the same gesture the moment it is implemented.
  *
- * ## 왜 문자 그대로의 `Ctrl` 이 아니라 `Mod` 인가
+ * ## Why `Mod` and not literally `Ctrl`
  *
- * macOS 에서 **`Ctrl`+클릭은 우클릭**이라 드래그 시작이 컨텍스트 메뉴로 샌다. 이 리포의 단축키
- * 표기는 전부 `Mod`(⌘/Ctrl)이고(P5), 드래그 중 `Mod` 는 비어 있다 — RF 의 `selectionKeyCode`·
- * `multiSelectionKeyCode` 를 우리가 `null` 로 닫아 뒀고(아래 props) `zoomActivationKeyCode` 는
- * 설정하지 않아 미사용이다. 캔버스 선택도 `Mod` 를 안 본다(`shiftKey`·`altKey` 만 쓴다).
+ * On macOS, **`Ctrl`+click is a right click**, so the drag start leaks into the context menu. All
+ * shortcuts in this repo are written as `Mod` (⌘/Ctrl) (P5), and `Mod` is free while dragging: we
+ * closed RF's `selectionKeyCode` and `multiSelectionKeyCode` with `null` (props below) and
+ * `zoomActivationKeyCode` is not set, so unused. Canvas selection does not look at `Mod` either (only
+ * `shiftKey` and `altKey`).
  *
- * ## 두 정책을 한 키에 묶은 이유
+ * ## Why two policies share one key
  *
- * 스냅 해제와 부모 고정은 **같은 말**이다 — "자동 보정 끄고 내가 둔 자리에 그대로 둬라". 키를 둘로
- * 나누면 사용자가 외울 규칙이 둘이 되고, 실제로 둘을 동시에 원하는 경우가 대부분이다.
- * (R25 는 부모 고정을 "드롭 후보 하이라이트 + Esc" 로 대체하려 했는데, 그러면 *다른 컨테이너 위를
- * 지나되 부모는 유지* 를 표현할 방법이 사라진다 — 이미 구현·테스트된 능력이다. 그 조항만 다듬었다.)
+ * Turning snap off and keeping the parent **say the same thing**: "turn off auto-correction and leave
+ * it where I put it". Two keys would mean two rules to memorize, and usually both are wanted at once.
+ * (R25 wanted to replace keep parent with "drop candidate highlight + Esc", but then there would be no
+ * way to express *passing over another container while keeping the parent*, a capability already
+ * implemented and tested. Only that clause was refined.)
  *
- * `Alt` 는 드래그에서 비워 두고 복제(R25)에 예약한다. `Alt+클릭`(딥 셀렉트 §3.1)과
- * `Alt+더블클릭`(collapse 토글 R24)은 **제스처가 달라** 그대로 둔다.
+ * `Alt` is left empty during drag and reserved for duplicate (R25). `Alt+click` (deep select §3.1) and
+ * `Alt+double-click` (collapse toggle R24) stay as they are since **they are different gestures**.
  */
 function noAssistFrom(evt: DragModifiers): boolean {
   return evt.metaKey === true || evt.ctrlKey === true;
 }
 
 /**
- * 카메라 이동 연출(§9.1 · #79). 여백은 최초 fitView 와 같은 값이라 `Shift+1` 이 **문서를 처음 연
- * 그 화면**으로 되돌린다 — 두 자리가 갈리면 같은 명령이 다른 결과를 낸다.
+ * Camera motion staging (§9.1 · #79). The padding is the same as the initial fitView, so `Shift+1`
+ * returns to **the screen the document first opened with**: if the two diverge, the same command gives
+ * different results.
  */
-/** 줌 한계 — RF props 와 휠 핸들러가 **같은 값**을 봐야 한다(다르면 한계 근처에서 화면이 튄다). */
+/** Zoom limits: RF props and the wheel handler must see **the same values** (or it jumps near limits). */
 export const ZOOM_MIN = 0.1;
 export const ZOOM_MAX = 2;
 
-/** 노드를 벗어난 뒤 포트 점을 남겨 두는 시간 — 점의 바깥 절반으로 건너갈 틈이다. */
+/** How long port dots remain after leaving a node: a window to cross to the outer half of a dot. */
 const PORTS_LINGER_MS = 160;
 
-/** 연결 거부 표시(§8.1). */
+/** Connection rejection indicator (§8.1). */
 interface Reject {
   nodeId: string;
   message: string;
   seq: number;
-  /** 드래그를 놓아 생긴 거부 — 세션이 이미 끝났으므로 혼자 남는다. */
+  /** A rejection from releasing a drag: the session has already ended, so it stands alone. */
   afterDrag?: boolean;
 }
 
@@ -110,15 +115,15 @@ const CAMERA_PADDING = 0.15;
 const CAMERA_MS = 240;
 
 /**
- * 미니맵(200×150)을 그릴 최소 캔버스 폭. 200/560 ≈ 36% 로, 그 아래에서는 길잡이보다 가림막이 된다.
- * pane 폭은 RF 가 ResizeObserver 로 유지하는 값이라 DOM 을 다시 읽지 않는다.
+ * Minimum canvas width to draw the minimap (200×150). 200/560 ≈ 36%; below that it is more obstruction
+ * than guide. The pane width is kept by RF with a ResizeObserver, so the DOM is not read again.
  */
 const MINIMAP_MIN_PANE = 560;
 
 /**
- * `prefers-reduced-motion: reduce` 면 **즉시 이동**한다(duration 0). 카메라는 화면 전체가 움직이는
- * 연출이라 감소된 모션에서 가장 거슬리는 축이다 — #73 의 노드 애니메이션이 같은 신호를 이미 본다.
- * 매 호출 조회하는 이유는 사용자가 OS 설정을 세션 중에 바꿀 수 있어서다(값이 싸다).
+ * With `prefers-reduced-motion: reduce`, **move instantly** (duration 0). The camera moves the whole
+ * screen, the most bothersome axis under reduced motion; the node animation of #73 already reads the
+ * same signal. It is queried on every call because users can change the OS setting mid-session (cheap).
  */
 function cameraMs(): number {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -127,17 +132,18 @@ function cameraMs(): number {
 }
 
 /**
- * RF 노드 DOM — 우리 ref 가 없어 `data-id` 로 찾는다(#78 이 `domAttributes` 로 tabIndex 를 주입할
- * 때와 같은 접근면). 노드 id 는 R3(`^[a-z][a-z0-9_-]{0,63}$`)이라 **그대로 CSS 식별자**여서
- * 이스케이프가 필요 없다 — 엣지는 다르다(파생 id 가 `a->b~0`, R26).
+ * RF node DOM: we have no ref, so it is found by `data-id` (the same access surface #78 used to inject
+ * tabIndex via `domAttributes`). Node ids are R3 (`^[a-z][a-z0-9_-]{0,63}$`), so they are **CSS
+ * identifiers as is** and need no escaping; edges differ (derived ids are `a->b~0`, R26).
  */
 function nodeEl(root: ParentNode, id: string): HTMLElement | null {
   return root.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`);
 }
 
 /**
- * 화면 좌표 아래의 노드 id. `pointer-events` 를 따르므로 **연결 도구의 클릭과 같은 판정**이다. 선이
- * 노드를 덮고 있어도 그 아래 노드를 찾되, 미니맵·컨트롤 같은 크롬 위는 캔버스가 아니다.
+ * Node id under the screen coordinates. It follows `pointer-events`, so it is **the same decision as
+ * the connect tool click**. It finds the node even if an edge covers it, but chrome such as the minimap
+ * and controls does not count as canvas.
  */
 function nodeIdAtPoint(at: Vec2): string | null {
   const hits = document.elementsFromPoint(at.x, at.y);
@@ -150,15 +156,17 @@ function nodeIdAtPoint(at: Vec2): string | null {
 }
 
 /**
- * 변환 애니메이션을 DOM 에 적는다(§4.3 · #73) — **정책은 `layoutAnimation.ts` 가 갖는다**.
+ * Writes the transition animation onto the DOM (§4.3 · #73); **`layoutAnimation.ts` owns the
+ * policy**.
  *
- * 키프레임을 **절대 좌표로** 준다 — DOM 의 현재 transform 을 읽지 않으므로 RF 가 노드 스타일을 아직
- * 갱신하지 않았어도(자기 스토어를 한 번 더 거친다) 출발·도착이 정확하다.
+ * Keyframes are given **in absolute coordinates**: the current DOM transform is not read, so start and
+ * end are exact even if RF has not yet updated the node style (it goes through its own store once
+ * more).
  *
- * 위 `updateNodeInternals` effect 가 이 200ms 안에 두 번 돈다(즉시 + 120ms). 그것이 재는 크기는
- * 애니메이션 중간값이지만 **엣지 경로는 우리 라우터가 이미 계산해 둔 것**이라 화면에 영향이 없고,
- * 애니메이션이 끝나면 ResizeObserver 가 최종 크기로 정정한다. 인라인 스타일을 RF 가 다시 써도
- * 애니메이션이 이긴다(애니메이션 출처가 인라인보다 우선한다).
+ * The `updateNodeInternals` effect above runs twice within these 200ms (immediately + 120ms). The sizes
+ * it measures are mid-animation values, but **edge paths are already computed by our router**, so the
+ * screen is unaffected, and a ResizeObserver corrects to the final size when the animation ends. Even
+ * if RF rewrites the inline style, the animation wins (the animation origin outranks inline).
  */
 function runLayoutAnimation(root: HTMLElement, plan: AnimationPlan): void {
   const timing: KeyframeAnimationOptions = { duration: MOVE_MS, easing: MOVE_EASING };
@@ -171,7 +179,7 @@ function runLayoutAnimation(root: HTMLElement, plan: AnimationPlan): void {
         timing,
       );
     }
-    // 컨테이너 박스는 자리가 아니라 크기로 변한다(실측: `aws-prod` 1036x776 → 1640x400).
+    // Container boxes change in size, not place (measured: `aws-prod` 1036x776 → 1640x400).
     if (m.resized) {
       el.animate(
         [
@@ -182,7 +190,7 @@ function runLayoutAnimation(root: HTMLElement, plan: AnimationPlan): void {
       );
     }
   }
-  // 어긋난 선은 투명에서 밝아지게 한다 — `ease-in` 이라 노드가 거의 도착할 때까지 흐리다.
+  // Lines that are off fade in from transparent: `ease-in` keeps them faint until nodes almost arrive.
   for (const id of plan.fadeEdgeIds) {
     const el = root.querySelector<SVGGElement>(`.react-flow__edge[data-id="${CSS.escape(id)}"]`);
     el?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE_MS, easing: "ease-in" });
@@ -192,117 +200,124 @@ function runLayoutAnimation(root: HTMLElement, plan: AnimationPlan): void {
 interface CanvasProps {
   store: EditorStore;
   snapshot: EditorSnapshot;
-  /** **가드를 통과한** 선택(App 이 `pruneSelection` 으로 한 번만 계산한다). */
+  /** The selection **that passed the guard** (App computes it once with `pruneSelection`). */
   selection: readonly SelectionTarget[];
   /**
-   * `additive` = Shift 클릭(토글, §3.1). 빈 캔버스 클릭은 `null`.
+   * `additive` = Shift click (toggle, §3.1). A click on empty canvas is `null`.
    *
-   * **`next` 는 "히트한 것" 이고 최종 대상이 아니다** — §3.1 의 클릭 규칙(컨텍스트의 직계 자식까지
-   * 끌어올림)은 App 이 `resolveClick` 으로 푼다. `deep` = `Alt+클릭`(R42)이면 그 규칙을 건너뛴다.
+   * **`next` is "what was hit", not the final target**: App resolves the §3.1 click rule (lift up to a
+   * direct child of the context) with `resolveClick`. `deep` = `Alt+click` (R42) skips that rule.
    */
   onSelect(next: SelectionTarget | null, additive?: boolean, deep?: boolean): void;
-  /** 러버밴드 결과 — 노드 id 목록으로 **교체**한다(§3.1 "빈 캔버스 드래그"). */
+  /** Rubber band result: **replaces** with the node id list (§3.1 "drag on empty canvas"). */
   onSelectMany(ids: readonly string[]): void;
-  /** 정렬 툴바(§4.2) — 정책은 `planAlign` 이 갖고 App 이 적용한다. */
+  /** Align toolbar (§4.2): `planAlign` owns the policy, App applies it. */
   onAlign(op: AlignOp): void;
-  /** 그룹으로 묶기(§4.2 · #59). */
+  /** Group (§4.2 · #59). */
   onGroup(): void;
-  /** 배치 변환(§4.3 · #63) — 다중선택은 묶은 뒤 mode 를 얹는다. */
+  /** Layout conversion (§4.3 · #63): a multi-selection is grouped first, then the mode applied. */
   onPickLayoutMode(target: LayoutTarget): void;
-  /** 간격 균등(§4.2 · #62) — 분산이 축퇴하는 그룹의 구제책이다. */
+  /** Even spacing (§4.2 · #62): the remedy for groups where distribution degenerates. */
   onEvenSpacing(axis: SpacingAxis, gap: number): void;
   /**
-   * 팔레트에서 끌어온 항목이 놓였다 — `key` 는 `PaletteItem.key`, `at` 은 **flow(월드) 좌표**다.
-   * 화면 좌표 → flow 좌표 변환은 `useReactFlow` 가 필요해 provider 안(여기)에서만 가능하다.
+   * An item dragged from the palette was dropped: `key` is `PaletteItem.key`, `at` is **flow (world)
+   * coordinates**. Screen → flow conversion needs `useReactFlow`, so it is possible only inside the
+   * provider (here).
    */
   onPaletteDrop(key: string, at: Vec2): void;
   /**
-   * 캔버스 명령 통로를 여기에 꽂아 둔다 — provider 밖(팔레트·아웃라인·상태바)은 RF 를 직접 만질 수
-   * 없다. 팔레트 클릭 생성이 "뷰포트 중앙"(§1.3)을, 아웃라인 과녁·엣지 목록이 카메라 이동을 쓴다.
+   * Plug the canvas command channel here: outside the provider (palette, outline, status bar) cannot
+   * touch RF directly. Palette click creation uses the "viewport center" (§1.3), outline targets and the
+   * edge list use camera moves.
    */
   canvasApiRef: CanvasApiRef;
-  /** 선택 컨텍스트(§3.3 · #61) — `null` = 루트. 브레드크럼·진입 제스처가 쓴다. */
+  /** Selection context (§3.3 · #61): `null` = root. Used by the breadcrumb and entry gestures. */
   contextId: ContextId;
-  /** 더블클릭 진입(§3.3 · R24) — 거부 판정·배너는 App 이 한다. */
+  /** Double-click entry (§3.3 · R24): App decides rejection and shows the banner. */
   onEnterContext(nodeId: string): void;
-  /** 브레드크럼 세그먼트 클릭 = 그 스코프로 복귀(§1.4). */
+  /** Breadcrumb segment click = return to that scope (§1.4). */
   onJumpContext(next: ContextId): void;
-  /** 경유점 커밋(§8.3 · #65) — 필요하면 엔드포인트 좌표를 함께 고정한다. 정책은 App 이 갖는다. */
+  /** Waypoint commit (§8.3 · #65): also pins endpoint positions if needed. App owns the policy. */
   onCommitWaypoints(edgeId: string, waypoints: readonly Vec2[] | undefined): void;
   /**
-   * 위치 제스처 커밋(#81) — 정책(bake 포함)·배너는 App 이 갖고 여기는 **기하만** 준다.
-   * `false` 를 돌려주면 커밋이 없었다는 뜻이라 미리보기를 되돌린다.
+   * Position gesture commit (#81): App owns the policy (incl. bake) and banner; here only **geometry**
+   * is given. Returning `false` means nothing was committed, so the preview is reverted.
    */
   onCommitMove(nodeId: string, absolute: Vec2): Promise<boolean>;
   onCommitReparent(nodeId: string, parentId: string | null, index: number | undefined, anchor: Vec2): Promise<boolean>;
   onCommitResize(nodeId: string, size: { w: number; h: number } | null, origin: Vec2 | null): Promise<boolean>;
-  /** 드래그 도중 문서가 갈아치워져 커밋을 버렸다 — 사용자에게 알릴 거리다. */
+  /** The document was swapped during the drag and the commit dropped: worth telling the user. */
   onStaleDrag(): void;
-  /** `Alt+드래그` 복제(R25) — 원본은 제자리, 드롭 지점에 사본. 정책·배너는 App 이 갖는다. */
+  /** `Alt+drag` duplicate (R25): the original stays, a copy at the drop point. App owns policy/banner. */
   onDuplicateDrag(nodeId: string, at: Vec2, parentId: string | null): void;
-  /** 라벨 제자리 편집 중인 노드(§3.1 · #66) — `null` = 편집 안 함. */
+  /** Node whose label is being edited in place (§3.1 · #66); `null` = not editing. */
   editingLabelId: string | null;
-  /** 리프 더블클릭 = 라벨 편집 진입(§3.1). 자격 판정·배너는 App 이 한다. */
+  /** Double-click on a leaf = enter label editing (§3.1). App decides eligibility and shows the banner. */
   onBeginLabelEdit(nodeId: string): void;
   onCommitLabel(nodeId: string, next: string): void;
   onCancelLabel(): void;
-  /** 연결 도구(§8.1) — `null` = 꺼짐. 모드 상태는 팔레트 버튼과 공유하므로 App 이 갖는다. */
+  /** Connect tool (§8.1): `null` = off. App owns the mode state since it is shared with the palette button. */
   connect: ConnectMode | null;
-  /** 소스 지정/해제. 생성 성공·빈 공간 클릭·Esc 는 `null` 로 되돌린다(연속 배선). */
+  /** Set or clear the source. Successful creation, empty-space click and Esc reset it to `null` (chaining). */
   onConnectSource(nodeId: string | null): void;
-  /** 포트 점 드래그(§8.1 · #49) — 문턱을 넘은 순간 세션을 열고, 놓거나 취소되면 닫는다. */
+  /** Port dot drag (§8.1 · #49): a session opens when the threshold is crossed, closes on drop or cancel. */
   onConnectDragStart(nodeId: string): void;
   onConnectDragEnd(): void;
-  /** 드래그 중 휠 = kind 순환(§8.1). */
+  /** Wheel during drag = kind cycle (§8.1). */
   onCycleKind(dir: 1 | -1): void;
 }
 
 function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAlign, onGroup, onPickLayoutMode, onEvenSpacing, onPaletteDrop, canvasApiRef, connect, onConnectSource, onConnectDragStart, onConnectDragEnd, onCycleKind, contextId, onEnterContext, onJumpContext, onCommitMove, onCommitReparent, onCommitResize, onStaleDrag, onDuplicateDrag, editingLabelId, onBeginLabelEdit, onCommitLabel, onCancelLabel }: CanvasProps) {
   const rf = useReactFlow();
-  // 앱 테마를 RF 에 넘긴다. `system` 은 풀어서 준다 — RF 의 `colorMode` 도 system 을 받지만
-  // 우리 쪽 해석과 갈리면 크롬과 RF 크롬이 서로 다른 테마가 될 수 있다.
+  // Pass the app theme to RF, resolving `system` first: RF's `colorMode` also accepts system, but if it
+  // resolves differently from ours, our chrome and RF's chrome could end up in different themes.
   useSyncExternalStore(subscribeTheme, getTheme);
   const colorMode = effectiveTheme();
   const flowStore = useStoreApi();
-  // pane 폭 — 미니맵 접기 판정(아래 `MINIMAP_MIN_PANE`). RF 가 유지하는 값이라 리렌더가 정확히 필요한 때만 온다.
+  // Pane width, for the minimap collapse decision (`MINIMAP_MIN_PANE` below). RF keeps the value, so a
+  // re-render comes only when actually needed.
   const paneWidth = useStore((st) => st.width);
   /**
-   * 연결 도구의 파생 값(§8.1) — **선언이 위에 있어야 한다**. 아래 `nodes` useMemo 가 렌더 중에
-   * 콜백을 실행하므로 그 뒤에 선언하면 TDZ 로 터진다. 나머지 연결 상태·핸들러는 아래 묶음에 있다.
+   * Derived values of the connect tool (§8.1): **the declaration must be above**. The `nodes` useMemo
+   * below runs callbacks during render, so declaring after it blows up with a TDZ error. The rest of the
+   * connect state and handlers are in the block below.
    */
   const pendingSource = connect?.source ?? null;
   const connectOff = connect === null;
   const connectDragging = connect?.drag === true;
-  /** 네이티브 리스너(휠·window 포인터)가 읽는 최신 값 — 드래그 도중 `Tab`·파일 감시가 바꾼다. */
+  /** Latest values read by native listeners (wheel, window pointer): `Tab` or file watch can change them mid-drag. */
   const live = useRef({ connect, onCycleKind });
   live.current = { connect, onCycleKind };
   const wheelAcc = useRef(0);
   /**
-   * **Space = 임시 팬(핸드 툴), 어디서나.** RF 의 `panActivationKeyCode`(기본 Space)는 *빈 캔버스*
-   * 드래그만 팬으로 바꾸고 **노드 위 드래그는 그대로 그 노드를 잡는다** — 노드별 `useDrag`(d3-drag)
-   * 가 `nodesDraggable` 만 보고 space 상태를 아예 모르기 때문이다(RF 소스 실측, `NodeWrapper` 의
-   * `disabled: node.hidden || !isDraggable`). 그래서 `nodesDraggable` 자체를 space 로 꺼서 그
-   * 경로를 차단한다 — 노드의 d3-drag 가 아예 안 붙으면 mousedown 이 pane 의 팬 로직으로 그대로
-   * 넘어간다(RF 는 space 가 눌리면 `panOnDrag` 를 내부적으로 `true` 로 승격해 좌클릭도 팬 대상에
-   * 넣는다). 클릭 판정도 함께 죽인다 — `nodesDraggable=false` 여도 `onClick` 은 살아 있어(RF 가
-   * `hasPointerEvents` 를 `onClick` 존재만으로 켠다) space+클릭이 그대로 선택으로 샐 수 있다.
+   * **Space = temporary pan (hand tool), anywhere.** RF's `panActivationKeyCode` (default Space) turns
+   * only *empty canvas* drags into pans, and **a drag on a node still grabs the node**: the per-node
+   * `useDrag` (d3-drag) looks only at `nodesDraggable` and knows nothing of the space state (measured in
+   * RF source, `disabled: node.hidden || !isDraggable` in `NodeWrapper`). So `nodesDraggable` itself is
+   * turned off with space to cut that path: if the node's d3-drag is never attached, the mousedown goes
+   * straight to the pane's pan logic (with space pressed, RF internally promotes `panOnDrag` to `true`
+   * so left click pans too). Click handling is killed as well: even with `nodesDraggable=false`,
+   * `onClick` is alive (RF turns `hasPointerEvents` on from the mere presence of `onClick`), so
+   * space+click could leak into selection.
    */
   const spacePressed = useKeyPress("Space");
   /**
-   * **Shift+드래그 = 러버밴드**(§3.1 갱신 — 기본 드래그는 아래서 팬으로 바꾼다). RF 의
-   * `selectionOnDrag` prop 은 `eventTargetIsContainer`(진짜 빈 캔버스 클릭)에서만 반응하므로
-   * (RF 소스 `Pane.onPointerDownCapture` 실측) 이 값을 Shift 상태로 게이팅해도 노드 위 클릭·드래그
-   * 는 전혀 안 건드린다 — `selectionKeyCode="Shift"` 를 썼다면 노드 위 Shift+클릭까지 가로채
-   * 기존 Shift+클릭 토글(§3.1, `onNodeClick`)이 죽었을 것이다.
+   * **Shift+drag = rubber band** (§3.1 update; the default drag is changed to pan below). RF's
+   * `selectionOnDrag` prop reacts only when `eventTargetIsContainer` (a real empty canvas click)
+   * (measured in RF source `Pane.onPointerDownCapture`), so gating this value on the Shift state does not
+   * touch clicks or drags on nodes at all. With `selectionKeyCode="Shift"` it would have intercepted
+   * Shift+click on nodes too and killed the existing Shift+click toggle (§3.1, `onNodeClick`).
    */
   const shiftPressed = useKeyPress("Shift");
   /**
-   * provider 안에서만 가능한 변환을 밖(App)에 넘긴다 — 팔레트 클릭 생성이 쓴다(§1.3).
+   * Hands the conversion that is only possible inside the provider out to App: used by palette click
+   * creation (§1.3).
    *
-   * effect 에서 **한 번만** 등록한다. 처음엔 렌더 본문에서 대입했는데, 이 컴포넌트는 미리보기
-   * 프레임마다 리렌더되므로(드래그 중 60회/초) 최대 한 번만 변하는 값을 매 프레임 재구성했다.
-   * DOM 도 안 읽는다 — RF 가 ResizeObserver 로 `width/height/transform` 을 스토어에 유지하므로
-   * `getBoundingClientRect()` + `screenToFlowPosition` 의 강제 레이아웃 읽기 왕복이 필요 없다.
+   * Registered **only once** in an effect. It was first assigned in the render body, but this component
+   * re-renders every preview frame (60 per second during drag), so a value that changes at most once was
+   * rebuilt every frame. The DOM is not read either: RF keeps `width/height/transform` in the store via
+   * a ResizeObserver, so the forced-layout round trip of `getBoundingClientRect()` +
+   * `screenToFlowPosition` is not needed.
    */
   useEffect(() => {
     canvasApiRef.current = {
@@ -314,13 +329,14 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       },
       focusRect: (rect, mode = "pan") =>
         mode === "zoom"
-          ? // 폭·높이 0(점 하나로 접힌 엣지)이면 RF 가 배율을 무한대로 몰아 `maxZoom` 에 붙는다.
-            // 최소 크기를 줘서 "그 지점 주변" 이 되게 한다.
+          ? // With width and height 0 (an edge collapsed to a point) RF drives the zoom to infinity and sticks at
+          // `maxZoom`.
+            // Give it a minimum size so it becomes "around that point".
             rf.fitBounds(
               { x: rect.x, y: rect.y, width: Math.max(rect.w, 1), height: Math.max(rect.h, 1) },
               { padding: CAMERA_PADDING, duration: cameraMs() },
             )
-          : // 줌을 유지하고 **팬만** 한다 — fit 으로 배율까지 바꾸면 아웃라인 행을 훑을 때마다 튄다.
+          : // Keep the zoom and **only pan**: changing the zoom by fit would jump on every outline row scanned.
             rf.setCenter(rect.x + rect.w / 2, rect.y + rect.h / 2, { zoom: rf.getZoom(), duration: cameraMs() }),
       fitAll: () => rf.fitView({ padding: CAMERA_PADDING, duration: cameraMs() }),
       resetZoom: () => rf.zoomTo(1, { duration: cameraMs() }),
@@ -330,20 +346,20 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     };
   }, [flowStore, rf, canvasApiRef]);
   /**
-   * 휠 줌 집행부. 정책은 [[zoom]] 이 갖는다.
+   * Executor of wheel zoom. [[zoom]] owns the policy.
    *
-   * **네이티브 리스너**여야 한다 — React 의 `onWheel` 은 passive 로 붙을 수 있어 `preventDefault`
-   * 가 안 먹는다(그러면 페이지가 함께 스크롤된다). `{ passive: false }` 를 명시한다.
+   * It must be a **native listener**: React's `onWheel` may attach as passive, so `preventDefault` has
+   * no effect (the page would scroll along). `{ passive: false }` is specified explicitly.
    *
-   * 컨테이너는 RF 스토어의 `domNode` 를 쓴다 — 우리가 ref 를 따로 달면 RF 가 보는 것과 다른 요소가
-   * 될 수 있다(팬·줌은 그 노드의 d3-zoom 이 처리한다).
+   * The container is the RF store's `domNode`: adding our own ref could give a different element from
+   * what RF sees (pan and zoom are handled by d3-zoom on that node).
    */
   useEffect(() => {
     const dom = flowStore.getState().domNode;
     if (dom === null) return;
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
-      // 포트 점 드래그 중의 휠은 줌이 아니라 kind 순환이다(§8.1).
+      // The wheel during a port dot drag cycles the kind, not zoom (§8.1).
       if (live.current.connect?.drag === true) {
         const r = wheelKindStep(wheelAcc.current, e.deltaY);
         wheelAcc.current = r.acc;
@@ -367,22 +383,22 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
   const updateNodeInternals = useUpdateNodeInternals();
   const didFitOnce = useRef(false);
 
-  // fitView on load — 최초로 노드가 채워지는 시점 1회.
+  // fitView on load: once, at the moment nodes are first filled.
   useEffect(() => {
     if (!didFitOnce.current && snapshot.rf && snapshot.rf.nodes.length > 0) {
       didFitOnce.current = true;
       requestAnimationFrame(() => {
         rf.fitView({ padding: CAMERA_PADDING, duration: 0 });
-        // 상태바 줌 표시 시드 — onMove 는 사용자 조작에만 의존할 수 있어 초기값을 직접 넣는다.
+        // Seed the status bar zoom display: onMove may depend only on user input, so set the initial value.
         setZoom(rf.getZoom());
       });
     }
   }, [snapshot.rf, rf]);
 
-  // Scene 이 바뀔 때 노드 내부(핸들 bounds)를 강제 재측정한다. RF 는 기본적으로 ResizeObserver
-  // 로 측정하는데, 백그라운드/헤드리스(document.hidden) 탭에선 RO 가 스로틀돼 엣지가 마운트되지
-  // 않는다. updateNodeInternals 는 getBoundingClientRect 로 즉시 측정하므로 가시성과 무관하게
-  // 엣지가 렌더된다. 포그라운드에선 멱등(무해).
+  // Force re-measuring node internals (handle bounds) when the Scene changes. RF normally measures with a
+  // ResizeObserver, but in background/headless (document.hidden) tabs the RO is throttled and edges do
+  // not mount. updateNodeInternals measures immediately with getBoundingClientRect, so edges render
+  // regardless of visibility. In the foreground it is idempotent (harmless).
   useEffect(() => {
     if (!snapshot.rf || snapshot.rf.nodes.length === 0) return;
     const ids = snapshot.rf.nodes.map((n) => n.id);
@@ -392,10 +408,12 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
   }, [snapshot.rf, updateNodeInternals]);
 
   /**
-   * 배치 변환 애니메이션(§4.3 · #73) — **무장돼 있을 때만** 돈다(진입점이 변환 직전에 무장한다).
+   * Layout conversion animation (§4.3 · #73): runs **only when armed** (the entry point arms it right
+   * before the conversion).
    *
-   * `useLayoutEffect` 다: DOM 갱신 직후·페인트 전에 애니메이션을 얹어야 새 자리가 한 프레임도
-   * 새어 나가지 않는다. 무장이 없으면 슬롯 하나 읽고 끝나므로 드래그 미리보기 프레임에서도 싸다.
+   * It is `useLayoutEffect`: the animation must be applied right after the DOM update and before paint so
+   * the new place does not leak for even one frame. When not armed it reads one slot and ends, so it is
+   * cheap on drag preview frames too.
    */
   useLayoutEffect(() => {
     const before = takeArmedPlacements();
@@ -405,7 +423,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     const plan = planLayoutAnimation({
       before,
       after: snapshot.scene,
-      // `App` 의 좁은 화면 감지와 같은 방어 — 구형·비브라우저 환경에는 `matchMedia` 가 없다.
+      // Same defense as `App`'s narrow screen detection: old or non-browser environments lack `matchMedia`.
       reducedMotion:
         typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
@@ -413,53 +431,55 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     runLayoutAnimation(root, plan);
   }, [snapshot, flowStore]);
 
-  // 드래그 미리보기는 rAF 로 스로틀 — pointermove(고주사율에서 120Hz+)마다가 아니라
-  // 프레임당 1회만 compile+route 를 돌린다. 마지막 예약 프레임이 dragStop 커밋 뒤에
-  // 실행되어 확정 상태를 덮어쓰지 않도록 dragStop/언마운트에서 취소한다.
+  // Drag preview is throttled by rAF: compile+route runs once per frame, not on every pointermove
+  // (120Hz+ on high refresh rates). Cancel on dragStop/unmount so the last scheduled frame does not run
+  // after the dragStop commit and overwrite the settled state.
   const dragRaf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(dragRaf.current), []);
 
   /**
-   * 자동배치 부모의 자식은 **순서 변경 모드**다(03-ux §3.4). `null` = 좌표 드래그.
+   * Children of an auto-layout parent are in **reorder mode** (03-ux §3.4). `null` = coordinate drag.
    *
-   * 드래그 중 형제를 밀지 않는다 — `previewNodeDrag` 이 캐시된 layout rect 를 델타 이동만 하므로
-   * 형제는 제자리에 있고 끌던 노드만 커서를 따라간다. §132 가 금지하는 라이브 reflow 가 구조적으로
-   * 일어나지 않는다(그래서 인덱스 판정이 자기 reflow 에 영향받아 진동하는 S6-B 도 없다).
+   * Siblings are not pushed during drag: `previewNodeDrag` only delta-moves the cached layout rects, so
+   * siblings stay put and only the dragged node follows the cursor. The live reflow forbidden by §132
+   * structurally cannot happen (so there is also no S6-B, where index decision oscillates under its own
+   * reflow).
    */
   const [dragHint, setDragHint] = useState<{
     line: InsertionLine | null;
-    /** 드롭 후보 컨테이너 — §1 "커서 아래 드롭 후보 컨테이너를 실시간 하이라이트". */
+    /** Drop candidate container: §1 "highlight the drop candidate container under the cursor in real time". */
     targetId: string | null;
-    /** 탈출 예고(§3.4 "원래 컨테이너가 빨간 점선") — 부모가 바뀔 때의 **현재** 부모. */
+    /** Escape forecast (§3.4 "the original container gets a red dashed line"): the **current** parent when it changes. */
     escapingFrom: string | null;
   } | null>(null);
-  /** 스마트 가이드 한 프레임(§4.1) — `dragHint` 와 같은 수명이다(드래그 시작~종료). */
+  /** One frame of smart guides (§4.1): same lifetime as `dragHint` (drag start to end). */
   const [guides, setGuides] = useState<GuidePlan | null>(null);
 
-  /** `isAutoParent` 를 모델과 함께 묶어 둔다 — 같은 술어가 `planReparent` 안에서도 쓰인다. */
+  /** Binds `isAutoParent` with the model: the same predicate is used inside `planReparent`. */
   const isAuto = (parentId: string | null): parentId is string => isAutoParent(snapshot.model, parentId);
 
-  /** 이 노드가 auto 부모의 자식인가 — 그러면 좌표가 아니라 순서가 문서에 기록된다. */
+  /** Is this node a child of an auto parent? Then order, not position, is recorded in the document. */
   function reorderParentOf(nodeId: string): string | null {
     const parentId = snapshot.model?.nodes.get(nodeId)?.parentId ?? null;
     return isAuto(parentId) ? parentId : null;
   }
 
-  /** 끌던 노드의 중심(flow 절대) — §1 이 드롭 판정 기준으로 중심점을 규정한다. */
+  /** Center of the dragged node (flow absolute): §1 defines the center point as the drop criterion. */
   function centerOf(nodeId: string, at: Vec2): Vec2 {
     const r = snapshot.scene?.nodes.find((n) => n.id === nodeId)?.rect;
     return { x: at.x + (r?.w ?? 0) / 2, y: at.y + (r?.h ?? 0) / 2 };
   }
 
   /**
-   * 드래그 시작 시점의 확정 rect — 무변경으로 끝났을 때 미리보기를 되돌리는 데 쓴다.
+   * Settled rects at drag start, used to revert the preview when it ends without change.
    *
-   * `docHash` 도 함께 잡는다(#81). 드래그가 수 초 걸리는 동안 파일 감시(700ms 폴링)나 소스 패널
-   * debounce 커밋이 문서를 갈아치울 수 있고, 그러면 우리가 들고 있는 기하는 **구세대**다. 옛날에는
-   * 어긋나는 값이 좌표 하나였지만 bake 는 형제 N개를 그 낡은 rect 로 굳힌다 — 커밋 전에 대조한다.
+   * `docHash` is captured too (#81). While a drag takes several seconds, file watching (700ms polling) or
+   * a debounced source panel commit can swap the document, and then the geometry we hold is **of the old
+   * generation**. It used to be one stale coordinate, but bake freezes N siblings with those old rects,
+   * so compare before committing.
    */
   const dragOrigin = useRef<{ id: string; at: Vec2; docHash: string | null } | null>(null);
-  /** 지난 프레임에 형제에게 붙어 있던 값 — 경계에서 떨리지 않게 다음 프레임이 이어받는다. */
+  /** Values stuck to siblings in the previous frame: the next frame carries them so boundaries do not jitter. */
   const snapHeld = useRef<GuidePlan["held"] | null>(null);
 
   function handleNodeDragStart(_evt: unknown, node: RFNode): void {
@@ -470,45 +490,51 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       : null;
   }
 
-  /** 드래그를 시작할 때 보던 문서가 아직 그대로인가 — 아니면 커밋을 버린다(위 주석). */
+  /** Is the document seen at drag start still the same? If not, drop the commit (comment above). */
   function documentUnchanged(nodeId: string): boolean {
     const o = dragOrigin.current;
-    if (o === null || o.id !== nodeId) return true; // 표식이 없으면 판단할 근거가 없다 — 통과시킨다
+    if (o === null || o.id !== nodeId) return true; // No marker means nothing to judge by: let it through
     return o.docHash === (store.getState().model?.docHash ?? null);
   }
 
-  /** 미리보기를 드래그 시작 자리로 되돌린다 — 커밋이 없거나 버려졌을 때. */
+  /** Reverts the preview to the drag start position, when there is no commit or it was dropped. */
   function revertPreview(nodeId: string): void {
     const o = dragOrigin.current;
     if (o?.id === nodeId) store.previewNodeDrag(nodeId, o.at);
   }
 
   /**
-   * 스마트 가이드 한 번 계산(§4.1 · 순수 계층은 [[smartGuides]]).
+   * One smart guide computation (§4.1 · the pure layer is [[smartGuides]]).
    *
-   * **드래그 프레임과 커밋이 이 함수를 함께 쓴다.** 프레임에서만 스냅하고 커밋이 RF 의 원본
-   * `node.position` 을 쓰면 화면에 붙은 자리와 파일에 적히는 자리가 달라진다. 지난 프레임에 붙어 있던
-   * 값(`snapHeld`)도 커밋까지 이어진다 — 안 그러면 붙어 보이던 노드가 놓는 순간 떨어진다.
+   * **Drag frames and the commit share this function.** If only frames snapped and the commit used RF's
+   * raw `node.position`, the on-screen position and the one written to the file would differ. The values
+   * stuck in the previous frame (`snapHeld`) carry into the commit too, or a node that looked stuck would
+   * come loose on release.
    *
-   * **격자만 예외로 `dropping` 일 때 붙는다.** 끄는 동안 칸마다 튀면 화면이 떨려 보인다([[smartGuides]]).
+   * **Only the grid is an exception that applies when `dropping`.** If it jumped per cell while dragging,
+   * the screen would look shaky ([[smartGuides]]).
    *
-   * **`noAssist` 는 `Mod` 홀드다**(R25 재배정). 이 인자는 키가 아니라 *정책*을 받는다 — 스냅 해제와
-   * 부모 고정을 한 뜻("앱이 거들지 않는다")으로 묶은 것이 그 재배정의 핵심이고, 키 이름을 여기까지
-   * 내려보내면 다음에 키가 또 바뀔 때 정책 코드가 따라 흔들린다.
+   * **`noAssist` is the `Mod` hold** (R25 reassignment). This argument takes a *policy*, not a key:
+   * bundling snap off and keep parent into one meaning ("the app does not help") is the core of that
+   * reassignment, and passing the key name down here would shake the policy code next time the key
+   * changes.
    *
-   * **부모를 옮기는 중이면 형제와 맞추지 않는다.** 옛 부모의 형제로 그린 선은 거짓 안내다. 격자는
-   * 그대로 켜 둔다 — 새 부모의 content-box 가 원점이라 옮겨 간 자리에서도 값이 간격의 배수로 적힌다.
+   * **When moving to another parent, do not align with siblings.** A line drawn against the old parent's
+   * siblings is false guidance. The grid stays on: the new parent's content box is the origin, so values
+   * are still written as multiples of the step after moving.
    *
-   * `target` 은 호출자가 스냅 **전** 좌표로 먼저 정해서 넘긴다. 스냅이 center 를 밀어 **드롭 대상
-   * 자체를 바꾸면** 안 된다.
+   * The caller decides `target` from the **pre-snap** position first and passes it in. Snap must not push
+   * the center and **change the drop target itself**.
    */
   function guidesFor(nodeId: string, at: Vec2, noAssist: boolean, target: string | null, dropping = false): GuidePlan {
     const r = snapshot.scene?.nodes.find((n) => n.id === nodeId)?.rect;
     const moving = { x: at.x, y: at.y, w: r?.w ?? 0, h: r?.h ?? 0 };
-    // auto 부모(row/column/grid)는 좌표를 무시하므로 가이드가 거짓 약속이 된다 — 순서로 옮긴다(§3.4).
+    // An auto parent (row/column/grid) ignores positions, so a guide would be a false promise: reorder
+    // instead (§3.4).
     if (r === undefined || isAuto(target)) return { at: { x: at.x, y: at.y }, guides: [], spacings: [] };
     const staying = target === (snapshot.model?.nodes.get(nodeId)?.parentId ?? null);
-    // 부모 content-box 의 절대 원점 — 변환을 여기서 다시 계산하지 않고 스토어의 역변환에 (0,0)을 넣어 얻는다.
+    // Absolute origin of the parent content box: rather than recompute the conversion, get it by feeding
+    // (0,0) to the store's inverse conversion.
     const zero = store.toRelativePositionIn(target, { x: 0, y: 0 });
     const from = dragOrigin.current;
     return planSmartGuides({
@@ -526,7 +552,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
             },
           }
         : {}),
-      // threshold 는 **화면** px 다 — flow 로 고정하면 줌 37% 에서 사람 손으로 못 맞춘다.
+      // threshold is in **screen** px: fixed in flow units, it cannot be hit by hand at 37% zoom.
       threshold: GUIDE_THRESHOLD / Math.max(flowStore.getState().transform[2], 0.01),
       disabled: noAssist,
     });
@@ -537,7 +563,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     const noAssist = noAssistFrom(evt);
     cancelAnimationFrame(dragRaf.current);
     dragRaf.current = requestAnimationFrame(() => {
-      // **드롭 대상은 스냅 전 좌표로 정한다** — 스냅이 center 를 밀어 대상을 바꾸면 안 된다.
+      // **Decide the drop target from the pre-snap position**: snap must not push the center and change it.
       const cur = snapshot.model?.nodes.get(node.id)?.parentId ?? null;
       const target = dropTargetAt({
         model: snapshot.model,
@@ -551,8 +577,8 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       setGuides(g.guides.length > 0 || g.spacings.length > 0 ? g : null);
       store.previewNodeDrag(node.id, g.at);
       const center = centerOf(node.id, g.at);
-      // auto 부모로 들어가는(또는 머무는) 경우에만 삽입선을 그린다. `exclude` 는 **같은 부모에
-      // 머물 때만** 의미가 있다 — 다른 부모로 가면 그 부모의 형제 목록에 자기가 없다.
+      // Draw the insert line only when entering (or staying in) an auto parent. `exclude` matters only
+      // **when staying in the same parent**: moving to another parent, it is not in that sibling list.
       const line = isAuto(target)
         ? (insertionAt({
             model: snapshot.model,
@@ -572,7 +598,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     setGuides(null);
     const raw = { x: node.position.x, y: node.position.y };
     const cur = snapshot.model?.nodes.get(node.id)?.parentId ?? null;
-    // 프레임과 **같은 순서**다: 드롭 대상을 스냅 전 좌표로 정하고 그다음에 스냅한다.
+    // **Same order** as the frames: decide the drop target from the pre-snap position, then snap.
     const target = dropTargetAt({
       model: snapshot.model,
       scene: snapshot.scene,
@@ -580,12 +606,13 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       center: centerOf(node.id, raw),
       lockParent: noAssistFrom(evt),
     });
-    // **커밋도 스냅을 통과한다** — 프레임에서만 붙이면 화면에 붙은 자리와 파일에 적히는 자리가 다르다.
+    // **The commit goes through snap too**: snapping only in frames makes the screen and file positions
+    // differ.
     const at = guidesFor(node.id, raw, noAssistFrom(evt), target, true).at;
     const center = centerOf(node.id, at);
 
-    // 드래그하는 동안 문서가 갈아치워졌으면 커밋하지 않는다(#81) — 우리가 들고 있는 기하가
-    // 구세대라, 그대로 bake 하면 형제 N개를 **낡은 자리**로 굳힌다.
+    // Do not commit if the document was swapped during the drag (#81): the geometry we hold is of the old
+    // generation, so baking it as is would freeze N siblings at **stale places**.
     if (!documentUnchanged(node.id)) {
       revertPreview(node.id);
       onStaleDrag();
@@ -593,12 +620,13 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     }
 
     /**
-     * **`Alt+드래그` = 복제**(R25). 원본은 제자리로 돌리고 **드롭 지점에 사본**을 만든다.
+     * **`Alt+drag` = duplicate** (R25). The original returns to its place and **a copy is made at the drop
+     * point**.
      *
-     * draw.io·Figma 는 드래그 **중에** 사본이 커서를 따라오고 원본이 남아 있다. 우리는 드롭
-     * 시점에 갈라서 결과만 같게 만든다 — 드래그 중 미리보기는 원본이 따라온다(끝 상태는 동일하다).
-     * 시작 시점에 사본을 만들면 RF 가 잡고 있는 드래그 대상을 새 노드로 갈아 끼워야 해서 배선이
-     * 훨씬 복잡해진다.
+     * In draw.io and Figma the copy follows the cursor **during** the drag and the original remains. We
+     * split at drop time and get only the same result: during the drag the original follows as preview (the
+     * end state is identical). Creating the copy at the start would require swapping the drag target RF
+     * holds for a new node, making the wiring much more complex.
      */
     if (evt.altKey === true) {
       revertPreview(node.id);
@@ -606,15 +634,15 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       return;
     }
 
-    // ── 부모 유지 ────────────────────────────────────────────────────
+    // ── Keep parent ──────────────────────────────────────────────────
     if (target === cur) {
-      // **자동배치 부모에는 좌표를 쓰지 않는다**(#42). 리사이즈 커밋에는 이 검사가 있었는데 드래그
-      // 커밋에는 없어서, row 자식을 끌면 무시될 `position` 이 파일에 남고 다음 컴파일에 튕겨
-      // 되돌아왔다 — S6-A "고무줄 노드". 옳은 처리는 **순서로 옮기는 것**이다(§3.4).
+      // **No positions are written for auto-layout parents** (#42). The resize commit had this check but the
+      // drag commit did not, so dragging a row child left an ignorable `position` in the file and it bounced
+      // back on the next compile: S6-A "rubber band node". The right handling is to **reorder** (§3.4).
       if (isAuto(cur)) {
         const r = insertionAt({ model: snapshot.model, scene: snapshot.scene, parentId: cur, point: center, exclude: node.id });
         const current = snapshot.model?.nodes.get(cur)?.childIds.indexOf(node.id) ?? -1;
-        // 제자리면 op 를 내지 않는다 — 미리보기만 되돌려 undo 스택을 더럽히지 않는다.
+        // Emit no op if it is in the same place: only revert the preview so the undo stack is not polluted.
         if (r === null || r.index === current) {
           revertPreview(node.id);
           return;
@@ -622,15 +650,16 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
         void store.dispatch({ op: "node.move", id: node.id, parentId: cur, index: r.index });
         return;
       }
-      // 스냅이 제자리로 돌려놓았으면 이동이 아니다. 커밋하면 좌표 없던 노드가 화면 변화 없이 고정된다.
+      // If snap put it back in place, it is not a move. Committing would pin an unpositioned node with no
+      // visible change.
       const from = dragOrigin.current;
       if (from?.id === node.id && Math.round(from.at.x) === at.x && Math.round(from.at.y) === at.y) {
         revertPreview(node.id);
         return;
       }
-      store.previewNodeDrag(node.id, at); // 격자로 자리 잡는 것을 커밋(재배치)이 끝나기 전에 보여 준다
-      // free 부모: 정책·배너는 App 이 갖는다(`onCommitWaypoints` 와 같은 모양). 커밋이 없거나
-      // 실패하면 미리보기를 되돌려야 하므로 결과를 받는다.
+      store.previewNodeDrag(node.id, at); // Show it settling onto the grid before the commit (re-placement) finishes
+      // free parent: App owns policy and banner (same shape as `onCommitWaypoints`). The result is received
+      // because the preview must be reverted if there is no commit or it fails.
       void onCommitMove(node.id, at).then((applied) => {
         if (!applied) revertPreview(node.id);
       });
@@ -638,27 +667,29 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     }
 
     // ── reparent (02-boxmodel §1 · §40) ─────────────────────────────
-    // 정책은 `planReparent` 가 소유한다 — 아웃라인 행 DnD(§1.3 탭B)가 **좌표 없이** 같은 결정을
-    // 내려야 하는 두 번째 소비자로 생겼고, 여기 인라인으로 두면 정책이 두 벌이 된다.
-    // 이 경로가 주는 것은 기하 두 가지뿐이다: auto 부모의 삽입 인덱스와, 보존할 좌표(= 마우스가
-    // 놓인 자리). 아웃라인은 같은 자리에 행 순서와 현재 rect 원점을 넣는다.
+    // `planReparent` owns the policy: outline row DnD (§1.3 tab B) appeared as a second consumer that must
+    // make the same decision **without coordinates**, and inlining it here would make two copies of the
+    // policy. This path provides only two pieces of geometry: the insert index of an auto parent, and the
+    // position to preserve (= where the mouse is). The outline puts the row order and the current rect
+    // origin in the same places.
     const index = isAuto(target)
       ? (insertionAt({ model: snapshot.model, scene: snapshot.scene, parentId: target, point: center })?.index ?? undefined)
       : undefined;
     void onCommitReparent(node.id, target, index, at).then((applied) => {
-      // 거부(사이클·정의역)는 기하 경로에서 도달 불가다 — `containerAt` 이 자기 서브트리를 후보에서
-      // 빼고 인덱스는 카운팅 산물이다. 그래도 조용히 삼키지 않고 미리보기를 되돌린다.
+      // Rejection (cycle, domain) is unreachable on the geometry path: `containerAt` excludes its own subtree
+      // from candidates and the index comes from counting. Still, do not swallow it silently; revert the preview.
       if (!applied) revertPreview(node.id);
     });
   }
 
-  // ── 상태바 읽기값 (§1.6) ────────────────────────────────────────
-  // 커서 좌표·줌은 RF 내부에만 있어서 provider 밖(상태바)에서 못 읽는다. 전용 초소형 스토어로
-  // 흘려보내 **상태바만** 리렌더되게 한다([[canvasReadout]]) — App state 에 올리면 마우스를
-  // 움직일 때마다 캔버스가 같이 리렌더된다. 좌표 변환은 rAF 당 1회만.
+  // ── Status bar readouts (§1.6) ──────────────────────────────────
+  // Cursor position and zoom exist only inside RF, so they cannot be read outside the provider (status
+  // bar). Push them into a dedicated tiny store so **only the status bar** re-renders
+  // ([[canvasReadout]]): in App state, the canvas would re-render on every mouse move. Coordinate
+  // conversion happens once per rAF.
   const cursorRaf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(cursorRaf.current), []);
-  useEffect(() => () => setCursor(null), []); // 언마운트 시 낡은 좌표를 남기지 않는다
+  useEffect(() => () => setCursor(null), []); // Leave no stale coordinates on unmount
 
   function handlePaneMouseMove(evt: ReactMouseEvent): void {
     const { clientX, clientY } = evt;
@@ -666,42 +697,42 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     cursorRaf.current = requestAnimationFrame(() => {
       const flow = rf.screenToFlowPosition({ x: clientX, y: clientY });
       setCursor(flow);
-      // 고스트도 같은 변환을 쓴다 — 연결 도구가 켜져 있을 때만(§8.1).
+      // The ghost uses the same conversion, only while the connect tool is on (§8.1).
       if (pendingSource !== null) setGhost(flow);
     });
   }
 
-  // ── 리사이즈 (§3.2) ─────────────────────────────────────────────
-  // RF 의 NodeResizer 는 결과를 onNodesChange 의 dimensions/position 변경으로 흘려보낸다
-  // (`resizing: true` = 드래그 중, `false` = 종료). 그래서 노드 컴포넌트는 스토어를 모르고
-  // 여기가 유일한 배선 지점이다 — 드래그를 onNodeDrag/onNodeDragStop 로 받는 것과 같은 구조.
+  // ── Resize (§3.2) ───────────────────────────────────────────────
+  // RF's NodeResizer sends results as dimensions/position changes in onNodesChange (`resizing: true` =
+  // dragging, `false` = end). So node components know nothing of the store and this is the only wiring
+  // point, the same structure as receiving drags via onNodeDrag/onNodeDragStop.
   const resizeRaf = useRef(0);
-  /** 러버밴드가 도는 동안 누적하는 선택 — `null` 이면 밴드 중이 아니다. */
+  /** Selection accumulated while the rubber band runs; `null` = no band. */
   const banding = useRef<Set<string> | null>(null);
   /**
-   * 이 드래그에서 실제로 크기가 움직였는지 + 마지막 미리보기 rect(스냅 후) + 시작 rect.
+   * Whether the size actually moved in this drag + the last preview rect (after snap) + the start rect.
    *
-   * `start` 를 따로 들고 있는 이유: 미리보기가 `snapshot.scene` 을 갈아끼우므로 프레임 도중의 scene
-   * rect 는 이미 "지금" 값이다. 어느 변이 움직이는지(#86 스냅), 원점이 바뀌었는지(커밋), 취소 시
-   * 어디로 돌릴지는 전부 **출발점**과 비교해야 한다.
+   * `start` is held separately because the preview swaps `snapshot.scene`, so mid-frame scene rects are
+   * already "now" values. Which edge moves (#86 snap), whether the origin changed (commit) and where to
+   * revert on cancel must all be compared against the **starting point**.
    */
   const resizing = useRef<{
     id: string;
     rect: Rect;
     start: Rect;
     moved: boolean;
-    /** 스냅 전의 rect 와 붙어 있던 값 — 놓을 때 격자까지 얹어 다시 계산한다. */
+    /** The pre-snap rect and stuck values: recomputed with the grid added on release. */
     raw: Rect;
     held: ReturnType<typeof planResizeGuides>["held"];
   } | null>(null);
   useEffect(() => () => cancelAnimationFrame(resizeRaf.current), []);
 
   /**
-   * **리사이즈 중 `Mod` 홀드 = 스냅 끄기**(드래그의 `noAssistFrom` 과 같은 규칙).
+   * **Holding `Mod` during resize = snap off** (same rule as drag's `noAssistFrom`).
    *
-   * 드래그는 핸들러가 이벤트를 받지만, 리사이즈는 RF 가 `onNodesChange` 의 dimensions 변경으로만
-   * 알려 줘서 수정 키를 알 길이 없다. 그래서 포인터·키 이벤트에서 마지막 상태를 받아 둔다 — 핸들을
-   * 잡은 채 키를 눌렀다 떼도 다음 프레임에 반영된다.
+   * A drag handler gets the event, but RF reports resize only as dimensions changes in `onNodesChange`,
+   * so there is no way to know modifier keys. So the last state is taken from pointer and key events:
+   * pressing or releasing the key while holding the handle takes effect on the next frame.
    */
   const modHeld = useRef(false);
   useEffect(() => {
@@ -719,12 +750,12 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
   }, []);
 
   /**
-   * 리사이즈 한 프레임의 같은 폭·높이 스냅(§3.2 · #86). **프레임과 커밋이 함께 쓴다** — 미리보기에
-   * 스냅된 rect 를 넘기고 그 rect 를 그대로 `resizing.current` 에 담아 커밋하므로, 화면에 붙은 크기와
-   * 파일에 적히는 크기가 같다.
+   * Same width/height snap for one resize frame (§3.2 · #86). **Shared by frames and the commit**: the
+   * snapped rect goes to the preview and that rect is stored in `resizing.current` as is and committed,
+   * so the on-screen size equals the size written to the file.
    *
-   * auto 부모(row/column/grid) 안에서도 켠다: 그 부모가 무시하는 것은 **좌표**지 크기가 아니다
-   * (`size` 는 그대로 존중된다). 드래그 가이드를 auto 부모에서 끄는 이유가 여기엔 해당하지 않는다.
+   * It is on inside auto parents (row/column/grid) too: what such a parent ignores is **position**, not
+   * size (`size` is honored as is). The reason drag guides are off in auto parents does not apply here.
    */
   function resizeGuidesFor(nodeId: string, rect: Rect, start: Rect, dropping = false) {
     const sceneNode = snapshot.scene?.nodes.find((n) => n.id === nodeId);
@@ -743,24 +774,24 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
 
   function handleNodesChange(changes: NodeChange<RFNode>[]): void {
     /**
-     * **러버밴드 결과를 앱 선택으로 흡수한다**(§3.1 "빈 캔버스 드래그").
+     * **Absorbs the rubber band result into the app selection** (§3.1 "drag on empty canvas").
      *
-     * RF 는 밴드가 끝나면 `type:"select"` 변경 묶음을 한 번에 준다. 우리는 `selected` 를 스토어
-     * 상태에서 주입하므로 그 변경을 **여기서 받아 앱 집합으로 옮겨야** 한다 — 안 그러면 RF 내부
-     * 장부만 바뀌어 링이 잠깐 떴다가 다음 렌더에 사라진다.
+     * When the band ends RF sends a batch of `type:"select"` changes at once. We inject `selected` from
+     * store state, so those changes **must be received here and moved into the app set**, or only RF's
+     * internal ledger changes and the ring flashes briefly and disappears on the next render.
      *
-     * 밴드 시작 시 RF 가 `resetSelectedElements()` 를 부르므로 이 묶음은 **결과 전체**다(증분이
-     * 아니다). 그래서 교체로 쓴다(`selectMany`, App.tsx) — Shift 는 이제 밴드**자체의 트리거**라
-     * (아래 `selectionOnDrag`) 기존 선택에 더하는 별도 의미로 쓸 여분이 없다.
+     * RF calls `resetSelectedElements()` at band start, so this batch is **the whole result** (not
+     * incremental). So it is used as a replacement (`selectMany`, App.tsx): Shift is now **the trigger of
+     * the band itself** (`selectionOnDrag` below), leaving nothing to mean "add to the existing selection".
      */
     /**
-     * **러버밴드가 도는 동안에만** `select` 변경을 모은다(§3.1 "빈 캔버스 드래그").
+     * Collects `select` changes **only while the rubber band runs** (§3.1 "drag on empty canvas").
      *
-     * 두 가지를 실측으로 배웠다:
-     * 1. RF 는 **평범한 노드 클릭에도** `select` 변경을 보낸다. 무조건 흡수하면 `onNodeClick` 의
-     *    Shift 토글 결과를 곧바로 덮어쓴다(셋을 골라도 마지막 하나만 남았다).
-     * 2. RF 는 **제어형**이라 그 변경을 자기 스토어에 적용하지 않는다. 그래서 `onSelectionEnd`
-     *    시점에 `getNodes()` 를 읽어도 밴드 결과가 없다 — 변경을 우리가 모아 두는 수밖에 없다.
+     * Two things were learned by measurement:
+     * 1. RF sends `select` changes **for a plain node click too**. Absorbing unconditionally overwrites the
+     *    result of the Shift toggle in `onNodeClick` right away (picking three left only the last).
+     * 2. RF is **controlled**, so it does not apply those changes to its own store. So reading
+     *    `getNodes()` at `onSelectionEnd` gives no band result: we have to collect the changes ourselves.
      */
     if (banding.current !== null) {
       for (const c of changes) {
@@ -774,7 +805,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
         const node = snapshot.rf?.nodes.find((n) => n.id === ch.id);
         if (!node) continue;
         const prev = resizing.current?.id === ch.id ? resizing.current : null;
-        // position 변경(상/좌 핸들)은 같은 배치에 함께 온다 — 없으면 원점 유지.
+        // A position change (top/left handle) comes in the same batch; if absent, keep the origin.
         const posChange = changes.find((c) => c.type === "position" && c.id === ch.id);
         const origin =
           posChange?.type === "position" && posChange.position
@@ -787,7 +818,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
           h: ch.dimensions.height,
         };
         if (ch.resizing === true) {
-          // 첫 프레임의 scene rect 가 출발점이다 — 아직 미리보기가 한 번도 안 돌았다.
+          // The scene rect of the first frame is the starting point: no preview has run yet.
           const start = prev?.start ?? snapshot.scene?.nodes.find((n) => n.id === ch.id)?.rect ?? rect;
           const g = resizeGuidesFor(ch.id, rect, start);
           resizing.current = { id: ch.id, rect: g.rect, start, moved: true, raw: rect, held: g.held };
@@ -799,7 +830,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
         } else {
           cancelAnimationFrame(resizeRaf.current);
           setGuides(null);
-          // 핸들을 눌렀다 놓기만 해도 종료 변경이 온다 — 실제로 움직인 드래그만 커밋한다.
+          // Just pressing and releasing a handle also sends an end change: commit only drags that actually moved.
           if (prev?.moved) {
             const dropped = resizeGuidesFor(ch.id, prev.raw, prev.start, true).rect;
             store.previewNodeResize(ch.id, dropped);
@@ -816,18 +847,18 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     const resolved = snapshot.model?.nodes.get(nodeId);
     if (!sceneNode || !resolved) return;
     const min = minSizeOf(childBoundsOf(snapshot.scene?.nodes, nodeId, sceneNode));
-    // 드래그 값은 반올림한다 — 타이핑과 달리 정밀한 값을 의도한 입력이 아니고, 소스를 깔끔하게 둔다.
+    // Drag values are rounded: unlike typing, precision is not intended, and the source stays tidy.
     const size = clampSize({ w: Math.round(rect.w), h: Math.round(rect.h) }, min);
     const sizePlan = planCommit(sizeAsAbsent, resolved.def.size, size);
 
-    // 원점이 움직였고(상/좌 핸들) **부모가 좌표를 존중할 때만** position 을 쓴다. row/column/grid
-    // 부모는 자식 좌표를 무시하므로(W303) 쓰면 죽은 값이 파일에 남는다.
+    // Write position only when the origin moved (top/left handle) **and the parent honors positions**. A
+    // row/column/grid parent ignores child positions (W303), so writing leaves a dead value in the file.
     const managed = isAuto(resolved.parentId);
     const moved =
       !managed &&
       (Math.round(rect.x) !== Math.round(start.x) || Math.round(rect.y) !== Math.round(start.y));
 
-    // 정책(bake)·배너는 App 이 갖는다. 커밋이 없으면 미리보기를 되돌린다.
+    // App owns the policy (bake) and banner. With no commit, revert the preview.
     void onCommitResize(nodeId, sizePlan === null ? null : size, moved ? { x: rect.x, y: rect.y } : null).then(
       (applied) => {
         if (!applied) store.previewNodeResize(nodeId, start);
@@ -835,26 +866,26 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     );
   }
 
-  // 선택 표시 — RF 의 selected 플래그만 입히고 스타일은 노드/엣지 컴포넌트가 처리한다.
+  // Selection display: only set RF's selected flag; node/edge components handle the style.
   const selectedNodes = useMemo(() => new Set(selection.filter((t) => t.kind === "node").map((t) => t.id)), [selection]);
   const selectedEdges = useMemo(() => new Set(selection.filter((t) => t.kind === "edge").map((t) => t.id)), [selection]);
   /**
-   * **리사이즈 핸들은 정확히 하나일 때만.** 다중 선택에 그대로 주면 리사이저가 N개 뜨는데,
-   * RF 의 `NodeResizer` 는 각자 자기 노드만 바꾸므로 "여러 개를 함께 조절" 이 아니라 그냥
-   * 겹친 핸들 무더기가 된다(§4.2 의 정렬 도구가 할 일이지 리사이저가 할 일이 아니다).
+   * **Resize handles only when exactly one is selected.** Passing them to a multi-selection shows N
+   * resizers, and since each RF `NodeResizer` changes only its own node, that is not "resize several
+   * together" but just a heap of overlapping handles (a job for the §4.2 align tools, not the resizer).
    */
   const soleNodeId = selection.length === 1 && selectedNodes.size === 1 ? [...selectedNodes][0]! : null;
-  /** 편집칸을 놓을 rect — 대상이 화면에서 사라지면(접힘·삭제) 자동으로 닫힌다. */
+  /** Rect to place the edit field: it closes automatically when the target leaves the screen (collapse, delete). */
   const editingRect = useMemo(
     () => snapshot.scene?.nodes.find((n) => n.id === editingLabelId && !n.hidden)?.rect ?? null,
     [snapshot.scene, editingLabelId],
   );
 
   /**
-   * **로빙 tabindex 의 그 하나**(#78) — 캔버스가 가질 단 하나의 탭 스톱.
+   * **The one roving tabindex** (#78): the single tab stop the canvas has.
    *
-   * #61 이 RF 의 `nodesFocusable` 를 끄면서 탭 스톱이 18개에서 0개가 됐다. 0개도 옳지 않다: 키보드로
-   * 캔버스에 **들어올** 방법이 없어진다. 그래서 우리가 하나를 돌려 준다(`rovingTabIndex`).
+   * When #61 turned off RF's `nodesFocusable`, tab stops went from 18 to 0. Zero is wrong too: there
+   * would be no way to **enter** the canvas by keyboard. So we give one back (`rovingTabIndex`).
    */
   const rovingId = useMemo(
     () => rovingTabIndex(snapshot.scene, contextId, selection),
@@ -862,12 +893,12 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
   );
 
   /**
-   * **포커스가 선택을 따라간다** — `Tab` 형제 순환(§3.1)이 포커스 링을 남기려면 DOM 포커스도 옮겨야
-   * 한다(`tabIndex` 만 바꿔도 브라우저는 포커스를 옮기지 않는다).
+   * **Focus follows selection**: for `Tab` sibling cycling (§3.1) to leave a focus ring, DOM focus must
+   * move too (changing `tabIndex` alone does not make the browser move focus).
    *
-   * **훔치지 않는 조건**이 핵심이다: 지금 포커스가 캔버스 노드에 있거나 아무 데도 없을 때만 옮긴다.
-   * 그 가드가 없으면 인스펙터에서 라벨을 타이핑하는 중에 선택이 바뀌면(예: 클릭) 포커스가 입력칸에서
-   * 노드로 튀어 **타이핑이 끊긴다**.
+   * The **no-stealing condition** is the key: move only when focus is on a canvas node or nowhere. Without
+   * that guard, if the selection changes (e.g. by click) while typing a label in the inspector, focus
+   * jumps from the input to the node and **typing breaks off**.
    */
   useEffect(() => {
     if (rovingId === null) return;
@@ -875,7 +906,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     const activeIsNode = active !== null && active.classList?.contains("react-flow__node") === true;
     const activeIsNowhere = active === null || active === document.body;
     if (!activeIsNode && !activeIsNowhere) return;
-    if (activeIsNowhere) return; // 아직 캔버스에 들어오지 않았다 — 부팅 때 포커스를 가로채지 않는다
+    if (activeIsNowhere) return; // Has not entered the canvas yet: do not steal focus at boot
     if (active?.getAttribute("data-id") === rovingId) return;
     nodeEl(document, rovingId)?.focus();
   }, [rovingId]);
@@ -883,9 +914,10 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
   const nodes = useMemo<RFNode[]>(() => {
     const base = snapshot.rf?.nodes ?? [];
     /**
-     * 로빙 tabindex 주입(#78). RF 는 `domAttributes` 를 노드 래퍼에 그대로 펼친다(확인:
-     * `index.js` 의 `...node.domAttributes`). 스코프 안의 형제만 탭 대상이고 그중 하나만 `0` 이다 —
-     * 나머지는 `-1`(프로그램적 포커스는 되지만 탭 순서에는 없다), 스코프 밖은 아예 주지 않는다.
+     * Injects the roving tabindex (#78). RF spreads `domAttributes` onto the node wrapper as is (checked:
+     * `...node.domAttributes` in `index.js`). Only siblings inside the scope are tab targets, and only one
+     * of them is `0`; the rest are `-1` (focusable programmatically but not in tab order), and nodes
+     * outside the scope get none.
      */
     const sibling = new Set(directChildren(snapshot.scene, contextId).map((n) => n.id));
     const withTab = (n: RFNode): RFNode =>
@@ -894,33 +926,35 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
         : n;
     return base.map(withTab).map((n) => {
       /**
-       * **비선택도 명시한다.** 같은 참조를 돌려주면 RF 가 자기 내부 `selected` 를 유지해(제어형이
-       * 아니라 병합형이다) 링이 남는다 — Cmd+클릭·러버밴드 잔상이 실제로 그렇게 생겼다(실측).
+       * **Set unselected explicitly too.** Returning the same reference lets RF keep its internal `selected`
+       * (it is merging, not controlled), so the ring stays: Cmd+click and rubber band leftovers really
+       * appeared this way (measured).
        *
-       * 조건이 `n.selected === true` 였는데 **그 분기는 한 번도 실행되지 않았다**: `toReactFlow` 는
-       * `selected` 키를 아예 넣지 않아(확인) 값이 항상 `undefined` 다. 그래서 의도는 맞고 구현만
-       * 죽어 있었고, 클릭한 노드가 곧 선택된 노드였던 동안에는 RF 내부 값이 우리 값과 우연히 일치해
-       * 증상이 숨어 있었다. #61 의 클릭 규칙이 둘을 갈라놓자(클릭=`magazine`, 선택=`aws-prod`)
-       * **링이 두 개** 보였다(실브라우저 실측). `!== false` 로 바꿔 `undefined` 도 덮는다.
+       * The condition used to be `n.selected === true`, and **that branch never ran once**: `toReactFlow`
+       * does not add a `selected` key at all (checked), so the value is always `undefined`. The intent was
+       * right and only the implementation was dead, and while the clicked node was the selected node, RF's
+       * internal value happened to match ours and hid the symptom. Once the click rule of #61 separated the
+       * two (click = `magazine`, selection = `aws-prod`), **two rings** showed (measured in a real browser).
+       * Changed to `!== false` to cover `undefined` too.
        */
       if (!selectedNodes.has(n.id)) return n.selected === false ? n : { ...n, selected: false };
       if (n.id !== soleNodeId) {
-        // 다중 링은 **얇게**(§3.3) — 굵기 분기는 노드 컴포넌트가 `data.multi` 로 한다.
+        // The multi ring is **thin** (§3.3): node components branch the thickness on `data.multi`.
         return { ...n, selected: true, data: { ...n.data, multi: true } };
       }
       const selectedNodeId = n.id;
       const sceneNode = snapshot.scene?.nodes.find((s) => s.id === selectedNodeId);
       const def = snapshot.model?.nodes.get(selectedNodeId)?.def;
-      // 핸들을 줄 조건(§3.2): 리프는 항상(리사이즈가 size 를 실체화한다), 컨테이너는 **명시 size 가
-      // 있을 때만** — auto 컨테이너의 크기는 자식에서 파생되므로 드래그해도 다음 레이아웃이 덮어쓴다.
-      // 그 경우 스펙이 요구하는 안내를 툴팁으로 준다.
+      // When to give handles (§3.2): a leaf always (resize materializes size), a container **only with an
+      // explicit size**, since an auto container's size derives from its children and the next layout would
+      // overwrite a drag. In that case the guidance the spec requires is given as a tooltip.
       if (!sceneNode) return { ...n, selected: true };
-      // 연결 도구 중에는 리사이즈 핸들을 주지 않는다 — 선택이 유지되므로 그냥 두면 **테두리를
-      // 노린 클릭이 연결이 아니라 리사이즈**가 된다(드래그를 끄는 것과 같은 이유, §8.1).
+      // No resize handles during the connect tool: selection persists, so left as is **a click aimed at the
+      // border becomes a resize instead of a connection** (same reason as turning drag off, §8.1).
       //
-      // **Space 중에도 같은 이유로 뺀다.** RF 의 리사이저는 d3-drag 라 `preventDefault` 로 드래그를
-      // 가로채므로, 핸들 위에서 시작한 Space+드래그가 팬이 아니라 리사이즈가 된다 — 손 커서가 약속한
-      // 동작이 아니다(엣지 waypoint 핸들도 같은 이유로 숨긴다, `InteractiveEdge`).
+      // **Removed during Space for the same reason.** RF's resizer is d3-drag and takes over the drag with
+      // `preventDefault`, so a Space+drag starting on a handle resizes instead of panning, which is not what
+      // the hand cursor promised (edge waypoint handles are hidden for the same reason, `InteractiveEdge`).
       if (!connectOff || spacePressed) return { ...n, selected: true };
       const autoContainer = sceneNode.isContainer && def?.size == null;
       if (sceneNode.collapsed || autoContainer) {
@@ -942,21 +976,21 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
   }, [snapshot.rf, selectedEdges]);
 
   /**
-   * 드롭 미리보기(§1.3 인셋 하이라이트 + §132 삽입선). `null` = 드래그 중이 아니다.
+   * Drop preview (§1.3 inset highlight + §132 insert line). `null` = not dragging.
    *
-   * 항목 key 는 **모르는 채로** 그린다 — 브라우저가 dragover 중 `getData` 를 비우기 때문이다.
-   * 다행히 하이라이트·선 위치는 어떤 항목인지와 무관하고 좌표만 필요하다.
+   * Drawn **without knowing** the item key, because the browser empties `getData` during dragover.
+   * Fortunately the highlight and line positions do not depend on which item it is, only coordinates.
    */
   const [preview, setPreview] = useState<DropPreview | null>(null);
   const previewRaf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(previewRaf.current), []);
 
   /**
-   * 드래그 세션이 끝나면 미리보기를 지운다.
+   * Clears the preview when the drag session ends.
    *
-   * `dragend` 는 드래그 **소스**(팔레트 타일)에서 발화하고 드롭 대상에는 오지 않는다 — 그래서
-   * ESC 취소·창 밖 드롭에서는 `onDrop`/`onDragLeave` 가 전혀 안 온다. `dragend` 는 bubbles 이므로
-   * window 에서 받으면 어디서 끝나든 확실히 지워진다.
+   * `dragend` fires on the drag **source** (palette tile) and does not reach the drop target, so on ESC
+   * cancel or a drop outside the window `onDrop`/`onDragLeave` never arrive. `dragend` bubbles, so
+   * receiving it on window clears it reliably wherever it ends.
    */
   useEffect(() => {
     const clear = (): void => {
@@ -972,13 +1006,13 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
   }, []);
 
   /**
-   * 팔레트 드롭(§1.3). `dragOver` 에서 `preventDefault` 를 안 하면 브라우저가 드롭 자체를 거부한다.
-   * 두 페이즈가 서로 다른 수단을 쓰는 것은 중복이 아니다 — 브라우저는 dragover 중 `getData` 를
-   * 비우므로 그때는 `types` 밖에 볼 수 없다.
+   * Palette drop (§1.3). Without `preventDefault` in `dragOver`, the browser refuses the drop itself.
+   * The two phases using different means is not duplication: the browser empties `getData` during
+   * dragover, so only `types` is visible then.
    *
-   * dragover 는 마우스를 움직이는 동안 계속 발화하므로 미리보기 계산을 rAF 로 스로틀한다
-   * (`onPaneMouseMove` 와 같은 패턴). §132 가 금지하는 **라이브 reflow 는 하지 않는다** —
-   * 형제를 밀지 않고 선만 그린다.
+   * dragover keeps firing while the mouse moves, so preview computation is throttled by rAF (same pattern
+   * as `onPaneMouseMove`). The **live reflow** forbidden by §132 is not done: siblings are not pushed,
+   * only the line is drawn.
    */
   function handlePaletteDragOver(e: ReactDragEvent): void {
     if (!e.dataTransfer.types.includes(PALETTE_DND_MIME)) return;
@@ -993,9 +1027,9 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
   }
 
   /**
-   * `dragleave` 는 **자식 요소로 이동할 때도** 발화한다(노드 카드 위로 들어가는 순간마다). 그래서
-   * relatedTarget 을 믿지 않고 포인터가 실제로 캔버스 사각형을 벗어났는지로 판정한다 — 그러지
-   * 않으면 노드 위를 지날 때마다 선이 깜박인다.
+   * `dragleave` also fires **when moving into child elements** (every time you enter a node card). So
+   * relatedTarget is not trusted; we check whether the pointer actually left the canvas rectangle,
+   * otherwise the line would flicker every time it passes over a node.
    */
   function handlePaletteDragLeave(e: ReactDragEvent): void {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1014,37 +1048,40 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     onPaletteDrop(key, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
   }
 
-  // ── 연결 도구 (§8.1) ────────────────────────────────────────────
-  // 모드 상태는 App 이 갖고(팔레트 버튼과 공유), **판정과 커밋은 여기서** 한다 — 드래그·리사이즈
-  // 커밋이 이미 여기 있고, 거부 피드백(흔들림·문구)도 캔버스 오버레이라 같은 자리에 있어야 한다.
-  /** 커서(flow) — 고스트 라인의 끝점. 타깃 노드 위에 있으면 그 rect 로 대체한다. */
+  // ── Connect tool (§8.1) ─────────────────────────────────────────
+  // App owns the mode state (shared with the palette button); **the decision and commit happen here**:
+  // drag and resize commits already live here, and rejection feedback (shake, message) is also a canvas
+  // overlay, so it belongs in the same place.
+  /** Cursor (flow): the end of the ghost line. Replaced by the target node's rect when over one. */
   const [ghost, setGhost] = useState<Vec2 | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
-  /** 거부 표시(§8.1 "흔들림 + 토스트"). `seq` 가 바뀌면 애니메이션이 다시 돈다. */
+  /** Rejection indicator (§8.1 "shake + toast"). A change of `seq` replays the animation. */
   const [reject, setReject] = useState<Reject | null>(null);
   const rejectSeq = useRef(0);
   const ghostRaf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(ghostRaf.current), []);
 
-  // 도구를 끄면 흔적을 남기지 않는다 — 다음에 켤 때 이전 세션의 고스트/하이라이트가 보이면 안 된다.
+  // Leave no trace when the tool is turned off: the previous session's ghost/highlight must not show on
+  // the next turn-on.
   useEffect(() => {
     if (connectOff) {
       setGhost(null);
       setHoverId(null);
-      // 드래그는 놓는 순간 세션이 끝나므로 거부 문구가 그보다 오래 살아야 읽힌다(타이머가 지운다).
+      // A drag session ends the moment it is released, so the rejection message must outlive it to be read
+      // (a timer clears it).
       setReject((r) => (r?.afterDrag === true ? r : null));
     }
   }, [connectOff]);
 
-  // 거부 문구는 잠깐만 — 다음 시도를 막지 않는다.
+  // The rejection message is brief: it must not block the next attempt.
   useEffect(() => {
     if (reject === null) return;
     const t = setTimeout(() => setReject(null), 2200);
     return () => clearTimeout(t);
   }, [reject]);
 
-  // ── 포트 점 드래그 (§8.1 기본 경로 · #49) ─────────────────────────
-  /** 포트 점을 띄울 노드. 점이 테두리 밖으로 반쯤 나가 있어 노드를 벗어나도 잠깐 남긴다. */
+  // ── Port dot drag (§8.1 default path · #49) ───────────────────────
+  /** Node to show port dots on. Dots stick half outside the border, so they linger briefly after leaving. */
   const [portsId, setPortsId] = useState<string | null>(null);
   const portsTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const showPorts = (id: string | null): void => {
@@ -1055,7 +1092,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     clearTimeout(portsTimer.current);
     portsTimer.current = setTimeout(() => setPortsId(null), PORTS_LINGER_MS);
   };
-  /** 진행 중인 포트 드래그의 리스너 해제 — 언마운트에서도 부른다. */
+  /** Detaches the listeners of the port drag in progress; also called on unmount. */
   const stopPortDrag = useRef<(() => void) | null>(null);
   useEffect(
     () => () => {
@@ -1070,12 +1107,13 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       : null;
 
   /**
-   * 점에서 누르면 window 로 듣는다 — 드래그가 시작되면 점이 사라지므로(연결 세션) 포인터 캡처를
-   * 걸 요소가 없다. 문턱을 넘지 않고 떼면 그 자리의 원래 뜻인 **노드 클릭**으로 넘긴다.
+   * Pressing on a dot listens on window: once the drag starts the dot disappears (connect session), so
+   * there is no element to set pointer capture on. Releasing without crossing the threshold falls through
+   * to what that spot originally meant, a **node click**.
    */
   function handlePortDown(evt: ReactPointerEvent, nodeId: string): void {
     if (evt.button !== 0) return;
-    evt.preventDefault(); // 팬(d3 mousedown)과 텍스트 선택을 막는다
+    evt.preventDefault(); // Block panning (d3 mousedown) and text selection
     evt.stopPropagation();
     stopPortDrag.current?.();
     const { pointerId, shiftKey, altKey } = evt;
@@ -1118,11 +1156,11 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
         return;
       }
       const session = live.current.connect;
-      if (session?.drag !== true) return; // Esc·`E`·파일 열기가 이미 끝냈다
+      if (session?.drag !== true) return; // Esc, `E` or opening a file already ended it
       const { model } = store.getState();
       const to = dragTarget(model, nodeId, nodeIdAtPoint({ x: e.clientX, y: e.clientY }));
       onConnectDragEnd();
-      if (to === null) return; // §8.1 "빈 공간에 드롭 = 취소"
+      if (to === null) return; // §8.1 "drop on empty space = cancel"
       const plan = planEdgeCreation({ model, from: nodeId, to, kind: session.kind });
       if (plan.ok) {
         void store.dispatch(plan.ops);
@@ -1138,15 +1176,17 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
   }
 
   function handleNodeClick(evt: ReactMouseEvent, node: RFNode): void {
-    // 핸드 툴(space) 중에는 선택을 건드리지 않는다 — 팬 제스처의 잔여 클릭이 선택을 흔들면 안 된다.
+    // Do not touch selection while the hand tool (space) is active: the leftover click of a pan gesture must
+    // not disturb it.
     if (spacePressed) return;
     if (connect === null) {
-      // §3.1 `Shift+클릭` = 선택 토글(추가/제거). 서로 다른 부모의 요소를 섞어도 된다.
-      // §3.1 `Alt+클릭` = 딥 셀렉트(R42) — 컨텍스트를 무시하고 커서 아래 그 요소를 그대로 고른다.
+      // §3.1 `Shift+click` = toggle selection (add/remove). Elements of different parents may be mixed.
+      // §3.1 `Alt+click` = deep select (R42): ignores the context and picks the element under the cursor.
       onSelect({ kind: "node", id: node.id }, evt.shiftKey, evt.altKey);
       return;
     }
-    // 첫 클릭 = 소스. 선택은 **바꾸지 않는다** — 인스펙터가 열렸다 닫히며 배선을 방해한다.
+    // First click = source. Selection is **not changed**: the inspector opening and closing would disrupt
+    // routing.
     if (connect.source === null) {
       setReject(null);
       onConnectSource(node.id);
@@ -1154,20 +1194,20 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
     }
     const plan = planEdgeCreation({ model: snapshot.model, from: connect.source, to: node.id, kind: connect.kind });
     if (!plan.ok) {
-      // 소스는 유지한다 — 잘못 찍은 타깃 하나 때문에 처음부터 다시 하게 만들지 않는다.
+      // Keep the source: one misclicked target should not force starting over.
       rejectSeq.current += 1;
       setReject({ nodeId: node.id, message: plan.message, seq: rejectSeq.current });
       return;
     }
     setReject(null);
     void store.dispatch(plan.ops);
-    // §8.1 "반복 생성(연속 배선)" — 소스를 비워 다음 쌍을 바로 찍을 수 있게 한다. 새 엣지를
-    // 선택하지는 않는다(인스펙터가 매번 열리면 연속 배선이 끊긴다).
+    // §8.1 "repeated creation (chaining)": clear the source so the next pair can be picked right away. The
+    // new edge is not selected (the inspector opening every time breaks chaining).
     onConnectSource(null);
   }
 
   function handleNodeMouseMove(evt: ReactMouseEvent, node: RFNode): void {
-    // 버튼이 눌려 있으면 이동·리사이즈 중이다 — 점을 걷는다. 끝나고 다시 움직이면 돌아온다.
+    // A pressed button means moving or resizing: remove the dots. They return on the next move after it.
     if (connectOff) showPorts(evt.buttons === 0 ? node.id : null);
     if (pendingSource === null || connectDragging) return;
     const { clientX, clientY } = evt;
@@ -1182,15 +1222,16 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       nodeTypes={nodeTypes}
       edgeTypes={studioEdgeTypes}
       /**
-       * 커서 모드 클래스 — 둘 다 RF 의 자기 커서(grab·pointer)를 CSS 로 덮는다(`styles.css`).
+       * Cursor mode classes: both override RF's own cursor (grab, pointer) with CSS (`styles.css`).
        *
-       * **`af-pan`(Space)이 `af-connect`(§8.1 십자)를 이긴다.** 둘은 동시에 켜질 수 있는데(연결
-       * 도구 중에도 Space 는 팬이다) 그때 십자를 보여 주면 **거짓말**이 된다 — `handleNodeClick` 이
-       * `spacePressed` 에서 곧바로 반환하므로 그 클릭은 소스/타깃을 찍지 않는다. 우선순위를 CSS
-       * 소스 순서에 맡기지 않고 여기서 명시한다.
+       * **`af-pan` (Space) beats `af-connect` (§8.1 crosshair).** Both can be on at once (Space pans even
+       * with the connect tool), and showing a crosshair then would be **a lie**: `handleNodeClick` returns
+       * immediately on `spacePressed`, so that click picks neither source nor target. The priority is stated
+       * here rather than left to CSS source order.
        */
       className={spacePressed ? "af-pan" : connectOff ? undefined : "af-connect"}
-      // 연결 도구 중에는 노드를 끌 수 없고(클릭을 삼킨다) space 중에는 팬에 양보한다(위 주석).
+      // During the connect tool nodes cannot be dragged (it swallows clicks); during space it yields to pan
+      // (comment above).
       nodesDraggable={connectOff && !spacePressed}
       onPaneMouseMove={handlePaneMouseMove}
       onPaneMouseLeave={() => {
@@ -1204,13 +1245,13 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       onNodeDragStop={handleNodeDragStop}
       onNodeClick={handleNodeClick}
       /**
-       * §3.3 컨텍스트 진입 · R24(*"더블클릭 = **컨텍스트 진입**"*, boxmodel §5-3 수정).
+       * §3.3 context entry · R24 (*"double-click = **context entry**"*, revising boxmodel §5-3).
        *
-       * `Alt+더블클릭` 은 R24 가 collapse 토글에 배정했으므로 여기서 갈라 준다 — 그 배정이 없으면
-       * `Mod+.` 과 chevron 뿐이라 마우스만으로 접을 길이 사라진다.
+       * `Alt+double-click` was assigned to the collapse toggle by R24, so it is split off here; without that
+       * assignment only `Mod+.` and the chevron remain and there is no mouse-only way to collapse.
        *
-       * 핸드 툴(space)·연결 도구 중에는 무동작이다 — 그 모드의 클릭은 선택/배선이라 스코프를 옮기면
-       * 제스처가 두 가지 일을 한다.
+       * No-op during the hand tool (space) and the connect tool: clicks in those modes mean selection or
+       * routing, so moving the scope would make one gesture do two things.
        */
       onNodeDoubleClick={(evt, node) => {
         if (spacePressed || !connectOff) return;
@@ -1219,10 +1260,10 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
           return;
         }
         /**
-         * §3.1 더블클릭 행은 **두 갈래**다: 컨테이너면 컨텍스트 진입(R24), 리프면 라벨 인라인
-         * 편집(#66). RF 는 커서 아래 가장 깊은 노드를 주므로 그 종류로 가른다 — 컨테이너 판정을
-         * 여기서 하는 이유는 진입 쪽이 스코프를 한 칸만 내려가는 계산을 따로 하기 때문이다
-         * (`planContextEntry`). 리프에는 그 계산이 필요 없다.
+         * The §3.1 double-click row has **two branches**: a container enters its context (R24), a leaf gets
+         * inline label editing (#66). RF gives the deepest node under the cursor, so branch on its type. The
+         * container decision is made here because entry separately computes going down one scope level
+         * (`planContextEntry`); leaves do not need that computation.
          */
         const isContainer = snapshot.scene?.nodes.find((n) => n.id === node.id)?.isContainer === true;
         if (isContainer) onEnterContext(node.id);
@@ -1237,72 +1278,74 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
         else if (!connectDragging) setHoverId(null);
       }}
       onEdgeClick={(evt, edge) => {
-        if (spacePressed) return; // 핸드 툴 중에는 선택을 건드리지 않는다
-        // 연결 도구 중에는 선택을 바꾸지 않는다 — 엣지를 지나쳐 클릭해도 배선이 끊기지 않게.
-        // §3.1(467행)이 노드·엣지 혼합 다중선택을 허용한다.
+        if (spacePressed) return; // Do not touch selection during the hand tool
+        // Do not change selection during the connect tool: clicking past an edge must not break chaining.
+        // §3.1 (line 467) allows a mixed multi-selection of nodes and edges.
         if (connectOff) onSelect({ kind: "edge", id: edge.id }, evt.shiftKey);
       }}
       onPaneClick={() => {
-        if (spacePressed) return; // 핸드 툴 중에는 선택을 건드리지 않는다
-        // §8.1 "빈 공간에 드롭 = 취소" 를 클릭에도 적용한다 — 도구는 켜 둔 채 소스만 비운다.
+        if (spacePressed) return; // Do not touch selection during the hand tool
+        // Apply §8.1 "drop on empty space = cancel" to clicks too: keep the tool on, clear only the source.
         if (!connectOff) onConnectSource(null);
         else onSelect(null);
       }}
       onDragOver={handlePaletteDragOver}
       onDragLeave={handlePaletteDragLeave}
       onDrop={handlePaletteDrop}
-      // RF 의 기본 삭제키(Backspace)를 끈다 — 삭제는 스토어 dispatch 만이 통로다(#54, R35). 지금
-      // 구조에서는 RF 가 제어형이고 `handleNodesChange` 가 `remove` 를 무시하므로 실제로는 무동작
-      // 이지만, `selected` 를 RF 에 주입하게 되면 스토어를 우회하는 **두 번째 통로**가 생긴다.
-      // 그리고 RF 의 `useKeyPress` 는 매치 시 `preventDefault()` 를 부른다.
+      // Turns off RF's default delete key (Backspace): store dispatch is the only path for deletion (#54,
+      // R35). In the current structure RF is controlled and `handleNodesChange` ignores `remove`, so it is
+      // effectively a no-op, but once `selected` is injected into RF, a **second path** bypassing the store
+      // appears. And RF's `useKeyPress` calls `preventDefault()` on a match.
       deleteKeyCode={null}
       /**
-       * **더블클릭 줌을 끈다** — 02-boxmodel §5-3 이 요구하고, R24 가 그 제스처를 컨텍스트 진입에
-       * 배정했다. 실측으로는 오늘도 줌이 움직이지 않는다(진짜 `dblclick` 이 pane→renderer 까지
-       * 도달하는데 d3 transform 이 0 변화 — 이유는 확인되지 않았다). 그래서 **명시**한다: 원인을
-       * 모르는 채로 기대는 것은 다음 RF 업그레이드에 깨질 계약이다.
+       * **Turns off double-click zoom**: 02-boxmodel §5-3 requires it, and R24 assigned that gesture to
+       * context entry. Measured, the zoom does not move even today (a real `dblclick` reaches
+       * pane→renderer and the d3 transform changes by 0; the reason is not confirmed). So it is made
+       * **explicit**: relying on an unknown cause is a contract that breaks on the next RF upgrade.
        */
       zoomOnDoubleClick={false}
       /**
-       * **RF 의 노드 키보드 통로를 닫는다** — `selectionKeyCode={null}` · `deleteKeyCode={null}` 과 같은
-       * 정책(스토어가 유일한 통로)의 키보드 판이다.
+       * **Closes RF's node keyboard path**: the keyboard version of the same policy as
+       * `selectionKeyCode={null}` and `deleteKeyCode={null}` (the store is the only path).
        *
-       * RF 는 포커스된 노드에 자기 `onKeyDown` 을 달아 `Enter`/`Space`/`Escape` 로 **자기 내부 선택을
-       * 직접 바꾼다**(`index.js:2283`·`:2349`). 우리는 `selected` 를 주입하는 쪽이라 그 변경을 되돌릴
-       * 기회가 우리 상태가 바뀔 때뿐인데, 컨텍스트 탈출처럼 **우리 상태가 이미 비어 있는** 경우에는
-       * 되돌릴 렌더가 아예 안 일어난다 — 실측: 컨텍스트 안에서 Alt+클릭으로 `magazine` 을 고른 뒤
-       * `Esc` 두 번을 누르면 상태바는 "선택 없음" 인데 `magazine` 에 **링이 남았다**.
+       * RF attaches its own `onKeyDown` to a focused node and **changes its internal selection directly** on
+       * `Enter`/`Space`/`Escape` (`index.js:2283`, `:2349`). We inject `selected`, so the only chance to
+       * revert that change is when our state changes, but when **our state is already empty**, as when
+       * leaving a context, no reverting render happens at all. Measured: after Alt+clicking `magazine` inside
+       * a context and pressing `Esc` twice, the status bar says "No selection" while **the ring stayed** on
+       * `magazine`.
        *
-       * `nodesFocusable={false}` 는 `tabIndex=0` 도 걷는다(같은 줄). 픽스처 18노드가 전부 탭 스톱이라
-       * §3.1 의 `Tab`(형제 순환)이 브라우저 포커스 이동과 싸우던 것도 함께 사라진다.
+       * `nodesFocusable={false}` also removes `tabIndex=0` (same line). All 18 fixture nodes were tab stops,
+       * so the fight between §3.1 `Tab` (sibling cycling) and browser focus movement disappears too.
        *
-       * **대가는 접근성이다.** RF 의 내장 키보드 조작을 우리 것으로 대체했는데, 우리 쪽에는 아직
-       * 로빙 tabindex 같은 포커스 모델이 없다 — 캔버스는 마우스와 우리 단축키로만 조작된다. 그것이
-       * 옳은 답이므로 백로그 #78 로 세웠다(이 커밋이 만든 부채가 아니라 드러낸 부채다: 그전에도
-       * Tab 은 18개 노드를 순회하기만 하고 선택을 바꾸지 못했다).
+       * **The cost is accessibility.** RF's built-in keyboard handling is replaced by ours, and ours has no
+       * focus model like a roving tabindex yet: the canvas is operated only by mouse and our shortcuts. That
+       * is the right answer, so it was filed as backlog #78 (not debt created by this commit but debt it
+       * exposed: before it, Tab only cycled 18 nodes and could not change the selection).
        */
       disableKeyboardA11y
       nodesFocusable={false}
       edgesFocusable={false}
       /**
-       * **RF 자체 선택 통로를 닫는다.** RF 12 의 기본값은 `selectionKeyCode="Shift"`(러버밴드)와
-       * `multiSelectionKeyCode=Meta` 인데, 우리는 `selected` 를 스토어 상태에서 **주입**하고
-       * `handleNodesChange` 가 `select` 변경을 버린다. 그래서 Cmd+클릭을 하면 RF 내부 장부만
-       * 바뀌어 **파란 링이 남고 지워지지 않는다**(오늘의 버그 — 비선택 노드에 같은 참조를 돌려주는
-       * 탓에 RF 가 되돌릴 기회를 못 얻는다). `deleteKeyCode={null}` 과 같은 정책이다.
+       * **Closes RF's own selection path.** RF 12 defaults to `selectionKeyCode="Shift"` (rubber band) and
+       * `multiSelectionKeyCode=Meta`, but we **inject** `selected` from store state and
+       * `handleNodesChange` drops `select` changes. So Cmd+click changes only RF's internal ledger and **a
+       * blue ring stays and cannot be cleared** (today's bug: returning the same reference for unselected
+       * nodes gives RF no chance to revert). Same policy as `deleteKeyCode={null}`.
        *
-       * Shift 는 우리가 `onNodeClick`/`onEdgeClick` 에서 직접 읽는다(§3.1 토글).
+       * We read Shift ourselves in `onNodeClick`/`onEdgeClick` (§3.1 toggle).
        */
       selectionKeyCode={null}
       multiSelectionKeyCode={null}
       /**
-       * **빈 캔버스 좌드래그 = 팬(기본)**(§3.1 2026-08-03 갱신 — 사용자 피드백: 기본이 러버밴드면
-       * 캔버스를 훑어보는 가장 흔한 제스처가 매번 선택을 만들어 불편했다). 러버밴드는 **Shift+드래그**
-       * 로 옮겼다(`shiftPressed`, 위 주석) — 중클릭·우클릭 드래그와 `Space+드래그`(노드 위 포함, 위
-       * `spacePressed`)는 그대로 팬이다.
+       * **Left drag on empty canvas = pan (default)** (§3.1 updated 2026-08-03; user feedback: with rubber
+       * band as the default, the most common gesture of looking around the canvas created a selection every
+       * time). The rubber band moved to **Shift+drag** (`shiftPressed`, comment above); middle and right drag
+       * and `Space+drag` (including over nodes, `spacePressed` above) still pan.
        *
-       * `Partial` 이 필수다 — 기본 `Full`(완전 포함)은 스펙의 *"사각형과 **교차**하는 요소"* 와
-       * 다르다. 큰 컨테이너를 고르려고 화면 전체를 감쌀 필요가 없어야 한다는 것이 그 문구의 의도다.
+       * `Partial` is required: the default `Full` (fully contained) differs from the spec's *"elements that
+       * **intersect** the rectangle"*. The intent of that wording is that you should not have to wrap the
+       * whole screen to pick a large container.
        */
       selectionOnDrag={connectOff && shiftPressed}
       onSelectionStart={() => {
@@ -1311,46 +1354,50 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       onSelectionEnd={() => {
         const picked = banding.current;
         banding.current = null;
-        // 빈 밴드(빈 곳을 살짝 끌기)는 선택 해제로 읽는다 — 빈 캔버스 클릭과 같은 의미다.
+        // An empty band (a slight drag on empty space) reads as deselect: the same as clicking empty canvas.
         if (picked !== null) onSelectMany([...picked]);
       }}
       selectionMode={SelectionMode.Partial}
       /**
-       * 좌클릭도 기본 팬 대상에 넣는다(위 selectionOnDrag 와 짝) — 중클릭(1)·우클릭(2)은 그대로.
+       * Left click is in the default pan targets too (paired with selectionOnDrag above); middle (1) and
+       * right (2) as before.
        *
-       * **Shift 중에는 좌클릭을 뺀다.** RF 는 `ZoomPane` 에 `panOnDrag: !selectionKeyPressed &&
-       * panOnDrag` 를 내부적으로 넘겨 자기 `selectionKeyCode` 와 팬을 상호배타로 묶는데, 우리는
-       * `selectionKeyCode={null}` 이라 그 배선을 안 탄다 — `selectionOnDrag` 만 켜면 `Pane` 은
-       * 러버밴드를 시작하면서도 **stopPropagation 을 안 해서**(빈 캔버스 시작이라, 위 RF 소스)
-       * `ZoomPane` 의 팬이 **같은 드래그에 동시에** 걸린다(실측: 뷰포트가 드래그량만큼 팬 하면서
-       * 스친 노드 하나가 얼결에 `selected` 로 남는 뒤섞임). 그래서 우리도 같은 상호배타를
-       * `panOnDrag` 자체에서 흉내 낸다 — Shift 중엔 좌클릭을 팬 후보에서 빼서 그 자리를
-       * `selectionOnDrag` 에 통째로 넘긴다.
+       * **Left click is excluded during Shift.** RF internally passes
+       * `panOnDrag: !selectionKeyPressed && panOnDrag` to `ZoomPane`, making its `selectionKeyCode` and pan
+       * mutually exclusive, but we have
+       * `selectionKeyCode={null}`, so that wiring is not used: with only `selectionOnDrag` on, `Pane` starts
+       * the rubber band **without stopPropagation** (it starts on empty canvas, see the RF source above), so
+       * `ZoomPane`'s pan is applied **to the same drag at once** (measured: the viewport pans by the drag
+       * amount while one node it brushed stays `selected` by accident). So we imitate the same exclusivity in
+       * `panOnDrag` itself: during Shift, left click is removed from the pan candidates and the spot is
+       * handed entirely to `selectionOnDrag`.
        */
       panOnDrag={shiftPressed ? [1, 2] : [0, 1, 2]}
       /**
-       * 선택해도 z 를 올리지 않는다 — RF 는 `SELECTED_NODE_Z=1000` 으로 끌어올리는데 우리 리프가
-       * 이미 `1000+depth` 대역이라(`toReactFlow` 의 `zIndexFor`) 컨테이너가 그 대역에 들어오면
-       * **불투명 배경이 리프를 가린다**. 다중 선택은 컨테이너를 함께 고를 일이 잦아 실물이 된다.
+       * Selection does not raise z: RF lifts to `SELECTED_NODE_Z=1000`, but our leaves are already in the
+       * `1000+depth` band (`zIndexFor` in `toReactFlow`), so a container entering that band **would hide
+       * leaves with its opaque background**. Multi-selection often includes containers, so this becomes real.
        */
       elevateNodesOnSelect={false}
       /**
-       * **휠 줌을 우리가 받는다**(§9.1 · [[zoom]]). RF v12 에는 줌 속도 prop 이 없어 d3-zoom 의
-       * 기본 감도를 그대로 쓰는데, 실측 15%/틱은 너무 세서 원하는 배율에 못 맞춘다(사용자 지적).
-       * `Mod+휠 = 정밀 줌`(§9.1)도 그 경로로는 표현할 수 없다 — d3 는 수식키로 갈라 주지 않는다.
+       * **We receive wheel zoom ourselves** (§9.1 · [[zoom]]). RF v12 has no zoom speed prop and uses
+       * d3-zoom's default sensitivity, but the measured 15%/tick is too strong to hit the wanted zoom (user
+       * report). `Mod+wheel = precise zoom` (§9.1) cannot be expressed through that path either: d3 does not
+       * branch on modifiers.
        */
       zoomOnScroll={false}
       minZoom={ZOOM_MIN}
       maxZoom={ZOOM_MAX}
       /**
-       * RF **자체 크롬**(Controls·MiniMap·Background·Panel)의 다크 대응.
+       * Dark mode for RF's **own chrome** (Controls, MiniMap, Background, Panel).
        *
-       * 우리 토큰으로는 못 닿는다 — 그 컴포넌트들은 RF 내부 CSS 변수(`--xy-*`)로 색을 잡는다.
-       * RF v12 가 `colorMode` 로 그 램프를 통째로 바꿔 주므로 **라이브러리 자체 기제**를 쓴다
-       * (실측: 이것 없이 다크로 가면 미니맵과 줌 컨트롤이 흰 블록으로 남는다).
+       * Our tokens cannot reach them: those components color themselves with RF's internal CSS variables
+       * (`--xy-*`). RF v12 swaps the whole ramp via `colorMode`, so **the library's own mechanism** is used
+       * (measured: without it, going dark leaves the minimap and zoom controls as white blocks).
        *
-       * 노드·엣지는 영향이 없다 — 우리 커스텀 컴포넌트가 **문서 테마**로 그리고, 그것은 앱 테마와
-       * 무관하게 유지된다(다이어그램은 export 산출물이다, [[tokens]] `DARK` 머리 주석).
+       * Nodes and edges are unaffected: our custom components draw with the **document theme**, which stays
+       * independent of the app theme (the diagram is an export artifact, header comment of `DARK` in
+       * [[tokens]]).
        */
       colorMode={colorMode}
       proOptions={{ hideAttribution: true }}
@@ -1385,14 +1432,15 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
         reject={reject}
       />
       {/*
-        **좁으면 접는다.** 미니맵은 200×150 고정인데 소스 패널을 열면 캔버스 pane 이 435px 까지
-        줄어 **폭의 46%**를 미니맵이 덮는다(실측). 그 상태에서 미니맵은 길잡이가 아니라 가림막이다.
-        기준을 pane 폭으로 잡는 이유는 창 폭이 아니라 **캔버스에 남은 자리**가 문제라서다 —
-        1920px 창에서도 팔레트·소스·인스펙터를 다 열면 같은 일이 생긴다.
+        **Collapse when narrow.** The minimap is fixed at 200×150, and with the source panel open the canvas
+        pane shrinks to 435px, so the minimap covers **46% of the width** (measured). Then it is an
+        obstruction, not a guide. The criterion is the pane width because what matters is **the space left for
+        the canvas**, not the window width: even in a 1920px window the same happens with palette, source and
+        inspector all open.
       */}
       {paneWidth >= MINIMAP_MIN_PANE && <MiniMap pannable />}
       <Controls />
-      {/* §1.4 좌상단 오버레이 — 컨텍스트 브레드크럼(#61). `Panel` 이라 팬·줌과 무관하게 고정된다. */}
+      {/* §1.4 top-left overlay: context breadcrumb (#61). A `Panel`, so fixed regardless of pan and zoom. */}
       <Panel position="top-left">
         <Breadcrumb scene={snapshot.scene} contextId={contextId} onJump={onJumpContext} />
       </Panel>
@@ -1410,11 +1458,12 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
 }
 
 /**
- * 다중 선택의 **전체 bbox 점선 프레임**(§3.3). 요소마다 얇은 링이 붙고 그 위에 이 프레임 하나가
- * 선택 덩어리를 묶어 보여 준다 — §4.2 정렬 툴바가 이 사각형을 기준으로 뜨게 되어 있다.
+ * **Dashed frame of the whole bbox** of a multi-selection (§3.3). Each element gets a thin ring and
+ * this single frame on top shows the selection as one group; the §4.2 align toolbar floats relative to
+ * this rectangle.
  *
- * 노드만 센다. 엣지는 폴리라인이라 bbox 가 화면 절반을 덮기 일쑤이고, 스펙이 프레임의 근거로 든
- * "정렬 툴바 기준" 도 노드에만 해당한다.
+ * Only nodes are counted. An edge is a polyline whose bbox often covers half the screen, and the
+ * spec's reason for the frame ("align toolbar anchor") applies only to nodes.
  */
 function MultiSelectFrame({
   selection,
@@ -1442,7 +1491,8 @@ function MultiSelectFrame({
   const y = Math.min(...rects.map((r) => r.y));
   const right = Math.max(...rects.map((r) => r.x + r.w));
   const bottom = Math.max(...rects.map((r) => r.y + r.h));
-  // 개별 링(2px)보다 얇게 — 프레임이 주인공이 아니라 묶음 표시다. 두께 보정은 드롭 미리보기와 같다.
+  // Thinner than the individual ring (2px): the frame marks a group, not the star. Thickness correction
+  // is as in the drop preview.
   const thick = Math.max(1, 1 / zoom);
   return (
     <ViewportPortal>
@@ -1454,24 +1504,25 @@ function MultiSelectFrame({
         testid="multi-select-frame"
       />
       {/*
-        정렬 툴바(§4.2) — bbox **상단 중앙**. 03-ux 안에서 위치가 갈리는데(§1.1 ASCII 는 캔버스
-        상단 고정 밴드, §4.2 는 선택을 따라다님) §4.2 를 정본으로 본다: 상단 밴드에는 이미 충돌
-        배너·소스 오류 배너가 자리를 다투고, 선택이 화면 아래쪽이면 툴바가 멀어 쓰기 나쁘다.
+        Align toolbar (§4.2): **top center** of the bbox. 03-ux disagrees with itself on the position (§1.1
+        ASCII: a fixed band at the top of the canvas; §4.2: follows the selection), and §4.2 is taken as
+        the source of truth: the top band is already contested by the conflict and source error banners, and
+        if the selection is low on screen the toolbar is far and awkward.
 
-        **줌 역보정이 필수다.** 다른 오버레이는 전부 선·사각형이라 두께만 보정하면 됐지만
-        (`Math.max(2, 2/zoom)`) 툴바는 글자 덩어리라 줌 40% 에서 못 읽고 200% 에서 캔버스를 덮는다.
-        `scale(1/zoom)` 으로 **화면 픽셀 크기**를 고정한다.
+        **Inverse zoom correction is required.** Other overlays are all lines and rectangles, so only
+        thickness needed correcting (`Math.max(2, 2/zoom)`), but the toolbar is a lump of text: unreadable
+        at 40% zoom and covering the canvas at 200%. `scale(1/zoom)` fixes **its screen pixel size**.
 
-        그리고 **포인터 이벤트를 켠다** — 다른 오버레이는 전부 `pointerEvents: none` 이다(그것이
-        없으면 드롭이 캔버스에 안 온다). 툴바는 눌려야 하므로 반대이고, 그 대가로 이 사각형 위에서는
-        러버밴드·팬이 죽는다. 크기를 화면 픽셀로 묶어 두는 것이 그 대가를 최소화한다.
+        And **pointer events are on**: all other overlays are `pointerEvents: none` (without it, drops do not
+        reach the canvas). The toolbar must be pressable, so it is the opposite, at the cost that rubber band
+        and pan die over this rectangle. Tying the size to screen pixels minimizes that cost.
 
-        **z-index 가 필수다**(#63 에서 실브라우저가 잡았다). `ViewportPortal` 은 `z-index: auto` 인데
-        노드는 `zIndexFor` 로 컨테이너 `depth` · 리프 `1000+depth` 를 받는다 — 양수가 auto 를 이기므로
-        포털 내용이 **모든 노드 아래**로 painted 된다. 툴바 자체는 선택 bbox 위쪽 빈 자리에 떠서
-        우연히 가려지지 않았을 뿐이고, `배치 ▾` 드롭다운이 노드 위로 펼쳐지는 순간 드러났다:
-        `getBoundingClientRect` 가 가리키는 자리를 클릭하면 **뒤의 노드가 먹었다**(실측 — 메뉴 항목
-        대신 `llm-path` 가 선택됐다). 리프 대역(1000+) 위로 올린다.
+        **z-index is required** (caught in a real browser in #63). `ViewportPortal` has `z-index: auto`, while
+        nodes get `zIndexFor`: container `depth`, leaf `1000+depth`. Positive values beat auto, so portal
+        content is painted **under all nodes**. The toolbar happened not to be covered only because it floats
+        in empty space above the selection bbox, and it showed the moment the `Layout ▾` dropdown expanded
+        over nodes: clicking where `getBoundingClientRect` pointed **was eaten by the node behind** (measured:
+        `llm-path` was selected instead of the menu item). Raise it above the leaf band (1000+).
       */}
       <div
         data-testid="align-toolbar"
@@ -1491,11 +1542,11 @@ function MultiSelectFrame({
           pointerEvents: "auto",
           whiteSpace: "nowrap",
         }}
-        // 툴바 위에서 시작한 드래그가 러버밴드가 되면 누르는 순간 선택이 날아간다.
+        // If a drag starting on the toolbar became a rubber band, the selection would be lost on press.
         onPointerDown={(e) => e.stopPropagation()}
       >
         <AlignGrid model={model} scene={scene} targets={selection} onAlign={onAlign} />
-        {/* §4.2 배치 그대로: `[…분산] | [간격균등 ▾] | [배치 ▾] | [그룹 Mod+G]`. */}
+        {/* Exactly the §4.2 layout: `[…Distribute] | [Spacing ▾] | [Layout ▾] | [Group Mod+G]`. */}
         <span style={{ width: 6, flex: "none" }} />
         <SpacingMenu model={model} scene={scene} targets={selection} onApply={onEvenSpacing} />
         <span style={{ width: 6, flex: "none" }} />
@@ -1531,22 +1582,23 @@ function MultiSelectFrame({
 }
 
 /**
- * 드롭 미리보기 오버레이 — 03-ux §1.3(드롭 대상 컨테이너 파란 인셋 하이라이트) + 02-boxmodel §132
- * (삽입선 2px 바). `ViewportPortal` 이 children 을 **flow 좌표계**에 놓아 주므로 좌표 변환이 없다.
+ * Drop preview overlay: 03-ux §1.3 (blue inset highlight on the drop target container) + 02-boxmodel
+ * §132 (2px insert bar). `ViewportPortal` puts children in **flow coordinates**, so there is no
+ * conversion.
  *
- * `pointerEvents: "none"` 이 필수다 — 오버레이가 드롭을 가로채면 `onDrop` 이 캔버스에 오지 않는다.
- * 컨테이너의 히트 모델(내부 fill 투과)도 같은 이유로 지켜진다.
+ * `pointerEvents: "none"` is required: if the overlay intercepts the drop, `onDrop` does not reach the
+ * canvas. The container hit model (inner fill is transparent) is kept for the same reason.
  *
- * 두께를 `2 / zoom` 으로 보정한다: flow 단위로 2 를 그리면 줌 62% 에서 1.24px 가 되어 사실상 안
- * 보인다. §3.4 가 말하는 "2px" 를 **화면 픽셀**로 읽되, 확대 시 굵어지지 않게 flow 2 단위를
- * 하한으로 둔다(선택 링 2px 과 시각적으로 같은 무게가 된다).
+ * Thickness is corrected by `2 / zoom`: drawing 2 in flow units is 1.24px at 62% zoom, practically
+ * invisible. The "2px" of §3.4 is read as **screen pixels**, with a floor of 2 flow units so it does not
+ * thicken on zoom in (the same visual weight as the 2px selection ring).
  */
 /**
- * 노드 드래그 중의 예고 — 삽입선(§3.4) + 드롭 후보 하이라이트(§1 "테두리 glow") + 탈출 예고
- * (§3.4 "원래 컨테이너가 빨간 점선").
+ * Forecast during node drag: insert line (§3.4) + drop candidate highlight (§1 "border glow") + escape
+ * forecast (§3.4 "the original container gets a red dashed line").
  *
- * 하이라이트는 **부모가 바뀔 때만** 그린다. 같은 부모 안 순서 변경에서는 알릴 것이 없고, 매번
- * 자기 부모가 빛나면 무엇이 달라지는지 알 수 없다.
+ * Highlights are drawn **only when the parent changes**. A reorder within the same parent has nothing
+ * to announce, and if the own parent glowed every time you could not tell what changes.
  */
 function DragHintOverlay({
   hint,
@@ -1572,19 +1624,19 @@ function DragHintOverlay({
 }
 
 /**
- * 스마트 가이드 렌더(§4.1) — 빨간 정렬선 + 등간격 라벨.
+ * Smart guide rendering (§4.1): red alignment lines + equal spacing labels.
  *
- * `DragHintOverlay` 와 같은 판례를 따른다: `ViewportPortal` 안에 flow 좌표로 그리고, 두께·글자만
- * `zoom` 으로 나눠 **화면에서 일정하게** 보이게 한다(스펙이 "1px" 이라고 적었다).
+ * Follows the same precedent as `DragHintOverlay`: drawn in flow coordinates inside `ViewportPortal`,
+ * with only thickness and text divided by `zoom` to look **constant on screen** (the spec says "1px").
  *
- * 선을 `<div>` 로 그린다 — 폭 0 짜리 박스다. SVG 를 새로 얹지 않는 이유는 이 오버레이가 드래그
- * 프레임마다 갱신되고, 형제가 여럿이면 선도 여럿이라 노드 수만큼 DOM 이 늘기 때문이다(같은 이유로
- * `InsertionBar` 도 div 다).
+ * Lines are drawn as `<div>`: zero-width boxes. No new SVG is added because this overlay updates every
+ * drag frame, and several siblings mean several lines, so the DOM grows with the node count (for the
+ * same reason `InsertionBar` is also a div).
  */
 function SmartGuideOverlay({ plan }: { plan: GuidePlan | null }): ReactElement | null {
   const zoom = useStore((st) => st.transform[2]);
   if (plan === null) return null;
-  const px = (n: number): number => n / zoom; // 화면 n px
+  const px = (n: number): number => n / zoom; // n px on screen
   return (
     <ViewportPortal>
       {plan.guides.map((g) => (
@@ -1614,7 +1666,7 @@ function SmartGuideOverlay({ plan }: { plan: GuidePlan | null }): ReactElement |
             alignItems: "center",
             justifyContent: "center",
             pointerEvents: "none",
-            // 간격 구간을 가로지르는 얇은 띠 + 가운데 값.
+            // A thin band across the gap + the value in the middle.
             ...(sp.axis === "x"
               ? { left: sp.from, top: sp.at - px(7), width: sp.to - sp.from, height: px(14) }
               : { left: sp.at - px(7), top: sp.from, width: px(14), height: sp.to - sp.from }),
@@ -1636,8 +1688,9 @@ function SmartGuideOverlay({ plan }: { plan: GuidePlan | null }): ReactElement |
         </div>
       ))}
       {/*
-       * 같은 폭·높이(§3.2 · #86) — 맞물린 사각형마다 바깥쪽에 치수선을 따로 긋는다. 같은 크기는 떨어진
-       * 사각형들의 성질이라 선 하나로는 못 그린다. 값 라벨을 모두에 붙여 "같다" 를 숫자로도 읽히게 한다.
+       * Same width/height (§3.2 · #86): a dimension line is drawn outside each matched rectangle. Equal size
+       * is a property of separate rectangles, so one line cannot show it. A value label on all of them makes
+       * "equal" readable as a number too.
        */}
       {(plan.sizes ?? []).flatMap((sz) =>
         sz.rects.map((r, i) => (
@@ -1657,7 +1710,7 @@ function SmartGuideOverlay({ plan }: { plan: GuidePlan | null }): ReactElement |
                 : { left: r.x - px(14), top: r.y, width: px(10), height: r.h }),
             }}
           >
-            {/* 치수선 본체 — 양 끝 눈금은 border 로 그린다. */}
+            {/* Dimension line body: the end ticks are drawn with border. */}
             <div
               style={{
                 position: "absolute",
@@ -1696,7 +1749,7 @@ function SmartGuideOverlay({ plan }: { plan: GuidePlan | null }): ReactElement |
   );
 }
 
-/** 컨테이너 테두리 예고 — 인셋해서 그린다(보더 위의 선택 링과 겹쳐 보이지 않게). */
+/** Container border forecast: drawn inset (so it does not look overlapped with the ring on the border). */
 function Frame({
   rect,
   thick,
@@ -1710,7 +1763,7 @@ function Frame({
   color: string;
   dashed?: boolean;
   testid: string;
-  /** 흔들림 같은 keyframes 는 인라인으로 못 쓴다 — 클래스로 받는다(§8.1 거부 피드백). */
+  /** Keyframes such as shake cannot be written inline: taken as a class (§8.1 rejection feedback). */
   className?: string;
 }): ReactElement {
   const INSET = 3;
@@ -1725,8 +1778,9 @@ function Frame({
         height: Math.max(0, rect.h - INSET * 2),
         border: `${thick}px ${dashed === true ? "dashed" : "solid"} ${color}`,
         borderRadius: 6,
-        // 리프 대역(1000+) 위 — `ViewportPortal` 은 z 가 auto 라, 없으면 리프를 가리킨 테가 그 리프의
-        // 불투명 배경에 가려 유효·무효 판정이 보이지 않는다(#49 에서 실브라우저로 확인).
+        // Above the leaf band (1000+): `ViewportPortal` has z auto, so without it the outline pointing at a
+        // leaf is hidden by that leaf's opaque background and the valid/invalid verdict is invisible (confirmed
+        // in a real browser in #49).
         zIndex: 3000,
         background: dashed === true ? undefined : `${color}14`,
         pointerEvents: "none",
@@ -1742,7 +1796,7 @@ function DropPreviewOverlay({ preview, scene }: { preview: DropPreview | null; s
   if (target === null && preview.line === null) return null;
 
   const thick = Math.max(2, 2 / zoom);
-  const INSET = 3; // 보더 안쪽으로 물린다 — 선택 링(보더 위 2px)과 겹쳐 보이지 않게
+  const INSET = 3; // Pulled inside the border so it does not look overlapped with the selection ring (2px on the border)
   return (
     <ViewportPortal>
       {target !== null && (
@@ -1766,17 +1820,20 @@ function DropPreviewOverlay({ preview, scene }: { preview: DropPreview | null; s
 }
 
 /**
- * 연결 도구 오버레이(§8.1) — 소스 표시 · 고스트 라인 · 타깃 판정 · 거부 피드백 · 모드 안내.
+ * Connect tool overlay (§8.1): source marker · ghost line · target verdict · rejection feedback · mode
+ * hint.
  *
- * 고스트는 **실제 엣지와 같은 라우터**를 쓴다(`ghostPath`). 타깃 노드 위에 있고 유효하면 커서가
- * 아니라 그 노드의 rect 로 라우팅하므로 **확정될 경로가 그대로 미리 보인다** — 놓아 보고 나서
- * 경로가 달라지는 일이 없다.
+ * The ghost uses **the same router as real edges** (`ghostPath`). Over a valid target node it routes to
+ * that node's rect instead of the cursor, so **the path to be committed is previewed as is**: the path
+ * never changes after dropping.
  *
- * 유효/무효를 색으로 나눈다: 유효 타깃은 초록(§8.1 "테두리 글로우"), 무효는 빨강. 파랑은 이미
- * 드롭 대상 컨테이너(§1.3)와 소스 표시가 쓰고 있어 세 번째 의미로 얹으면 구분이 안 된다.
+ * Valid/invalid are split by color: a valid target is green (§8.1 "border glow"), invalid red. Blue is
+ * already used for the drop target container (§1.3) and the source marker, so a third meaning on it
+ * would be indistinguishable.
  *
- * 모드 안내 칩은 **화면 좌표**라 `ViewportPortal` 밖이다. 하단 중앙에 둔다 — 상단은 충돌 배너
- * (중앙)와 소스 오류 배너(우측)가 이미 쓰고, 좌우 하단은 Controls·MiniMap 이 쓴다.
+ * The mode hint chip is in **screen coordinates**, so outside `ViewportPortal`. It sits at bottom
+ * center: the top is taken by the conflict banner (center) and source error banner (right), and the
+ * bottom corners by Controls and MiniMap.
  */
 function ConnectOverlay({
   connect,
@@ -1799,7 +1856,8 @@ function ConnectOverlay({
     id === null ? null : (scene?.nodes.find((n) => n.id === id && !n.hidden)?.rect ?? null);
 
   const source = rectOf(connect?.source ?? null);
-  // 소스 자신 위의 호버는 판정하지 않는다 — 파란 소스 표시 위에 빨간 테를 겹쳐 그릴 이유가 없다.
+  // Hovering over the source itself gives no verdict: no reason to draw a red outline over the blue
+  // source marker.
   const target = connect === null || hoverId === connect.source ? null : hoverId;
   const attempt =
     connect !== null && connect.source !== null && target !== null
@@ -1808,7 +1866,7 @@ function ConnectOverlay({
   const targetRect = rectOf(target);
   const t = Math.max(2, 2 / zoom);
   const kindColor = (connect === null ? undefined : model?.kinds.get(connect.kind)?.color) ?? ACCENT.base;
-  // 유효 타깃 위에서는 그 rect 로 라우팅한다 — 그러면 고스트가 확정 경로와 같아진다.
+  // Over a valid target, route to its rect so the ghost matches the committed path.
   const endpoint: Rect | Vec2 | null = attempt?.ok === true && targetRect !== null ? targetRect : cursor;
   const d = source !== null && endpoint !== null ? ghostPath(source, endpoint) : null;
   const rejectRect = rectOf(reject?.nodeId ?? null);
@@ -1844,7 +1902,8 @@ function ConnectOverlay({
             className="af-shake"
           />
         )}
-        {/* 커서 옆 kind 칩(§8.1) — 드래그 중에는 팔레트 스와치가 없으므로 여기가 유일한 표시다. */}
+        {/* kind chip next to the cursor (§8.1): during a drag there is no palette swatch, so this is the only
+            indicator. */}
         {connect?.drag === true && cursor !== null && (
           <KindChip at={cursor} zoom={zoom} color={kindColor} name={connect.kind} />
         )}
@@ -1854,7 +1913,7 @@ function ConnectOverlay({
   );
 }
 
-/** 드래그 중 커서 옆의 kind 이름·색. 화면 px 크기로 고정하고 노드(리프 대역 1000+) 위에 띄운다. */
+/** kind name and color next to the cursor during drag. Fixed screen px size, above nodes (leaf 1000+). */
 function KindChip({ at, zoom, color, name }: { at: Vec2; zoom: number; color: string; name: string }): ReactElement {
   return (
     <div
@@ -1885,10 +1944,11 @@ function KindChip({ at, zoom, color, name }: { at: Vec2; zoom: number; color: st
 }
 
 /**
- * 포트 점(§8.1 · #49) — 호버한 노드의 네 변 가운데. 여기서 끌 때만 연결이 시작된다([[connectDrag]]).
+ * Port dots (§8.1 · #49): the middle of the four sides of the hovered node. A connection starts only
+ * when dragged from here ([[connectDrag]]).
  *
- * `z-index` 는 정렬 툴바(5000)보다 아래, 리프 대역(1000+)보다 위다. `nopan`·`nodrag` 가 없으면 점에서
- * 시작한 드래그를 RF 가 팬으로 가져간다.
+ * `z-index` is below the align toolbar (5000) and above the leaf band (1000+). Without `nopan` and
+ * `nodrag`, RF takes a drag starting on a dot as a pan.
  */
 function PortDots({
   rect,
@@ -1926,7 +1986,7 @@ function PortDots({
   );
 }
 
-/** 모드 안내 + 거부 문구(§8.1 토스트). 같은 칩이 두 역할을 한다 — 눈이 한 곳만 보면 된다. */
+/** Mode hint + rejection message (§8.1 toast). One chip plays both roles, so the eye looks in one place. */
 function ConnectHint({
   connect,
   reject,
@@ -1977,10 +2037,11 @@ function ConnectHint({
 }
 
 /**
- * 삽입선 2px 바 — 팔레트 드롭(#37)과 순서 변경(#42)이 **같은 바**를 쓴다.
+ * 2px insert bar: palette drop (#37) and reorder (#42) use **the same bar**.
  *
- * 두께를 `2 / zoom` 으로 보정한다: flow 단위로 2 를 그리면 줌 62% 에서 1.24px 가 되어 사실상 안
- * 보인다. §3.4 의 "2px" 를 **화면 픽셀**로 읽되, 확대 시 굵어지지 않게 flow 2 단위를 하한으로 둔다.
+ * Thickness is corrected by `2 / zoom`: drawing 2 in flow units is 1.24px at 62% zoom, practically
+ * invisible. The "2px" of §3.4 is read as **screen pixels**, with a floor of 2 flow units so it does not
+ * thicken on zoom in.
  */
 function InsertionBar({ line, zoom }: { line: InsertionLine; zoom: number }): ReactElement {
   const t = Math.max(2, 2 / zoom);
@@ -1997,7 +2058,7 @@ function InsertionBar({ line, zoom }: { line: InsertionLine; zoom: number }): Re
 }
 
 export function Canvas(props: CanvasProps) {
-  // 컨텍스트 값을 memo 한다 — 새 객체를 매 렌더 내려보내면 엣지 전부가 리렌더된다(픽스처 14개).
+  // Memoize the context value: passing a new object every render re-renders all edges (14 in the fixture).
   const edgeEditApi = useMemo(
     () => ({ store: props.store, commitWaypoints: props.onCommitWaypoints }),
     [props.store, props.onCommitWaypoints],

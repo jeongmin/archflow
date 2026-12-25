@@ -1,5 +1,5 @@
-// gen-schema — core 의 SCHEMA(SoT)로부터 루트 schema/archflow.schema.json 재생성.
-// Node 25 네이티브 TS import 사용. 실행: node tooling/gen-schema.mjs
+// gen-schema: regenerates the root schema/archflow.schema.json from core's SCHEMA (SoT).
+// Uses Node 25 native TS import. Run: node tooling/gen-schema.mjs
 import { writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";

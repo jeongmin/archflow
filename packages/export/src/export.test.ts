@@ -10,7 +10,7 @@ import type {
 } from "@archflow/core";
 import { toSvg, toStandaloneHtml, toPng, extractSceneJson } from "./index.js";
 
-// ── Scene fixture 빌더 (frozen 타입 준수) ─────────────────────────
+// ── Scene fixture builders (conforming to the frozen types) ───────
 
 function mkStyle(over: Partial<Required<StyleOverride>> = {}): Required<StyleOverride> {
   return {
@@ -83,24 +83,25 @@ function edge(over: Partial<SceneEdge> & Pick<SceneEdge, "id" | "from" | "to" | 
   };
 }
 
-/** 컨테이너(inside header, collapsed +2) · 리프(icon+sublabel) · 강조 · dim · hidden 자식 2 */
+/** Container (inside header, collapsed +2), leaf (icon+sublabel), highlight, dim, 2 hidden children */
 /**
- * 컨테이너 sublabel(백로그 #40) — layout 은 `28 + 16 = 44` 를 예약하는데 렌더가 28 만 그리고
- * sublabel 텍스트를 아예 빼먹고 있었다. 진단 0건이라 조용히 사라졌다.
+ * Container sublabel (backlog #40): layout reserved `28 + 16 = 44` while the render drew only 28 and
+ * left out the sublabel text altogether. With 0 diagnostics it disappeared silently.
  */
 /**
- * 헤더 밴드의 **모서리**.
+ * The **corners** of the header band.
  *
- * 사용자 보고: *"타이틀 부분이랑 본문 부분의 위쪽에 라운드가 각각 있어서 안 예쁘다"*. 원인이 두
- * 렌더러에 각각 있었다:
+ * User report: *"the title part and the body part each have rounding at the top, which looks bad"*.
+ * The causes were separate in the two renderers:
  *
- * - 캔버스: 보더 프레임과 헤더가 형제인데 둘 다 바깥쪽 반지름을 써서 곡률이 어긋났다.
- * - export: `<rect rx>` 는 **네 모서리 전부**에 걸려 헤더 아래쪽까지 둥글었다 — 본문 위쪽에
- *   곡선이 하나 더 생긴 것처럼 보인다.
+ * - Canvas: the border frame and the header are siblings, but both used the outer radius, so the
+ *   curvatures did not match.
+ * - export: `<rect rx>` applies to **all four corners**, so the bottom of the header was rounded too,
+ *   which looks like one more curve at the top of the body.
  *
- * 여기서는 후자를 잠근다. `rect` 로 돌아가면 이 절이 운다.
+ * This locks down the latter. Going back to `rect` fails this section.
  */
-describe("헤더 밴드는 위쪽 두 모서리만 둥글다", () => {
+describe("the header band rounds only its top two corners", () => {
   const boxed = (): Scene => ({
     nodes: [
       node({
@@ -108,7 +109,7 @@ describe("헤더 밴드는 위쪽 두 모서리만 둥글다", () => {
         rect: { x: 0, y: 0, w: 300, h: 200 },
         isContainer: true,
         header: mkHeader({ align: "start" }),
-        label: "박스",
+        label: "Box",
       }),
     ],
     edges: [],
@@ -116,29 +117,29 @@ describe("헤더 밴드는 위쪽 두 모서리만 둥글다", () => {
     revision: 1,
   });
 
-  it("`rect` 가 아니라 `path` 로 그린다 — rx 는 네 모서리에 걸린다", () => {
+  it("is drawn with `path`, not `rect`: rx applies to all four corners", () => {
     const svg = toSvg(boxed());
     expect(svg).toMatch(/<path class="af-header"/);
     expect(svg).not.toMatch(/<rect class="af-header"/);
   });
 
-  it("아래쪽 두 모서리는 각지다 — 경로가 직선으로 닫힌다", () => {
+  it("the bottom two corners are square: the path closes with straight lines", () => {
     const d = toSvg(boxed()).match(/class="af-header" d="([^"]+)"/)![1]!;
-    // 아래 끝으로 내려간 뒤 호(A) 없이 수평선(H)으로 닫혀야 한다.
+    // After going down to the bottom edge it must close with a horizontal line (H), without an arc (A).
     expect(d).toMatch(/V[\d.]+H[\d.]+Z$/);
-    // 호는 위쪽 두 개뿐이다.
+    // Only the two top arcs exist.
     expect(d.match(/A/g)).toHaveLength(2);
   });
 
-  it("**테두리 안쪽**에 앉는다 — 밖으로 삐져나오지 않는다", () => {
+  it("sits **inside the border**: it does not stick out", () => {
     const d = toSvg(boxed()).match(/class="af-header" d="([^"]+)"/)![1]!;
     const nums = [...d.matchAll(/(?:M|H|V)([\d.]+)/g)].map((m) => Number(m[1]));
-    // 박스는 x 0..300. stroke 1.5 의 절반만큼 안쪽이므로 어떤 좌표도 0.75 보다 왼쪽이 아니다.
+    // The box spans x 0..300. Inset by half of stroke 1.5, so no coordinate is left of 0.75.
     expect(Math.min(...nums)).toBeGreaterThanOrEqual(0.75);
   });
 });
 
-describe("컨테이너 sublabel — 밴드가 layout 예약분과 같고 텍스트가 나온다 (#40)", () => {
+describe("container sublabel: the band matches what layout reserves and the text appears (#40)", () => {
   const withSub = (sublabel?: string): Scene => ({
     nodes: [
       node({
@@ -146,7 +147,7 @@ describe("컨테이너 sublabel — 밴드가 layout 예약분과 같고 텍스�
         rect: { x: 0, y: 0, w: 300, h: 200 },
         isContainer: true,
         header: mkHeader({ align: "start" }),
-        label: "박스 라벨",
+        label: "Box label",
         ...(sublabel === undefined ? {} : { sublabel }),
       }),
     ],
@@ -156,42 +157,43 @@ describe("컨테이너 sublabel — 밴드가 layout 예약분과 같고 텍스�
   });
 
   /**
-   * 밴드의 **아래 끝**을 잰다.
+   * Measures the **bottom edge** of the band.
    *
-   * 예전에는 `<rect class="af-header" … height="28">` 의 `height` 속성을 정규식으로 봤다. 헤더를
-   * 경로로 바꾸면서(위쪽 두 모서리만 둥글게) 그 속성이 사라졌고, 이 가드가 조용히 무력해질
-   * 뻔했다 — 검증 수단이 아니라 **성질**을 다시 적는다. #40 이 지키려던 성질은 "밴드가 layout 이
-   * 예약한 높이와 정확히 같다" 이고, 그것은 경로의 아래 끝 y 로 읽을 수 있다.
+   * It used to check the `height` attribute of `<rect class="af-header" … height="28">` with a regex.
+   * When the header became a path (rounding only the top two corners) that attribute disappeared, and
+   * this guard nearly became silently useless, so the **property** is restated rather than the way of
+   * checking it. The property #40 protects is "the band is exactly the height layout reserved", and it
+   * can be read from the bottom y of the path.
    *
-   * 노드가 `y: 0` 에서 시작하므로 아래 끝 = 밴드 높이다. 경로의 마지막 `V` 가 그 값이다.
+   * The node starts at `y: 0`, so bottom edge = band height. The last `V` of the path is that value.
    */
   const bandBottom = (svg: string): number => {
     const d = svg.match(/class="af-header" d="([^"]+)"/)![1]!;
     return Number(d.match(/V([\d.]+)H/)![1]!);
   };
 
-  it("sublabel 이 없으면 밴드는 28 (기존 동작 그대로)", () => {
+  it("without a sublabel the band is 28 (same as before)", () => {
     const svg = toSvg(withSub());
     expect(svg).toContain('class="af-header"');
     expect(bandBottom(svg)).toBe(28);
   });
 
-  it("sublabel 이 있으면 밴드가 44 — layout 예약분과 같다", () => {
-    expect(bandBottom(toSvg(withSub("보조 설명")))).toBe(44);
+  it("with a sublabel the band is 44, matching what layout reserves", () => {
+    expect(bandBottom(toSvg(withSub("Sub text")))).toBe(44);
   });
 
-  it("sublabel 텍스트가 실제로 출력된다 — 이게 결함의 본론이었다", () => {
-    const svg = toSvg(withSub("보조 설명"));
-    expect(svg).toContain("보조 설명");
-    expect(svg).toContain("박스 라벨");
+  it("the sublabel text is actually output: this was the core of the defect", () => {
+    const svg = toSvg(withSub("Sub text"));
+    expect(svg).toContain("Sub text");
+    expect(svg).toContain("Box label");
   });
 
-  it("라벨의 baseline 은 sublabel 유무와 무관하다 — 첫 줄 위치가 흔들리면 안 된다", () => {
+  it("the label baseline does not depend on the sublabel: the first line must not move", () => {
     const y = (svg: string): string => svg.match(/<text[^>]*y="([\d.]+)"/)![1]!;
-    expect(y(toSvg(withSub()))).toBe(y(toSvg(withSub("보조 설명"))));
+    expect(y(toSvg(withSub()))).toBe(y(toSvg(withSub("Sub text"))));
   });
 
-  it("빈 문자열 sublabel 은 밴드를 늘리지 않는다", () => {
+  it("an empty-string sublabel does not grow the band", () => {
     expect(bandBottom(toSvg(withSub("")))).toBe(28);
   });
 });
@@ -206,30 +208,30 @@ function buildScene(): Scene {
       childCount: 2,
       header: mkHeader({ align: "start" }),
       icon: "aws/vpc",
-      label: "VPC 그룹",
+      label: "VPC group",
       style: mkStyle({ fill: "rgba(255,255,255,0.55)", headerFill: "#eef2ff" }),
     }),
-    // 세션 접기처럼 Scene 에 남은 hidden 자식 — 렌더 제외(뱃지 수는 grp.childCount 가 정한다)
+    // Hidden children left in the Scene (as by session collapse): not rendered (grp.childCount counts)
     node({ id: "child-a", rect: { x: 20, y: 40, w: 100, h: 60 }, parentId: "grp", hidden: true }),
     node({ id: "child-b", rect: { x: 140, y: 40, w: 100, h: 60 }, parentId: "grp", hidden: true }),
     node({
       id: "leaf",
       rect: { x: 360, y: 20, w: 160, h: 84 },
       icon: "simple/nginx",
-      label: "웹서버",
+      label: "Web server",
       sublabel: "nginx",
       endpoint: ":443",
     }),
     node({
       id: "hot",
       rect: { x: 360, y: 140, w: 160, h: 84 },
-      label: "강조 노드",
+      label: "Focused node",
       highlighted: true,
     }),
     node({
       id: "dim",
       rect: { x: 560, y: 20, w: 160, h: 84 },
-      label: "흐림 노드",
+      label: "Dimmed node",
       dimmed: true,
     }),
   ];
@@ -271,7 +273,7 @@ function buildScene(): Scene {
   return { nodes, edges, bounds: { x: 0, y: 0, w: 720, h: 224 }, revision: 1 };
 }
 
-// 외부 참조 없음(self-contained) 단언: xmlns 네임스페이스는 제외
+// assert no external references (self-contained): xmlns namespaces excluded
 function assertSelfContained(s: string): void {
   const stripped = s.replace(/xmlns(:\w+)?="[^"]*"/g, "");
   expect(stripped).not.toMatch(/https?:\/\//);
@@ -283,7 +285,7 @@ function assertSelfContained(s: string): void {
 // ── SVG ──────────────────────────────────────────────────────────
 
 describe("toSvg", () => {
-  it("루트 svg + viewBox = bounds + padding", () => {
+  it("root svg + viewBox = bounds + padding", () => {
     const svg = toSvg(buildScene(), { padding: 24 });
     expect(svg.startsWith("<svg")).toBe(true);
     // bounds {0,0,720,224} + padding 24 → viewBox "-24 -24 768 272"
@@ -291,7 +293,7 @@ describe("toSvg", () => {
     expect(svg).toContain('width="768" height="272"');
   });
 
-  it("보이는 노드/엣지 개수만큼 요소가 존재한다", () => {
+  it("there are as many elements as visible nodes/edges", () => {
     const scene = buildScene();
     const svg = toSvg(scene);
     const visNodes = scene.nodes.filter((n) => !n.hidden).length;
@@ -300,71 +302,72 @@ describe("toSvg", () => {
     expect((svg.match(/class="af-edge"/g) ?? []).length).toBe(visEdges);
   });
 
-  it("hidden 노드/엣지는 렌더되지 않는다", () => {
+  it("hidden nodes/edges are not rendered", () => {
     const svg = toSvg(buildScene());
     expect(svg).not.toContain('data-id="child-a"');
     expect(svg).not.toContain('data-id="child-b"');
     expect(svg).not.toContain('data-id="hidden->x~0"');
   });
 
-  it("collapsed 컨테이너는 +N 자식수 뱃지를 붙인다", () => {
+  it("a collapsed container gets a +N child count badge", () => {
     const svg = toSvg(buildScene());
     expect(svg).toContain(">+2<");
   });
 
-  it("mergedCount>1 이면 ×N 뱃지를 붙인다", () => {
+  it("mergedCount>1 adds a ×N badge", () => {
     const svg = toSvg(buildScene());
     expect(svg).toContain(">×3<");
   });
 
-  it("dimmed 요소는 opacity 로 흐려진다", () => {
+  it("dimmed elements are faded with opacity", () => {
     const svg = toSvg(buildScene());
-    // dim 노드 그룹에 opacity 속성 (엣지 id 의 '>' 는 속성값에서 &gt; 로 이스케이프됨)
+    // opacity attribute on dimmed node groups ('>' in edge ids is escaped as &gt; in attribute values)
     expect(svg).toMatch(/<g class="af-node" data-id="dim" opacity="0\.15"/);
     expect(svg).toMatch(/<g class="af-edge" data-id="leaf-&gt;dim~0" opacity="0\.15"/);
   });
 
   /**
-   * 강조 링의 색은 **크롬 토큰의 강조색과 같아야 한다** — 03-ux §3.2·§10 이 못 박은 값이다.
-   * 예전에는 `#3b82f6` 이었고 캔버스는 `#2563eb` 였다(디자인 시스템 정리에서 통일).
+   * The highlight ring color **must equal the accent color of the chrome tokens**: the value fixed by
+   * 03-ux §3.2 and §10. It used to be `#3b82f6` while the canvas used `#2563eb` (unified in the design
+   * system cleanup).
    *
-   * 리터럴이 아니라 토큰을 참조해서 비교한다 — 값을 손으로 두 번 적으면 그것이 드리프트의 씨앗이다.
+   * It compares against the token, not a literal: writing the value by hand twice is the seed of drift.
    */
-  it("highlighted 노드는 링(강조색)을 그린다 — 캔버스와 같은 값", () => {
+  it("highlighted nodes draw a ring (accent color) with the same value as the canvas", () => {
     const svg = toSvg(buildScene());
     expect(svg).toContain('class="af-ring"');
     expect(svg).toContain(`stroke="${LIGHT.accent.base}"`);
-    expect(svg).toContain(`stroke="${DEFAULT_THEME.selectionColor}"`); // 문서 테마도 같은 값이다
+    expect(svg).toContain(`stroke="${DEFAULT_THEME.selectionColor}"`); // the document theme has the same value
   });
 
-  it("icon 이 있으면 아이콘 자리를 그린다", () => {
+  it("an icon draws its icon slot", () => {
     const svg = toSvg(buildScene());
     expect(svg).toContain('data-icon="simple/nginx"');
     expect(svg).toContain('data-icon="aws/vpc"');
   });
 
-  it("마커 종류(arrow/triangle/diamond)가 반영된다", () => {
+  it("the marker type (arrow/triangle/diamond) is reflected", () => {
     const svg = toSvg(buildScene());
     // arrow=open path, triangle/diamond=polygon
     expect(svg).toContain('class="af-marker"');
     expect((svg.match(/<polygon class="af-marker"/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("dash 스타일이 stroke-dasharray 로 정규화된다", () => {
+  it("dash styles are normalized to stroke-dasharray", () => {
     const svg = toSvg(buildScene());
     // dashed → "6 5"
     expect(svg).toContain('stroke-dasharray="6 5"');
   });
 
-  it("self-contained (외부 URL/link/src 없음)", () => {
+  it("self-contained (no external URL/link/src)", () => {
     assertSelfContained(toSvg(buildScene(), { fontEmbed: true }));
   });
 
-  it("결정적 — 동일 입력은 동일 출력", () => {
+  it("deterministic: identical input gives identical output", () => {
     expect(toSvg(buildScene())).toBe(toSvg(buildScene()));
   });
 
-  it("SVG 골든 스냅샷", () => {
+  it("SVG golden snapshot", () => {
     expect(toSvg(buildScene())).toMatchSnapshot();
   });
 });
@@ -372,19 +375,19 @@ describe("toSvg", () => {
 // ── standalone HTML ──────────────────────────────────────────────
 
 describe("toStandaloneHtml", () => {
-  it("단일 HTML 파일 + Scene JSON 임베드 + 팬줌 스크립트", () => {
-    const html = toStandaloneHtml(buildScene(), { title: "테스트 다이어그램" });
+  it("a single HTML file + embedded Scene JSON + a pan/zoom script", () => {
+    const html = toStandaloneHtml(buildScene(), { title: "Test diagram" });
     expect(html.startsWith("<!doctype html>")).toBe(true);
     expect(html).toContain('<script type="application/json" id="af-scene">');
     expect(html).toContain("<svg");
-    // 팬/줌 JS
+    // pan/zoom JS
     expect(html).toContain("wheel");
     expect(html).toContain("pointerdown");
     expect(html).toContain(".af-viewport");
-    expect(html).toContain("<title>테스트 다이어그램</title>");
+    expect(html).toContain("<title>Test diagram</title>");
   });
 
-  it("임베드된 Scene JSON 은 원본과 라운드트립된다", () => {
+  it("the embedded Scene JSON round-trips with the original", () => {
     const scene = buildScene();
     const html = toStandaloneHtml(scene);
     const json = extractSceneJson(html);
@@ -395,15 +398,15 @@ describe("toStandaloneHtml", () => {
     expect(parsed.bounds).toEqual(scene.bounds);
   });
 
-  it("sourceYaml 을 text/plain 으로 병기한다", () => {
+  it("includes sourceYaml alongside as text/plain", () => {
     const html = toStandaloneHtml(buildScene(), { sourceYaml: "version: 1\nnodes: []\n" });
     expect(html).toContain('<script type="text/plain" id="af-source-yaml">');
     expect(html).toContain("version: 1");
   });
 
-  it("</script> breakout 을 방어한다", () => {
+  it("defends against </script> breakout", () => {
     const scene = buildScene();
-    // 라벨에 악의적 문자열 주입
+    // inject a malicious string into a label
     const poisoned: Scene = {
       ...scene,
       nodes: scene.nodes.map((n) =>
@@ -412,11 +415,11 @@ describe("toStandaloneHtml", () => {
     };
     const html = toStandaloneHtml(poisoned);
     const scriptOpen = (html.match(/<script/gi) ?? []).length;
-    // 팬줌 1 + application/json 1 = 2 (주입된 <script> 가 실체화되면 3+)
+    // 1 pan/zoom + 1 application/json = 2 (3+ if the injected <script> materializes)
     expect(scriptOpen).toBe(2);
   });
 
-  it("self-contained (외부 요청 0)", () => {
+  it("self-contained (0 external requests)", () => {
     assertSelfContained(
       toStandaloneHtml(buildScene(), { sourceYaml: "version: 1", fontEmbed: true }),
     );
@@ -426,7 +429,7 @@ describe("toStandaloneHtml", () => {
 // ── PNG ──────────────────────────────────────────────────────────
 
 describe("toPng", () => {
-  it("Node(canvas 미가용)에서는 명확히 throw 한다", async () => {
+  it("throws clearly under Node (no canvas)", async () => {
     await expect(toPng(buildScene())).rejects.toThrow("PNG export is supported only in the browser/studio");
   });
 });

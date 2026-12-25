@@ -1,13 +1,13 @@
 /**
- * moveSubtreeDelta — 컨테이너 드래그(헤더 그립) 시 서브트리 전체를 델타만큼 이동한 절대좌표를 낸다.
- * RF 는 parentId 미사용(R 어댑터 확정)이라 자식 추종은 어댑터가 이 함수로 직접 구현해야 한다.
- * 순수 함수, DOM 무의존.
+ * moveSubtreeDelta: on a container drag (header grip), produces absolute coordinates of the whole
+ * subtree moved by the delta. RF does not use parentId (settled in the R adapter), so the adapter
+ * has to make children follow with this function. Pure, no DOM dependency.
  */
 import type { Scene, NodeId, Vec2 } from "@archflow/core";
 
 /**
- * rootId 및 그 모든 자손(Scene.nodes 의 parentId 체인 기준)의 새 절대좌표를 반환한다.
- * rootId 가 Scene 에 없으면 빈 Map. 자손이 아닌 노드는 결과에 포함되지 않는다.
+ * Returns new absolute coordinates for rootId and all its descendants (by the parentId chain of
+ * Scene.nodes). An empty Map if rootId is not in the Scene. Non-descendants are not included.
  */
 export function moveSubtreeDelta(
   scene: Scene,

@@ -40,9 +40,9 @@ describe("watchFile", () => {
     const port = new MemoryFilePort("t.arch.yaml", "start");
     const seen: number[] = [];
     const h = watchFile(port, (v) => seen.push(v.size), { intervalMs: 300 });
-    await new Promise((r) => setTimeout(r, 350)); // 초기 시드 tick
+    await new Promise((r) => setTimeout(r, 350)); // initial seed tick
     port.externalWrite("changed-content");
-    await new Promise((r) => setTimeout(r, 400)); // 변경 감지 tick
+    await new Promise((r) => setTimeout(r, 400)); // change detection tick
     h.stop();
     expect(seen).toContain(byteLength("changed-content"));
   });

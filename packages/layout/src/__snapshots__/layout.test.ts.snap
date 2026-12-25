@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`layout — 골든 (fixtures/minimal) > validate→resolve→layout rects 스냅샷 + 불변식 1`] = `
+exports[`layout: goldens (fixtures/minimal) > validate→resolve→layout rects snapshot + invariants 1`] = `
 [
   [
     "api",

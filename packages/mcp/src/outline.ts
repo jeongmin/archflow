@@ -1,10 +1,11 @@
 /**
- * `diagram_read` 의 outline 형식 — 문서 구조를 **토큰을 아껴** 보여 준다.
+ * The outline format of `diagram_read`: shows the document structure **while saving tokens**.
  *
- * YAML 전문은 스타일·kinds 정의·주석까지 실어 AI 가 구조를 파악하는 데 필요 이상으로 길다. outline 은
- * 노드당 한 줄(들여쓰기 = 계층), 엣지당 한 줄(원문 EdgeString), 그리고 참조할 수 있는 이름 목록만 준다.
- * 좌표 값은 싣지 않는다 — AI 가 좌표를 볼 이유가 없고(AGENTS.md §1), "수동 배치" 표시만 있으면
- * 그 노드를 건드릴 때 조심할 수 있다.
+ * The full YAML carries styles, kinds definitions and comments, which is longer than an AI needs to
+ * grasp the structure. The outline gives one line per node (indentation = hierarchy), one line per
+ * edge (the source EdgeString) and a list of names that can be referenced.
+ * Position values are not included: an AI has no reason to see them (AGENTS.md §1), and a
+ * "placed by hand" mark is enough to be careful when touching that node.
  */
 import { parse } from "yaml";
 import { serializeEdgeString } from "@archflow/core";
@@ -53,7 +54,7 @@ export function buildOutline(source: string, fileLabel?: string): string {
   return lines.join("\n") + "\n";
 }
 
-/** `id  "label"  [variant]  (수동 배치)` — 없는 칸은 생략한다. */
+/** `id  "label"  [variant]  (placed by hand)`: absent fields are omitted. */
 function nodeLine(n: Record<string, unknown>): string {
   const parts = [typeof n.id === "string" ? n.id : "(no id)"];
   if (typeof n.label === "string") parts.push(JSON.stringify(n.label));
@@ -64,9 +65,10 @@ function nodeLine(n: Record<string, unknown>): string {
 }
 
 /**
- * 엣지 한 줄씩. 문자열 엣지는 원문 그대로, 객체 엣지는 EdgeString 으로 옮기고 EdgeString 이 못 담는
- * 키를 `{…}` 로 덧붙인다. id 는 `diagram_patch` 의 `edge.remove`/`edge.set` 에 필요하므로 자명하지
- * 않을 때(명시 id 이거나 같은 쌍의 두 번째 이후)만 `= id` 로 적는다.
+ * One line per edge. String edges are shown as written; object edges are converted to EdgeString,
+ * with the keys EdgeString cannot hold appended as `{…}`. `diagram_patch` needs the id for
+ * `edge.remove`/`edge.set`, so `= id` is written only when it is not obvious (an explicit id, or the
+ * second or later of the same pair).
  */
 function edgeLines(edges: unknown[]): string[] {
   const refs = new Map(edgeRefs(edges).map((r) => [r.index, r]));

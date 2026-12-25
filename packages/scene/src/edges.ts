@@ -1,10 +1,12 @@
 /**
- * SceneEdge 확정 — §4.4 승격/병합 + 라우팅.
- * 1) 비가시 엔드포인트(collapse 자손·뷰 hide)를 가장 가까운 가시 조상으로 승격.
- * 2) 승격 후 (from,to,kind) 동일 엣지 병합 → mergedCount + sources[].
- * 3) 자기루프(from==to)·**조상↔자손**·승격 불가·뷰 hide 엣지는 숨김(씬에서 제외).
- * 4) 각 가시 엣지에 router 로 points/svgPath/sides 채움.
- * 5) 같은 목적지로 들어오는 같은 종류의 선을 한 줄기로 합친다(`bundleFanIn`, 문서가 끄지 않았으면).
+ * Finalizing SceneEdge: §4.4 lift/merge + routing.
+ * 1) Lifts invisible endpoints (collapsed descendants, view hide) to the nearest visible ancestor.
+ * 2) After lifting, merges edges with identical (from,to,kind) → mergedCount + sources[].
+ * 3) Self-loops (from==to), **ancestor↔descendant**, unliftable and view-hidden edges are hidden
+ *    (excluded from the scene).
+ * 4) Fills points/svgPath/sides of each visible edge with the router.
+ * 5) Bundles lines of the same kind coming into the same destination onto one trunk (`bundleFanIn`,
+ *    unless the document turned it off).
  */
 import { isLayoutPlaced } from "@archflow/core";
 import { bundleFanIn, type BundleCandidate } from "./bundle.js";
@@ -19,23 +21,24 @@ import type {
 } from "@archflow/core";
 
 export interface EdgeContext {
-  /** 노드 최종 hidden 여부(collapse 자손 OR 뷰 hide). */
+  /** Final hidden state of a node (collapsed descendant OR view hide). */
   isHidden: (id: NodeId) => boolean;
   rectOf: ReadonlyMap<NodeId, Rect>;
-  /** 포커스 엣지 집합. null = 프로젝션 없음(전부 포커스). */
+  /** The set of focused edges. null = no projection (all focused). */
   focusEdges: ReadonlySet<EdgeId> | null;
   othersHide: boolean;
   highlightOn: boolean;
   router: RouteFn;
   /**
-   * 회피 장애물 후보 — **가시 노드 전부**의 (id, rect). 엣지별 제외(양 끝 자신·조상·자손)는
-   * 여기서 한다: 제외는 모델(부모 체인)을 알아야 하고, 라우터는 기하만 알아야 하기 때문이다
-   * (route-contract 의 obstacles 주석이 이 분업을 계약으로 적는다).
+   * Avoidance obstacle candidates: (id, rect) of **all visible nodes**. Per-edge exclusion (both ends
+   * themselves, ancestors, descendants) happens here: exclusion needs the model (parent chain), while
+   * the router should know only geometry (the obstacles comment in route-contract records this
+   * division of labor as a contract).
    */
   visibleRects: ReadonlyArray<{ id: NodeId; rect: Rect }>;
 }
 
-/** `a` 가 `b` 의 조상인가. 부모 체인만 올라간다. */
+/** Whether `a` is an ancestor of `b`. Only walks up the parent chain. */
 function isAncestorOf(model: ResolvedModel, a: NodeId, b: NodeId): boolean {
   for (let p = model.nodes.get(b)?.parentId ?? null; p !== null; p = model.nodes.get(p)?.parentId ?? null) {
     if (p === a) return true;
@@ -43,7 +46,7 @@ function isAncestorOf(model: ResolvedModel, a: NodeId, b: NodeId): boolean {
   return false;
 }
 
-/** 자기 자신부터 조상으로 올라가며 처음 만나는 가시 노드. 없으면 null. */
+/** The first visible node going from itself up through ancestors, or null. */
 function nearestVisible(
   id: NodeId,
   model: ResolvedModel,
@@ -66,32 +69,35 @@ interface Pending {
 }
 
 export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[] {
-  // 삽입 순서(문서 순서) 보존 병합 그룹.
+  // Merge groups preserving insertion order (document order).
   const groups = new Map<string, Pending[]>();
 
   for (const e of model.edges) {
     const focused = ctx.focusEdges === null ? true : ctx.focusEdges.has(e.id);
 
-    // 뷰 hide: 비포커스 엣지는 숨김.
+    // view hide: non-focus edges are hidden.
     if (ctx.focusEdges !== null && !focused && ctx.othersHide) continue;
 
     const visFrom = nearestVisible(e.from, model, ctx.isHidden);
     const visTo = nearestVisible(e.to, model, ctx.isHidden);
-    if (visFrom === null || visTo === null) continue; // 승격 실패 → 숨김
-    if (visFrom === visTo) continue; // 승격 후 자기루프 → 숨김
-    // **승격 후 포함 관계**도 숨긴다 — R12/E211 이 정확히 이것을 금지한다("포함 관계에서 라우팅
-    // 미정의"). 접힘만 있던 동안은 도달하지 않았다: 접힌 컨테이너는 **자신이 보이므로** 안쪽
-    // 엔드포인트가 그 컨테이너로 승격돼 자기루프가 되고 위 줄에서 걸렸다. 수동 숨김(§5.6)은
-    // **지목된 컨테이너 자신을 없애므로** 승격이 조부모까지 올라가고, 반대쪽 끝이 그 조부모 안에
-    // 있으면 조상↔자손 엣지가 된다. 그때 라우터는 컨테이너 안에서 밖으로 나가는 선을 그려
-    // **출발 노드 박스를 관통**한다(실측: `svcs` 숨김 → `nginx -> app-server` 가 nginx 를 통과).
+    if (visFrom === null || visTo === null) continue; // Lifting failed → hidden
+    if (visFrom === visTo) continue; // Self-loop after lifting → hidden
+    // **A containment relationship after lifting** is hidden too: R12/E211 forbids exactly this
+    // ("routing undefined for containment"). While there was only collapse it was unreachable: a
+    // collapsed container is **visible itself**, so inner endpoints were lifted to it, became a
+    // self-loop and were caught by the line above. Manual hiding (§5.6) **removes the named container
+    // itself**, so lifting goes up to the grandparent, and if the other end is inside that grandparent
+    // it becomes an ancestor↔descendant edge. The router would then draw a line from inside the
+    // container outward that **runs through the start node's box** (measured: hiding `svcs` →
+    // `nginx -> app-server` passed through nginx).
     if (isAncestorOf(model, visFrom, visTo) || isAncestorOf(model, visTo, visFrom)) continue;
 
-    const dimmed = ctx.focusEdges !== null && !focused; // others=dim (hide 는 위에서 제외)
+    const dimmed = ctx.focusEdges !== null && !focused; // others=dim (hide is excluded above)
     const highlighted = ctx.highlightOn && ctx.focusEdges !== null && focused;
 
-    // \u0000 구분자 — id(R3)·kind 에 나올 수 없는 문자라 "a b"+"c" 류 합성 충돌이 원천 봉쇄된다.
-    // 이스케이프로 적는 이유: 리터럴 널을 박으면 git·grep 이 파일을 바이너리로 취급해 diff 가 사라진다(실측).
+    // \u0000 separator: a character that cannot appear in an id (R3) or kind, so composite collisions
+    // like "a b"+"c" are ruled out. Why it is written as an escape: a literal NUL makes git and grep
+    // treat the file as binary, and diffs disappear (measured).
     const key = `${visFrom}\u0000${visTo}\u0000${e.kind}`;
     const pending: Pending = { edge: e, visFrom, visTo, dimmed, highlighted };
     const arr = groups.get(key);
@@ -100,28 +106,32 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
   }
 
   const out: SceneEdge[] = [];
-  // 합치기 후보 — 라우팅이 끝난 뒤 한꺼번에 다시 그린다.
+  // Bundling candidates: redrawn all at once after routing finishes.
   const cands: BundleCandidate[] = [];
   for (const group of groups.values()) {
     const rep = group[0];
-    if (!rep) continue; // 이론상 불가(그룹은 항상 ≥1)
+    if (!rep) continue; // Theoretically impossible (a group always has ≥1)
     const src = ctx.rectOf.get(rep.visFrom);
     const tgt = ctx.rectOf.get(rep.visTo);
-    if (!src || !tgt) continue; // 방어: 가시 노드인데 rect 없음
+    if (!src || !tgt) continue; // Defense: a visible node without a rect
 
-    // 부착변 힌트는 승격 없이 원래 엔드포인트에 붙을 때만 존중한다 — 조상으로 승격된
-    // rect 에 원본 엣지의 변 힌트를 적용하면 의도와 다른 자리에 붙는다.
+    // Side hints are honored only when attaching to the original endpoints without lifting: applying the
+    // original edge's side hint to a rect lifted to an ancestor attaches somewhere unintended.
     const unpromoted = rep.visFrom === rep.edge.from && rep.visTo === rep.edge.to;
     /**
-     * **waypoints 를 언제 무시하나** — 절대좌표라 엔드포인트가 어디 있는지에 달려 있다(§4.1).
+     * **When are waypoints ignored?** They are absolute coordinates, so it depends on where the endpoints
+     * are (§4.1).
      *
-     * 두 경우 모두 무시한다(01-schema §450 `"waypoints 무시됨"`):
-     * 1. **승격** — collapse·뷰 hide 로 엔드포인트가 조상으로 바뀌면 원본 좌표는 다른 도형을 가리킨다.
-     * 2. **자동배치** — 엔드포인트의 자리를 ELK 가 정하면 재배치마다 경유점이 어긋난다. 이쪽이
-     *    스펙이 W308 로 이름 붙인 경우이고 **구현돼 있지 않았다**(실측: 낡은 절대좌표로 선이
-     *    우회했다). `validate` 가 같은 술어(`isLayoutPlaced`)로 W308 을 내므로 경고와 동작이 같다.
+     * They are ignored in both of these cases (01-schema §450 `"waypoints ignored"`):
+     * 1. **Lifting**: when collapse or view hide changes an endpoint to an ancestor, the original
+     *    coordinates point at a different shape.
+     * 2. **Auto layout**: if ELK decides where an endpoint goes, waypoints go off on every relayout. This
+     *    is the case the spec named W308, and it **was not implemented** (measured: lines detoured along
+     *    stale absolute coordinates). `validate` emits W308 with the same predicate (`isLayoutPlaced`),
+     *    so warning and behavior agree.
      *
-     * 1번은 세션·뷰 상태라 문서 진단을 내지 않고 조용히 무시한다(열 때마다 뜨는 경고로는 맞지 않다).
+     * Case 1 is session and view state, so it is ignored silently without a document diagnostic (a
+     * warning on every open would not fit).
      */
     const autoPlaced = (id: NodeId): boolean => {
       const n = model.nodes.get(id);
@@ -132,11 +142,12 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
     const pinned = !autoPlaced(rep.edge.from) && !autoPlaced(rep.edge.to);
     const waypoints = unpromoted && pinned ? rep.edge.waypoints : [];
     /**
-     * 회피 장애물 — 가시 rect 에서 넷을 뺀다: 양 끝 **자신**(부착 대상), 양 끝의 **조상**
-     * (안에서 밖으로 나가는 통로 — R12 가 조상↔자손 엣지를 금지하는 것과 같은 기하 이유),
-     * 양 끝의 **자손**(끝점 rect 가 이미 그 영역을 덮는다 — 컨테이너 부착점 근처의 자식을
-     * 장애물로 남기면 진출로가 막힌다). 남는 것: 남의 노드와 남의 컨테이너 — 컨테이너가
-     * 남아 있어서 선이 무관한 밴드를 관통하지 못한다.
+     * Avoidance obstacles: four things are removed from the visible rects: **the ends themselves** (the
+     * attachment targets), **ancestors** of the ends (the way from inside out, the same geometric reason
+     * R12 forbids ancestor↔descendant edges), and **descendants** of the ends (the endpoint rect already
+     * covers that area; keeping children near a container attach point as obstacles blocks the exit).
+     * What remains: other nodes and other containers. Keeping containers stops lines from running through
+     * unrelated bands.
      */
     const related = (id: NodeId): boolean =>
       id === rep.visFrom ||
@@ -172,7 +183,7 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
       mergedCount,
       sources: group.map((g) => g.edge.id),
       waypoints,
-      dimmed: group.every((g) => g.dimmed), // 하나라도 포커스면 dim 아님
+      dimmed: group.every((g) => g.dimmed), // Not dim if any one is focused
       hidden: false,
       highlighted: group.some((g) => g.highlighted),
     };
@@ -182,7 +193,8 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
     if (model.edgeBundle && edge.style.routing === "orthogonal" && waypoints.length === 0) {
       cands.push({
         edge: out.length,
-        // 줄기는 한 줄로 그려지므로 보이는 모양이 같은 선끼리만 묶는다(종류·스타일·dim/강조).
+        // The trunk is drawn as one line, so only lines that look the same are bundled (kind, style,
+        // dim/highlight).
         groupKey: [edge.to, edge.dimmed, edge.highlighted, JSON.stringify(edge.style)].join("\u0000"),
         source: src,
         target: tgt,

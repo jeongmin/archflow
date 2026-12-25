@@ -1,9 +1,9 @@
 /**
- * 그룹 묶기·해제 — 백로그 #59.
+ * Grouping and ungrouping: backlog #59.
  *
- * **바이트가 이 기능의 진짜 오라클이다.** 합성 우회는 `node.move` 로 서브트리를 옮기는데, io 가
- * 재직렬화 폴백으로 떨어지면 dispatch 는 성공하고 진단도 0건인 채로 **주석과 표기가 사라진다**.
- * 그 실패는 트리 비교로는 안 보인다.
+ * **Bytes are the real oracle of this feature.** The composed workaround moves subtrees with
+ * `node.move`; if io falls back to reserialising, dispatch succeeds and diagnostics stay at 0 while
+ * **comments and notation disappear**. A tree comparison does not show that failure.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -31,7 +31,7 @@ const sel = (...ids: string[]): SelectionTarget[] => ids.map((id) => ({ kind: "n
 const reErrors = (s: EditorStore) =>
   validate(parseDocument(s.getState().source).data).diagnostics.filter((d) => d.severity === "error");
 
-/** 스토어가 쓰는 것과 **같은** 레이아웃 옵션으로 오프셋을 계산한다(리터럴 16 금지 — #35). */
+/** Computes offsets with the **same** layout options the store uses (no literal 16, see #35). */
 const offsetOf = (s: EditorStore) => {
   const opts = resolveOptions(toLayoutOptions(s.getState().doc?.defaults?.layout));
   return (def: Readonly<NodeDef>): Vec2 => contentOffset(def, opts);
@@ -57,14 +57,15 @@ const ungroup = (s: EditorStore, id: string) =>
     toRelativeIn: (pid, abs) => s.toRelativePositionIn(pid, abs),
   });
 
-/** 절대 rect 스냅샷 — 이탈 판정용. */
+/** Absolute rect snapshot, for judging displacement. */
 const rects = (s: EditorStore) => new Map(S(s).nodes.map((n) => [n.id, { ...n.rect }]));
 
 /**
- * 형제가 **전부 좌표를 갖고 있는** 문서 — `bakeTargets` 가 빈 배열이다.
+ * A document where siblings **all have positions**: `bakeTargets` is an empty array.
  *
- * 왕복 바이트를 논하려면 이것이 필요하다: bake 는 좌표 없는 형제를 문서에 굳히는 **의도된 영구
- * 변경**이라(정렬과 같다) 해제해도 되돌아가지 않는다. 그 잡음을 뺀 구조 왕복만 본다.
+ * This is needed to talk about round-trip bytes: bake is an **intended permanent change** that writes
+ * positions of unpositioned siblings into the document (same as alignment), so ungrouping does not
+ * revert it. Only the structural round trip, without that noise, is examined.
  */
 const NO_BAKE = [
   "version: 1",
@@ -79,27 +80,27 @@ const NO_BAKE = [
   "",
 ].join("\n");
 
-describe("groupScope — 다섯 가드 중 넷", () => {
-  it("두 개 미만은 거부", async () => {
+describe("groupScope: four of the five guards", () => {
+  it("rejects fewer than two", async () => {
     const s = await loaded();
     expect(groupScope({ model: M(s), scene: S(s), targets: sel("rds") }).ok).toBe(false);
   });
 
-  it("부모가 다르면 거부 — **합성 경로는 그냥 통과시킨다**", async () => {
+  it("rejects different parents, which **the composed path simply lets through**", async () => {
     const s = await loaded();
     const r = groupScope({ model: M(s), scene: S(s), targets: sel("rds", "nginx") });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("mixed-parent");
   });
 
-  it("row/column 부모 안에서는 거부 — 자식 절대좌표를 지킬 수 없다", async () => {
+  it("rejects inside a row/column parent, where absolute child positions cannot be kept", async () => {
     const s = await loaded();
     const r = groupScope({ model: M(s), scene: S(s), targets: sel("blog", "wiki") });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("managed");
   });
 
-  it("free 형제는 통과", async () => {
+  it("free siblings pass", async () => {
     const s = await loaded();
     const r = groupScope({ model: M(s), scene: S(s), targets: sel("rds", "crm-server") });
     expect(r.ok).toBe(true);
@@ -107,36 +108,36 @@ describe("groupScope — 다섯 가드 중 넷", () => {
   });
 });
 
-describe("planGroup — 바이트 보존이 계약이다", () => {
-  it("주석·flow 표기가 **원문 그대로** 남는다", async () => {
+describe("planGroup: byte preservation is the contract", () => {
+  it("comments and flow notation stay **exactly as in the source**", async () => {
     const s = await loaded();
     const p = group(s, ["svcs", "sso"]);
     expect(p.ok).toBe(true);
     if (!p.ok) return;
     expect(await s.dispatch(p.ops)).toBe(true);
     const src = s.getState().source;
-    // 옮겨진 서브트리 안의 주석이 **컬럼 정렬까지** 살아 있어야 한다.
-    expect(src).toContain("# ← row 밴드: 순서만 관리, 좌표 없음");
+    // Comments inside the moved subtree must survive **down to the column alignment**.
+    expect(src).toContain("# ← row band: order only, no positions");
     expect(reErrors(s)).toEqual([]);
   });
 
-  it("(대조군) 빈 컨테이너로 옮기는 합성은 재직렬화로 떨어진다 — io 의 합성 폴백이 플레이스홀더를 두는 이유", async () => {
+  it("(control) composing a move into an empty container reserialises, hence io's placeholder fallback", async () => {
     const s = await loaded();
     const before = s.getState().source;
-    // 플래너를 거치지 않고 `children: []` 로 손수 만든다 — 이것이 우리가 피하는 경로다.
+    // Built by hand with `children: []`, bypassing the planner: this is the path we avoid.
     await s.dispatch([
       { op: "node.add", parentId: "cloud", index: 0, node: { id: "bad", children: [] } as NodeDef },
       { op: "node.move", id: "rds", parentId: "bad" },
     ]);
     const after = s.getState().source;
     expect(after).not.toBe(before);
-    // rds 의 원문 flow 한 줄이 살아남지 못한다.
+    // The original one-line flow of rds does not survive.
     const hadInline = /- \{id: rds,[^\n]*variant: aws\}/.test(before);
     expect(hadInline).toBe(true);
-    expect(/- \{id: rds,[^\n]*variant: aws\}/.test(after), "플레이스홀더 없이는 표기가 깨진다").toBe(false);
+    expect(/- \{id: rds,[^\n]*variant: aws\}/.test(after), "the notation breaks without a placeholder").toBe(false);
   });
 
-  it("자식 절대좌표가 유지된다 — 이탈 0px", async () => {
+  it("keeps children's absolute positions: 0px displacement", async () => {
     const s = await loaded();
     const before = rects(s);
     const p = group(s, ["rds", "crm-server"]);
@@ -150,7 +151,7 @@ describe("planGroup — 바이트 보존이 계약이다", () => {
     }
   });
 
-  it("undo 가 **바이트로** 돌아온다", async () => {
+  it("undo restores the original **bytes**", async () => {
     const s = await loaded();
     const src = s.getState().source;
     const p = group(s, ["rds", "crm-server"]);
@@ -162,20 +163,20 @@ describe("planGroup — 바이트 보존이 계약이다", () => {
     expect(s.getState().dirty).toBe(false);
   });
 
-  it("op 열의 모양 — 구조 op 는 `node.wrap` 하나이고 ids 는 문서 순서다 (#67)", async () => {
+  it("op list shape: the only structural op is `node.wrap`, and ids are in document order (#67)", async () => {
     const s = await loaded();
-    // 일부러 **역순**으로 준다 — 플래너가 문서 순서로 정렬해야 한다.
+    // Deliberately given in **reverse order**: the planner must sort into document order.
     const p = group(s, ["llm-path", "rds"]);
     if (!p.ok) throw new Error("plan failed");
     const structural = p.ops.filter((o) => o.op !== "node.set");
     expect(structural).toEqual([{ op: "node.wrap", ids: ["rds", "llm-path"], container: { id: p.containerId, label: "Group" } }]);
-    // 컨테이너는 첫 선택 자리에 들어간다.
+    // The container goes where the first selected item was.
     const rdsIdx = M(s).nodes.get("rds")!.orderIndex;
     expect(await s.dispatch(p.ops)).toBe(true);
     expect(M(s).nodes.get(p.containerId)!.orderIndex).toBe(rdsIdx);
   });
 
-  it("묶인 항목 위의 주석이 그 항목을 따라 그룹 안으로 간다 — 합성 시절엔 다음 형제 위에 남았다 (#67)", async () => {
+  it("a comment above a grouped item follows it into the group (composed, it stayed on the next one) (#67)", async () => {
     const src = [
       "version: 1",
       "nodes:",
@@ -183,10 +184,10 @@ describe("planGroup — 바이트 보존이 계약이다", () => {
       "    position: {x: 0, y: 0}",
       "    size: {w: 600, h: 400}",
       "    children:",
-      "      # a 설명",
+      "      # a note",
       "      - {id: a, position: {x: 0, y: 0}}",
       "      - {id: b, position: {x: 300, y: 0}}",
-      "      # c 설명",
+      "      # c note",
       "      - {id: c, position: {x: 0, y: 200}}",
       "",
     ].join("\n");
@@ -195,19 +196,19 @@ describe("planGroup — 바이트 보존이 계약이다", () => {
     if (!p.ok) throw new Error("plan failed");
     expect(await s.dispatch(p.ops)).toBe(true);
     const out = s.getState().source;
-    expect(out).toMatch(/children:\n {10}# a 설명\n {10}- \{id: a,/);
-    expect(out).toMatch(/ {6}# c 설명\n {6}- \{id: c,/);
+    expect(out).toMatch(/children:\n {10}# a note\n {10}- \{id: a,/);
+    expect(out).toMatch(/ {6}# c note\n {6}- \{id: c,/);
     expect(out).not.toContain("-tmp");
     await s.undo();
     expect(s.getState().source).toBe(src);
   });
 
-  it("**선택 순서를 안 지키면 왕복이 깨진다** — 정렬 가드의 존재 이유", async () => {
-    // 형제가 전부 좌표를 갖고 있어 **bake 가 0** 인 문서를 쓴다 — bake 가 남기는 `position` 은
-    // 정렬과 같은 의도된 영구 변경이라 왕복 바이트를 논할 때 잡음이 된다.
+  it("**the round trip breaks if selection order is not kept**: why the sort guard exists", async () => {
+    // Uses a document where siblings all have positions, so **bake is 0**: the `position` left by bake is
+    // an intended permanent change like alignment, and is noise when discussing round-trip bytes.
     const s = await loaded(NO_BAKE);
     const src = s.getState().source;
-    const p = group(s, ["b", "a"]); // 문서 순서는 a → b
+    const p = group(s, ["b", "a"]); // Document order is a → b
     if (!p.ok) throw new Error("plan failed");
     await s.dispatch(p.ops);
     const gid = p.containerId;
@@ -215,11 +216,11 @@ describe("planGroup — 바이트 보존이 계약이다", () => {
     expect(u.ok).toBe(true);
     if (!u.ok) return;
     await s.dispatch(u.ops);
-    // 정렬이 없었다면 a 와 b 의 순서가 뒤바뀌어 바이트가 달라진다.
+    // Without sorting, the order of a and b would swap and the bytes would differ.
     expect(s.getState().source).toBe(src);
   });
 
-  it("컨테이너 id 가 충돌하지 않는다", async () => {
+  it("the container id does not clash", async () => {
     const src = "version: 1\nnodes: [{id: group}, {id: a}, {id: b}]\n";
     const s = await loaded(src);
     const p = group(s, ["a", "b"]);
@@ -229,8 +230,8 @@ describe("planGroup — 바이트 보존이 계약이다", () => {
     expect(reErrors(s)).toEqual([]);
   });
 
-  it("`contentOffset` 을 주입받는다 — padding 이 다른 문서에서도 이탈 0", async () => {
-    // 리터럴 16 을 쓰면 여기서 (24,24) 어긋난다(#35 가 고친 결함).
+  it("takes `contentOffset` by injection, with 0 displacement even in documents with other padding", async () => {
+    // Using the literal 16 would be off by (24,24) here (the defect #35 fixed).
     const src = [
       "version: 1",
       "defaults: {layout: {padding: 40}}",
@@ -254,7 +255,7 @@ describe("planGroup — 바이트 보존이 계약이다", () => {
 });
 
 describe("planUngroup", () => {
-  it("자식을 조부모로 올리고 컨테이너를 지운다", async () => {
+  it("lifts children to the grandparent and deletes the container", async () => {
     const s = await loaded();
     const p = ungroup(s, "svcs");
     expect(p.ok).toBe(true);
@@ -266,7 +267,7 @@ describe("planUngroup", () => {
     expect(reErrors(s)).toEqual([]);
   });
 
-  it("컨테이너를 가리키던 엣지가 함께 지워진다 — 남기면 E201 이다", async () => {
+  it("also deletes edges that pointed to the container: leaving them is E201", async () => {
     const s = await loaded();
     const p = ungroup(s, "svcs");
     if (!p.ok) throw new Error("plan failed");
@@ -275,8 +276,8 @@ describe("planUngroup", () => {
     expect(reErrors(s)).toEqual([]);
   });
 
-  it("**그림자 모델을 안 쓰면 자식을 가리키던 엣지까지 지워진다**", async () => {
-    // 스톡 픽스처는 우연히 통과한다 — 자식에 엣지를 하나 더한 변형이 필요하다.
+  it("**without the shadow model, edges pointing to the children are deleted too**", async () => {
+    // The stock fixture passes by coincidence: a variant with one more edge on a child is needed.
     const src = fixture.replace(
       '  - "svcs -> rds          : data"',
       '  - "svcs -> rds          : data"\n  - "shop -> rds     : data"',
@@ -285,20 +286,20 @@ describe("planUngroup", () => {
     const s = await loaded(src);
     const p = ungroup(s, "svcs");
     if (!p.ok) throw new Error("plan failed");
-    // shop 는 조부모로 **올라가므로** 그 엣지는 살아야 한다.
+    // shop **moves up** to the grandparent, so that edge must survive.
     expect(p.removedEdges).not.toContain("shop->rds~0");
     await s.dispatch(p.ops);
     expect(reErrors(s)).toEqual([]);
     expect(s.getState().source).toContain("shop -> rds");
   });
 
-  it("자식이 없는 컨테이너·리프는 거부", async () => {
+  it("rejects a container without children and a leaf", async () => {
     const s = await loaded();
     expect(ungroup(s, "rds").ok).toBe(false);
     expect(ungroup(s, "nope").ok).toBe(false);
   });
 
-  it("묶기 → 해제 왕복이 **바이트 동일** (bake 가 없을 때)", async () => {
+  it("group → ungroup round trip is **byte identical** (when there is no bake)", async () => {
     const s = await loaded(NO_BAKE);
     const src = s.getState().source;
     const p = group(s, ["a", "b"]);
@@ -310,7 +311,7 @@ describe("planUngroup", () => {
     expect(s.getState().source).toBe(src);
   });
 
-  it("op 순서 — `node.remove` 는 모든 `node.move` 뒤여야 한다", async () => {
+  it("op order: `node.remove` must come after every `node.move`", async () => {
     const s = await loaded();
     const p = ungroup(s, "svcs");
     if (!p.ok) throw new Error("plan failed");

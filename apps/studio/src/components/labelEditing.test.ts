@@ -1,8 +1,9 @@
 /**
- * 라벨 인라인 편집 정책 — #66.
+ * Label inline editing policy: #66.
  *
- * 핵심은 **진입 경로마다 자격이 다르다**는 것이다(§3.1 더블클릭 = 리프만 · §9.1 `F2` = 전부).
- * 한 술어로 뭉개면 컨테이너 더블클릭이 R24(컨텍스트 진입)를 덮어쓴다.
+ * The key point is that **eligibility differs by entry path** (§3.1 double-click = leaves only, §9.1 `F2`
+ * = all). Mashing them into one predicate makes double-clicking a container override R24 (entering the
+ * context).
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
@@ -30,8 +31,8 @@ beforeAll(async () => {
 
 const scopeOf = (nodeId: string, entry: LabelEditEntry) => labelEditScope({ model, scene, nodeId, entry });
 
-describe("labelEditScope — 경로마다 자격이 다르다", () => {
-  it("리프는 네 경로 전부에서 편집된다", () => {
+describe("labelEditScope: eligibility differs by path", () => {
+  it("a leaf is editable through all four paths", () => {
     for (const entry of ["dblclick", "enter", "f2", "group"] as const) {
       const r = scopeOf("nginx", entry);
       expect(r.ok).toBe(true);
@@ -39,7 +40,7 @@ describe("labelEditScope — 경로마다 자격이 다르다", () => {
     }
   });
 
-  it("**컨테이너는 더블클릭·Enter 로 편집되지 않는다** — R24·§3.3 이 그 제스처를 갖는다", () => {
+  it("**a container is not edited by double-click or Enter**: R24 and §3.3 own that gesture", () => {
     for (const entry of ["dblclick", "enter"] as const) {
       const r = scopeOf("svcs", entry);
       expect(r.ok).toBe(false);
@@ -50,24 +51,24 @@ describe("labelEditScope — 경로마다 자격이 다르다", () => {
     }
   });
 
-  it("컨테이너는 F2 로는 편집된다 — §9.1 이 조건 없이 배정했다", () => {
+  it("a container is editable with F2, which §9.1 assigns without conditions", () => {
     const r = scopeOf("svcs", "f2");
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.initial).toBe("서비스 (SSO 세션 인증 연동)");
+    if (r.ok) expect(r.initial).toBe("Services (SSO session auth)");
   });
 
-  it("Mod+G 가 만든 컨테이너도 즉시 편집된다 — §4.2:587", () => {
+  it("the container made by Mod+G is immediately editable too (§4.2:587)", () => {
     expect(scopeOf("svcs", "group").ok).toBe(true);
   });
 
-  it("라벨이 없는 노드는 빈 문자열로 시작한다 — placeholder 가 id 를 보여 준다", () => {
-    // `blog` 은 픽스처에 label 이 없다(`{id: blog, variant: service}`).
+  it("a node without a label starts as an empty string, with the placeholder showing the id", () => {
+    // `blog` has no label in the fixture (`{id: blog, variant: service}`).
     const r = scopeOf("blog", "dblclick");
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.initial).toBe("");
   });
 
-  it("없는 노드·문서 없음은 거부한다", () => {
+  it("rejects a missing node or missing document", () => {
     const a = scopeOf("nope", "f2");
     expect(a.ok).toBe(false);
     if (!a.ok) expect(a.reason).toBe("notfound");
@@ -76,11 +77,11 @@ describe("labelEditScope — 경로마다 자격이 다르다", () => {
     if (!b.ok) expect(b.reason).toBe("nomodel");
   });
 
-  it("화면에 없는 노드는 거부한다 — 편집칸을 놓을 rect 가 없다", async () => {
+  it("rejects a node not on screen, as there is no rect to place the edit box on", async () => {
     const s2 = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
     await s2.load(FIXTURE);
     await s2.setActiveView(null);
-    await s2.toggleSessionCollapse("svcs"); // 자식들이 화면에서 사라진다
+    await s2.toggleSessionCollapse("svcs"); // The children disappear from the screen
     const r = labelEditScope({
       model: s2.getState().model,
       scene: s2.getState().scene,
@@ -92,55 +93,55 @@ describe("labelEditScope — 경로마다 자격이 다르다", () => {
   });
 });
 
-describe("planLabelCommit — 인스펙터와 같은 값 규칙", () => {
-  it("값이 같으면 op 이 없다 — 빈 undo 엔트리를 만들지 않는다", () => {
+describe("planLabelCommit: the same value rules as the inspector", () => {
+  it("emits no op for an equal value, so there is no empty undo entry", () => {
     expect(planLabelCommit({ model, nodeId: "nginx", next: "nginx" })).toEqual([]);
   });
 
-  it("공백만 다른 것도 같다 — trim 후 비교한다", () => {
+  it("a difference in whitespace only is equal too: compared after trim", () => {
     expect(planLabelCommit({ model, nodeId: "nginx", next: "  nginx  " })).toEqual([]);
   });
 
-  it("바뀌면 node.set 하나", () => {
+  it("a change is one node.set", () => {
     expect(planLabelCommit({ model, nodeId: "nginx", next: "NGINX!" })).toEqual([
       { op: "node.set", id: "nginx", field: "label", value: "NGINX!" },
     ]);
   });
 
-  it("**빈 문자열은 필드 삭제다** — 라벨을 지우면 id 가 표시된다(01-schema §85)", () => {
+  it("**an empty string deletes the field**: clearing a label shows the id (01-schema §85)", () => {
     expect(planLabelCommit({ model, nodeId: "nginx", next: "" })).toEqual([
       { op: "node.set", id: "nginx", field: "label", value: undefined },
     ]);
   });
 
-  it("라벨이 없던 노드에 빈 값을 커밋하면 op 이 없다 — 이미 없는 것을 지울 수 없다", () => {
+  it("committing an empty value to a label-less node emits no op, as there is nothing to delete", () => {
     expect(planLabelCommit({ model, nodeId: "blog", next: "   " })).toEqual([]);
   });
 
-  it("라벨이 없던 노드에 값을 주면 필드가 생긴다", () => {
-    expect(planLabelCommit({ model, nodeId: "blog", next: "매거진" })).toEqual([
-      { op: "node.set", id: "blog", field: "label", value: "매거진" },
+  it("giving a value to a label-less node creates the field", () => {
+    expect(planLabelCommit({ model, nodeId: "blog", next: "Magazine" })).toEqual([
+      { op: "node.set", id: "blog", field: "label", value: "Magazine" },
     ]);
   });
 
-  it("문서 없음에도 던지지 않는다", () => {
+  it("does not throw without a document", () => {
     expect(() => planLabelCommit({ model: null, nodeId: "nginx", next: "x" })).not.toThrow();
   });
 });
 
-describe("planLabelCommit — 스토어에 태워 실제로 문서가 바뀐다", () => {
-  it("커밋 후 문서와 화면이 같은 라벨을 말한다", async () => {
+describe("planLabelCommit: the document really changes through the store", () => {
+  it("after commit, the document and the screen show the same label", async () => {
     const s2 = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
     await s2.load(FIXTURE);
     await s2.setActiveView(null);
-    const ops = planLabelCommit({ model: s2.getState().model, nodeId: "nginx", next: "리버스 프록시" });
+    const ops = planLabelCommit({ model: s2.getState().model, nodeId: "nginx", next: "Reverse proxy" });
     expect(await s2.dispatch(ops)).toBe(true);
-    expect(s2.getState().model!.nodes.get("nginx")!.def.label).toBe("리버스 프록시");
-    expect(s2.getState().scene!.nodes.find((n) => n.id === "nginx")!.label).toBe("리버스 프록시");
-    expect(s2.getState().source).toContain("리버스 프록시");
+    expect(s2.getState().model!.nodes.get("nginx")!.def.label).toBe("Reverse proxy");
+    expect(s2.getState().scene!.nodes.find((n) => n.id === "nginx")!.label).toBe("Reverse proxy");
+    expect(s2.getState().source).toContain("Reverse proxy");
   });
 
-  it("라벨을 지우면 소스에서 키가 사라지고 화면은 id 를 보여 준다", async () => {
+  it("clearing a label removes the key from the source and the screen shows the id", async () => {
     const s2 = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
     await s2.load(FIXTURE);
     await s2.setActiveView(null);
@@ -149,11 +150,11 @@ describe("planLabelCommit — 스토어에 태워 실제로 문서가 바뀐다"
     const ops = planLabelCommit({ model: s2.getState().model, nodeId: "nginx", next: "" });
     expect(await s2.dispatch(ops)).toBe(true);
     expect(s2.getState().source).not.toContain("label: nginx");
-    // scene 의 label 은 기본값 주입 결과라 id 가 온다.
+    // The scene label is the result of default injection, so the id comes through.
     expect(s2.getState().scene!.nodes.find((n) => n.id === "nginx")!.label).toBe("nginx");
   });
 
-  it("undo 로 소스가 바이트까지 되돌아온다", async () => {
+  it("undo restores the source down to the bytes", async () => {
     const s2 = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
     await s2.load(FIXTURE);
     await s2.setActiveView(null);
@@ -165,9 +166,9 @@ describe("planLabelCommit — 스토어에 태워 실제로 문서가 바뀐다"
 });
 
 describe("describeLabelCommit", () => {
-  it("삭제와 변경을 구분해 말한다", () => {
+  it("tells deletion and change apart", () => {
     expect(describeLabelCommit("nginx", "")).toContain("Cleared the label");
     expect(describeLabelCommit("nginx", "  ")).toContain("the id is shown");
-    expect(describeLabelCommit("nginx", "새 이름")).toContain('"새 이름"');
+    expect(describeLabelCommit("nginx", "New name")).toContain('"New name"');
   });
 });

@@ -1,163 +1,163 @@
-# archflow 렌더/Export 파이프라인 상세 설계
+# archflow render/export pipeline: detailed design
 
-> 설계 입력: `Services/archflow` Phase 0 프로토타입 (`src/data.ts`, `src/FloatingEdge.tsx`, `src/App.tsx`), 박스 모델 제안, 확정 결정 1~4.
-> 범위: "YAML → HTML 렌더 → 다양한 포맷 export" 파이프라인. 구현 없음 — 병렬 구현 가능한 수준의 계약(인터페이스) 중심 설계.
-
----
-
-## 0. 설계 전체 요약 (TL;DR)
-
-- **추천 아키텍처**: RF DOM 직렬화(안 B)를 버리고, **레이아웃이 전부 해석된 중간 표현 "Scene IR"** 을 코어에 두고 **(a) React Flow 어댑터(에디터)** 와 **(b) 순수 SVG 문자열 렌더러(export)** 가 같은 Scene을 소비하는 **안 A+**를 채택한다. 두 렌더러의 시각 불일치 리스크는 "렌더러에 로직을 남기지 않는다(측정·배치·라우팅·스타일 해석 전부 컴파일러 소관)"는 원칙으로 구조적으로 제거한다.
-- 모든 export 포맷(SVG/PNG/standalone HTML/PDF/클립보드)은 **SVG 렌더러 하나에서 파생**된다. PNG=SVG의 래스터화, standalone HTML=SVG 렌더러+미니 컴파일러를 번들한 뷰어, PDF=print 모드 HTML.
-- 부분 export·뷰 상태 export·collapse 반영은 export 시점의 별도 기능이 아니라 **컴파일 입력(ViewState)의 파라미터**다. 에디터 화면과 export 결과가 같은 함수의 출력이므로 WYSIWYG이 공짜로 보장된다.
-- 품질 보장은 3층: **Scene JSON 스냅샷(빠름) → SVG 문자열 스냅샷(결정적) → Playwright 픽셀 골든(최종)**.
+> Design inputs: the `Services/archflow` Phase 0 prototype (`src/data.ts`, `src/FloatingEdge.tsx`, `src/App.tsx`), the box model proposal, settled decisions 1–4.
+> Scope: the "YAML → HTML render → export to various formats" pipeline. No implementation: a design centered on contracts (interfaces) detailed enough for parallel implementation.
 
 ---
 
-## 1. 렌더 아키텍처: 에디터와 Export 렌더러의 관계
+## 0. Overall design summary (TL;DR)
 
-### 1.1 두 가지 안 비교
+- **Recommended architecture**: drop RF DOM serialization (option B), keep an **intermediate representation "Scene IR" with all layout resolved** in the core, and adopt **option A+**, where **(a) the React Flow adapter (editor)** and **(b) a pure SVG string renderer (export)** consume the same Scene. The risk of visual mismatch between the two renderers is removed structurally by the principle "leave no logic in the renderers (measurement, placement, routing and style resolution all belong to the compiler)".
+- Every export format (SVG/PNG/standalone HTML/PDF/clipboard) is **derived from the single SVG renderer**. PNG = a rasterized SVG, standalone HTML = a viewer bundling the SVG renderer + a mini compiler, PDF = print-mode HTML.
+- Partial export, view-state export and applying collapse are not separate features at export time but **parameters of the compile input (ViewState)**. Because the editor screen and the export result are outputs of the same function, WYSIWYG comes for free.
+- Quality is guaranteed in three layers: **Scene JSON snapshot (fast) → SVG string snapshot (deterministic) → Playwright pixel golden (final)**.
 
-| 기준 | **안 A: 도메인 모델 → RF 뷰 / 순수 SVG 렌더러 분리 생성** | **안 B: RF DOM 직렬화** (html-to-image, dom-to-svg 등) |
+---
+
+## 1. Render architecture: the relation between the editor and the export renderer
+
+### 1.1 Comparison of two options
+
+| Criterion | **Option A: domain model → RF view / pure SVG renderer generated separately** | **Option B: RF DOM serialization** (html-to-image, dom-to-svg, etc.) |
 |---|---|---|
-| WYSIWYG | 렌더러 2개 → 불일치 위험 **(단, 1.3의 Scene IR로 해소 가능)** | 화면 그대로 캡처 — 100% 일치 |
-| 초기 구현 비용 | 높음 (SVG 렌더러 별도 작성) | 낮음 (라이브러리 한 줄) |
-| SVG 품질 | 순수 SVG (`<text>`, `<path>`, `<use>`) — Office/Illustrator/Confluence/브라우저 어디서나 렌더 | `<foreignObject>`+HTML 잔재 — **브라우저 외 뷰어에서 대부분 깨짐**, 텍스트 선택·검색 불가 |
-| PNG 품질 | SVG→canvas, 배율 자유, 폰트/CORS 제어 용이 | html-to-image 고질 이슈: 웹폰트 누락, 외부 이미지 CORS, 스크롤/transform 오차, RF 뷰포트 transform 보정 필요 |
-| headless / CLI export | **가능** (SVG 렌더러는 DOM 불필요 → Node·CI에서 실행) | 불가능에 가까움 (실브라우저 필수) |
-| standalone HTML | SVG 렌더러를 뷰어 런타임으로 재활용 — React 불포함, 소용량 | React+RF 전체 번들 임베드 필요 (수백 KB~MB) 또는 정적 스냅샷만 |
-| 결정성 (골든 테스트) | 높음 — 문자열 직렬화 제어 가능 | 낮음 — 브라우저/OS/폰트 렌더링에 종속 |
-| 파일 크기 | 작음 (symbol 중복 제거, 텍스트는 텍스트) | 큼 (스타일 인라인 폭발, base64 래스터) |
-| React 19+RF12 측정 이슈 | **우회 가능** (아래 1.3 — 노드 크기를 컴파일러가 확정해 주입) | 그대로 노출 |
+| WYSIWYG | 2 renderers → mismatch risk **(but solvable with the Scene IR of 1.3)** | Captures the screen as is: 100% match |
+| Initial implementation cost | High (a separate SVG renderer) | Low (one library line) |
+| SVG quality | Pure SVG (`<text>`, `<path>`, `<use>`): renders anywhere, Office/Illustrator/Confluence/browsers | `<foreignObject>`+HTML leftovers: **mostly broken in non-browser viewers**, no text selection or search |
+| PNG quality | SVG→canvas, any scale, easy font/CORS control | Chronic html-to-image issues: missing web fonts, external image CORS, scroll/transform offsets, RF viewport transform correction needed |
+| headless / CLI export | **Possible** (the SVG renderer needs no DOM → runs in Node and CI) | Nearly impossible (a real browser is required) |
+| standalone HTML | Reuses the SVG renderer as the viewer runtime: no React, small | Needs the whole React+RF bundle embedded (hundreds of KB to MB), or only a static snapshot |
+| Determinism (golden tests) | High: string serialization is controllable | Low: depends on browser/OS/font rendering |
+| File size | Small (symbol deduplication, text stays text) | Large (inline style explosion, base64 raster) |
+| React 19+RF12 measurement issue | **Can be avoided** (1.3 below: the compiler fixes node sizes and injects them) | Exposed as is |
 
-### 1.2 추천: 안 A+ (Scene IR 중심)
+### 1.2 Recommendation: option A+ (centered on Scene IR)
 
-안 A의 유일한 실질 리스크는 "두 렌더러가 미묘하게 다르게 그린다"이다. 이 리스크의 원인은 렌더러마다 **측정·배치·라우팅 로직을 각자 수행**하는 데 있다. 따라서:
+The only real risk of option A is "the two renderers draw slightly differently". It comes from each renderer **running its own measurement, placement and routing logic**. Therefore:
 
-> **원칙: 렌더러는 계산하지 않는다.** 텍스트 줄바꿈, 노드 크기, 자식 배치, collapse 접기, bbox, 엣지 경로(path d), 최종 색/두께/dash까지 전부 **Scene Compiler(코어, 순수 TS, DOM 비의존)** 가 확정한다. RF 어댑터와 SVG 렌더러는 Scene을 "그리기만" 한다.
+> **Principle: renderers do not compute.** Text wrapping, node size, child placement, collapsing, bbox, edge paths (path d) and even the final color, width and dash are all fixed by the **Scene Compiler (core, pure TS, no DOM dependency)**. The RF adapter and the SVG renderer only "draw" the Scene.
 
-부수 효과:
+Side effects:
 
-1. **React 19 + RF12 ResizeObserver 이슈 해결** — 현재 프로토타입이 StrictMode를 제거한 원인. 노드에 `width`/`height`를 명시 주입하면 RF의 측정 경로 자체를 타지 않는다.
-2. `FloatingEdge.tsx`의 교점+`getSmoothStepPath` 로직은 이미 순수 함수다. `getSmoothStepPath`는 **`@xyflow/system`** (RF의 프레임워크 독립 코어 패키지)에서 import 가능하므로, 이 로직을 `core/route`로 이동하면 RF 엣지와 SVG 엣지가 **문자 그대로 같은 path d**를 쓴다.
-3. 골든 테스트의 90%를 픽셀 비교 없이 Scene JSON 비교로 대체할 수 있다 (§9).
+1. **Solves the React 19 + RF12 ResizeObserver issue**, the reason the current prototype removed StrictMode. Injecting `width`/`height` explicitly into nodes skips RF's measurement path altogether.
+2. The intersection + `getSmoothStepPath` logic of `FloatingEdge.tsx` is already a pure function. `getSmoothStepPath` can be imported from **`@xyflow/system`** (RF's framework-independent core package), so moving this logic into `core/route` makes RF edges and SVG edges use **literally the same path d**.
+3. 90% of golden tests can be replaced by Scene JSON comparison without pixel comparison (§9).
 
-### 1.3 파이프라인 전체 흐름
+### 1.3 The whole pipeline flow
 
 ```
-                    ┌────────────────────── 에디터(브라우저) ──────────────────────┐
-YAML 파일 ──parse──▶ Document(정규화 모델) ──┐
+                    ┌────────────────────── Editor (browser) ──────────────────────┐
+YAML file ──parse──▶ Document (normalized model) ──┐
    ▲   (yaml→JSON,                        │
-   │    JSON Schema 검증)                  ▼
-   │                              layout(document)          ← async: ELK(좌표 없는 노드만)
-File System                                │                   결과는 Document에 좌표로 back-write
+   │    JSON Schema validation)           ▼
+   │                              layout(document)          ← async: ELK (nodes without coords only)
+File System                                │                   results are back-written to Document
 Access API /                               ▼
-파일 감시          ViewState ──▶  compile(document, viewState, theme, measure) ──▶ Scene IR
-(핫리로드)         (view, collapse,        (sync, 순수함수)
+file watching      ViewState ──▶  compile(document, viewState, theme, measure) ──▶ Scene IR
+(hot reload)       (view, collapse,        (sync, pure function)
                    selection, focus)              │
                                     ┌─────────────┴──────────────┐
                                     ▼                            ▼
-                          render/rf (어댑터)              render/svg (문자열)
+                          render/rf (adapter)             render/svg (string)
                           RF nodes/edges                  <svg>…</svg>
-                          = 에디터 캔버스                        │
+                          = editor canvas                        │
                                               ┌────────┬────────┼──────────┬───────────┐
                                               ▼        ▼        ▼          ▼           ▼
-                                            .svg      .png   standalone  PDF(print)  클립보드
+                                            .svg      .png   standalone  PDF(print)  clipboard
                                                     (canvas)   .html
 ```
 
-- `layout()`과 `compile()`을 분리하는 이유: ELK는 async(elkjs 웹워커)이고 비싸다. 좌표가 전부 있는 문서(일반적인 경우)는 `layout()`이 no-op이며, `compile()`은 sync라 드래그 중에도 매 프레임 재컴파일 가능(목표: 노드 500개 < 5ms).
-- `measure`는 **주입되는 텍스트 측정 함수**: 브라우저=`CanvasRenderingContext2D.measureText`, Node/CI=사전 계산된 폰트 메트릭 테이블(§9.3). 이 주입 하나로 코어 전체가 DOM 비의존이 된다.
+- Why `layout()` and `compile()` are separate: ELK is async (elkjs web worker) and expensive. For a document that has all coordinates (the usual case) `layout()` is a no-op, and `compile()` is sync, so it can recompile on every frame even during a drag (target: 500 nodes < 5ms).
+- `measure` is an **injected text measurement function**: browser = `CanvasRenderingContext2D.measureText`, Node/CI = a precomputed font metrics table (§9.3). This single injection makes the whole core DOM-independent.
 
 ---
 
-## 2. 모듈/레이어 구조 (병렬 작업 단위)
+## 2. Module/layer structure (units of parallel work)
 
 ```
 src/
   core/
-    model/        # 스키마·타입·YAML 파서·검증·정규화        [의존: 없음]
-    theme/        # 디자인 토큰·테마 해석                     [의존: 없음]
-    icons/        # 아이콘 레지스트리·인라인화·sanitize        [의존: model]
-    layout/       # row/column/grid/free·collapse·bbox·ELK    [의존: model]
-    route/        # 엣지 라우팅(교점+smoothstep, @xyflow/system) [의존: model]
-    scene/        # Scene IR 타입 + compile()                 [의존: model, theme, layout, route]
+    model/        # schema, types, YAML parser, validation, normalization   [deps: none]
+    theme/        # design tokens, theme resolution                          [deps: none]
+    icons/        # icon registry, inlining, sanitize                        [deps: model]
+    layout/       # row/column/grid/free, collapse, bbox, ELK                [deps: model]
+    route/        # edge routing (intersection+smoothstep, @xyflow/system)   [deps: model]
+    scene/        # Scene IR types + compile()                  [deps: model, theme, layout, route]
   render/
-    svg/          # Scene → SVG 문자열 (DOM 불필요)           [의존: core/scene, core/icons]
-    rf/           # Scene → React Flow props (에디터 전용)     [의존: core/scene, @xyflow/react]
+    svg/          # Scene → SVG string (no DOM needed)          [deps: core/scene, core/icons]
+    rf/           # Scene → React Flow props (editor only)      [deps: core/scene, @xyflow/react]
   export/
-    svg.ts png.ts html.ts pdf.ts clipboard.ts                 [의존: render/svg]
-    viewer/       # standalone HTML 뷰어 런타임 (별도 빌드 타깃) [의존: core/*, render/svg]
-  app/            # SPA — 에디터 UI, 파일 열기/저장, export 다이얼로그 [의존: 전부]
+    svg.ts png.ts html.ts pdf.ts clipboard.ts                 [deps: render/svg]
+    viewer/       # standalone HTML viewer runtime (separate build target) [deps: core/*, render/svg]
+  app/            # SPA: editor UI, open/save files, export dialog         [deps: everything]
   test/
-    fixtures/     # *.af.yaml 코퍼스
-    golden/       # scene 스냅샷 · svg 스냅샷 · 픽셀 골든
+    fixtures/     # *.af.yaml corpus
+    golden/       # scene snapshots · svg snapshots · pixel goldens
 ```
 
-**병렬 작업 분배와 의존 순서** (계약 = §3~§8의 인터페이스가 먼저 머지되면 이후 전부 병렬):
+**Parallel work assignment and dependency order** (once the contract, the interfaces of §3–§8, is merged first, everything after is parallel):
 
-| 워크스트림 | 담당 범위 | 선행 조건 | 테스트 방식 |
+| Workstream | Scope | Prerequisite | Test method |
 |---|---|---|---|
-| W1 | `core/model` + JSON Schema | 없음 | 스키마 valid/invalid fixture 단위 테스트 |
-| W2 | `core/layout` + ELK 어댑터 | model 타입 | 입력 Document → 좌표 스냅샷 |
-| W3 | `core/route` | model 타입 | rect 2개 → path d 스냅샷 |
-| W4 | `core/theme` + `core/icons` | 없음 / model | 토큰 해석·sanitize 단위 테스트 |
-| W5 | `core/scene` (compile) | W1~W4 인터페이스 | Scene JSON 스냅샷 (§9.1) |
-| W6 | `render/svg` | Scene 타입 (mock Scene으로 선행 가능) | SVG 문자열 스냅샷 |
-| W7 | `render/rf` + 에디터 통합 | Scene 타입 | Playwright 패리티 테스트 (§9.4) |
-| W8 | `export/*` + viewer | W6 | 픽셀 골든 |
+| W1 | `core/model` + JSON Schema | none | Unit tests with valid/invalid schema fixtures |
+| W2 | `core/layout` + ELK adapter | model types | input Document → coordinate snapshot |
+| W3 | `core/route` | model types | 2 rects → path d snapshot |
+| W4 | `core/theme` + `core/icons` | none / model | Unit tests for token resolution and sanitize |
+| W5 | `core/scene` (compile) | W1–W4 interfaces | Scene JSON snapshot (§9.1) |
+| W6 | `render/svg` | Scene types (can start early with a mock Scene) | SVG string snapshot |
+| W7 | `render/rf` + editor integration | Scene types | Playwright parity test (§9.4) |
+| W8 | `export/*` + viewer | W6 | pixel goldens |
 
-**코어 강제 규칙** (CI lint로 강제): `core/`와 `render/svg`에서 `window`, `document`, `navigator` 참조 금지 (oxlint `no-restricted-globals`). 이 규칙이 headless export와 테스트 용이성의 전부를 지탱한다.
+**Core enforcement rule** (enforced by CI lint): no references to `window`, `document` or `navigator` in `core/` and `render/svg` (oxlint `no-restricted-globals`). This rule is what holds up headless export and ease of testing entirely.
 
 ---
 
-## 3. Scene IR 명세 (모든 렌더러·export의 단일 계약)
+## 3. Scene IR specification (the single contract for every renderer and export)
 
 ```ts
 // core/scene/types.ts
 export interface Scene {
-  /** 콘텐츠 전체 bbox + 패딩. viewBox 로 그대로 사용 */
+  /** Whole content bbox + padding. Used as is for viewBox */
   size: { w: number; h: number };
-  theme: ResolvedTheme;                 // §8 — 토큰 해석 완료본
-  nodes: SceneNode[];                   // z-order 정렬 완료 (부모가 자식보다 앞 index)
+  theme: ResolvedTheme;                 // §8: tokens already resolved
+  nodes: SceneNode[];                   // sorted by z-order (parents have a lower index than children)
   edges: SceneEdge[];
-  legend?: SceneLegend;                 // 사용된 kind 만 포함
+  legend?: SceneLegend;                 // includes only kinds in use
   meta: {
-    docHash: string;                    // Document 정규화 JSON 의 해시 — 캐시 키
+    docHash: string;                    // hash of the Document's normalized JSON, used as cache key
     viewId: string;
     collapsed: string[];
     title?: string;
-    attributions: string[];             // 아이콘 팩 라이선스 표기 (§7.4)
+    attributions: string[];             // icon pack license notices (§7.4)
   };
 }
 
 export interface SceneNode {
   id: string;
   kind: "leaf" | "container";
-  rect: Rect;                           // 절대좌표 (부모 상대 아님 — 렌더러 단순화 핵심)
-  parentId?: string;                    // RF 어댑터의 parentId 매핑용
+  rect: Rect;                           // absolute (not parent-relative), key to simple renderers
+  parentId?: string;                    // for parentId mapping in the RF adapter
   depth: number;
-  style: ResolvedNodeStyle;             // fill/stroke/radius/strokeWidth… 최종값
-  icon?: { ref: IconRef; rect: Rect };  // 위치·크기 확정
-  texts: PlacedText[];                  // label/sublabel/endpoint/header — 줄바꿈·정렬·폰트 확정
-  badges: PlacedBadge[];                // collapse "+N" 뱃지 포함
+  style: ResolvedNodeStyle;             // final values of fill/stroke/radius/strokeWidth…
+  icon?: { ref: IconRef; rect: Rect };  // position and size fixed
+  texts: PlacedText[];                  // label/sublabel/endpoint/header: wrap, alignment, font fixed
+  badges: PlacedBadge[];                // includes the collapse "+N" badge
   state: { dimmed: boolean; collapsed: boolean; hidden: boolean };
 }
 
 export interface SceneEdge {
-  id: string;                           // `${from}->${to}:${kind}` 안정 ID
-  from: string; to: string;             // collapse 리매핑 이후의 실제 엔드포인트
+  id: string;                           // stable ID `${from}->${to}:${kind}`
+  from: string; to: string;             // actual endpoints after collapse remapping
   kind: string;
-  path: string;                         // SVG path d — 라우팅 확정 (RF·SVG 공용)
-  arrow: { pos: Point; angle: number }; // 마커 별도 계산 (SVG marker-end 호환 이슈 회피 옵션)
+  path: string;                         // SVG path d, routing fixed (shared by RF and SVG)
+  arrow: { pos: Point; angle: number }; // marker computed separately (avoids SVG marker-end issues)
   label?: PlacedText;
   style: ResolvedEdgeStyle;             // color, width, dash, markerShape
   state: { dimmed: boolean; hidden: boolean };
 }
 
 export interface PlacedText {
-  lines: string[];                      // 줄바꿈은 compile 시 measure 로 확정
-  x: number; y: number;                 // 첫 줄 baseline 기준
+  lines: string[];                      // line breaks are fixed by measure at compile time
+  x: number; y: number;                 // relative to the baseline of the first line
   font: { family: string; size: number; weight: number; lineHeight: number };
   anchor: "start" | "middle" | "end";
   color: string;
@@ -165,45 +165,45 @@ export interface PlacedText {
 }
 ```
 
-컴파일러 시그니처:
+Compiler signature:
 
 ```ts
 // core/scene/compile.ts
 export interface ViewState {
-  viewId: string;                       // 뷰 필터 (kinds/tags 매칭)
-  collapsed: string[];                  // 접힌 컨테이너 id
-  hidden: string[];                     // 명시 숨김
-  focus?: string;                       // 포커스 노드 (연결 노드 외 dim)
-  dimmedMode: "dim" | "hide";           // 필터 탈락 요소 처리 (§6)
-  scope?: { nodeIds: string[] };        // 부분 export 스코프 (§6)
+  viewId: string;                       // view filter (kinds/tags matching)
+  collapsed: string[];                  // ids of collapsed containers
+  hidden: string[];                     // explicitly hidden
+  focus?: string;                       // focus node (dim everything but connected nodes)
+  dimmedMode: "dim" | "hide";           // how elements that fail the filter are handled (§6)
+  scope?: { nodeIds: string[] };        // scope of a partial export (§6)
 }
 export interface CompileOptions {
   theme: ThemeName | ThemeTokensOverride;
-  measure: TextMeasurer;                // 주입 (§1.3)
-  padding?: number;                     // scene 외곽 여백, 기본 24
+  measure: TextMeasurer;                // injected (§1.3)
+  padding?: number;                     // outer margin of the scene, default 24
 }
 export function compile(doc: Document, view: ViewState, opts: CompileOptions): Scene;
 
-// core/layout/elk.ts — 좌표 없는 노드가 있을 때만 호출
-export async function autoLayout(doc: Document, opts?: ElkOptions): Promise<Document>; // 좌표 back-write
+// core/layout/elk.ts: called only when some node has no coordinates
+export async function autoLayout(doc: Document, opts?: ElkOptions): Promise<Document>; // back-writes coords
 ```
 
-**collapse 의미론** (compile 내부, `core/layout/collapse.ts`):
-1. 접힌 컨테이너는 헤더 높이+아이콘의 리프 크기 박스로 치환, `+N` 뱃지 부착.
-2. 내부 자식 노드는 `hidden`, 내부↔외부 엣지는 엔드포인트를 **가장 가까운 보이는 조상**으로 리매핑.
-3. 리매핑 후 (from,to,kind)가 중복되면 1개로 합치고 엣지 라벨에 `×n` 표기.
+**collapse semantics** (inside compile, `core/layout/collapse.ts`):
+1. A collapsed container is replaced by a leaf-sized box of header height + icon, with a `+N` badge attached.
+2. Inner child nodes are `hidden`; for edges between inside and outside, the endpoint is remapped to **the nearest visible ancestor**.
+3. If (from,to,kind) is duplicated after remapping, merge into one and show `×n` on the edge label.
 
 ---
 
-## 4. Export 포맷별 설계
+## 4. Design per export format
 
-공통 진입점:
+Common entry point:
 
 ```ts
 // export/types.ts
 export interface ExportRequest {
   format: "svg" | "png" | "html" | "pdf-print" | "clipboard-png" | "clipboard-svg";
-  view: ViewState;                      // §6 — 부분/뷰/collapse 는 전부 여기서
+  view: ViewState;                      // §6: partial export, views and collapse all go here
   theme: ThemeName;                     // light | dark | print
   svg?:  { embedFont: "none" | "woff2-full" | "woff2-subset"; attribution: boolean };
   png?:  { scale: 1|2|3|4 | number; background: "transparent" | "theme"; maxPixels?: number };
@@ -215,184 +215,184 @@ export async function runExport(doc: Document, req: ExportRequest): Promise<Blob
 
 ### 4.1 SVG (`export/svg.ts` + `render/svg`)
 
-렌더 규칙:
+Rendering rules:
 
-| 항목 | 설계 | 근거 |
+| Item | Design | Rationale |
 |---|---|---|
-| 루트 | `<svg xmlns viewBox="0 0 w h" width height>` — width/height는 CSS px | 뷰어 호환 |
-| 구조 | `<defs>`(symbol·marker) → `<g class="af-nodes">` → `<g class="af-edges">` → legend → attribution | z-order 고정, diff 안정 |
-| 노드 | `<rect>`+`<use href="#af-ic-…">`+`<text><tspan>` — **foreignObject 절대 금지** | Office/AI/Confluence 렌더 |
-| 텍스트 | 줄바꿈은 Scene의 `lines[]` 그대로 `<tspan x dy>` — 렌더러 word-wrap 없음 | 결정성 |
-| 아이콘 | 사용된 것만 `<symbol id="af-ic-{pack}-{id}">` 1회 + `<use>` | 중복 제거, 용량 |
-| 엣지 dim | `opacity` 속성 (CSS 클래스 아님 — 정적 SVG에 CSS 의존 최소화) | 뷰어 호환 |
-| 마커 | kind별 `<marker>` defs. 단, Office 계열의 marker 렌더 버그 대비 **`arrow` 필드로 path 직접 그리기 옵션**(`compatMode`) | §3 arrow 필드의 존재 이유 |
+| Root | `<svg xmlns viewBox="0 0 w h" width height>`, width/height in CSS px | viewer compatibility |
+| Structure | `<defs>` (symbol, marker) → `<g class="af-nodes">` → `<g class="af-edges">` → legend → attribution | fixed z-order, stable diffs |
+| Nodes | `<rect>`+`<use href="#af-ic-…">`+`<text><tspan>`, **foreignObject absolutely forbidden** | renders in Office/AI/Confluence |
+| Text | line breaks come straight from the Scene's `lines[]` as `<tspan x dy>`, no word-wrap in the renderer | determinism |
+| Icons | only the ones used, `<symbol id="af-ic-{pack}-{id}">` once + `<use>` | deduplication, size |
+| Edge dim | `opacity` attribute (not a CSS class: minimize CSS dependence in static SVG) | viewer compatibility |
+| Markers | `<marker>` defs per kind. But against marker rendering bugs in Office products, **an option to draw the path directly from the `arrow` field** (`compatMode`) | the reason the §3 arrow field exists |
 
-**폰트 전략** (3단계, `svg.embedFont`):
+**Font strategy** (3 levels, `svg.embedFont`):
 
-| 모드 | 내용 | 용량 | 기본 |
+| Mode | Content | Size | Default |
 |---|---|---|---|
-| `none` | `font-family: "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif` 스택만 | +0 | v1 기본 |
-| `woff2-full` | `<style>@font-face{src:url(data:font/woff2;base64,…)}</style>` 전체 임베드 | +300KB~1.2MB (한글) | 옵션 |
-| `woff2-subset` | 문서에 등장한 글리프만 서브셋 (harfbuzzjs) | +20~80KB | **Phase 2** — 한글 폰트라 최종적으로 필수, v1 scope out 근거: 서브세터 무게 |
+| `none` | only the stack `font-family: "Pretendard Variable", Pretendard, -apple-system, "Malgun Gothic", sans-serif` | +0 | v1 default |
+| `woff2-full` | the whole font embedded with `<style>@font-face{src:url(data:font/woff2;base64,…)}</style>` | +300KB–1.2MB (Hangul) | option |
+| `woff2-subset` | a subset of only the glyphs that appear in the document (harfbuzzjs) | +20–80KB | **Phase 2**: ultimately required because it is a Hangul font; out of v1 scope because of the weight of the subsetter |
 
-텍스트→outline 변환(path화)은 **비추천**: 검색·수정 불가, 한글 문서에서 용량 폭발. PDF 옵션으로만 남긴다.
+Converting text to outlines (paths) is **not recommended**: no search or editing, and size explodes for Hangul documents. Left only as a PDF option.
 
-**결정적 직렬화 규칙** (골든 테스트 전제, `render/svg/serialize.ts`):
-- 좌표·치수는 소수점 2자리 고정 반올림.
-- 속성 알파벳 정렬, 자체 문자열 빌더 사용 (DOM `outerHTML` 금지 — 브라우저별 차이).
-- id는 콘텐츠 기반 (`af-ic-aws-rds`), 난수·타임스탬프 금지. `meta.generatedAt`은 주석으로만, 골든 비교 시 strip.
+**Deterministic serialization rules** (a premise of golden tests, `render/svg/serialize.ts`):
+- Coordinates and dimensions are rounded to a fixed 2 decimal places.
+- Attributes sorted alphabetically, with our own string builder (no DOM `outerHTML`: it differs per browser).
+- ids are content-based (`af-ic-aws-rds`), no random values or timestamps. `meta.generatedAt` appears only as a comment and is stripped in golden comparison.
 
 ### 4.2 PNG (`export/png.ts`)
 
 ```
-SVG 문자열 → Blob(image/svg+xml) → <img> 로드 → OffscreenCanvas(scale 적용) → toBlob(png)
+SVG string → Blob(image/svg+xml) → load as <img> → OffscreenCanvas (apply scale) → toBlob(png)
 ```
 
-- **배율**: 1x/2x(기본)/3x/4x + 임의. 실제 픽셀 = `scene.size × scale`.
-- **한도 가드**: 브라우저 canvas 한계(Chrome ~16384px 변, Safari 총면적 제한) 체크 → 초과 시 배율 자동 하향 + UI 경고. `png.maxPixels` 기본 `4096×4096×4`.
-- **폰트**: 임베드 없이도 같은 브라우저에서 그리므로 화면과 동일. 단 `document.fonts.ready` 대기 후 draw (웹폰트 로드 레이스 방지).
-- **CORS 무풍지대**: 아이콘·폰트가 SVG에 이미 인라인이므로 tainted canvas 이슈가 원천 차단 — 안 B 대비 결정적 우위.
-- 배경: `transparent` 기본, `theme` 선택 시 캔버스에 `theme.canvas.bg` 선칠.
+- **Scale**: 1x/2x (default)/3x/4x + arbitrary. Actual pixels = `scene.size × scale`.
+- **Limit guard**: check browser canvas limits (Chrome ~16384px per side, Safari total area limit) → if exceeded, lower the scale automatically + UI warning. `png.maxPixels` defaults to `4096×4096×4`.
+- **Fonts**: even without embedding, it is drawn in the same browser, so it matches the screen. But wait for `document.fonts.ready` before drawing (prevents a web font load race).
+- **No CORS trouble**: icons and fonts are already inline in the SVG, so tainted canvas issues are ruled out at the source, a decisive advantage over option B.
+- Background: `transparent` by default; with `theme`, the canvas is pre-filled with `theme.canvas.bg`.
 
 ### 4.3 Standalone HTML (`export/html.ts` + `export/viewer/`)
 
-**목표**: 단일 `.html` 파일. 열면 (1) 뷰 필터 탭 (2) 팬/줌 (3) 컨테이너 collapse 토글 (4) 테마 토글이 동작. 외부 요청 0건.
+**Goal**: a single `.html` file. When opened, (1) view filter tabs (2) pan/zoom (3) container collapse toggle (4) theme toggle work. 0 external requests.
 
-**구조 결정 — 사전 렌더 SVG 묶음 vs 뷰어 런타임 임베드:**
+**Structural decision: a bundle of pre-rendered SVGs vs an embedded viewer runtime:**
 
-| | 안 ①: 뷰×collapse 조합별 SVG 사전 렌더 + CSS 토글 | 안 ②: Document JSON + 미니 뷰어 런타임 임베드 |
+| | Option ①: pre-render an SVG per view×collapse combination + CSS toggle | Option ②: embed Document JSON + a mini viewer runtime |
 |---|---|---|
-| 인터랙션 | 뷰 전환만 가능, collapse는 조합 폭발(2^컨테이너) | 뷰·collapse·focus·테마 전부 |
-| 용량 | 뷰 8개 × SVG 100KB = 800KB+ | 런타임 고정비 + JSON (아래 예산) |
-| 구현 | 단순 | core 재사용이라 추가 코드 적음 |
-| **선택** | 폴백 옵션 (`html.static: true`) | **기본** |
+| Interaction | view switching only; collapse explodes combinatorially (2^containers) | views, collapse, focus and theme, all of them |
+| Size | 8 views × 100KB SVG = 800KB+ | fixed runtime cost + JSON (budget below) |
+| Implementation | simple | little extra code because core is reused |
+| **Choice** | fallback option (`html.static: true`) | **default** |
 
-안 ②의 핵심: **뷰어 런타임 = `core/model(JSON만) + core/scene + core/layout(collapse만) + core/route + core/theme + render/svg` 재번들. React·React Flow·YAML 파서·ELK 전부 미포함.**
-- ELK 배제 근거: export 시점에 `autoLayout()` 결과 좌표가 Document에 이미 박제(frozen layout)되어 뷰어에서 자동배치가 필요 없다.
-- 팬/줌: 라이브러리 없이 wheel(줌 to cursor)+pointer drag, SVG 루트 `<g transform>` 갱신 — 약 60줄. `viewBox` 조작 방식은 사용하지 않는다(텍스트 힌팅 흔들림).
+The core of option ②: **viewer runtime = a rebundle of `core/model (JSON only) + core/scene + core/layout (collapse only) + core/route + core/theme + render/svg`. No React, React Flow, YAML parser or ELK.**
+- Rationale for excluding ELK: at export time the `autoLayout()` result coordinates are already baked into the Document (frozen layout), so the viewer needs no auto layout.
+- Pan/zoom: without a library, wheel (zoom to cursor) + pointer drag, updating a `<g transform>` at the SVG root, about 60 lines. Manipulating `viewBox` is not used (text hinting jitter).
 
-**파일 템플릿:**
+**File template:**
 
 ```html
 <!doctype html><html><head><meta charset="utf-8"><title>{{title}}</title>
-<style>/* viewer.css 인라인 (~6KB) + 테마 토큰 CSS 변수 */</style></head>
+<style>/* viewer.css inline (~6KB) + theme token CSS variables */</style></head>
 <body>
 <div id="af-toolbar"></div><div id="af-stage"></div>
 <script type="application/json" id="af-doc">{{documentJson}}</script>
 <script type="application/json" id="af-state">{{initialViewState}}</script>
-<script>/* viewer.js 인라인 (min) */</script>
+<script>/* viewer.js inline (min) */</script>
 </body></html>
 ```
 
-**보안 규칙**: `documentJson` 삽입 시 `</script>` → `<\/script>`, `<!--` → `<\!--` 이스케이프. 뷰어는 라벨 텍스트를 `createElementNS`+`textContent`로만 삽입(innerHTML 금지) — YAML 소스가 신뢰 불가 입력일 수 있다는 전제.
+**Security rules**: when inserting `documentJson`, escape `</script>` → `<\/script>` and `<!--` → `<\!--`. The viewer inserts label text only with `createElementNS`+`textContent` (no innerHTML), on the premise that the YAML source may be untrusted input.
 
-**용량 예산** (노드 50·아이콘 20·뷰 8 기준 전형 문서):
+**Size budget** (a typical document with 50 nodes, 20 icons, 8 views):
 
-| 구성 | 예산 (min, 비압축 — 단일 파일이라 gzip 없음) |
+| Part | Budget (min, uncompressed: a single file has no gzip) |
 |---|---|
-| viewer.js (컴파일러+SVG렌더+팬줌+툴바) | ≤ 120KB (목표 80KB) |
-| viewer.css + 토큰 | ≤ 8KB |
-| Document JSON | 노드당 ~200B → ~15KB |
-| 아이콘 (사용분 인라인, sanitize+svgo 후) | 개당 1~5KB → ~60KB |
-| 폰트 | 0 (기본 미임베드, `html.embedFont` 옵션) |
-| **합계** | **~250KB 목표 / 500KB 경고 / 2MB 상한(초과 시 export 다이얼로그에 원인 항목 표시)** |
+| viewer.js (compiler+SVG render+pan/zoom+toolbar) | ≤ 120KB (target 80KB) |
+| viewer.css + tokens | ≤ 8KB |
+| Document JSON | ~200B per node → ~15KB |
+| Icons (used ones inlined, after sanitize+svgo) | 1–5KB each → ~60KB |
+| Fonts | 0 (not embedded by default, `html.embedFont` option) |
+| **Total** | **target ~250KB / warning at 500KB / hard limit 2MB (when exceeded, the export dialog shows the culprit items)** |
 
-CI에 viewer.js 번들 사이즈 체크(예: 120KB 초과 시 실패)를 넣어 예산을 계약으로 만든다.
+Add a viewer.js bundle size check to CI (for example fail above 120KB) so the budget becomes a contract.
 
-### 4.4 PDF / 인쇄 (`export/pdf.ts`)
+### 4.4 PDF / print (`export/pdf.ts`)
 
-**v1 = 브라우저 인쇄 경유** (별도 PDF 라이브러리 없음):
+**v1 = via browser printing** (no separate PDF library):
 
-1. standalone HTML의 **print 모드** 변형을 숨김 iframe에 생성: 툴바 제거, `print` 테마 강제(§8.3), `@page { size: A4 landscape; margin: 10mm }`.
-2. scene bbox → 용지 내접 fit 배율 계산해 SVG width/height 지정 (벡터라 배율 무손실).
-3. `iframe.contentWindow.print()` → 사용자가 "PDF로 저장".
+1. Generate a **print mode** variant of the standalone HTML in a hidden iframe: toolbar removed, `print` theme forced (§8.3), `@page { size: A4 landscape; margin: 10mm }`.
+2. Compute the scale that fits the scene bbox inside the paper and set the SVG width/height (vector, so scaling is lossless).
+3. `iframe.contentWindow.print()` → the user picks "Save as PDF".
 
-근거: pdf-lib/svg2pdf.js 직접 생성 경로는 **한글 폰트 임베드·서브셋·복잡한 SVG 지원**이 모두 고통이며 결과 품질이 브라우저 인쇄 엔진보다 낮다. 프로그래매틱 PDF(자동화 배치)는 Phase 2에 Playwright `page.pdf()` CLI로 해결하는 편이 정확히 같은 렌더 결과를 준다.
+Rationale: generating directly with pdf-lib/svg2pdf.js is painful for **Hangul font embedding, subsetting and complex SVG support** alike, and the result quality is below the browser print engine. Programmatic PDF (automated batches) is better solved in Phase 2 with a Playwright `page.pdf()` CLI, which gives exactly the same render result.
 
-멀티페이지 타일링(큰 다이어그램을 A4 여러 장에 분할 + 재단선)은 Phase 2. v1은 단일 페이지 fit + "너무 작아지면 A3 권장" 경고만.
+Multi-page tiling (splitting a large diagram over several A4 pages + crop marks) is Phase 2. v1 only fits a single page + warns "A3 recommended if it gets too small".
 
-### 4.5 클립보드 (`export/clipboard.ts`)
+### 4.5 Clipboard (`export/clipboard.ts`)
 
-| 동작 | 구현 | 비고 |
+| Action | Implementation | Notes |
 |---|---|---|
-| **이미지 복사** (기본 버튼, 단축키 `Ctrl+Shift+C`) | PNG 2x Blob → `navigator.clipboard.write([new ClipboardItem({"image/png": blob})])` | PPT·Slack·노션·팀 위키 붙여넣기 — 호환 최고 |
-| SVG 코드 복사 | SVG 문자열을 `text/plain`으로 `writeText` | `image/svg+xml` ClipboardItem은 Chrome 124+ 한정·수신측 지원 빈약 → 텍스트로 |
-| 실패 폴백 | 권한 거부/미지원 시 다운로드로 자동 폴백 + 토스트 | Safari 구버전 대비 |
+| **Copy image** (default button, shortcut `Ctrl+Shift+C`) | PNG 2x Blob → `navigator.clipboard.write([new ClipboardItem({"image/png": blob})])` | pasting into PPT, Slack, Notion, team wikis: best compatibility |
+| Copy SVG code | `writeText` the SVG string as `text/plain` | `image/svg+xml` ClipboardItem is limited to Chrome 124+ and poorly supported by receivers → use text |
+| Failure fallback | on permission denial or lack of support, fall back to download automatically + toast | for old Safari versions |
 
 ---
 
-## 5. 임베드
+## 5. Embedding
 
-### 5.1 URL 해시 상태 인코딩 (standalone HTML·에디터·iframe 공통 스펙)
+### 5.1 URL hash state encoding (shared spec for standalone HTML, editor and iframe)
 
-`#` 뒤 querystring 문법. **읽기 전용 뷰 상태만** 인코딩 (문서 내용은 절대 URL에 싣지 않음).
+querystring syntax after `#`. **Only read-only view state** is encoded (document content is never put in the URL).
 
-| 키 | 값 | 예 | 의미 |
+| Key | Value | Example | Meaning |
 |---|---|---|---|
-| `view` | 뷰 id | `#view=auth` | 뷰 필터 |
-| `collapsed` | 콤마 리스트 | `collapsed=ec2,llm` | 접힌 컨테이너 |
-| `hidden` | 콤마 리스트 | `hidden=gitlab1` | 숨김 |
-| `focus` | 노드 id | `focus=crm` | 포커스(이웃 외 dim) + 자동 줌 |
-| `theme` | `light\|dark\|print\|auto` | `theme=dark` | 테마 |
-| `z` | `fit` 또는 `x,y,scale` | `z=fit` / `z=120,80,1.5` | 카메라 |
-| `dim` | `dim\|hide` | `dim=hide` | 필터 탈락 처리 |
+| `view` | view id | `#view=auth` | view filter |
+| `collapsed` | comma list | `collapsed=ec2,llm` | collapsed containers |
+| `hidden` | comma list | `hidden=gitlab1` | hidden |
+| `focus` | node id | `focus=crm` | focus (dim all but neighbors) + auto zoom |
+| `theme` | `light\|dark\|print\|auto` | `theme=dark` | theme |
+| `z` | `fit` or `x,y,scale` | `z=fit` / `z=120,80,1.5` | camera |
+| `dim` | `dim\|hide` | `dim=hide` | handling of elements that fail the filter |
 
-- 파서/직렬화기는 `core/model/urlstate.ts`에 두고 에디터·뷰어가 공유. 모르는 키는 무시(전방 호환).
-- 뷰어는 `hashchange` 리스너로 반응 → **부모 페이지가 iframe의 hash만 바꿔 리로드 없이 제어** 가능. 사용자 인터랙션 시 뷰어도 hash를 역갱신(`history.replaceState`) → 현재 상태 URL 복사 버튼이 공짜.
+- The parser/serializer lives in `core/model/urlstate.ts` and is shared by editor and viewer. Unknown keys are ignored (forward compatibility).
+- The viewer reacts via a `hashchange` listener → **the parent page can control it without a reload just by changing the iframe's hash**. On user interaction the viewer also updates the hash in reverse (`history.replaceState`) → a button that copies the current state URL comes for free.
 
-### 5.2 iframe 임베드
+### 5.2 iframe embed
 
 ```html
 <iframe src="https://intra/diagrams/ai-infra.html#view=auth&theme=auto"
         width="100%" height="600" loading="lazy" sandbox="allow-scripts"></iframe>
 ```
 
-- standalone HTML은 외부 요청이 없으므로 `sandbox="allow-scripts"`만으로 동작 — 팀 위키(Confluence 등) HTML 매크로에 그대로 삽입 가능.
-- `theme=auto`일 때 iframe 내부에서 `prefers-color-scheme` 매칭.
-- Phase 2: `postMessage` API — `{type:"af:set", state:{view:"auth"}}` / `{type:"af:ready", views:[…]}` 핸드셰이크. 스펙만 예약해 두고 v1 미구현.
+- standalone HTML makes no external requests, so `sandbox="allow-scripts"` alone is enough: it can be inserted as is into the HTML macro of a team wiki (Confluence etc.).
+- With `theme=auto`, `prefers-color-scheme` is matched inside the iframe.
+- Phase 2: `postMessage` API, the `{type:"af:set", state:{view:"auth"}}` / `{type:"af:ready", views:[…]}` handshake. Only the spec is reserved; not implemented in v1.
 
-### 5.3 스크립트 임베드 (Phase 2, 스펙 예약)
+### 5.3 Script embed (Phase 2, spec reserved)
 
 ```html
 <script src="https://intra/archflow/embed.js" defer></script>
 <div data-archflow-src="./ai-infra.af.yaml" data-archflow-state="view=auth"></div>
 ```
 
-embed.js = viewer.js + YAML 파서 + fetch 로더. 소스 YAML을 원격 fetch하므로 CORS·CSP는 배포처 책임으로 문서화. v1에서 뷰어 런타임을 임베더블하게(전역 오염 없는 IIFE, 마운트 함수 export) 만들어 두는 것까지만 v1 범위.
+embed.js = viewer.js + YAML parser + fetch loader. It fetches the source YAML remotely, so CORS and CSP are documented as the host's responsibility. v1 scope only goes as far as making the viewer runtime embeddable (an IIFE that does not pollute globals, exporting a mount function).
 
 ---
 
-## 6. 부분 Export
+## 6. Partial export
 
-부분 export는 별도 코드 경로가 아니라 **`ViewState.scope` + compile 파이프의 마지막 크롭 단계**다.
+Partial export is not a separate code path but **`ViewState.scope` + the final crop step of the compile pipeline**.
 
 ```
-compile(doc, view) 내부 순서:
-  … 뷰필터/dim → collapse → 라우팅 …
-  → scope 적용:
-     (1) 포함 집합 = scope.nodeIds + 그 조상 컨테이너 전부 + (컨테이너 선택 시) 자손 전부
-     (2) 엣지: 양 끝이 모두 포함 집합에 있는 것만 유지
-     (3) dimmedMode: "dim"  → 필터 탈락 요소를 흐림(opacity 0.15~0.25) 유지  [발표용: "이 뷰가 켜진 그림"]
-                     "hide" → 탈락 요소 완전 제거                             [문서용: 깔끔한 부분도]
-     (4) bbox 재계산(보이는 요소만) + padding + 전체 좌표 원점 이동(translate)
+order inside compile(doc, view):
+  … view filter/dim → collapse → routing …
+  → apply scope:
+     (1) included set = scope.nodeIds + all their ancestor containers + (if a container is selected) all descendants
+     (2) edges: keep only those with both ends in the included set
+     (3) dimmedMode: "dim"  → keep elements failing the filter, dimmed (opacity 0.15–0.25)  [for talks: "the picture with this view on"]
+                     "hide" → remove failing elements entirely                              [for docs: a clean partial diagram]
+     (4) recompute bbox (visible elements only) + padding + move the whole coordinate origin (translate)
 ```
 
-| 시나리오 | ExportRequest 설정 |
+| Scenario | ExportRequest settings |
 |---|---|
-| 캔버스 선택 영역만 PNG | `view.scope.nodeIds = 선택 노드들`, `dimmedMode:"hide"` |
-| "인증 뷰가 켜진 상태" 전체 그림 | `view.viewId:"auth"`, `dimmedMode:"dim"` (나머지 흐림 유지 — 프로토타입 뷰 필터와 동일한 그림) |
-| ec2 그룹 접힌 상태의 배포 흐름 | `view.viewId:"deploy"`, `collapsed:["ec2"]` |
-| 특정 노드 중심 부분도 | `view.focus:"crm"` + `scope` = focus 이웃 자동 확장(에디터 UI가 계산해 nodeIds로 전달) |
+| PNG of only the selected canvas area | `view.scope.nodeIds = selected nodes`, `dimmedMode:"hide"` |
+| The whole picture "with the auth view on" | `view.viewId:"auth"`, `dimmedMode:"dim"` (the rest stays dimmed: the same picture as the prototype view filter) |
+| Deployment flow with the ec2 group collapsed | `view.viewId:"deploy"`, `collapsed:["ec2"]` |
+| Partial diagram centered on a node | `view.focus:"crm"` + `scope` = focus neighbors expanded automatically (the editor UI computes them and passes nodeIds) |
 
-**경계 엣지 규칙**: 한쪽 끝만 스코프에 포함된 엣지는 v1에서 제외. Phase 2에 "stub 모드"(스코프 경계에서 잘라 화살표+상대 노드명 라벨) 예약 — Scene에 `SceneEdge.stub?: {label}` 필드만 미리 정의.
+**Boundary edge rule**: edges with only one end in scope are excluded in v1. A "stub mode" (cut at the scope boundary, with an arrow + label naming the other node) is reserved for Phase 2: only the `SceneEdge.stub?: {label}` field is defined in Scene ahead of time.
 
-에디터 UX: export 다이얼로그의 미리보기 자체가 `compile(doc, requestedView)` → `render/svg` 결과다. **미리보기 = 산출물** 이라는 불변식이 이 설계의 검수 포인트.
+Editor UX: the preview in the export dialog is itself the result of `compile(doc, requestedView)` → `render/svg`. The invariant **preview = output** is the point to check when reviewing this design.
 
 ---
 
-## 7. 아이콘 파이프라인
+## 7. Icon pipeline
 
-### 7.1 팩 구조
+### 7.1 Pack structure
 
 ```
 icons/
@@ -402,9 +402,9 @@ icons/
     azure/      …
     k8s/        …
     simple/     pack.json  svg/{nginx,gitlab,docker,metabase,anthropic,…}.svg
-    generic/    pack.json  svg/{user,server,db,queue,…}.svg   # 자체 제작, 자유 라이선스
-    custom/     (사용자 추가분 — 앱이 관리)
-  index.json    # 빌드 산출물 — 검색 인덱스
+    generic/    pack.json  svg/{user,server,db,queue,…}.svg   # made in-house, free license
+    custom/     (user additions, managed by the app)
+  index.json    # build output: search index
 ```
 
 ```jsonc
@@ -415,7 +415,7 @@ icons/
     "spdx": null, "name": "AWS Architecture Icons Terms",
     "url": "https://aws.amazon.com/architecture/icons/",
     "attribution": "AWS Architecture Icons © Amazon Web Services, Inc.",
-    "allowRecolor": false,          // ★ 핵심 플래그 — 테마 파이프가 참조
+    "allowRecolor": false,          // ★ key flag, read by the theme pipeline
     "allowDerivative": false
   },
   "icons": [
@@ -425,137 +425,137 @@ icons/
 }
 ```
 
-### 7.2 참조·검증·인라인화
+### 7.2 Referencing, validation, inlining
 
-- YAML에서 `icon: aws/rds` (팩/아이디). 프로토타입의 `/icons/aws/rds.svg` 경로 방식은 마이그레이션 시 `aws/rds`로 정규화.
-- 스키마는 문자열로 두고(enum 아님 — AI가 새 아이콘을 추측 기입해도 문서가 깨지지 않게), 검증 단계에서 **미등록 아이콘 = warning + placeholder 렌더**(회색 육각형+아이디 텍스트). export에도 placeholder 그대로 — 실패 없는 파이프라인.
-- 인라인화(`core/icons/inline.ts`): 로드 → sanitize(svgo + `<script>`·이벤트 속성·외부 href 제거) → 내부 id에 `af-ic-{pack}-{id}--` 프리픽스(충돌 방지) → viewBox 정규화 → `<symbol>` 캐시. 에디터는 `<use>`가 아닌 `<img src>`로 지연 로드해도 되지만 **export는 항상 symbol 인라인**.
+- In YAML, `icon: aws/rds` (pack/id). The prototype's `/icons/aws/rds.svg` path style is normalized to `aws/rds` during migration.
+- The schema leaves it a string (not an enum, so that a document does not break when an AI guesses a new icon), and at validation **an unregistered icon = warning + placeholder render** (gray hexagon + id text). Export keeps the placeholder too: a pipeline that does not fail.
+- Inlining (`core/icons/inline.ts`): load → sanitize (svgo + remove `<script>`, event attributes and external href) → prefix internal ids with `af-ic-{pack}-{id}--` (avoid collisions) → normalize viewBox → cache as `<symbol>`. The editor may lazy-load with `<img src>` instead of `<use>`, but **export always inlines symbols**.
 
-### 7.3 리컬러·테마 상호작용
+### 7.3 Recoloring and theme interaction
 
-| `allowRecolor` | 라이트 테마 | 다크 테마 | print 테마 |
+| `allowRecolor` | Light theme | Dark theme | print theme |
 |---|---|---|---|
-| `true` (simple/generic) | brand color 기본, `currentColor` 치환 허용 | 톤 보정 허용 | 흑색 단색화 허용 |
-| `false` (AWS 등) | 원본 그대로 | **원본 그대로 + 밝은 배경 칩**(rounded rect)으로 대비 확보 | 원본 그대로 (컬러 인쇄 전제) + 흑백에선 배경 칩만 |
+| `true` (simple/generic) | brand color by default, `currentColor` substitution allowed | tone correction allowed | black monochrome allowed |
+| `false` (AWS etc.) | original as is | **original as is + a light background chip** (rounded rect) for contrast | original as is (assumes color printing) + only the background chip in black and white |
 
-리컬러 금지 아이콘을 변형하는 코드 경로가 아예 없도록, 리컬러 함수는 `allowRecolor` 체크 후 원본 반환.
+So that there is no code path at all that modifies recolor-forbidden icons, the recolor function checks `allowRecolor` and returns the original.
 
-### 7.4 라이선스 표기
+### 7.4 License notices
 
-- `Scene.meta.attributions` = 사용된 팩들의 `attribution` 문자열 dedupe.
-- SVG export: `<metadata>` 요소 + 우하단 6px 회색 캡션(옵션 `svg.attribution`, AWS 포함 시 기본 on).
-- standalone HTML: 푸터 한 줄. PNG: 메타데이터 없음 — export 다이얼로그에 고지 문구.
+- `Scene.meta.attributions` = the deduplicated `attribution` strings of the packs used.
+- SVG export: a `<metadata>` element + a 6px gray caption at the bottom right (option `svg.attribution`, on by default when AWS is included).
+- standalone HTML: a one-line footer. PNG: no metadata, a notice in the export dialog.
 
-### 7.5 검색 인덱스·커스텀 아이콘
+### 7.5 Search index and custom icons
 
-- 빌드 스크립트 `scripts/build-icon-index.ts`: pack.json들 → `index.json` `[{key:"aws/rds", title, keywords, pack}]`. 앱에서 substring+가중치(제목>키워드) 검색 — 외부 fuzzy 라이브러리 불필요.
-- AI 에이전트용: `index.json`을 문서 저장소에 같이 두어(또는 `archflow icons list` 매뉴얼 섹션) 에이전트가 사용 가능 아이콘을 조회하고 YAML에 기입하는 워크플로우 지원.
-- 커스텀 추가 2경로: (a) 앱에 SVG 드롭 → sanitize → `custom/` 팩 등록, (b) **문서 내 임베드** `icons: { inline: { myicon: "<svg …>" } }` — 파일 하나로 이동 가능해야 하는 YAML-정본 철학과 일치. inline 아이콘도 sanitize를 동일 통과.
+- Build script `scripts/build-icon-index.ts`: the pack.json files → `index.json` `[{key:"aws/rds", title, keywords, pack}]`. The app searches by substring + weighting (title > keywords): no external fuzzy library needed.
+- For AI agents: keep `index.json` alongside in the document repository (or an `archflow icons list` manual section) to support the workflow where an agent looks up the available icons and writes them into the YAML.
+- 2 routes for custom additions: (a) drop an SVG on the app → sanitize → register in the `custom/` pack, (b) **embed in the document** `icons: { inline: { myicon: "<svg …>" } }`, consistent with the YAML-as-source-of-truth philosophy that a single file must be portable. Inline icons pass through the same sanitize.
 
 ---
 
-## 8. 테마·토큰
+## 8. Themes and tokens
 
-### 8.1 3층 토큰
+### 8.1 Three layers of tokens
 
 ```
-primitive  →  semantic                     →  variant 프리셋
+primitive  →  semantic                     →  variant presets
 (gray.500,    canvas.bg, node.bg, node.border,   node.variant.service = { border: semantic.accent.blue, … }
  blue.600…)   text.primary, edge.kind.auth.color, node.variant.aws     = { … }
               edge.kind.auth.dash, dim.opacity …  edge.kind.proxy      = { color, dash, marker }
 ```
 
-- 소스: `core/theme/tokens/{light,dark,print}.json` (semantic 레이어만 테마별 오버라이드, primitive는 공유).
-- 소비 2경로: (a) 에디터 — CSS 변수 생성기(`tokensToCss()`) → `:root[data-theme]`, (b) compile — `resolveTheme()` → `ResolvedTheme` 객체 → Scene에 **확정값 인라인**. 정적 SVG는 CSS 변수를 쓰지 않는다(외부 뷰어 호환). standalone HTML 뷰어만 예외적으로 CSS 변수를 써서 테마 토글 시 재컴파일 없이 색만 스왑 — 단 dash·구조는 동일하므로 안전.
+- Source: `core/theme/tokens/{light,dark,print}.json` (only the semantic layer is overridden per theme, primitives are shared).
+- 2 consumption routes: (a) editor: a CSS variable generator (`tokensToCss()`) → `:root[data-theme]`, (b) compile: `resolveTheme()` → a `ResolvedTheme` object → **final values inlined** into the Scene. Static SVG does not use CSS variables (external viewer compatibility). Only the standalone HTML viewer exceptionally uses CSS variables so that toggling the theme swaps colors without recompiling: safe because dash and structure are identical.
 
-### 8.2 kind 이중 인코딩 (색맹·흑백 안전)
+### 8.2 Double encoding of kinds (safe for color blindness and black and white)
 
-현재 7 kind에 색+dash를 정식 토큰으로 승격하고, **색을 빼도 구분되는** dash 체계를 계약으로 고정:
+Promote color+dash of the current 7 kinds to formal tokens, and fix as a contract a dash system that **remains distinguishable without color**:
 
-| kind | 색(light) | dash 패턴 | marker |
+| kind | Color (light) | dash pattern | marker |
 |---|---|---|---|
 | access | teal | `solid` | triangle |
-| proxy | gray | `solid` (두께 +0.5) | triangle |
+| proxy | gray | `solid` (width +0.5) | triangle |
 | auth | red | `6 5` | triangle |
 | data | blue | `2 3` (dot) | triangle |
 | call | violet | `10 4` (long dash) | triangle |
 | log | amber | `8 3 2 3` (dash-dot) | open-triangle |
 | cicd | green | `4 4` | diamond |
 
-- proxy/access 처럼 dash가 겹치는 쌍은 **두께 또는 marker 모양**으로 3차 구분 — "색·dash·marker 중 최소 2채널이 서로 다름"을 테스트로 강제(토큰 단위 테스트: 모든 kind 쌍에 대해 채널 차이 ≥ 2 검증).
-- 커스텀 kind(사용자 정의)는 팔레트+dash 순환 배정, 같은 검증 통과 필수.
+- Pairs whose dash overlaps, such as proxy/access, are distinguished a third way by **width or marker shape**: "at least 2 of the channels color, dash, marker differ" is enforced by a test (token unit test: verify channel difference ≥ 2 for every pair of kinds).
+- Custom kinds (user-defined) get palette+dash assigned in rotation and must pass the same validation.
 
-### 8.3 print 테마
+### 8.3 print theme
 
-- `canvas.bg=white`, 노드 채움 제거(테두리만), 모든 색 → 회색조 4단계로 접고 **구분은 dash+두께+marker로 이관**, dim은 opacity 대신 40% 회색, 그림자·그라데이션 금지.
-- PDF export가 자동 적용(§4.4), SVG/PNG에서도 선택 가능.
+- `canvas.bg=white`, remove node fills (borders only), fold all colors → 4 grayscale steps and **move the distinction to dash+width+marker**, dim is 40% gray instead of opacity, no shadows or gradients.
+- PDF export applies it automatically (§4.4), and it can also be chosen for SVG/PNG.
 
 ---
 
-## 9. 품질 보장 — 골든 테스트 전략
+## 9. Quality assurance: golden test strategy
 
-### 9.1 3층 구조
+### 9.1 Three-layer structure
 
-| 층 | 대상 | 도구 | 속도 | 잡는 회귀 |
+| Layer | Target | Tool | Speed | Regressions caught |
 |---|---|---|---|---|
-| L1 | `compile()` 출력 **Scene JSON 스냅샷** | vitest 스냅샷 | ms | 레이아웃·collapse·라우팅·뷰필터·테마해석 — 회귀의 ~90% |
-| L2 | `render/svg` 출력 **SVG 문자열 스냅샷** | vitest 스냅샷 | ms | 직렬화·symbol·마커·텍스트 배치 |
-| L3 | **픽셀 골든** — SVG·standalone HTML·PNG export 결과 | Playwright + odiff(또는 pixelmatch) | 초 | 폰트 렌더·CSS·실브라우저 차이 |
+| L1 | **Scene JSON snapshot** of the `compile()` output | vitest snapshot | ms | layout, collapse, routing, view filters, theme resolution: ~90% of regressions |
+| L2 | **SVG string snapshot** of the `render/svg` output | vitest snapshot | ms | serialization, symbols, markers, text placement |
+| L3 | **pixel golden**: results of SVG, standalone HTML and PNG export | Playwright + odiff (or pixelmatch) | seconds | font rendering, CSS, real browser differences |
 
-L1·L2가 결정적(§4.1 직렬화 규칙 + measure 주입)이므로 대부분의 PR은 픽셀 비교 없이 텍스트 diff로 리뷰 가능하다는 것이 이 전략의 핵심 비용 절감.
+Because L1 and L2 are deterministic (§4.1 serialization rules + measure injection), most PRs can be reviewed with text diffs and no pixel comparison. This is the main cost saving of the strategy.
 
-### 9.2 픽셀 골든 (L3) 세부
+### 9.2 Pixel golden (L3) details
 
-- **단일 플랫폼 골든**: CI 리눅스 컨테이너의 Chromium만 기준 — OS별 폰트 힌팅 차이를 골든에서 배제. 로컬(Windows) 실행 시 임계 완화 모드.
-- **폰트 고정**: 테스트 페이지에 고정 버전 WOFF2(예: Pretendard 1.x 특정 릴리스)를 번들, `document.fonts.ready` 대기 후 스크린샷. 시스템 폰트 폴백 사용 금지.
-- 임계: 안티앨리어싱 여유로 diff 픽셀 비율 0.1% + perceptual 색 오차. 실패 시 `expected/actual/diff` 3장을 CI 아티팩트로 업로드.
-- PNG export 검증: export 코드가 브라우저 canvas를 쓰므로 **Playwright 페이지 안에서 실제 `export/png.ts`를 실행**해 산출 Blob을 골든과 비교 (변환 코드 자체를 테스트).
-- standalone HTML 검증: export 산출 파일을 `file://`가 아닌 로컬 서버 없이 Playwright `page.setContent()`로 로드 → 뷰 탭 클릭·collapse 토글·hash 제어 각각 스크린샷.
+- **Single-platform golden**: only Chromium in the CI Linux container is the reference, keeping per-OS font hinting differences out of the goldens. Local (Windows) runs use a relaxed threshold mode.
+- **Fixed font**: bundle a pinned version of WOFF2 (for example a specific Pretendard 1.x release) into the test page and take screenshots after `document.fonts.ready`. System font fallback is forbidden.
+- Threshold: 0.1% diff pixel ratio as antialiasing margin + perceptual color error. On failure upload the three `expected/actual/diff` images as CI artifacts.
+- PNG export verification: since the export code uses the browser canvas, **run the real `export/png.ts` inside a Playwright page** and compare the resulting Blob with the golden (tests the conversion code itself).
+- standalone HTML verification: load the exported file with Playwright `page.setContent()`, without `file://` or a local server → screenshot view tab clicks, collapse toggle and hash control.
 
-### 9.3 Node용 measure — 폰트 메트릭 테이블
+### 9.3 measure for Node: font metrics table
 
-- 빌드 스크립트가 고정 폰트의 글리프 advance를 추출(opentype.js, 한글은 대부분 전각 고정폭이라 테이블이 작음: ASCII 개별 + 한글/한자 단일 폭 + 폴백 평균폭)해 `core/model/metrics/pretendard.json` 생성.
-- `createTableMeasurer(metrics)` 가 CI·CLI의 measure 구현. 브라우저 canvas 측정과의 오차는 ±1px 이내를 계약 테스트로 검증(문자열 코퍼스에 대해 두 measurer 비교).
+- A build script extracts glyph advances of the fixed font (opentype.js; Hangul is mostly full-width fixed, so the table is small: individual ASCII + a single width for Hangul/Hanja + fallback average width) and produces `core/model/metrics/pretendard.json`.
+- `createTableMeasurer(metrics)` is the measure implementation for CI and CLI. A contract test verifies that the error against browser canvas measurement is within ±1px (compare the two measurers over a string corpus).
 
-### 9.4 렌더러 패리티 테스트 (안 A+의 안전망)
+### 9.4 Renderer parity test (the safety net of option A+)
 
-같은 Scene을 (a) `render/svg`, (b) Playwright에 마운트한 `render/rf`로 그린 뒤:
-- 노드 rect·엣지 path d를 RF DOM에서 추출해 Scene 값과 수치 일치 검증 (허용 오차 0.5px),
-- 두 결과의 스크린샷 픽셀 diff ≤ 1%.
+Draw the same Scene with (a) `render/svg` and (b) `render/rf` mounted in Playwright, then:
+- extract node rects and edge path d from the RF DOM and verify they numerically match the Scene values (tolerance 0.5px),
+- screenshot pixel diff of the two results ≤ 1%.
 
-이 테스트가 통과하는 한 "에디터에서 보는 것 = export 결과" 불변식이 유지된다.
+As long as this test passes, the invariant "what you see in the editor = the export result" holds.
 
-### 9.5 픽스처 코퍼스 (`test/fixtures/`)
+### 9.5 Fixture corpus (`test/fixtures/`)
 
-| 픽스처 | 검증 포인트 |
+| Fixture | What it verifies |
 |---|---|
-| `minimal.af.yaml` | 노드 2 + 엣지 1 — 스모크 |
-| `platform.af.yaml` | 현 프로토타입 데이터 이식본 — 실전 회귀 기준 |
-| `long-labels-ko.af.yaml` | 한글 긴 라벨 줄바꿈·측정 |
-| `nested-3deep.af.yaml` | 컨테이너 3중첩 + row/grid 혼합 |
-| `collapse-matrix.af.yaml` | collapse 리매핑·엣지 dedupe·`×n` |
-| `all-kinds.af.yaml` | 7 kind 전종 + legend |
-| `no-coords.af.yaml` | ELK 자동배치 (ELK 버전 고정 + 결과 좌표도 스냅샷) |
-| `partial-export.af.yaml` | scope·dim/hide·경계 엣지 |
-| 각 픽스처 × {light, dark, print} | 테마 |
+| `minimal.af.yaml` | 2 nodes + 1 edge: smoke |
+| `platform.af.yaml` | port of the current prototype data: real-world regression reference |
+| `long-labels-ko.af.yaml` | wrapping and measurement of long Hangul labels |
+| `nested-3deep.af.yaml` | 3 levels of containers + mixed row/grid |
+| `collapse-matrix.af.yaml` | collapse remapping, edge dedupe, `×n` |
+| `all-kinds.af.yaml` | all 7 kinds + legend |
+| `no-coords.af.yaml` | ELK auto layout (pinned ELK version + result coordinates snapshotted too) |
+| `partial-export.af.yaml` | scope, dim/hide, boundary edges |
+| each fixture × {light, dark, print} | themes |
 
-골든 갱신: `pnpm golden:update` 단일 명령, PR 템플릿에 "골든 변경 시 diff 이미지 첨부" 체크 항목.
+Golden updates: a single command, `pnpm golden:update`, and a checklist item in the PR template to "attach diff images when goldens change".
 
 ---
 
-## 10. 결정 요약표
+## 10. Decision summary table
 
-| # | 결정 | 근거 | 기각 대안 |
+| # | Decision | Rationale | Rejected alternative |
 |---|---|---|---|
-| D1 | Scene IR 중심, 렌더러 무로직 | 이중 렌더러 불일치의 구조적 제거 + headless export + RF 측정 이슈 우회 | RF DOM 직렬화 (foreignObject·CORS·헤드리스 불가) |
-| D2 | 엣지 라우팅을 `core/route`로, `@xyflow/system` 재사용 | RF와 문자 단위 동일 path | 라우팅 자체 재구현 |
-| D3 | 모든 export = SVG 렌더러 파생 | 단일 품질 소스 | 포맷별 독립 렌더러 |
-| D4 | standalone HTML = Document JSON + 미니 뷰어(React 미포함), 좌표 frozen으로 ELK 배제 | 용량 ~250KB, 전체 인터랙션 유지 | 뷰 조합 사전 렌더(조합 폭발) |
-| D5 | PDF v1 = print 테마 + 브라우저 인쇄 | 한글 폰트 임베드 지옥 회피, 렌더 일치 | pdf-lib/svg2pdf 직접 생성 |
-| D6 | 부분 export = ViewState 파라미터 (별도 경로 없음) | 미리보기=산출물 불변식 | export 전용 필터 코드 |
-| D7 | 아이콘 `allowRecolor` 플래그로 라이선스를 코드 계약화 | AWS 변형 금지 준수를 사람 기억이 아닌 타입으로 | 문서상 주의사항 |
-| D8 | kind = 색+dash+marker 최소 2채널 차이 (테스트 강제) | 색맹·흑백 인쇄 안전 | 색 단일 인코딩 |
-| D9 | 골든 3층 (Scene JSON → SVG 문자열 → 픽셀) | 회귀 90%를 ms 단위 텍스트 diff로 | 픽셀 전수 비교 |
-| D10 | 폰트 서브셋 임베드·멀티페이지 PDF·postMessage·stub 엣지 = Phase 2 (필드/스펙만 예약) | v1 범위 통제, 스키마 전방 호환 확보 | v1 전부 포함 |
+| D1 | Centered on Scene IR, renderers have no logic | structurally removes mismatch between two renderers + headless export + avoids the RF measurement issue | RF DOM serialization (foreignObject, CORS, no headless) |
+| D2 | Edge routing in `core/route`, reusing `@xyflow/system` | path identical to RF character for character | reimplementing routing ourselves |
+| D3 | Every export = derived from the SVG renderer | single source of quality | independent renderer per format |
+| D4 | standalone HTML = Document JSON + mini viewer (no React), ELK excluded thanks to frozen coordinates | size ~250KB, full interaction kept | pre-rendering view combinations (combinatorial explosion) |
+| D5 | PDF v1 = print theme + browser printing | avoids Hangul font embedding hell, render matches | direct generation with pdf-lib/svg2pdf |
+| D6 | Partial export = ViewState parameter (no separate path) | preview=output invariant | export-only filter code |
+| D7 | Make the license a code contract through the icon `allowRecolor` flag | compliance with the AWS modification ban lives in types, not human memory | a caution note in documentation |
+| D8 | kind = at least 2 differing channels among color+dash+marker (test enforced) | safe for color blindness and black-and-white printing | single color encoding |
+| D9 | Three-layer goldens (Scene JSON → SVG string → pixels) | 90% of regressions as millisecond text diffs | full pixel comparison |
+| D10 | Font subset embedding, multi-page PDF, postMessage, stub edges = Phase 2 (only fields/spec reserved) | keeps v1 scope in control, keeps the schema forward compatible | including everything in v1 |
 
-**참조 파일**: `C:\Users\jjung\Workspace\Services\archflow\src\data.ts` (kind/variant/View 정의 — §8 토큰 승격 대상), `C:\Users\jjung\Workspace\Services\archflow\src\FloatingEdge.tsx` (교점 라우팅 — §1.2에 따라 `core/route`로 이동), `C:\Users\jjung\Workspace\Services\archflow\public\icons\` (현 16개 아이콘 — §7.1 팩 구조로 마이그레이션).
+**Referenced files**: `C:\Users\jjung\Workspace\Services\archflow\src\data.ts` (kind/variant/View definitions, to be promoted to §8 tokens), `C:\Users\jjung\Workspace\Services\archflow\src\FloatingEdge.tsx` (intersection routing, to move to `core/route` per §1.2), `C:\Users\jjung\Workspace\Services\archflow\public\icons\` (16 current icons, to migrate to the §7.1 pack structure).

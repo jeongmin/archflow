@@ -1,10 +1,10 @@
-// WP0 스파이크 ① — ELK layered 성능 실측 (R38)
-// 목적: "리로드 <300ms" 예산의 근거가 될 500노드 p50/p95 를 실제로 측정.
-// 실행: node src/bench.mjs  (elkjs 설치 필요)
+// WP0 spike ①: measured ELK layered performance (R38)
+// Goal: actually measure p50/p95 at 500 nodes, the basis for the "reload <300ms" budget.
+// Run: node src/bench.mjs  (needs elkjs installed)
 import ELK from "elkjs/lib/elk.bundled.js";
 import { performance } from "node:perf_hooks";
 
-// 결정적 PRNG (Math.random 미사용 — 재현성)
+// deterministic PRNG (no Math.random, for reproducibility)
 function mulberry32(seed) {
   return function () {
     seed |= 0;
@@ -15,7 +15,7 @@ function mulberry32(seed) {
   };
 }
 
-// N 노드 / M 엣지의 layered 친화 그래프(전방 엣지 위주 → 사이클 최소)
+// layered-friendly graph with N nodes / M edges (mostly forward edges → minimal cycles)
 function buildGraph(n, m, seed = 42) {
   const rand = mulberry32(seed);
   const children = [];
@@ -28,7 +28,7 @@ function buildGraph(n, m, seed = 42) {
   while (edges.length < m && guard < m * 20) {
     guard++;
     const a = Math.floor(rand() * n);
-    // 전방 우선(레이어 형성) — 뒤쪽 노드로 연결
+    // forward first (forms layers): connect to a later node
     const span = 1 + Math.floor(rand() * Math.min(12, n - a - 1 || 1));
     const b = Math.min(n - 1, a + span);
     if (a === b) continue;
@@ -59,7 +59,7 @@ function pct(sorted, p) {
 async function bench(n, m, runs) {
   const elk = new ELK();
   const durs = [];
-  // 워밍업 1회 (JIT/GWT init 비용 제외)
+  // 1 warm-up run (excludes JIT/GWT init cost)
   await elk.layout(buildGraph(n, m, 1));
   for (let i = 0; i < runs; i++) {
     const g = buildGraph(n, m, 100 + i);
@@ -86,7 +86,7 @@ const cases = [
   [800, 1300],
 ];
 
-console.log("ELK layered 성능 실측 (node " + process.version + ")");
+console.log("ELK layered benchmark (node " + process.version + ")");
 console.log("case\t\tmin\tp50\tp95\tmax  (ms)");
 const results = [];
 for (const [n, m] of cases) {

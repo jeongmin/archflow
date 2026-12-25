@@ -1,7 +1,8 @@
-// verify:goal — 구현 완료의 기계 판정자 (00-DESIGN §4, 09-verification §6, §7).
-// 헤드리스로 검증 가능한 모든 게이트 + GOAL §6 시나리오(tests/goal.test.ts, verify:unit 에 포함)를 실행한다.
-// L3 라이브 RF 드래그 E2E 는 이 환경(프리뷰=스로틀된 히든탭, RF 측정 불가·Playwright 자동화 불가)에서
-// 실행 불가 → §7 프로토콜대로 STATUS 에 ENVIRONMENT-BLOCKED 로 기록하고 헤드리스 GOAL 로 판정한다.
+// verify:goal: the machine judge of implementation completion (00-DESIGN §4, 09-verification §6, §7).
+// Runs every gate verifiable headlessly + the GOAL §6 scenario (tests/goal.test.ts, included in verify:unit).
+// The L3 live RF drag E2E cannot run in this environment (preview = a throttled hidden tab; RF cannot
+// measure and Playwright cannot automate) → per the §7 protocol, record it in STATUS as
+// ENVIRONMENT-BLOCKED and judge by the headless GOAL.
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";

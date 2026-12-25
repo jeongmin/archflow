@@ -1,21 +1,22 @@
 /**
- * 크롬 토큰 → CSS 커스텀 프로퍼티.
+ * Chrome tokens → CSS custom properties.
  *
- * 정본은 [[tokens]] 의 리터럴 램프(`LIGHT`·`DARK`)다. DOM 크롬은 `var(--af-…)` 문자열을 쓰므로
- * (`INK.strong` 등이 그 문자열이다) **여기서 `:root` 를 갈아 끼우면 테마가 바뀐다** — 컴포넌트를
- * 한 줄도 안 고친다. 처음 마이그레이션은 리터럴을 직접 import 했다가 176곳이 라이트에 굳는 것을
- * 발견해 이 구조로 바꿨다.
+ * The source of truth is the literal ramps in [[tokens]] (`LIGHT`, `DARK`). The DOM chrome uses
+ * `var(--af-…)` strings (`INK.strong` and so on are those strings), so **swapping `:root` here changes
+ * the theme** without touching a single component line. The first migration imported the literals
+ * directly, found 176 places frozen to light, and changed to this structure.
  *
- * 왜 CSS 를 정본으로 삼지 않았나: `packages/export` 가 SVG 문자열을 만들어 커스텀 프로퍼티를
- * 해석할 수 없다. 리터럴이 필요한 소비자가 있으면 TS 가 정본이어야 한다.
+ * Why CSS is not the source of truth: `packages/export` builds SVG strings and cannot resolve custom
+ * properties. If some consumer needs literals, TS has to be the source of truth.
  */
 import { chromeFor, cssVarName, type ChromeTokens, type ThemeName } from "@archflow/core";
 
 /**
- * `--af-surface-canvas` 처럼 평면화한다 — CSS 에는 중첩이 없다.
+ * Flattens into names like `--af-surface-canvas`, since CSS has no nesting.
  *
- * 이름은 [[tokens]] `cssVarName` 이 만든다 — 컴포넌트가 참조하는 이름과 여기서 심는 이름이 **같은
- * 함수**에서 나와야 한다. 카멜케이스를 한쪽만 접었다가 색이 통째로 사라진 적이 있다.
+ * The name is built by `cssVarName` in [[tokens]]: the name components reference and the name planted
+ * here must come from **the same function**. Colors once vanished entirely because only one side
+ * folded camel case.
  */
 function flatten(obj: Record<string, unknown>, prefix: string, out: [string, string][]): void {
   for (const [k, v] of Object.entries(obj)) {
@@ -25,14 +26,14 @@ function flatten(obj: Record<string, unknown>, prefix: string, out: [string, str
   }
 }
 
-/** 램프를 `--af-*` 쌍으로. 가드 테스트가 이 목록으로 이름 집합을 검사한다. */
+/** A ramp as `--af-*` pairs. The guard test checks the set of names with this list. */
 export function cssVarPairs(theme: ChromeTokens): [string, string][] {
   const out: [string, string][] = [];
   flatten(theme as unknown as Record<string, unknown>, "--af", out);
   return out;
 }
 
-/** `system` 을 실제 값으로 푼다. `matchMedia` 가 없는 환경(구형·비브라우저)은 라이트다. */
+/** Resolves `system` to an actual value. Environments without `matchMedia` (old, non-browser) get light. */
 export function resolveTheme(name: ThemeName): Exclude<ThemeName, "system"> {
   if (name !== "system") return name;
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "light";
@@ -40,10 +41,10 @@ export function resolveTheme(name: ThemeName): Exclude<ThemeName, "system"> {
 }
 
 /**
- * `:root` 에 주입한다. 앱 부팅에서 한 번, 테마가 바뀔 때마다 다시 부른다.
+ * Injects into `:root`. Called once at app boot and again whenever the theme changes.
  *
- * `color-scheme` 도 함께 세운다 — 그게 없으면 스크롤바·기본 폼 컨트롤이 라이트로 남아 어두운
- * 화면에 흰 막대가 뜬다.
+ * Also sets `color-scheme`: without it, scrollbars and native form controls stay light and white bars
+ * show on a dark screen.
  */
 export function installCssVars(name: ThemeName = "light", root: HTMLElement = document.documentElement): void {
   const resolved = resolveTheme(name);

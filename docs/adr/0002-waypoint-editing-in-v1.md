@@ -8,60 +8,60 @@ created: 2026-07-25
 updated: 2026-07-25
 status: accepted
 type: adr
-summary: R23의 "waypoints v1 제외"를 번복해 엔진(경유 라우팅)과 편집 UI(고스트 핸들·스냅·자동병합)를 v1에 포함. 스키마·UX 스펙이 이미 완성돼 있어 실제 비용이 원 추정보다 낮았고, 부착변만으로는 실용 배치가 불가능했다
+summary: "Reverses R23's \"waypoints excluded from v1\" and includes the engine (waypoint routing) and editing UI (ghost handles, snap, auto merge) in v1. The schema and UX spec were already complete so the real cost was lower than the original estimate, and attachment sides alone could not produce practical placement"
 ---
 
-# ADR 0002 — waypoint 편집을 v1 에 포함 (R23 번복)
+# ADR 0002: include waypoint editing in v1 (reversing R23)
 
-## 결정
+## Decision
 
-[[00-DESIGN]] R23 의 "waypoints v1 제외 — UX·엔진 모두 Phase 2 강등" 을 **번복**하고 v1 에 포함한다.
+[[00-DESIGN]] R23's "waypoints excluded from v1: both UX and engine demoted to Phase 2" is **reversed** and included in v1.
 
-- 엔진: `orthogonal`·`straight` 라우터가 경유점을 순서대로 통과하는 폴리라인을 생성한다(직교는 전 구간 직교 유지). `bezier` 는 설계대로 무시한다.
-- 편집: 엣지 선택 시 세그먼트 중앙 고스트 핸들 드래그로 추가, 기존 핸들 드래그로 이동(8px 스냅), 더블클릭으로 제거, 인접 12px 이내 자동 병합.
-- 저장: `edges[].waypoints: [{x,y}]` 절대좌표. 드래그 종료 시 `edge.set` 단일 op(undo 1스텝).
+- Engine: the `orthogonal` and `straight` routers produce polylines that pass through the waypoints in order (orthogonal stays orthogonal on every segment). `bezier` ignores them as designed.
+- Editing: with an edge selected, add by dragging a ghost handle at the middle of a segment, move by dragging an existing handle (8px snap), remove by double-click, auto merge within 12px of a neighbor.
+- Storage: `edges[].waypoints: [{x,y}]` absolute coordinates. A single `edge.set` op at drag end (1 undo step).
 
-## 맥락
+## Context
 
-원 결정의 근거는 "구현 비용이 v1 범위를 넘는다" 였다. 실제로 착수해 보니 **선행 자산이 이미 대부분 있었다**:
+The ground for the original decision was "the implementation cost exceeds v1 scope". On actually starting, **most of the prerequisite assets were already there**:
 
-- 스키마에 `waypoints` 가 1급 필드로 정의돼 있었다(예약이지만 파싱·보존은 동작).
-- [[03-ux]] §8.3 이 고스트 핸들·직교 제약·8px 스냅·12px 병합까지 **완성된 UX 스펙**을 갖고 있었다 — 설계 작업이 남아 있지 않았다.
-- `edge.set` 패치 op 과 undo/YAML 왕복 인프라가 이미 있었다. `EdgeField` 에 `waypoints` 한 항목을 더하는 것이 전부였다.
-- 라우팅 계약(`RouteInput`/`RouteOutput`)이 이미 주입식이라 라우터에 경유점 인자를 더하는 것이 비파괴 확장이었다.
+- `waypoints` was defined as a first-class field in the schema (reserved, but parsing and preservation worked).
+- [[03-ux]] §8.3 had a **complete UX spec** down to ghost handles, orthogonal constraint, 8px snap and 12px merge: no design work was left.
+- The `edge.set` patch op and the undo/YAML round trip infrastructure already existed. Adding one `waypoints` entry to `EdgeField` was all it took.
+- The routing contract (`RouteInput`/`RouteOutput`) was already injected, so adding a waypoint argument to the router was a non-breaking extension.
 
-반대로 **부착변만으로는 부족하다는 것이 사용 중 드러났다**. `fromSide`/`toSide` 는 "어느 변에서 나가는가" 만 정하고 경로는 여전히 자동이라, 노드가 조밀한 실제 다이어그램(platform 운영망 픽스처, 18노드/14엣지)에서 선이 다른 노드를 통과하는 것을 사람이 교정할 방법이 없었다. "배치는 draw.io처럼" 이라는 제품 전제가 엣지에서는 성립하지 않는 상태였다.
+Conversely, **use revealed that attachment sides alone are not enough**. `fromSide`/`toSide` only decide "which side the edge leaves from", and the path is still automatic, so in a real diagram with dense nodes (the platform production network fixture, 18 nodes / 14 edges) a person had no way to correct lines that ran through other nodes. The product premise "placement like draw.io" did not hold for edges.
 
-> [!note] 07-critique 가 이미 이 충돌을 지적해 두었다
-> [[07-critique-consistency]] #17 이 "ux §8.3 은 완전한 waypoint 편집 UX 를 v1 로 명세하는데 arch 는 계산 미지원 — v1 범위 결정 필요" 라고 남겨 두었다. 이 ADR 이 그 미결 항목을 "구현" 쪽으로 닫는다.
+> [!note] 07-critique had already pointed out this conflict
+> #17 of [[07-critique-consistency]] had left "ux §8.3 specifies a complete waypoint editing UX for v1 but arch does not support the computation: a v1 scope decision is needed". This ADR closes that open item on the "implement" side.
 
-## 대안과 거부 이유
+## Alternatives and reasons for rejection
 
-| 대안 | 거부 이유 |
+| Alternative | Reason for rejection |
 |------|-----------|
-| R23 유지 — 부착변만으로 v1 마감 | 조밀한 그래프에서 선 교차를 교정할 수단이 없다. export 산출물의 품질이 제품 가치와 직결되는데 그걸 포기하는 셈 |
-| waypoints 를 세션 상태로만(YAML 미기록) | 다시 열면 사라진다. 경유점은 "마감 작업" 이라 반드시 영속돼야 한다 |
-| 부모 상대좌표로 저장 | 양 끝이 서로 다른 컨테이너에 속할 수 있어 "어느 부모 기준" 이 모호하다. [[01-schema]] §4.1 note 가 이미 절대좌표를 선택한 근거를 남겨 두었고, 그 트레이드오프(자동배치 재실행 시 무효화)를 수용한다 |
-| 엔진만 먼저(YAML 편집으로) | 실제로 이 순서로 구현했다 — 엔진 커밋과 UI 커밋을 분리했다. 다만 UI 없이 마감하면 사람이 좌표를 손으로 계산해야 해 기능이 사실상 미사용 상태가 된다 |
+| Keep R23: close v1 with attachment sides only | There is no way to fix edge crossings in dense graphs. The quality of the export output is directly tied to the product's value, and this would give that up |
+| Waypoints as session state only (not written to YAML) | They disappear when the file is reopened. Waypoints are "finishing work", so they must persist |
+| Store as parent-relative positions | The two ends can belong to different containers, so "relative to which parent" is ambiguous. The note in [[01-schema]] §4.1 already records why absolute positions were chosen, and we accept that trade-off (invalidation when auto layout is re-run) |
+| Engine first (editing through YAML) | This is the order actually used: the engine commit and the UI commit were separate. But closing without a UI would force people to compute positions by hand, leaving the feature effectively unused |
 
-## 결과
+## Consequences
 
-- 라우팅 테스트 7개(경유 순서·전 구간 직교·svgPath↔폴리라인 왕복·부착변 병용·bezier 무시·빈 배열 동등성) + 스토어 테스트 2개.
-- 승격 규칙: 엔드포인트가 collapse 등으로 조상에 승격되면 절대좌표 경유점은 의미를 잃으므로 **무시**한다(부착변 힌트와 동일한 강등 정책).
-- YAML 표기: 문자열 엣지에 waypoints 를 추가하면 객체 표기로 승격되고, 모두 제거하면 문자열로 강등된다([[0001-yaml-source-patch-value-replacement]] 가 이 강등 경로의 소스 손상을 막는다).
+- 7 routing tests (waypoint order, orthogonality of every segment, svgPath↔polyline round trip, combined use with attachment sides, bezier ignored, empty array equivalence) + 2 store tests.
+- Lifting rule: when an endpoint is lifted to an ancestor (by collapse and the like), absolute waypoints lose their meaning, so they are **ignored** (the same demotion policy as attachment side hints).
+- YAML notation: adding waypoints to a string edge promotes it to object notation, and removing them all demotes it to a string ([[0001-yaml-source-patch-value-replacement]] prevents source corruption on this demotion path).
 
-## 남은 위험
+## Remaining risks
 
-- ~~**W308 진단 미구현**~~ ✅ **2026-08-05 (백로그 #65)**. 원문: *"[[01-schema]] §8.3 카탈로그에 「자동배치가 waypoints 엣지의 엔드포인트를 이동 → waypoints 무시됨」 경고가 정의돼 있으나 발행하지 않는다. 현재는 조용히 무시하므로 사용자가 「왜 내 경유점이 안 먹지?」 를 알 수 없다."*
-  - **이 서술의 후반이 틀렸다** — 실측하니 조용히 **쓰고** 있었다(선이 낡은 절대좌표로 우회했다). 즉 경고도 무시도 없었고, 증상은 *"왜 내 경유점이 안 먹지"* 가 아니라 *"왜 선이 엉뚱한 데로 가지"* 였다.
-  - 지금은 `core.isLayoutPlaced` 한 술어로 `validate`(W308)와 `compileEdges`(실제 무시)가 함께 판정한다. 그리고 그 규칙만으로는 이 기능이 거의 못 쓰이므로(실측: 픽스처 14개 중 유효 1개) **커밋이 엔드포인트를 고정해 전제를 만들어 준다** — 상세는 [[03-ux]] §8.3 구현 현황.
-- 절대좌표의 근본 취약성은 남는다 — ELK 재배치 후 경유점이 엉뚱한 위치가 될 수 있다. 완화책은 인스펙터의 "모두 제거" 뿐이다.
-- 03-ux §8.3 의 "노드 이동 시 끝 세그먼트만 따라가고 중간점 유지" 가 명시적 규칙으로 구현되지 않았다(절대좌표 고정의 부수 효과로 비슷하게 동작할 뿐).
+- ~~**W308 diagnostic not implemented**~~ ✅ **2026-08-05 (backlog #65)**. Original text: *"The [[01-schema]] §8.3 catalog defines the warning 'auto layout moved an endpoint of an edge with waypoints → waypoints ignored', but it is not emitted. They are currently ignored silently, so the user cannot tell why their waypoints don't take effect."*
+  - **The second half of this description was wrong.** Measurement showed they were being silently **used** (the edge detoured through stale absolute positions). So there was neither a warning nor ignoring, and the symptom was not *"why don't my waypoints take effect"* but *"why does the edge go somewhere strange"*.
+  - Now a single predicate, `core.isLayoutPlaced`, decides both in `validate` (W308) and in `compileEdges` (the actual ignoring). And since that rule alone would make this feature nearly unusable (measured: 1 of 14 fixtures valid), **the commit creates the precondition by pinning the endpoints**. See the implementation status in [[03-ux]] §8.3 for details.
+- The fundamental fragility of absolute positions remains: after ELK re-places boxes, waypoints can end up in strange places. The only mitigation is "Remove all" in the inspector.
+- The 03-ux §8.3 rule "when a node moves, only the end segments follow and intermediate points stay" is not implemented as an explicit rule (it merely behaves similarly as a side effect of pinned absolute positions).
 
 ## Related Documents
 
-- [[00-DESIGN]] — R23(번복 대상), R26 부착변
-- [[03-ux]] — §8.3 waypoint UX 스펙 + 구현 현황 note
-- [[01-schema]] — §4.1 waypoints 좌표계 근거, §8.3 W308
-- [[07-critique-consistency]] — #17 v1 범위 충돌 지적
-- [[0001-yaml-source-patch-value-replacement]] — 강등 경로의 소스 손상 방지
+- [[00-DESIGN]]: R23 (the decision being reversed), R26 attachment sides
+- [[03-ux]]: §8.3 waypoint UX spec + implementation status note
+- [[01-schema]]: §4.1 rationale for the waypoints coordinate system, §8.3 W308
+- [[07-critique-consistency]]: #17 points out the v1 scope conflict
+- [[0001-yaml-source-patch-value-replacement]]: prevents source corruption on the demotion path

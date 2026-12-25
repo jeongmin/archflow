@@ -1,14 +1,15 @@
 /**
- * 배치 변환 애니메이션 — 03-ux §4.3:644 (백로그 #73).
+ * Layout conversion animation: 03-ux §4.3:644 (backlog #73).
  *
- * 이 항목의 사실 대부분은 **실측이 백로그를 뒤집은 것**이라 여기서 못 박는다:
- * - 움직이는 것은 "자식" 이 아니라 **후손 전부**다(실측 14/18). 백로그는 "자식 990~1382px" 이라 적었다.
- * - 컨테이너는 **자리가 아니라 크기**로 변한다(1036x776 → 1640x400, 위치 불변).
- * - 컨테이너 밖은 **하나도 안 움직인다** — 백로그의 "문서 전체가 흐른다(bounds y 470 → −28)" 는
- *   재현되지 않았다.
+ * Most facts of this item come from **measurement overturning the backlog**, so they are pinned here:
+ * - What moves is not the "children" but **all descendants** (measured 14/18). The backlog said
+ *   "children 990~1382px".
+ * - The container changes **in size, not in place** (1036x776 → 1640x400, position unchanged).
+ * - **Nothing** outside the container moves: the backlog's "the whole document flows (bounds y 470 →
+ *   −28)" was not reproduced.
  *
- * 연출 자체(200ms 가 실제로 부드러운가)는 DOM 이 필요해 이 층에서 볼 수 없다. 대신 **무엇을 어디서
- * 어디로 옮기라고 지시했는가**를 전부 고정한다 — 그것이 이 파일이 소유한 정책이다.
+ * The effect itself (whether 200ms really is smooth) needs a DOM and cannot be seen at this layer. So
+ * **what is told to move from where to where** is pinned in full: that is the policy this file owns.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -42,7 +43,7 @@ const M = (s: EditorStore): ResolvedModel => s.getState().model!;
 const S = (s: EditorStore): Scene => s.getState().scene!;
 const W = (s: EditorStore): ReadonlySet<string> => s.getState().writableNodes;
 
-/** 변환을 실제로 적용하고 (직전 자리, 새 씬)을 준다 — 진입점이 하는 그대로다. */
+/** Really applies the conversion and gives (previous places, new scene): what the entry point does. */
 async function convert(s: EditorStore, ids: string[], target: LayoutTarget) {
   const offsetOf = (def: Readonly<NodeDef>): Vec2 =>
     contentOffset(def, resolveOptions(toLayoutOptions(s.getState().doc?.defaults?.layout)));
@@ -55,7 +56,7 @@ async function convert(s: EditorStore, ids: string[], target: LayoutTarget) {
     toRelativeIn: (pid, abs) => s.toRelativePositionIn(pid, abs),
     contentOffsetOf: offsetOf,
   });
-  expect(p.ok, `계획 실패: ${p.ok ? "" : p.message}`).toBe(true);
+  expect(p.ok, `plan failed: ${p.ok ? "" : p.message}`).toBe(true);
   const before = capturePlacements(S(s));
   if (!p.ok) throw new Error("unreachable");
   expect(await s.dispatch(p.ops)).toBe(true);
@@ -64,7 +65,7 @@ async function convert(s: EditorStore, ids: string[], target: LayoutTarget) {
 
 const at = (x: number, y: number, w = 10, h = 10): Placement => ({ x, y, w, h });
 
-/** 최소 씬 — 규칙 하나만 보는 데 쓴다. */
+/** A minimal scene, for looking at a single rule. */
 function scene(nodes: { id: string; r: Placement; hidden?: boolean }[], edges: { id: string; from: string; to: string; hidden?: boolean }[] = []): Scene {
   return {
     nodes: nodes.map((n) => ({ id: n.id, rect: { ...n.r }, hidden: n.hidden === true }) as unknown as Scene["nodes"][number]),
@@ -75,16 +76,16 @@ function scene(nodes: { id: string; r: Placement; hidden?: boolean }[], edges: {
 }
 
 describe("capturePlacements", () => {
-  it("씬이 없으면 빈 지도다 — 문서를 열기 전에도 무장 경로가 터지지 않아야 한다", () => {
+  it("an empty map without a scene: the arming path must not blow up before a document is open", () => {
     expect(capturePlacements(null).size).toBe(0);
   });
 
-  it("숨은 노드는 뺀다 — 렌더되지 않으니 날아올 자리가 없다", () => {
+  it("leaves out hidden nodes, which are not rendered and have nowhere to fly from", () => {
     const got = capturePlacements(scene([{ id: "a", r: at(0, 0) }, { id: "h", r: at(5, 5), hidden: true }]));
     expect([...got.keys()]).toEqual(["a"]);
   });
 
-  it("rect 를 복사한다 — 씬이 교체돼도 옛 자리가 살아 있어야 한다", () => {
+  it("copies the rect, so the old place survives the scene swap", () => {
     const s = scene([{ id: "a", r: at(1, 2, 3, 4) }]);
     const got = capturePlacements(s)!.get("a")!;
     expect(got).toEqual({ x: 1, y: 2, w: 3, h: 4 });
@@ -92,8 +93,8 @@ describe("capturePlacements", () => {
   });
 });
 
-describe("planLayoutAnimation — 실제 변환(platform, cloud free→row)", () => {
-  it("후손 전부가 움직인다 — 백로그의 '자식' 이 아니다", async () => {
+describe("planLayoutAnimation: a real conversion (platform, cloud free→row)", () => {
+  it("all descendants move, not just the backlog's 'children'", async () => {
     const s = await loaded();
     const { before, after } = await convert(s, ["cloud"], "row");
     const plan = planLayoutAnimation({ before, after });
@@ -115,12 +116,12 @@ describe("planLayoutAnimation — 실제 변환(platform, cloud free→row)", ()
       "lambda",
       "bedrock",
     ]);
-    // 손자·증손자가 다 들어 있다: `svcs` 의 자식 4개, `llm-path` 의 자식 3개.
+    // Grandchildren and great-grandchildren are all in: 4 children of `svcs`, 3 of `llm-path`.
     expect(moved).toContain("blog");
     expect(moved).toContain("bedrock");
   });
 
-  it("컨테이너 밖은 하나도 안 움직인다 — '문서 전체가 흐른다' 는 재현되지 않았다", async () => {
+  it("nothing outside the container moves: 'the whole document flows' was not reproduced", async () => {
     const s = await loaded();
     const { before, after } = await convert(s, ["cloud"], "row");
     const ids = new Set(planLayoutAnimation({ before, after }).moves.map((m) => m.id));
@@ -128,23 +129,23 @@ describe("planLayoutAnimation — 실제 변환(platform, cloud free→row)", ()
     expect(before.get("user")).toEqual(after.nodes.find((n) => n.id === "user")!.rect);
   });
 
-  it("변환 대상 컨테이너는 자리가 아니라 **크기**로 변한다", async () => {
+  it("the converted container changes **in size**, not in place", async () => {
     const s = await loaded();
     const { before, after } = await convert(s, ["cloud"], "row");
     const box = planLayoutAnimation({ before, after }).moves.find((m) => m.id === "cloud")!;
     expect(box.moved).toBe(false);
     expect(box.resized).toBe(true);
-    // 실측(2026-12-20, 컨테이너 간 엣지 반영 후): free 에서 이미 가로로 흐르므로 row 로 바꾸면
-    // 더 넓고 낮아진다.
+    // Measured (2026-12-20, after cross-container edges): it already flows horizontally in free, so
+    // switching to row makes it wider and shorter.
     expect([box.from.w, box.from.h]).toEqual([1850, 580]);
     expect([box.to.w, box.to.h]).toEqual([2114, 452]);
   });
 
-  it("이동량은 서브트리별로 뭉친다 — 한 서브트리는 한 거리만큼 통째로 움직인다", async () => {
+  it("movement is grouped by subtree: one subtree moves as a whole by one distance", async () => {
     const s = await loaded();
     const { before, after } = await convert(s, ["cloud"], "row");
     const model = s.getState().model!;
-    // 각 노드가 속한 `cloud` 직속 자식 — 그 서브트리가 한 무리다.
+    // The direct child of `cloud` each node belongs to: that subtree is one group.
     const topOf = (id: string): string => {
       let cur = id;
       while (model.nodes.get(cur)!.parentId !== "cloud") cur = model.nodes.get(cur)!.parentId!;
@@ -156,20 +157,20 @@ describe("planLayoutAnimation — 실제 변환(platform, cloud free→row)", ()
       const k = topOf(m.id);
       byTop.set(k, (byTop.get(k) ?? new Set()).add(d));
     }
-    // 무리 수와 거리 값은 배치 기본값·엔진에 따라 바뀐다(2026-09-17 은 두 무리 442/1080,
-    // 2026-12-20 엣지 반영 후 세 무리). 요점은 **서브트리마다 거리가 하나**라는 성질이다.
+    // The number of groups and the distances change with layout defaults and engine (2026-09-17 had two
+    // groups 442/1080, three after the 2026-12-20 edge change). The point is **one distance per subtree**.
     expect(byTop.size).toBeGreaterThanOrEqual(2);
     for (const [top, ds] of byTop) expect([...ds], top).toHaveLength(1);
   });
 
-  it("자리가 안 바뀐 노드는 계획에 없다 — 애니메이션할 것이 없다", async () => {
+  it("a node that did not move is not in the plan, as there is nothing to animate", async () => {
     const s = await loaded();
     const { before, after } = await convert(s, ["cloud"], "row");
-    // `rds` 는 row 의 첫 칸에 그대로 남는다(실측).
+    // `rds` stays in the first cell of the row (measured).
     expect(planLayoutAnimation({ before, after }).moves.find((m) => m.id === "rds")).toBeUndefined();
   });
 
-  it("움직인 엔드포인트를 가진 엣지만 페이드한다", async () => {
+  it("fades only edges with a moved endpoint", async () => {
     const s = await loaded();
     const { before, after } = await convert(s, ["cloud"], "row");
     const plan = planLayoutAnimation({ before, after });
@@ -179,91 +180,91 @@ describe("planLayoutAnimation — 실제 변환(platform, cloud free→row)", ()
       const e = after.edges.find((x) => x.id === id)!;
       expect(movedIds.has(e.from) || movedIds.has(e.to)).toBe(true);
     }
-    // 양 끝이 다 제자리인 엣지는 어긋나지 않는다 — `user->vpn` 이 그 경우다.
+    // An edge with both ends in place does not misalign: `user->vpn` is that case.
     expect(plan.fadeEdgeIds).not.toContain("user->vpn~0");
   });
 });
 
-describe("planLayoutAnimation — 규칙", () => {
+describe("planLayoutAnimation: rules", () => {
   const before = new Map<string, Placement>([["a", at(0, 0)]]);
 
-  it("씬이 없으면 빈 계획이다", () => {
+  it("an empty plan without a scene", () => {
     expect(planLayoutAnimation({ before, after: null })).toEqual({ moves: [], fadeEdgeIds: [] });
   });
 
-  it("prefers-reduced-motion 이면 아무것도 연출하지 않는다", () => {
+  it("animates nothing under prefers-reduced-motion", () => {
     const after = scene([{ id: "a", r: at(500, 0) }]);
     expect(planLayoutAnimation({ before, after, reducedMotion: true })).toEqual({ moves: [], fadeEdgeIds: [] });
-    expect(planLayoutAnimation({ before, after }).moves).toHaveLength(1); // 대조군
+    expect(planLayoutAnimation({ before, after }).moves).toHaveLength(1); // Control
   });
 
-  it("직전에 없던 노드는 뺀다 — 변환이 만든 컨테이너는 날아올 자리가 없다", () => {
-    const after = scene([{ id: "a", r: at(0, 0) }, { id: "새것", r: at(9, 9) }]);
+  it("leaves out nodes that did not exist before: a new container has nowhere to fly from", () => {
+    const after = scene([{ id: "a", r: at(0, 0) }, { id: "new one", r: at(9, 9) }]);
     expect(planLayoutAnimation({ before, after }).moves).toHaveLength(0);
   });
 
-  it("새 씬에서 숨은 노드는 뺀다 — 보이지 않는 것을 움직여도 의미가 없다", () => {
+  it("leaves out nodes hidden in the new scene: moving the invisible is pointless", () => {
     const after = scene([{ id: "a", r: at(500, 0), hidden: true }]);
     expect(planLayoutAnimation({ before, after }).moves).toHaveLength(0);
   });
 
-  it("눈에 안 보이는 이동(0.4px)은 무시하고 0.5px 부터 연출한다", () => {
+  it("ignores an invisible move (0.4px) and animates from 0.5px", () => {
     expect(planLayoutAnimation({ before, after: scene([{ id: "a", r: at(0.4, 0) }]) }).moves).toHaveLength(0);
     expect(planLayoutAnimation({ before, after: scene([{ id: "a", r: at(0.5, 0) }]) }).moves).toHaveLength(1);
     expect(planLayoutAnimation({ before, after: scene([{ id: "a", r: at(0, 0.5) }]) }).moves).toHaveLength(1);
   });
 
-  it("크기만 바뀐 것도 연출 대상이다 — 그리고 moved 는 거짓이다", () => {
+  it("a size-only change is animated too, and moved is false", () => {
     const plan = planLayoutAnimation({ before, after: scene([{ id: "a", r: at(0, 0, 99, 10) }]) });
     expect(plan.moves).toMatchObject([{ id: "a", moved: false, resized: true }]);
   });
 
-  it("크기 판정도 0.5px 문턱을 쓴다 — 폭·높이 각각", () => {
+  it("the size check uses the 0.5px threshold too, for width and height each", () => {
     expect(planLayoutAnimation({ before, after: scene([{ id: "a", r: at(0, 0, 10.4, 10) }]) }).moves).toHaveLength(0);
     expect(planLayoutAnimation({ before, after: scene([{ id: "a", r: at(0, 0, 10.5, 10) }]) }).moves).toHaveLength(1);
     expect(planLayoutAnimation({ before, after: scene([{ id: "a", r: at(0, 0, 10, 10.5) }]) }).moves).toHaveLength(1);
   });
 
-  it("크기만 바뀐 노드는 엣지를 페이드시키지 않는다 — 선이 어긋나지 않는다", () => {
+  it("a node that only changed size does not fade its edges, since the lines do not misalign", () => {
     const after = scene([{ id: "a", r: at(0, 0, 99, 10) }, { id: "b", r: at(50, 0) }], [{ id: "e", from: "a", to: "b" }]);
     const plan = planLayoutAnimation({ before: new Map([["a", at(0, 0)], ["b", at(50, 0)]]), after });
     expect(plan.moves).toHaveLength(1);
     expect(plan.fadeEdgeIds).toEqual([]);
   });
 
-  it("숨은 엣지는 페이드 목록에 없다", () => {
+  it("hidden edges are not in the fade list", () => {
     const after = scene(
       [{ id: "a", r: at(500, 0) }, { id: "b", r: at(50, 0) }],
-      [{ id: "보임", from: "a", to: "b" }, { id: "숨김", from: "a", to: "b", hidden: true }],
+      [{ id: "visible", from: "a", to: "b" }, { id: "hidden", from: "a", to: "b", hidden: true }],
     );
     const plan = planLayoutAnimation({ before: new Map([["a", at(0, 0)], ["b", at(50, 0)]]), after });
-    expect(plan.fadeEdgeIds).toEqual(["보임"]);
+    expect(plan.fadeEdgeIds).toEqual(["visible"]);
   });
 
-  it("움직인 것이 없으면 엣지도 건드리지 않는다", () => {
+  it("leaves edges alone when nothing moved", () => {
     const after = scene([{ id: "a", r: at(0, 0) }], [{ id: "e", from: "a", to: "a" }]);
     expect(planLayoutAnimation({ before, after })).toEqual({ moves: [], fadeEdgeIds: [] });
   });
 
-  it("§4.3 이 규정한 값을 쓴다 — 200ms ease", () => {
+  it("uses the values §4.3 specifies: 200ms ease", () => {
     expect(MOVE_MS).toBe(200);
     expect(MOVE_EASING).toBe("ease");
   });
 });
 
-describe("무장 슬롯", () => {
-  it("소비는 한 번뿐이다 — 다음 스냅샷이 또 연출하면 안 된다", () => {
+describe("arming slot", () => {
+  it("is consumed only once, so the next snapshot does not animate again", () => {
     const p = new Map<string, Placement>([["a", at(0, 0)]]);
     armLayoutAnimation(p);
     expect(takeArmedPlacements()).toBe(p);
     expect(takeArmedPlacements()).toBeNull();
   });
 
-  it("무장이 없으면 null 이다 — 평소 스냅샷은 여기서 끝난다", () => {
+  it("is null when not armed: ordinary snapshots end here", () => {
     expect(takeArmedPlacements()).toBeNull();
   });
 
-  it("연달아 무장하면 나중 것이 이긴다", () => {
+  it("arming twice in a row, the later one wins", () => {
     const first = new Map<string, Placement>([["a", at(0, 0)]]);
     const second = new Map<string, Placement>([["b", at(1, 1)]]);
     armLayoutAnimation(first);

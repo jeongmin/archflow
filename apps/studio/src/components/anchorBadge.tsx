@@ -1,13 +1,14 @@
 /**
- * "이 값은 다른 곳과 공유됩니다" 배지 — ADR 0006 Phase 1의 읽기 전용 절반.
+ * "This value is shared with other places" badge: the read-only half of ADR 0006 Phase 1.
  *
- * **필드 단위가 아니라 노드·엣지 단위**다. 필드 단위로 하려면 인스펙터 섹션 다섯 개의 시그니처를
- * 바꿔야 하는데(라벨 행 21곳), 정작 `kinds`/`variants` 아래 앵커는 대응 필드가 없어 그렇게 해도
- * 못 보여 준다. 헤더 배지 하나가 "이 항목의 값 중 공유되는 것이 있다" 를 말하고 툴팁이 어느
- * 필드인지 나열하면 정보량은 사실상 같다.
+ * It is **per node or edge, not per field**. Per field would require changing the signatures of five
+ * inspector sections (21 label row sites), and yet anchors under `kinds`/`variants` have no matching
+ * field and could not be shown anyway. One header badge saying "some values of this item are shared",
+ * with a tooltip listing the fields, carries practically the same information.
  *
- * 문구는 **결과**를 말한다("이 값을 고치면 N곳이 함께 바뀝니다") — Phase 1 은 그 편집을 막지
- * 않으므로(#9 Phase 2 사안) "공유 ×N" 처럼 상태만 말하면 사용자가 무엇을 조심해야 하는지 모른다.
+ * The text states the **consequence** ("Editing this value changes N places"): Phase 1 does not block
+ * that edit (a matter for #9 Phase 2), so stating only a status like "shared ×N" would not tell the
+ * user what to be careful about.
  */
 import type { CSSProperties, ReactNode } from "react";
 import { STATE, plural } from "@archflow/core";
@@ -23,7 +24,7 @@ const badgeStyle: CSSProperties = {
   flex: "none",
 };
 
-/** 이 path 접두에 속한 사이트 — 자손(`children` 아래)은 그 노드의 것이라 뺀다. */
+/** Sites under this path prefix; descendants (under `children`) belong to that node, so excluded. */
 function ownSites(sites: readonly AnchorSite[], prefix: readonly (string | number)[]): AnchorSite[] {
   return sites.filter(
     (s) =>
@@ -34,13 +35,13 @@ function ownSites(sites: readonly AnchorSite[], prefix: readonly (string | numbe
 }
 
 /**
- * 이 항목(노드·엣지)이 소유한 앵커·별칭을 세어 배지를 만든다. 없으면 `undefined` —
- * `InspectorPanel` 의 `badge` 슬롯이 그대로 비워진다.
+ * Counts the anchors and aliases this item (node or edge) owns and builds the badge. `undefined` if
+ * none, leaving the `badge` slot of `InspectorPanel` empty.
  */
 export function anchorBadge(graph: AnchorGraph, prefix: readonly (string | number)[]): ReactNode | undefined {
   if (graph.entries.length === 0) return undefined;
-  let shared = 0; // 이 항목이 **정의**를 갖고 있고 밖에서 참조되는 수
-  let borrowed = 0; // 이 항목이 **별칭**으로 남의 값을 빌려 쓰는 수
+  let shared = 0; // Number of outside references where this item holds the **definition**
+  let borrowed = 0; // Number of places where this item borrows another's value as an **alias**
   const fields = new Set<string>();
   for (const e of graph.entries) {
     for (const s of ownSites([e.definition], prefix)) {

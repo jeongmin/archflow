@@ -1,36 +1,40 @@
 /**
- * 장애물 회피 직교 라우팅 — 순수 기하(렌더러·모델 무지).
+ * Obstacle-avoiding orthogonal routing: pure geometry (ignorant of renderer and model).
  *
- * ## 왜 여기 있나
+ * ## Why it is here
  *
- * v1 라우팅(route.ts)은 출발·도착 사각형 **둘만** 알았다. `getSmoothStepPath` 는 두 점을 최소
- * 꺾임으로 이을 뿐 중간에 무엇이 있는지 모르므로, 노드가 많은 문서에서 선이 남의 박스를
- * 가로질렀다(실측: AWS 개발환경 문서에서 엣지 18개 중 9개가 관통, 합계 25건). ELK 위임은
- * 스파이크로 기각됐다 — `fixed` 는 라우팅을 계산하지 않고(sections 0 에러), INTERACTIVE 는
- * 좌표를 힌트로만 쓰고 재배치하며(R37 위반), INCLUDE_CHILDREN 은 스코프 실행과 비호환.
+ * v1 routing (route.ts) knew **only the two** rectangles, start and end. `getSmoothStepPath` just
+ * joins two points with minimal bends and does not know what lies between, so in documents with many
+ * nodes lines crossed other boxes (measured: in the AWS dev environment document 9 of 18 edges ran
+ * through, 25 cases in total). Delegating to ELK was rejected by a spike: `fixed` does not compute
+ * routing (0 sections error), INTERACTIVE uses positions only as hints and relays out (violates
+ * R37), and INCLUDE_CHILDREN is incompatible with scoped runs.
  *
- * ## 접근 — 부풀린 경계 좌표 그리드 + A*
+ * ## Approach: a grid of inflated boundary coordinates + A*
  *
- * 장애물을 [[AVOID_MARGIN]] 만큼 부풀리고, 그 경계 x/y 좌표(+양 끝 진출점)로 성긴 격자를
- * 만들어 A* 로 찾는다. 비용 = 맨해튼 거리 + 꺾임당 [[BEND_PENALTY]] — 최단이 아니라
- * **가장 덜 꺾이는** 경로가 목표다(같은 길이면 직선이 미관·가독 둘 다 이긴다).
+ * Obstacles are inflated by [[AVOID_MARGIN]], a sparse grid is built from their boundary x/y
+ * coordinates (plus the two exit points), and A* searches it. Cost = Manhattan distance +
+ * [[BEND_PENALTY]] per bend: the goal is the path with **the fewest bends**, not the shortest (at
+ * equal length a straight line wins on both looks and readability).
  *
- * 격자가 성긴 이유: 흥미로운 좌표는 장애물 경계뿐이다. 장애물 N 개면 좌표 후보가 축당
- * ≤ 2N+2 개라 상태 공간이 O(N²)·간선 O(N²) 수준 — 문서 규모(노드 수십)에서 1ms 급이다.
+ * Why the grid is sparse: the only interesting coordinates are obstacle boundaries. With N obstacles
+ * there are at most 2N+2 coordinate candidates per axis, so the state space is O(N²) and the edges
+ * O(N²): around 1ms at document scale (tens of nodes).
  */
 import type { Rect, Vec2, Side } from "@archflow/core";
 
-/** 장애물에서 선을 띄우는 여백. 부착점 진출량과 같은 값을 쓴다(경로가 박스에 붙지 않게). */
+/** Margin keeping lines off obstacles. Same value as the exit distance, so paths do not hug boxes. */
 export const AVOID_MARGIN = 12;
 
 /**
- * 꺾임 하나의 가산 비용(px 환산). 우회가 이 값 × 꺾임 수만큼 길어도 덜 꺾인 쪽을 고른다.
- * 너무 크면 장애물을 크게 도는 경로가 이기고, 너무 작으면 계단이 된다 — 노드 한 칸(≈160px)의
- * 반의반이면 "한 박스 폭 안에서는 꺾지 않는다" 정도의 취향이 된다.
+ * Added cost of one bend (in px). The less bent route is chosen even if its detour is longer by up to
+ * this × the number of bends. Too large and paths that swing wide around obstacles win; too small and
+ * they become staircases. A quarter of half a node cell (≈160px) gives a taste of roughly "no bends
+ * within one box width".
  */
 export const BEND_PENALTY = 40;
 
-/** 직교 폴리라인의 비용 — 탐색과 같은 잣대(길이 + 꺾임당 [[BEND_PENALTY]]). */
+/** Cost of an orthogonal polyline, same measure as search (length + [[BEND_PENALTY]] per bend). */
 export function pathCost(points: readonly Vec2[]): number {
   let len = 0;
   for (let i = 1; i < points.length; i++) {
@@ -39,19 +43,20 @@ export function pathCost(points: readonly Vec2[]): number {
   return len + Math.max(0, points.length - 2) * BEND_PENALTY;
 }
 
-/** r 을 사방 m 만큼 부풀린 사각형. */
+/** The rectangle r inflated by m on all sides. */
 export function inflate(r: Rect, m: number): Rect {
   return { x: r.x - m, y: r.y - m, w: r.w + m * 2, h: r.h + m * 2 };
 }
 
-/** p 가 r 의 **열린 내부**에 있는가(경계 위는 밖으로 판정 — 스침 허용). */
+/** Whether p is in the **open interior** of r (on the boundary counts as outside: grazing allowed). */
 function insideOpen(r: Rect, p: Vec2, eps = 1e-6): boolean {
   return p.x > r.x + eps && p.x < r.x + r.w - eps && p.y > r.y + eps && p.y < r.y + r.h - eps;
 }
 
 /**
- * 축 평행 세그먼트 a→b 가 r 의 열린 내부를 지나는가. 경계를 따라 스치는 것은 관통이 아니다 —
- * 부풀린 장애물의 경계가 곧 이동 통로라, 경계 스침을 막으면 통로가 사라진다.
+ * Whether the axis-parallel segment a→b passes through the open interior of r. Grazing along the
+ * boundary is not running through: the boundary of an inflated obstacle is the travel corridor, so
+ * forbidding boundary grazing would remove the corridor.
  */
 export function segmentHitsRect(a: Vec2, b: Vec2, r: Rect, eps = 1e-6): boolean {
   if (a.x === b.x) {
@@ -66,7 +71,7 @@ export function segmentHitsRect(a: Vec2, b: Vec2, r: Rect, eps = 1e-6): boolean 
     const hi = Math.max(a.x, b.x);
     return lo < r.x + r.w - eps && hi > r.x + eps;
   }
-  // 비직교 세그먼트(직선 모드 폴백 검사용) — 균등 샘플링 근사.
+  // Non-orthogonal segments (for the straight-mode fallback check): uniform sampling approximation.
   for (let t = 1; t < 16; t++) {
     const p = { x: a.x + ((b.x - a.x) * t) / 16, y: a.y + ((b.y - a.y) * t) / 16 };
     if (insideOpen(r, p, eps)) return true;
@@ -74,7 +79,7 @@ export function segmentHitsRect(a: Vec2, b: Vec2, r: Rect, eps = 1e-6): boolean 
   return false;
 }
 
-/** 폴리라인이 장애물(원본 rect, 부풀리지 않음)을 하나도 관통하지 않는가. */
+/** Whether the polyline runs through none of the obstacles (original rects, not inflated). */
 export function pathClear(points: readonly Vec2[], obstacles: readonly Rect[]): boolean {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!;
@@ -84,7 +89,7 @@ export function pathClear(points: readonly Vec2[], obstacles: readonly Rect[]): 
   return true;
 }
 
-/** 변의 바깥 법선 방향 단위 벡터. */
+/** Unit vector of a side's outward normal. */
 const OUTWARD: Record<Side, Vec2> = {
   top: { x: 0, y: -1 },
   bottom: { x: 0, y: 1 },
@@ -93,11 +98,13 @@ const OUTWARD: Record<Side, Vec2> = {
 };
 
 /**
- * 경로가 양 끝 **자기 상자**를 깨끗이 떠나고 들어가는가. 탐색은 자기 상자를 모르므로 진출점에서 상자
- * 쪽으로 되돌아가는 이동을 공짜(같은 축이라 꺾임 0)로 고를 수 있고, 되돌아온 구간은 collinear 병합에
- * 지워져 테두리를 따라 흐르거나 상자를 뚫는 선만 남는다(실측: 업무 문서 두 개).
+ * Whether the path leaves and enters its **own boxes** at both ends cleanly. The search does not know
+ * its own boxes, so it may pick a move from the exit point back toward the box for free (same axis,
+ * 0 bends), and collinear merging erases the doubled-back part, leaving only a line that runs along
+ * the border or pierces the box (measured: two work documents).
  *
- * 첫·마지막 구간은 변의 바깥 법선 방향이어야 하고, 나머지 구간은 자기 상자에 닿지 않아야 한다.
+ * The first and last segments must follow the side's outward normal, and the other segments must not
+ * touch the own boxes.
  */
 export function leavesCleanly(
   points: readonly Vec2[],
@@ -114,7 +121,7 @@ export function leavesCleanly(
   };
   if (!outward(points[0]!, points[1]!, sourceSide)) return false;
   if (!outward(points[n - 1]!, points[n - 2]!, targetSide)) return false;
-  // 1px 부풀려 테두리에 붙어 흐르는 구간도 닿은 것으로 본다.
+  // Inflate by 1px so that segments flowing along the border also count as touching.
   const s = inflate(source, 1);
   const t = inflate(target, 1);
   for (let i = 1; i < n; i++) {
@@ -127,36 +134,38 @@ export function leavesCleanly(
 }
 
 interface AvoidInput {
-  /** 출발 부착점(노드 테두리 위)과 그 변. */
+  /** Start attach point (on the node border) and its side. */
   start: Vec2;
   startSide: Side;
-  /** 도착 부착점과 그 변. */
+  /** End attach point and its side. */
   end: Vec2;
   endSide: Side;
-  /** 피할 사각형(절대좌표, 부풀리기 전). 양 끝 상자를 넣을지는 호출자가 정한다([[leavesCleanly]]). */
+  /** Rectangles to avoid (absolute, before inflation). The caller decides whether to include the end boxes ([[leavesCleanly]]). */
   obstacles: readonly Rect[];
-  /** [[pathCost]] 가 이 값 이상인 경로는 찾지 않는다(null). 더 싼 후보만 필요할 때 탐색을 일찍 끊는다. */
+  /** Paths with [[pathCost]] at or above this are not sought (null): ends the search early. */
   costLimit?: number;
 }
 
-/** 변의 부착점에서 [[AVOID_MARGIN]] 나간 진출점. */
+/** The exit point [[AVOID_MARGIN]] out from the side's attach point. */
 export function exitPoint(p: Vec2, side: Side): Vec2 {
   const o = OUTWARD[side];
   return { x: p.x + o.x * AVOID_MARGIN, y: p.y + o.y * AVOID_MARGIN };
 }
 
-/** 진출점이 어느 장애물 속인가 — 그 변으로 나가면 반드시 그 상자를 관통한다. */
+/** Whether the exit point is inside some obstacle: leaving by that side must run through that box. */
 export function exitBlocked(p: Vec2, side: Side, obstacles: readonly Rect[]): boolean {
   const e = exitPoint(p, side);
   return obstacles.some((r) => insideOpen(r, e));
 }
 
 /**
- * 장애물을 피하는 직교 폴리라인. 시작·끝 부착점을 포함해 반환하고, 찾지 못하면 null.
+ * An orthogonal polyline avoiding obstacles. Returns it including the start and end attach points, or
+ * null if none is found.
  *
- * 시작은 startSide 의 법선으로 [[AVOID_MARGIN]] 진출한 뒤 시작하고, 끝은 같은 진입점으로
- * 들어온다 — 첫·마지막 세그먼트가 항상 부착 변과 수직이라 화살표가 박스를 정면으로 만난다
- * (getSmoothStepPath 의 offset 진출과 같은 관례).
+ * The start first moves out [[AVOID_MARGIN]] along the normal of startSide, and the end comes in
+ * through the matching entry point: the first and last segments are always perpendicular to the
+ * attachment side, so arrows meet boxes head on (the same convention as the offset exit of
+ * getSmoothStepPath).
  */
 export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
   const { start, startSide, end, endSide } = input;
@@ -165,15 +174,17 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
   const eOut = OUTWARD[endSide];
   const sPrime = exitPoint(start, startSide);
   const ePrime = exitPoint(end, endSide);
-  // 탐색 비용은 진출점 사이만 센다 — 양 끝 진출 구간을 뺀 한도와 비교한다.
+  // The search cost counts only between the exit points: compare it with the limit minus the end stubs.
   const limit = (input.costLimit ?? Infinity) - AVOID_MARGIN * 2;
 
   /**
-   * 진출점을 삼키는 장애물은 **그 장애물만 부풀림을 반감**해 삼키지 않을 때까지 줄인다.
-   * 다닥다닥 붙은 row(자식 간격 20 < 2×여백 24)에서 도착점 옆 형제가 이 경우다 — 처음엔
-   * 그런 장애물을 통째로 뺐는데, 그러면 선이 그 형제를 정면으로 관통했다(실측: AWS 문서
-   * 잔여 관통 6건 중 5건이 전부 이 패턴). 반감 루프는 최대 5회로 유한하고, 그래도 삼키면
-   * 진출점이 원본 rect 안이라는 뜻이라(부착 자체가 병리) 그때만 뺀다.
+   * For an obstacle that swallows an exit point, **halve the inflation of that obstacle only** until it
+   * no longer swallows it. In a tightly packed row (child spacing 20 < 2×margin 24) the sibling next
+   * to the arrival point is this case. At first such obstacles were removed entirely, and then lines
+   * ran straight through that sibling (measured: 5 of the 6 remaining run-throughs in the AWS
+   * document were all this pattern). The halving loop is bounded at 5 rounds; if it still swallows,
+   * the exit point is inside the original rect (the attachment itself is pathological), and only then
+   * is the obstacle removed.
    */
   const rects: Rect[] = [];
   for (const r of input.obstacles) {
@@ -187,7 +198,7 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
     rects.push(g);
   }
 
-  // ── 좌표 후보: 장애물 경계 + 양 진출점 ──
+  // ── coordinate candidates: obstacle boundaries + both exit points ──
   const xsSet = new Set<number>([sPrime.x, ePrime.x]);
   const ysSet = new Set<number>([sPrime.y, ePrime.y]);
   for (const r of rects) {
@@ -205,10 +216,11 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
   const H = ys.length;
   const idOf = (ix: number, iy: number): number => iy * W + ix;
   /**
-   * 격자점이 장애물 내부인가 — **정확성에는 중복**이다(내부 점에 닿는 모든 세그먼트는 내부를
-   * 지나므로 segClear 가 어차피 막는다 — mutant 스윕에서 이 검사를 꺼도 성질 테스트가 전부
-   * 통과함을 확인했다). 유지하는 이유는 성능뿐이다: 내부 점을 상태 공간에서 미리 빼면 그 점의
-   * 4방향 세그먼트 검사(각각 O(장애물 수))가 통째로 사라진다.
+   * Whether a grid point is inside an obstacle. **Redundant for correctness** (every segment touching
+   * an inner point passes through the interior, so segClear blocks it anyway; a mutant sweep confirmed
+   * that all property tests pass with this check off). It is kept only for performance: removing inner
+   * points from the state space in advance drops their 4-direction segment checks (each O(number of
+   * obstacles)) entirely.
    */
   const blocked = (ix: number, iy: number): boolean => {
     const p = { x: xs[ix]!, y: ys[iy]! };
@@ -226,13 +238,13 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
   const sIy = yi.get(sPrime.y)!;
   const eIx = xi.get(ePrime.x)!;
   const eIy = yi.get(ePrime.y)!;
-  // 진출점 자체는 위의 반감 루프가 모든 장애물 밖임을 보장한다 — 여기서 blocked 검사는
-  // 도달 불가한 방어라 두지 않는다(관측 불가 코드).
+  // The halving loop above guarantees that exit points themselves are outside all obstacles, so a
+  // blocked check here would be unreachable defense and is left out (unobservable code).
 
-  // ── A* — 상태 = (격자점, 마지막 이동 축). 꺾임 = 축 전환. ──
-  // 시작 축 = 진출 법선의 축(첫 이동이 그 축을 벗어나면 꺾임 1). 도착은 진입 법선의 축으로
-  // 끝나야 한다(ePrime→end 세그먼트가 그 축이므로, 다른 축으로 도착하면 거기서 한 번 더 꺾인다
-  // — 그 꺾임도 비용에 넣어 공정하게 비교한다).
+  // ── A*: state = (grid point, last move axis). A bend = a change of axis. ──
+  // Start axis = the axis of the exit normal (a first move off that axis costs 1 bend). Arrival must
+  // end on the axis of the entry normal (the ePrime→end segment is on that axis, so arriving on the
+  // other axis bends once more there, and that bend is included in the cost for a fair comparison).
   const AXIS_X = 0;
   const AXIS_Y = 1;
   const sAxis = sOut.x !== 0 ? AXIS_X : AXIS_Y;
@@ -243,7 +255,7 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
   const cameFrom = new Map<number, number>();
   const h = (ix: number, iy: number): number => Math.abs(xs[ix]! - ePrime.x) + Math.abs(ys[iy]! - ePrime.y);
 
-  // 이진 힙 없이 배열 우선순위 큐 — 상태 수가 O(N²)·간선 O(N²) 수준이라 충분하다.
+  // An array priority queue without a binary heap: enough with O(N²) states and O(N²) edges.
   const open: { st: number; f: number }[] = [];
   const push = (st: number, f: number): void => {
     open.push({ st, f });
@@ -280,7 +292,7 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
     const iy = Math.floor(node / W);
     const gCur = g.get(cur)!;
 
-    // 4방향 인접 후보로 한 칸(다음 후보 좌표까지) 이동.
+    // Move one step (to the next candidate coordinate) among the 4-direction neighbors.
     const steps: [number, number, number][] = [
       [ix + 1, iy, AXIS_X],
       [ix - 1, iy, AXIS_X],
@@ -296,7 +308,7 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
       if (nG + h(nx, ny) >= limit) continue;
       const prev = g.get(nState);
       if (prev !== undefined && prev <= nG) continue;
-      // 장애물 검사(각각 O(장애물 수))는 값싼 비용 검사를 통과한 이동에만 한다.
+      // Obstacle checks (each O(number of obstacles)) run only on moves that pass the cheap cost check.
       if (blocked(nx, ny) || !segClear(ix, iy, nx, ny)) continue;
       g.set(nState, nG);
       cameFrom.set(nState, cur);
@@ -306,7 +318,7 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
 
   if (!g.has(goalState)) return null;
 
-  // 경로 복원 → 절대좌표 → collinear 병합.
+  // Path reconstruction → absolute coordinates → collinear merging.
   const rev: Vec2[] = [];
   for (let st: number | undefined = goalState; st !== undefined; st = cameFrom.get(st)) {
     const node = Math.floor(st / 2);
@@ -323,9 +335,9 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
   for (const p of full) {
     const a = out[out.length - 2];
     const b = out[out.length - 1];
-    if (b && b.x === p.x && b.y === p.y) continue; // 중복점
+    if (b && b.x === p.x && b.y === p.y) continue; // Duplicate point
     if (a && b && ((a.x === b.x && b.x === p.x) || (a.y === b.y && b.y === p.y))) {
-      out[out.length - 1] = p; // collinear — 중간점 흡수
+      out[out.length - 1] = p; // collinear: absorb the middle point
       continue;
     }
     out.push(p);

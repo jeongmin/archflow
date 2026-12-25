@@ -1,18 +1,18 @@
 /**
- * 키보드 미세 이동 — 03-ux §4.4.
+ * Keyboard nudge: 03-ux §4.4.
  *
- * 스펙 문장이 초안 자기수정을 담고 있다: *"화살표 = 1px, Shift+화살표 = 스냅 간격(기본 8px)×2 =
- * 16px 이동... **아니, 단순화: 화살표 1px / Shift+화살표 10px**. row/column 자식에선 화살표 =
- * 순서 앞뒤 이동."* 뒤쪽이 확정 독법이다.
+ * The spec sentence contains the draft correcting itself: *"arrow = 1px, Shift+arrow = snap spacing
+ * (default 8px)×2 = 16px move... **no, simplify: arrow 1px / Shift+arrow 10px**. For row/column
+ * children, arrow = move earlier or later in order."* The latter is the final reading.
  *
- * [[align]]·[[camera]] 와 같은 표 조회다 — 분기로 쓰면 Shift 조합이 순서에 가려지고, 그 함정이 이
- * 리포에서 이미 실물이 됐다.
+ * A table lookup like [[align]] and [[camera]]: written as branches, the Shift combinations get hidden
+ * by ordering, and that trap has already materialized in this repo.
  */
 import { normalizeKey } from "./keys.js";
 
 export type NudgeDir = "left" | "right" | "up" | "down";
 
-/** §4.4 — 화살표 1px, Shift 는 10px. */
+/** §4.4: arrow 1px, Shift 10px. */
 export const NUDGE_STEP = 1;
 export const NUDGE_STEP_SHIFT = 10;
 
@@ -24,10 +24,12 @@ const DIRS: Record<string, NudgeDir> = {
 };
 
 /**
- * 이 키가 미세 이동인가. 수식키(Mod·Alt) 부재 확인은 호출자 몫이다 — [[align]] 과 같은 계약이다.
+ * Is this key a nudge? Checking that no modifier (Mod, Alt) is held is the caller's job, the same
+ * contract as [[align]].
  *
- * 화살표는 letter·digit 이 아니라 배열·입력소스와 무관하지만, `normalizeKey` 를 통과시켜 두면
- * 이 리포의 단축키 판정이 **전부 한 함수를 지난다**(대소문자 처리도 거기서 한 번에 된다).
+ * Arrows are neither letter nor digit and do not depend on layout or input source, but passing them
+ * through `normalizeKey` means **all** shortcut detection in this repo goes through one function (case
+ * handling is done there once too).
  */
 export function nudgeForShortcut(key: string, shift: boolean, code = ""): { dir: NudgeDir; step: number } | null {
   const k = normalizeKey(key, code);
@@ -35,7 +37,7 @@ export function nudgeForShortcut(key: string, shift: boolean, code = ""): { dir:
   return { dir: DIRS[k]!, step: shift ? NUDGE_STEP_SHIFT : NUDGE_STEP };
 }
 
-/** 방향 → 좌표 델타(부호). y 는 화면 아래가 +다. */
+/** Direction → position delta (sign). y is + downward on screen. */
 export function deltaOf(dir: NudgeDir, step: number): { dx: number; dy: number } {
   switch (dir) {
     case "left":

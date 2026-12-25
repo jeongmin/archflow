@@ -1,31 +1,35 @@
 /**
- * 앵커된 값에 **쓰는** 편집 — ADR 0006 Phase 2 / 백로그 #9.
+ * Edits that **write to** an anchored value: ADR 0006 Phase 2 / backlog #9.
  *
- * Phase 1 은 앵커를 **지우는·가로채는** 편집만 다뤘다(그래프 + 통일 가드). 여기서 남은 절반을
- * 닫는다: 앵커된 값을 **고칠 때** core(메모리)와 io(텍스트)가 갈리던 것.
+ * Phase 1 only dealt with edits that **delete or intercept** an anchor (graph + unified guard).
+ * This closes the other half: core (memory) and io (text) diverged when an anchored value was
+ * **modified**.
  *
- * ## 두 정책
+ * ## Two policies
  *
- * | 배치가 무엇을 담고 있나 | io 가 하는 일 | 결과 |
+ * | What the batch contains | What io does | Result |
  * |---|---|---|
- * | 정의 사이트만 | **전개-후-편집** — 별칭 자리마다 옛 값 바이트를 복사하고 정의만 새 값 | 공유가 끊긴다. core 와 일치 |
- * | 정의 + **모든** 별칭 사이트를 같은 값으로 | 정의만 쓰고 별칭 op 는 **건너뛴다** | 공유가 유지된다. core 와 일치 |
+ * | The definition site only | **Expand, then edit**: copy the old value's bytes into each alias site and give only the definition the new value | Sharing is broken. Matches core |
+ * | The definition + **all** alias sites with the same value | Write only the definition and **skip** the alias ops | Sharing is kept. Matches core |
  *
- * 두 번째가 이 파일의 핵심 단정이다. ADR 은 [전부]를 "N개 op 팬아웃" 으로 설계했는데 **그대로
- * 구현하면 앵커가 죽는다** — 별칭 사이트의 값 range 가 곧 `*v` 자체라 치환이 그것을 덮어쓴다.
- * 문서 해시는 맞지만 `&v` 가 별칭 0개 고아로 남아 다음 편집부터 공유가 안 된다.
+ * The second is the key assertion of this file. The ADR designed [all of them] as an "N-op fan-out",
+ * but **implemented literally, the anchor dies**: the value range at an alias site is `*v` itself,
+ * so the replacement overwrites it. The document hashes match, but `&v` is left orphaned with zero
+ * aliases and nothing is shared from the next edit on.
  *
- * ## 전개는 재직렬화가 아니라 **바이트 복사**다
+ * ## Expansion is a **byte copy**, not re-serialization
  *
- * 정의 값의 소스 바이트를 그대로 별칭 자리에 넣는다. 표기(`[10, 20]` vs `{x: 10, y: 20}`)가
- * 공짜로 보존되고 `styledValue` 를 거치지 않는다. 대신 **여러 줄 값은 복사할 수 없다** — 인라인
- * 자리에 넣으면 들여쓰기가 깨진다. 그런 앵커의 정의 사이트 편집은 거부한다.
+ * The source bytes of the definition value go into the alias site as they are. The notation
+ * (`[10, 20]` vs `{x: 10, y: 20}`) is preserved for free and `styledValue` is not involved.
+ * In exchange, **a multi-line value cannot be copied**: putting it in an inline position breaks the
+ * indentation. Edits to the definition site of such an anchor are rejected.
  *
- * ## 앵커 토큰은 남긴다
+ * ## The anchor token stays
  *
- * 전개 후 `&v` 는 별칭 0개인 고아가 되지만 **완전히 유효하다**(진단 0건). 지우려면 값이 같은
- * 줄이냐 다음 줄이냐로 갈리는 스팬 헬퍼가 필요하고(무조건 지우면 `BLOCK_AS_IMPLICIT_KEY`),
- * 사람이 손으로 쓴 이름을 버리게 된다. P6(최소 침습)대로 **안 건드린다**.
+ * After expansion `&v` is an orphan with zero aliases, but it is **entirely valid** (0 diagnostics).
+ * Removing it would need a span helper that differs depending on whether the value is on the same
+ * line or the next one (removing it unconditionally gives `BLOCK_AS_IMPLICIT_KEY`), and it would
+ * throw away a name a person wrote by hand. Following P6 (minimal intrusion), we **leave it alone**.
  */
 import { describe, expect, it } from "vitest";
 import { applyOps, hashValue, validate, type ArchDoc, type DocPatchOp } from "@archflow/core";
@@ -33,11 +37,11 @@ import { applyOpsToSource, parseDocument } from "./document.js";
 
 const docOf = (src: string): ArchDoc => {
   const d = validate(parseDocument(src).data).doc;
-  if (!d) throw new Error(`기준 문서가 유효하지 않다: ${src}`);
+  if (!d) throw new Error(`the base document is invalid: ${src}`);
   return d;
 };
 
-/** io 결과와 core 결과가 **같은 문서**인가. 두 장부의 유일한 계약이다. */
+/** Are the io result and the core result **the same document**? The only contract between the two ledgers. */
 const converges = (src: string, ops: DocPatchOp[]): boolean => {
   const io = validate(parseDocument(applyOpsToSource(src, ops)).data).doc;
   const core = validate(applyOps(docOf(src), ops).doc).doc;
@@ -47,20 +51,20 @@ const converges = (src: string, ops: DocPatchOp[]): boolean => {
 const set = (id: string, field: string, value: unknown): DocPatchOp =>
   ({ op: "node.set", id, field, value }) as DocPatchOp;
 
-describe("정의 사이트만 편집 — 전개-후-편집", () => {
+describe("editing only the definition site: expand, then edit", () => {
   const SRC = "version: 1\nnodes: [{id: a, label: &v L}, {id: b, label: *v}]\n";
 
-  it("별칭 자리에 옛 값을 박고 정의만 새 값이 된다", () => {
+  it("puts the old value in the alias site and gives only the definition the new value", () => {
     expect(applyOpsToSource(SRC, [set("a", "label", "NEW")])).toBe(
       "version: 1\nnodes: [{id: a, label: &v NEW}, {id: b, label: L}]\n",
     );
   });
 
-  it("core 와 수렴한다 (이것이 #9 의 본체)", () => {
+  it("converges with core (this is the substance of #9)", () => {
     expect(converges(SRC, [set("a", "label", "NEW")])).toBe(true);
   });
 
-  it("별칭이 여럿이면 전부 전개된다", () => {
+  it("expands all of them when there are several aliases", () => {
     const src = "version: 1\nnodes: [{id: a, label: &v L}, {id: b, label: *v}, {id: c, label: *v}]\n";
     expect(applyOpsToSource(src, [set("a", "label", "NEW")])).toBe(
       "version: 1\nnodes: [{id: a, label: &v NEW}, {id: b, label: L}, {id: c, label: L}]\n",
@@ -68,31 +72,31 @@ describe("정의 사이트만 편집 — 전개-후-편집", () => {
     expect(converges(src, [set("a", "label", "NEW")])).toBe(true);
   });
 
-  it("전개는 **바이트 복사**라 표기가 보존된다 — 시퀀스 단축 좌표(#50)", () => {
+  it("preserves the notation because expansion is a **byte copy**: sequence shorthand position (#50)", () => {
     const src = "version: 1\nnodes: [{id: a, position: &p [10, 20]}, {id: b, position: *p}]\n";
     expect(applyOpsToSource(src, [set("a", "position", { x: 30, y: 40 })])).toBe(
       "version: 1\nnodes: [{id: a, position: &p [30, 40]}, {id: b, position: [10, 20]}]\n",
     );
   });
 
-  it("앵커 토큰은 남는다 — 별칭 0개 고아는 유효한 YAML 이다", () => {
+  it("keeps the anchor token: an orphan with zero aliases is valid YAML", () => {
     const out = applyOpsToSource(SRC, [set("a", "label", "NEW")]);
     expect(out).toContain("&v NEW");
     expect(validate(parseDocument(out).data).diagnostics).toEqual([]);
   });
 
-  it("정의가 노드 밖(kinds)에 있어도 노드 쪽 별칭만 다룬다", () => {
+  it("handles only the node-side aliases even when the definition is outside the nodes (kinds)", () => {
     const src = "version: 1\nkinds: {sync: {label: &v L}}\nnodes: [{id: a, label: *v}]\n";
-    // 별칭 사이트 편집 — 정의는 건드리지 않으므로 전개가 아니라 평범한 치환이다.
+    // Editing an alias site: the definition is untouched, so this is a plain replacement, not expansion.
     expect(applyOpsToSource(src, [set("a", "label", "NEW")])).toBe(
       "version: 1\nkinds: {sync: {label: &v L}}\nnodes: [{id: a, label: NEW}]\n",
     );
     expect(converges(src, [set("a", "label", "NEW")])).toBe(true);
   });
 
-  it("별칭이 op 로 **도달 불가**한 곳(kinds·meta·views)에 있어도 수렴한다", () => {
-    // 바이트 전개는 core 의 op 어휘와 무관하다 — kinds 는 옛 값을 그대로 유지하면 되고
-    // core 도 그것을 안 건드리므로 두 장부가 같아진다. 오늘은 조용히 갈렸다.
+  it("converges even when the alias is **unreachable** by any op (kinds, meta, views)", () => {
+    // Byte expansion is independent of core's op vocabulary: kinds only has to keep the old value,
+    // and since core does not touch it either, the two ledgers match. Today they diverged silently.
     for (const src of [
       "version: 1\nnodes: [{id: a, label: &v L}]\nkinds: {sync: {label: *v}}\n",
       "version: 1\nnodes: [{id: a, label: &v L}]\nmeta: {note: *v}\n",
@@ -102,7 +106,7 @@ describe("정의 사이트만 편집 — 전개-후-편집", () => {
     }
   });
 
-  it("같은 노드 안에 정의와 별칭이 함께 있어도 수렴한다", () => {
+  it("converges when the definition and the alias are in the same node", () => {
     const src = "version: 1\nnodes: [{id: a, label: &v L, sublabel: *v}]\n";
     expect(applyOpsToSource(src, [set("a", "label", "NEW")])).toBe(
       "version: 1\nnodes: [{id: a, label: &v NEW, sublabel: L}]\n",
@@ -110,7 +114,7 @@ describe("정의 사이트만 편집 — 전개-후-편집", () => {
     expect(converges(src, [set("a", "label", "NEW")])).toBe(true);
   });
 
-  it("맵 값도 전개된다", () => {
+  it("expands map values too", () => {
     const src = "version: 1\nnodes: [{id: a, style: &s {fill: red}}, {id: b, style: *s}]\n";
     expect(applyOpsToSource(src, [set("a", "style", { fill: "blue" })])).toBe(
       "version: 1\nnodes: [{id: a, style: &s {fill: blue}}, {id: b, style: {fill: red}}]\n",
@@ -119,60 +123,62 @@ describe("정의 사이트만 편집 — 전개-후-편집", () => {
   });
 });
 
-describe("정의 + 모든 별칭을 같은 값으로 — 공유를 유지한 채 전부 바꾼다", () => {
+describe("definition + all aliases with the same value: changes them all while keeping them shared", () => {
   const SRC = "version: 1\nnodes: [{id: a, label: &v L}, {id: b, label: *v}]\n";
   const FANOUT = [set("a", "label", "NEW"), set("b", "label", "NEW")];
 
-  it("별칭 op 를 건너뛰어 `*v` 가 살아남는다 — **핵심 단정**", () => {
+  it("skips the alias ops so that `*v` survives: **key assertion**", () => {
     expect(applyOpsToSource(SRC, FANOUT)).toBe(
       "version: 1\nnodes: [{id: a, label: &v NEW}, {id: b, label: *v}]\n",
     );
   });
 
-  it("core 와 수렴한다", () => {
+  it("converges with core", () => {
     expect(converges(SRC, FANOUT)).toBe(true);
   });
 
-  it("op 순서가 뒤집혀도 같다", () => {
+  it("gives the same result with the op order reversed", () => {
     expect(applyOpsToSource(SRC, [FANOUT[1]!, FANOUT[0]!])).toBe(applyOpsToSource(SRC, FANOUT));
   });
 
-  it("undo 가 **바이트로** 왕복한다", () => {
+  it("round-trips **byte for byte** on undo", () => {
     const { inverse } = applyOps(docOf(SRC), FANOUT);
     expect(applyOpsToSource(applyOpsToSource(SRC, FANOUT), inverse)).toBe(SRC);
   });
 
-  it("별칭 셋이면 셋 다 실려야 유지된다 — 하나만 빠지면 전개로 후퇴하되 수렴한다", () => {
+  it("keeps sharing only when all three aliases are included; with one missing it falls back to expansion but converges", () => {
     const src = "version: 1\nnodes: [{id: a, label: &v L}, {id: b, label: *v}, {id: c, label: *v}]\n";
     const partial = [set("a", "label", "NEW"), set("b", "label", "NEW")];
     expect(applyOpsToSource(src, partial)).toBe(
       "version: 1\nnodes: [{id: a, label: &v NEW}, {id: b, label: NEW}, {id: c, label: L}]\n",
     );
     expect(converges(src, partial)).toBe(true);
-    // 부분 팬아웃은 오늘 **진단 0건으로 조용히 갈렸다** — 그 침묵이 이 단정의 존재 이유다.
+    // A partial fan-out **silently diverged with 0 diagnostics** today; that silence is why this
+    // assertion exists.
     expect(converges(src, [...partial, set("c", "label", "NEW")])).toBe(true);
     expect(applyOpsToSource(src, [...partial, set("c", "label", "NEW")])).toContain("*v");
   });
 
-  it("정의와 별칭이 **같은 노드 안**이어도 팬아웃이 성립한다", () => {
+  it("fans out even when the definition and the alias are **in the same node**", () => {
     const src = "version: 1\nnodes: [{id: a, label: &v L, sublabel: *v}]\n";
     const ops = [set("a", "label", "NEW"), set("a", "sublabel", "NEW")];
     expect(applyOpsToSource(src, ops)).toBe("version: 1\nnodes: [{id: a, label: &v NEW, sublabel: *v}]\n");
     expect(converges(src, ops)).toBe(true);
   });
 
-  it("값이 서로 다르면 팬아웃이 아니다 — 전개로 간다", () => {
+  it("treats differing values as not a fan-out and expands", () => {
     const out = applyOpsToSource(SRC, [set("a", "label", "NEW"), set("b", "label", "OTHER")]);
     expect(out).toBe("version: 1\nnodes: [{id: a, label: &v NEW}, {id: b, label: OTHER}]\n");
     expect(converges(SRC, [set("a", "label", "NEW"), set("b", "label", "OTHER")])).toBe(true);
   });
 
-  it("**같은 자리를 배치 안에서 여러 번 쓰면 마지막 값이 이긴다** — property 가 잡은 회귀", () => {
-    // fast-check 가 20000+ 회 만에 찾은 반례: 정의(a)를 두 번, 별칭(b)을 두 번 쓰되 각각의
-    // *최종* 값이 다르면(a→SHARED0, b→L140) 팬아웃이 아니다. 옛 판정은 "이 op 가 쓰려는 값이
-    // 배치 어딘가에도 있는가" 를 봐서 a 의 **중간값**(L140)이 b 의 **최종값**(L140)과 우연히
-    // 일치하는 것을 팬아웃으로 오인해 b 를 skip 했다 — a 의 최종값은 SHARED0 인데 b 는 앵커를
-    // 통해 그 값을 따라가 core(a=SHARED0, b=L140)와 갈렸다.
+  it("lets the last value win **when one place is written several times in a batch**: regression caught by a property test", () => {
+    // Counterexample fast-check found after 20000+ runs: write the definition (a) twice and the alias
+    // (b) twice, and if their *final* values differ (a→SHARED0, b→L140) it is not a fan-out. The old
+    // check asked "is the value this op writes also somewhere in the batch?", so it mistook a's
+    // **intermediate value** (L140) happening to equal b's **final value** (L140) for a fan-out and
+    // skipped b. a's final value is SHARED0, but b followed it through the anchor and diverged from
+    // core (a=SHARED0, b=L140).
     const src = "version: 1\nnodes:\n  - id: box\n    children:\n      - {id: a, label: &v L}\n      - {id: b, label: *v}\n";
     const ops = [
       set("a", "label", "L140"),
@@ -184,26 +190,27 @@ describe("정의 + 모든 별칭을 같은 값으로 — 공유를 유지한 채
     expect(converges(src, ops)).toBe(true);
   });
 
-  it("정의를 여러 번 써도 **최종값**을 기준으로 판정한다 (역방향 회귀)", () => {
-    // 위와 대칭 — 정의 쪽 최종값과 별칭 쪽 최종값이 실제로 **같으면** 팬아웃이어야 한다(앵커 보존).
-    // 중간값만 보고 성급히 "다르다" 고 판단해 불필요하게 전개하면 안 된다.
+  it("decides by the **final value** even when the definition is written several times (reverse regression)", () => {
+    // Symmetric to the above: if the final values on the definition side and the alias side really are
+    // **equal**, it must be a fan-out (the anchor is preserved). Judging them "different" too early from
+    // an intermediate value and expanding needlessly is wrong.
     const ops = [set("a", "label", "TEMP"), set("a", "label", "NEW"), set("b", "label", "NEW")];
     expect(applyOpsToSource(SRC, ops)).toBe("version: 1\nnodes: [{id: a, label: &v NEW}, {id: b, label: *v}]\n");
     expect(converges(SRC, ops)).toBe(true);
   });
 });
 
-describe("별칭 사이트 단독 편집 — 오늘의 동작 그대로", () => {
+describe("editing only an alias site: today's behavior, unchanged", () => {
   const SRC = "version: 1\nnodes: [{id: a, label: &v L}, {id: b, label: *v}]\n";
 
-  it("그 자리만 리터럴이 되고 정의는 그대로다", () => {
+  it("turns only that place into a literal and leaves the definition as is", () => {
     expect(applyOpsToSource(SRC, [set("b", "label", "NEW")])).toBe(
       "version: 1\nnodes: [{id: a, label: &v L}, {id: b, label: NEW}]\n",
     );
     expect(converges(SRC, [set("b", "label", "NEW")])).toBe(true);
   });
 
-  it("별칭 자리에 쓸 때도 **정의의 표기**를 따른다 (#50 회귀 가드)", () => {
+  it("follows the **definition's notation** when writing to an alias site too (#50 regression guard)", () => {
     const src = "version: 1\nnodes: [{id: a, position: &p [10, 20]}, {id: b, position: *p}]\n";
     expect(applyOpsToSource(src, [set("b", "position", { x: 30, y: 40 })])).toBe(
       "version: 1\nnodes: [{id: a, position: &p [10, 20]}, {id: b, position: [30, 40]}]\n",
@@ -211,8 +218,8 @@ describe("별칭 사이트 단독 편집 — 오늘의 동작 그대로", () => 
   });
 });
 
-describe("전개할 수 없으면 거부한다", () => {
-  it("정의 값이 여러 줄이면 인라인 자리에 복사할 수 없다", () => {
+describe("rejects the edit when expansion is impossible", () => {
+  it("cannot copy a multi-line definition value into an inline position", () => {
     const src = [
       "version: 1",
       "nodes:",
@@ -225,29 +232,30 @@ describe("전개할 수 없으면 거부한다", () => {
     expect(() => applyOpsToSource(src, [set("a", "style", { fill: "blue" })])).toThrow(/&s/);
   });
 
-  it("별칭이 없으면 여러 줄 정의도 평범하게 고칠 수 있다", () => {
+  it("edits a multi-line definition normally when it has no aliases", () => {
     const src = ["version: 1", "nodes:", "  - id: a", "    style: &s", "      fill: red", ""].join("\n");
     expect(() => applyOpsToSource(src, [set("a", "style", { fill: "blue" })])).not.toThrow();
-    // **삭제도** 막히면 안 된다 — 전개할 별칭이 없으므로 여러 줄이라는 사실이 무관하다.
-    // (`aliases.length === 0` 조기 반환이 없으면 삭제만 이 경로에서 거부된다 — 치환은
-    // 팬아웃 판정이 공집합 `every` 로 참이 되어 우연히 통과하므로 삭제가 유일한 신호다.)
+    // **Deletion** must not be blocked either: with no alias to expand, being multi-line is irrelevant.
+    // (Without the early return on `aliases.length === 0`, only deletion is rejected on this path.
+    // Replacement happens to pass because the fan-out check is true through `every` over an empty set,
+    // so deletion is the only signal.)
     expect(applyOpsToSource(src, [set("a", "style", undefined)])).toBe(
       ["version: 1", "nodes:", "  - id: a", ""].join("\n"),
     );
   });
 });
 
-describe("필드 삭제", () => {
+describe("deleting a field", () => {
   const SRC = "version: 1\nnodes: [{id: a, label: &v L}, {id: b, label: *v}]\n";
 
-  it("정의 사이트 삭제는 전개가 먼저다 — 별칭이 미해소로 남지 않는다", () => {
+  it("expands first when the definition site is deleted, so no alias is left unresolved", () => {
     expect(applyOpsToSource(SRC, [set("a", "label", undefined)])).toBe(
       "version: 1\nnodes: [{id: a}, {id: b, label: L}]\n",
     );
     expect(converges(SRC, [set("a", "label", undefined)])).toBe(true);
   });
 
-  it("정의+별칭 동시 삭제는 **어느 순서로도** 성공한다", () => {
+  it("deletes the definition and the alias together successfully **in either order**", () => {
     const both = [set("a", "label", undefined), set("b", "label", undefined)];
     const want = "version: 1\nnodes: [{id: a}, {id: b}]\n";
     expect(applyOpsToSource(SRC, both)).toBe(want);
@@ -255,7 +263,7 @@ describe("필드 삭제", () => {
     expect(converges(SRC, both)).toBe(true);
   });
 
-  it("별칭 사이트만 삭제하면 정의는 그대로다", () => {
+  it("leaves the definition as is when only the alias site is deleted", () => {
     expect(applyOpsToSource(SRC, [set("b", "label", undefined)])).toBe(
       "version: 1\nnodes: [{id: a, label: &v L}, {id: b}]\n",
     );
@@ -263,8 +271,8 @@ describe("필드 삭제", () => {
   });
 });
 
-describe("앵커가 없는 문서는 아무것도 달라지지 않는다", () => {
-  it("평범한 치환·삭제·추가", () => {
+describe("changes nothing in a document without anchors", () => {
+  it("plain replacement, deletion and addition", () => {
     const src = "version: 1\nnodes: [{id: a, label: L}, {id: b}]\n";
     expect(applyOpsToSource(src, [set("a", "label", "NEW")])).toBe(
       "version: 1\nnodes: [{id: a, label: NEW}, {id: b}]\n",

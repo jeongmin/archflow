@@ -1,19 +1,19 @@
 /**
- * FilePort — 문서 파일 저장 백엔드 추상화 (WP0 스파이크 ③).
+ * FilePort: abstraction of the document file storage backend (WP0 spike ③).
  *
- * 근거: FSAA(File System Access API)는 Playwright 자동화가 불가하므로(R33 Chromium 전용),
- * E2E/유닛은 인메모리 fake 를 주입하고 FSAA 는 수동 스모크로만 검증한다.
- * 폴링·변경판정(R39: mtime+size, 10회마다 hash)은 이 위의 watchFile() 유틸이 담당하고,
- * FilePort 자체는 read/write/stat 원시 연산만 노출해 테스트를 단순하게 유지한다.
+ * Rationale: FSAA (File System Access API) cannot be automated with Playwright (R33, Chromium only),
+ * so E2E and unit tests inject an in-memory fake and FSAA is verified only by a manual smoke test.
+ * Polling and change detection (R39: mtime+size, hash every 10th time) belong to the watchFile()
+ * utility above this; FilePort itself exposes only the read/write/stat primitives to keep tests simple.
  */
 
-/** 변경 판정용 파일 버전 지문 (R39). */
+/** File version fingerprint for change detection (R39). */
 export interface FileVersion {
-  /** 바이트 길이. */
+  /** Byte length. */
   size: number;
-  /** 수정 시각(ms). 백엔드가 제공 못 하면 생략. */
+  /** Modification time (ms). Omitted if the backend cannot provide it. */
   mtime?: number;
-  /** 콘텐츠 해시. 폴링 10회마다만 계산(비용 절감). */
+  /** Content hash. Computed only every 10th poll (to save cost). */
   hash?: string;
 }
 
@@ -23,17 +23,17 @@ export interface FileReadResult {
 }
 
 export interface FilePort {
-  /** 표시용 파일명 (예: platform.arch.yaml). */
+  /** Display file name (e.g. platform.arch.yaml). */
   readonly name: string;
-  /** 전체 내용 + 버전 읽기. */
+  /** Reads the whole content + version. */
   read(): Promise<FileReadResult>;
-  /** 원자적 쓰기(R31: createWritable→write→close). 새 버전 반환. */
+  /** Atomic write (R31: createWritable→write→close). Returns the new version. */
   write(content: string): Promise<FileVersion>;
-  /** 콘텐츠 로드 없이 버전만 (폴링용). hash 는 옵션 요청 시에만. */
+  /** Version only, without loading content (for polling). hash only when requested by option. */
   stat(opts?: { withHash?: boolean }): Promise<FileVersion>;
 }
 
-/** djb2 — 결정적 경량 콘텐츠 해시 (충돌은 size/mtime 로 보강). */
+/** djb2: deterministic lightweight content hash (collisions are covered by size/mtime). */
 export function hashContent(s: string): string {
   let h = 5381;
   for (let i = 0; i < s.length; i++) {
@@ -43,24 +43,25 @@ export function hashContent(s: string): string {
 }
 
 /**
- * 파일 바이트 → 텍스트. **포트는 `Blob.text()` 를 쓰지 않는다**(백로그 #45).
+ * File bytes → text. **The ports do not use `Blob.text()`** (backlog #45).
  *
- * `Blob.text()` 는 UTF-8 decode 알고리즘을 쓰는데 그것이 **선두 BOM 을 떼어 버린다**(실측: BOM 붙은
- * 바이트를 넣으면 첫 코드포인트가 `v`). 그래서 BOM 으로 시작하는 파일을 열어 저장하면 3바이트가
- * 조용히 사라졌다 — P6(바이트 보존) 위반이고 EOL 문제와는 독립이다.
+ * `Blob.text()` uses the UTF-8 decode algorithm, which **strips the leading BOM** (measured: given
+ * bytes with a BOM, the first code point is `v`). So opening and saving a file starting with a BOM
+ * silently lost 3 bytes: a violation of P6 (byte preservation), independent of the EOL issue.
  *
- * `ignoreBOM: true` 는 "BOM 을 **무시**한다" 가 아니라 "BOM 을 **특별취급하지 않는다"(= 보통 문자로
- * 남긴다)는 뜻이다. 이름이 직관과 반대라 헷갈리기 쉽다.
+ * `ignoreBOM: true` does not mean "**ignore** the BOM" but "**do not treat the BOM specially**" (=
+ * keep it as an ordinary character). The name is counterintuitive and easy to confuse.
  *
- * 파이프라인은 이미 BOM 안전하다(실측): `parseDocument`·`validate` 오류 0 · `roundtrip` 바이트 동일 ·
- * `detectEol`/`readEolInfo` 정상 · 스토어 load→save 바이트 동일 · CodeMirror 는 doc 0번의 보통
- * 문자로 보존(오프셋 중립). 그래서 이 디코딩 한 곳만 고치면 왕복이 성립한다.
+ * The pipeline is already BOM safe (measured): `parseDocument` and `validate` 0 errors · `roundtrip`
+ * byte-identical · `detectEol`/`readEolInfo` fine · store load→save byte-identical · CodeMirror keeps
+ * it as an ordinary character at doc position 0 (offset neutral). So fixing this one decoding spot
+ * makes the round trip hold.
  */
 export async function readBlobText(blob: Blob): Promise<string> {
   return new TextDecoder("utf-8", { ignoreBOM: true }).decode(await blob.arrayBuffer());
 }
 
-/** UTF-8 바이트 길이 (size 계산 — 서로게이트/멀티바이트 안전). */
+/** UTF-8 byte length (for size; safe with surrogates and multibyte). */
 export function byteLength(s: string): number {
   let n = 0;
   for (let i = 0; i < s.length; i++) {
@@ -75,7 +76,7 @@ export function byteLength(s: string): number {
   return n;
 }
 
-/** 두 버전이 "변경됨"인지 (R39: size 또는 mtime 또는 hash 불일치). */
+/** Whether two versions count as "changed" (R39: size, mtime or hash differs). */
 export function versionChanged(a: FileVersion, b: FileVersion): boolean {
   if (a.size !== b.size) return true;
   if (a.mtime != null && b.mtime != null && a.mtime !== b.mtime) return true;
@@ -88,8 +89,8 @@ export interface WatchHandle {
 }
 
 /**
- * 폴링 감시 (R39). setInterval 기반 — 브라우저/노드 공통.
- * 10회마다 hash 를 함께 요청해 mtime 미지원 백엔드에서도 콘텐츠 변경을 잡는다.
+ * Polling watch (R39). Based on setInterval, common to browser and node.
+ * Requests the hash too every 10th time, to catch content changes even on backends without mtime.
  */
 export function watchFile(
   port: FilePort,
@@ -109,11 +110,11 @@ export function watchFile(
       if (last && versionChanged(last, v)) onChange(v);
       last = v;
     } catch {
-      /* 폴링 중 일시 오류는 무시(다음 tick 재시도) */
+      /* transient errors while polling are ignored (retried on the next tick) */
     }
   }, interval);
 
-  // 초기 버전 시드
+  // seed the initial version
   port.stat().then((v) => {
     if (!stopped && !last) last = v;
   }).catch(() => {});

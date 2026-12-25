@@ -1,13 +1,15 @@
 /**
- * 좌표 가드 — MCP 쓰기 도구(`diagram_write`·`diagram_patch`)가 파일을 바꾸기 **전에** 도는 검사
- * (spec ai-feedback-loop §6 "좌표 가드" 표).
+ * Position guard: the check that runs **before** the MCP write tools (`diagram_write`,
+ * `diagram_patch`) change a file (spec ai-feedback-loop §6, "position guard" table).
  *
- * 좌표(`position`·`size`)는 사람이 UI 로 배치한 결과라 에이전트가 만들거나 고치면 안 된다(AGENTS.md §1).
- * 에이전트에게 규칙을 적어 주는 것만으로는 지켜지지 않으므로 소비자 경계에서 기계적으로 막는다.
+ * Positions (`position`, `size`) are the result of a person placing things in the UI, so an agent
+ * must not create or change them (AGENTS.md §1). Writing the rule down for agents is not enough to
+ * enforce it, so it is blocked mechanically at the consumer boundary.
  *
- * 비교는 **원문 문자열 두 개를 각각 파싱한 데이터**로 한다. 노드를 id 로 맞추고(트리 위치가 바뀌어도
- * 같은 노드다), 표기 차이(`[10, 20]` ↔ `{x: 10, y: 20}`, `size: auto` ↔ 생략)는 같은 값으로 본다 —
- * 막으려는 것은 좌표의 **의미** 변경이지 표기가 아니다.
+ * The comparison is made on **the data parsed separately from two source strings**. Nodes are
+ * matched by id (moving within the tree keeps it the same node), and notation differences
+ * (`[10, 20]` ↔ `{x: 10, y: 20}`, `size: auto` ↔ omitted) count as the same value: what is blocked
+ * is a change in the **meaning** of positions, not in notation.
  */
 import { Lexer, parse } from "yaml";
 import { normalizeSize, normalizeVec2, plural } from "@archflow/core";
@@ -17,7 +19,7 @@ export type CoordField = "position" | "size";
 export interface GuardViolation {
   nodeId: string;
   field: CoordField;
-  /** changed = 값이 바뀜 · added = 없던 좌표가 생김 · removed = 남아 있는 노드에서 좌표가 지워짐 */
+  /** changed = value changed · added = a new position · removed = deleted from a surviving node */
   kind: "changed" | "added" | "removed";
   before?: unknown;
   after?: unknown;
@@ -26,7 +28,7 @@ export interface GuardViolation {
 
 export interface GuardResult {
   violations: GuardViolation[];
-  /** 거부하지 않지만 알려야 하는 것(사라진 주석, 부모가 바뀌었는데 남은 position). */
+  /** Things to report without rejecting (lost comments, a position left after a parent change). */
   warnings: string[];
 }
 
@@ -37,10 +39,10 @@ interface NodeInfo {
 }
 
 /**
- * @param before 적용 전 원문(없는 파일을 만드는 경우 `null`)
- * @param after 적용 후 원문
- * @param opts.renames `node.rename` 으로 바뀐 id(옛 id → 새 id). patch 만 넘긴다 — 안 넘기면 이름이
- *   바뀐 노드가 "사라진 노드 + 좌표를 가진 새 노드" 로 보여 거부된다.
+ * @param before source text before the change (`null` when creating a file that does not exist)
+ * @param after source text after the change
+ * @param opts.renames ids changed by `node.rename` (old id → new id). Only patch passes it; without
+ *   it a renamed node looks like "a removed node plus a new node with a position" and is rejected.
  */
 export function guardCoordinates(
   before: string | null,
@@ -54,7 +56,7 @@ export function guardCoordinates(
   const renames = opts.renames ?? new Map<string, string>();
   const forward = (id: string | null): string | null => (id === null ? null : (renames.get(id) ?? id));
 
-  // 새 id → 옛 id (rename 역방향)
+  // new id → old id (rename in reverse)
   const oldIdOf = new Map<string, string>();
   for (const id of oldNodes.keys()) oldIdOf.set(forward(id)!, id);
 
@@ -62,7 +64,7 @@ export function guardCoordinates(
     const oldId = oldIdOf.get(id);
     const prev = oldId === undefined ? undefined : oldNodes.get(oldId);
     if (prev === undefined) {
-      // 새 노드 — 좌표가 하나라도 있으면 만든 것이다.
+      // A new node: if it has any position at all, that position was made up.
       for (const field of ["position", "size"] as const) {
         const v = norm(field, cur[field]);
         if (v !== undefined) {
@@ -86,7 +88,7 @@ export function guardCoordinates(
         }
         continue;
       }
-      // AGENTS.md §3 "계층 변경": 부모가 바뀌면 position 은 옛 부모 기준이라 지우는 것이 맞다.
+      // AGENTS.md §3 "hierarchy changes": position is relative to the old parent, so removing it is right.
       if (field === "position" && parentChanged && b === undefined) continue;
       const kind = a === undefined ? "added" : b === undefined ? "removed" : "changed";
       const verb = kind === "added" ? "added" : kind === "removed" ? "removed" : "changed";
@@ -108,7 +110,7 @@ export function guardCoordinates(
   return { violations, warnings };
 }
 
-/** 원문의 모든 노드(자손 포함)를 id → {부모, 좌표} 로. 파싱이 안 되면 빈 맵(검증 단계가 E000 을 낸다). */
+/** All source nodes (with descendants) as id → {parent, position}. Unparsable: empty map (E000). */
 function collectNodes(source: string): Map<string, NodeInfo> {
   const out = new Map<string, NodeInfo>();
   let data: unknown;
@@ -123,7 +125,7 @@ function collectNodes(source: string): Map<string, NodeInfo> {
       if (raw === null || typeof raw !== "object" || Array.isArray(raw)) continue;
       const n = raw as Record<string, unknown>;
       const id = typeof n.id === "string" ? n.id : undefined;
-      // 중복 id 는 첫 것만 — 어차피 E202 로 검증에서 거부된다.
+      // For duplicate ids only the first counts: validation rejects them with E202 anyway.
       if (id !== undefined && !out.has(id)) out.set(id, { parentId, position: n.position, size: n.size });
       walk(n.children, id ?? parentId);
     }
@@ -132,7 +134,7 @@ function collectNodes(source: string): Map<string, NodeInfo> {
   return out;
 }
 
-/** 표기 차이를 지운 좌표 값. `undefined` = 좌표 없음(`size: auto` 포함). */
+/** Position value with notation differences removed. `undefined` = none (incl. `size: auto`). */
 function norm(field: CoordField, v: unknown): unknown {
   if (v === undefined || v === null) return undefined;
   try {
@@ -143,7 +145,7 @@ function norm(field: CoordField, v: unknown): unknown {
   }
 }
 
-/** 키 순서와 무관한 깊은 비교용 문자열. */
+/** A string for deep comparison independent of key order. */
 function canon(v: unknown): string {
   if (v === undefined) return "undefined";
   if (v === null || typeof v !== "object") return JSON.stringify(v);
@@ -153,8 +155,9 @@ function canon(v: unknown): string {
 }
 
 /**
- * 이전 원문에 있던 주석 가운데 새 원문에 없는 것(다중집합 차). 주석은 YAML 렉서 토큰으로 뽑는다 —
- * 정규식으로 `#` 를 찾으면 따옴표 안의 `#`(EdgeString 의 `#tag`)와 블록 스칼라 본문을 주석으로 오인한다.
+ * Comments that were in the previous source but not in the new one (multiset difference). Comments
+ * are extracted as YAML lexer tokens: looking for `#` with a regex would mistake a `#` inside
+ * quotes (the `#tag` of an EdgeString) and block scalar bodies for comments.
  */
 export function lostComments(before: string, after: string): string[] {
   const remaining = new Map<string, number>();

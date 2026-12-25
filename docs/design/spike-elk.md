@@ -7,50 +7,50 @@ created: 2026-07-24
 updated: 2026-07-24
 status: measured
 type: spike-result
-summary: WP0 ELK 성능 실측 — 500노드/800엣지 layered p50 527ms·p95 635ms (300ms 지침 초과). R38 예산 재설정, R37 스코프 실행·워커·last-good 완화안 확정
+summary: WP0 ELK performance measurement: 500-node/800-edge layered p50 527ms, p95 635ms (over the 300ms guideline). R38 budget reset; R37 scoped execution, worker and last-good mitigations settled
 ---
 
-# 스파이크 ① — ELK 500노드 성능 실측 (R38)
+# Spike ①: ELK 500-node performance measurement (R38)
 
-> 판정 기준(09 §2): "§5 예산표의 TBD가 실측치로 대체됨". → 아래로 대체 완료.
+> Criterion (09 §2): "the TBD in the §5 budget table is replaced by measured values". → Replaced, as below.
 
-## 실측 환경
-- node v25.9.0, elkjs 0.9.3 (`elk.bundled.js`, GWT 컴파일 JS, **메인 스레드 동기 실행**)
-- 알고리즘 `elk.algorithm=layered`, direction RIGHT, `nodeNodeBetweenLayers=80`, `spacing.nodeNode=48`
-- 결정적 그래프(mulberry32 시드), 워밍업 1회 후 15회 측정. 소스: `spikes/elk/src/bench.mjs`
+## Measurement environment
+- node v25.9.0, elkjs 0.9.3 (`elk.bundled.js`, GWT-compiled JS, **runs synchronously on the main thread**)
+- Algorithm `elk.algorithm=layered`, direction RIGHT, `nodeNodeBetweenLayers=80`, `spacing.nodeNode=48`
+- Deterministic graph (mulberry32 seed), 15 measured runs after 1 warm-up. Source: `spikes/elk/src/bench.mjs`
 
-## 결과 (ms)
+## Results (ms)
 
-| 규모 | min | **p50** | **p95** | max |
+| Size | min | **p50** | **p95** | max |
 |------|-----|---------|---------|-----|
 | 100n / 160e | 65.6 | 105.1 | 220.7 | 220.7 |
 | 250n / 400e | 174.5 | 238.0 | 289.9 | 289.9 |
 | **500n / 800e** | 388.5 | **527.5** | **635.0** | 635.0 |
 | 800n / 1300e | 687.2 | 1016.1 | 1165.4 | 1165.4 |
 
-## 해석 — 300ms 지침 초과 (R38 발동)
+## Interpretation: over the 300ms guideline (R38 triggered)
 
-> [!warning] 500노드 전역 layered 는 p50 527ms 로 **00-DESIGN R38 의 상한 지침(300ms)을 초과**한다.
-> 손익분기: **~250노드에서 p50 238ms / p95 290ms** — 250노드 부근이 300ms 예산의 실질 한계.
+> [!warning] Global layered on 500 nodes has p50 527ms, which **exceeds the upper guideline (300ms) of 00-DESIGN R38**.
+> Break-even: **p50 238ms / p95 290ms at ~250 nodes**, so around 250 nodes is the practical limit of a 300ms budget.
 
-이 수치는 "다이어그램 전체를 매 리로드마다 재배치"할 때의 비용이다. 그러나 R37 이 그 경로를 금지한다:
+These figures are the cost of "rearranging the whole diagram on every reload". But R37 forbids that path:
 
-## 채택 결정 (예산 재설정)
+## Adopted decision (budget reset)
 
-1. **ELK 는 좌표 없는 서브트리에만 스코프 실행** (R37 재확인). 정본 문서는 대부분 노드가 `position` 을 갖거나(사람 배치), 좌표 없는 노드는 컨테이너당 수~수십 개다. 전역 500노드 재배치는 "AI 가 좌표 없이 대량 생성한 최초 1회"에만 발생.
-2. **성능 예산 재설정 (09 §5 표의 TBD 확정)**:
-   | 좌표 없는 노드 수 | 예산(리로드→렌더) | UX |
+1. **Run ELK scoped to subtrees without coordinates only** (R37 reaffirmed). In source-of-truth documents most nodes have `position` (placed by a person), and nodes without coordinates number a few to a few dozen per container. A global 500-node rearrangement happens only on "the very first run after AI generated a large batch without coordinates".
+2. **Reset performance budget (fixes the TBD in the 09 §5 table)**:
+   | Nodes without coordinates | Budget (reload → render) | UX |
    |---|---|---|
-   | ≤ 250 | **300ms** | 동기 |
-   | 251–500 | **650ms** | last-good 유지 + 300ms 후 스피너 |
-   | > 500 | best-effort | 스피너 + "대규모 자동배치" 배너, last-good 유지 |
-3. **elkjs 는 Web Worker 로 오프메인 실행** (studio, WP8). 위 수치는 메인 스레드 동기값이므로, 워커 사용 시 **레이턴시는 동일하되 UI 프레임은 블로킹되지 않는다** → 팬/줌 55fps 게이트(09 §5)와 독립.
-4. **채택 옵션 상수는 layout 패키지 1곳**(R36 `layoutFingerprint`)에 고정: 위 4개 옵션 + `elk.layered.considerModelOrder=NODES_AND_EDGES`(배열 순서 힌트 존중).
-5. 300ms 초과 지속 시 R38 절차대로 **last-good 렌더 유지 + 스피너**; 좌표 baking 권유 배너로 다음 리로드부터 ELK 스킵 유도.
+   | ≤ 250 | **300ms** | synchronous |
+   | 251–500 | **650ms** | keep last-good + spinner after 300ms |
+   | > 500 | best-effort | spinner + "large auto layout" banner, keep last-good |
+3. **Run elkjs off the main thread in a Web Worker** (studio, WP8). The figures above are synchronous main-thread values, so with a worker **latency is the same but UI frames are not blocked** → independent of the 55fps pan/zoom gate (09 §5).
+4. **The adopted option constants** are fixed in one place in the layout package (R36 `layoutFingerprint`): the 4 options above + `elk.layered.considerModelOrder=NODES_AND_EDGES` (respects the array order hint).
+5. If it stays over 300ms, follow the R38 procedure: **keep the last-good render + spinner**; a banner suggesting coordinate baking steers toward skipping ELK from the next reload.
 
-## layout 패키지로 넘길 계약
-- `layoutFingerprint(options)` 해시로 옵션 변경 감지 → 골든 무효화.
-- `layout(subtree)` 는 좌표 있는 형제를 fixed(interactive)로 두고 좌표 없는 노드만 배치 후 **원본 좌표 강제 덮어쓰기 + AABB 밀어내기**(R36, 처리 순서 = 문서 순서).
+## Contract handed to the layout package
+- Detect option changes with a `layoutFingerprint(options)` hash → invalidates goldens.
+- `layout(subtree)` keeps siblings with coordinates fixed (interactive), places only the nodes without coordinates, then **forcibly overwrites with the original coordinates + AABB push-apart** (R36, processing order = document order).
 
 ## Related Documents
-- [[00-DESIGN]] R36·R37·R38 · [[09-verification]] §5 성능 게이트 · [[spike-rf-hit]]
+- [[00-DESIGN]] R36·R37·R38 · [[09-verification]] §5 performance gate · [[spike-rf-hit]]

@@ -1,15 +1,17 @@
 /**
- * 좌측 팔레트 — 노드를 만드는 진입점(03-ux §1.1 w=248, §1.3 2탭).
+ * Left palette: the entry point for creating nodes (03-ux §1.1 w=248, §1.3 two tabs).
  *
- * 이게 없던 동안 노드를 추가하는 유일한 방법이 **소스를 직접 타이핑하는 것**이었다. 캔버스에는
- * 생성 진입점이 아예 없었다.
+ * Without it, the only way to add a node was **to type the source by hand**. The canvas had no
+ * creation entry point at all.
  *
- * 지금 있는 것: 탭A `기본` 섹션 · 하단 고정 **연결 도구**(§8.1) · 탭B **아웃라인**(트리 + 재부모화
- * DnD + 엣지 목록, `OutlineTab.tsx`). 남은 것은 아이콘 카탈로그(AWS·일반)·variant 프리셋·퍼지
- * 검색이고, 카탈로그는 항목 수만 늘리는 일이라 이 골격 위에 얹으면 된다.
+ * Present now: tab A `Basic` section, the **connect tool** pinned at the bottom (§8.1), and tab B
+ * **outline** (tree + reparenting DnD + edge list, `OutlineTab.tsx`). What remains is the icon catalog
+ * (AWS, general), variant presets and fuzzy search; the catalog only adds items, so it can go on top
+ * of this skeleton.
  *
- * 생성 방법 두 가지(§1.3): **드래그 → 드롭 위치**, **클릭 → 뷰포트 중앙**. 드롭은 HTML5 DnD 로
- * 넘긴다 — 좌표를 flow 좌표로 바꾸는 것은 ReactFlowProvider 안에서만 가능해서 캔버스가 받는다.
+ * Two ways to create (§1.3): **drag → drop position**, **click → viewport center**. The drop is passed
+ * on via HTML5 DnD: converting coordinates to flow coordinates is only possible inside
+ * ReactFlowProvider, so the canvas receives it.
  */
 import { memo, useState } from "react";
 import { ACCENT, INK, LINE, SURFACE } from "@archflow/core";
@@ -19,32 +21,33 @@ import { KindPicker } from "./KindPicker.js";
 import { OutlineTab, type OutlineTabProps } from "./OutlineTab.js";
 import { muted, rowLabel } from "./inspectorShell.js";
 
-/** §1.1 이 규정한 폭. */
+/** The width specified by §1.1. */
 export const PALETTE_WIDTH = 248;
 
 export interface PaletteProps {
-  /** 클릭 생성 — 뷰포트 중앙에 만든다. 드롭 경로와 같은 `key` 계약을 쓴다. */
+  /** Click creation: create at the viewport center, with the same `key` contract as the drop path. */
   onCreate(key: string, at: null): void;
-  /** 연결 도구 상태(§8.1) — `null` = 꺼짐. 캔버스와 같은 상태를 본다. */
+  /** Connect tool state (§8.1): `null` = off. Sees the same state as the canvas. */
   connect: ConnectMode | null;
   onToggleConnect(): void;
   onSelectKind(kind: string): void;
   /**
-   * 문서가 정의한 kind 목록. **App 에서 메모해 넘겨야** 한다 — 매 렌더 새 배열이면 이 컴포넌트의
-   * `memo` 가 무력해진다(노드 드래그 중 초당 60회 리렌더).
+   * The list of kinds the document defines. **App must memoize it**: a new array on every render makes
+   * this component's `memo` useless (60 re-renders per second while dragging a node).
    */
   kinds: readonly KindOption[];
-  /** 탭B 아웃라인(§1.3)이 필요한 것 전부 — 문서·씬·선택·캔버스 명령 통로. */
+  /** Everything tab B outline (§1.3) needs: document, scene, selection, canvas command channel. */
   outline: OutlineTabProps;
 }
 
 type Tab = "nodes" | "outline";
 
 /**
- * `memo` 인 이유: 이 컴포넌트는 스토어에서 아무것도 읽지 않는데(항목은 모듈 상수) App 이
- * 리렌더될 때마다 — **노드를 드래그하는 동안 초당 60번** — 통째로 다시 렌더됐다. 지금은 타일이
- * 5개라 무해하지만 §1.3 아이콘 카탈로그(수백 항목)가 붙으면 바뀔 수 없는 서브트리에 프레임 예산을
- * 쓴다. `onCreate` 가 안정 참조여야 효과가 있다(App 이 `[store]` deps 로 고정한다).
+ * Why `memo`: this component reads nothing from the store (items are module constants), yet it
+ * re-rendered whole on every App re-render, **60 times a second while dragging a node**. With 5 tiles
+ * now it is harmless, but once the §1.3 icon catalog (hundreds of items) lands, frame budget is spent
+ * on a subtree that cannot change. `onCreate` must be a stable reference for this to work (App pins it
+ * with `[store]` deps).
  */
 function PaletteImpl({ onCreate, connect, onToggleConnect, onSelectKind, kinds, outline }: PaletteProps) {
   const [tab, setTab] = useState<Tab>("nodes");
@@ -72,18 +75,19 @@ function PaletteImpl({ onCreate, connect, onToggleConnect, onSelectKind, kinds, 
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 10 }}>
         {tab === "nodes" ? <NodesTab onCreate={onCreate} /> : <OutlineTab {...outline} />}
       </div>
-      {/* §1.3 "하단 고정: 연결 도구(E)" — 탭과 무관하게 항상 같은 자리에 있다. */}
+      {/* §1.3 "pinned at the bottom: connect tool (E)": same place regardless of the tab. */}
       <ConnectTool connect={connect} onToggle={onToggleConnect} onSelectKind={onSelectKind} kinds={kinds} />
     </aside>
   );
 }
 
 /**
- * 연결 도구(§8.1) — 토글 버튼 + 활성 시 kind 스와치.
+ * Connect tool (§8.1): toggle button + kind swatches when active.
  *
- * kind 선택이 여기 있는 이유: 만들 엣지의 kind 를 **미리** 정해야 한다. 인스펙터의 kind 편집은
- * 아직 없으므로(§8.2 미구현) 만든 뒤에 바꿀 방법이 없다 — 기본 kind 로만 만들 수 있으면 회색 선을
- * 잔뜩 만든 뒤 소스를 손으로 고쳐야 한다.
+ * Why kind selection is here: the kind of the edge to make must be chosen **in advance**. The
+ * inspector cannot edit kind yet (§8.2 not implemented), so there is no way to change it afterwards:
+ * if only the default kind could be made, you would draw many grey lines and then fix the source by
+ * hand.
  */
 function ConnectTool({
   connect,
@@ -103,7 +107,7 @@ function ConnectTool({
         <>
           <div style={{ ...rowLabel, marginTop: 0 }}>kind (Tab to cycle)</div>
           <div style={{ marginBottom: 8 }}>
-            {/* 색 견본 칩은 엣지 인스펙터(§8.2)와 **같은 부품**이다 — 두 벌이면 결이 갈린다. */}
+            {/* The color chip is **the same part** as the edge inspector (§8.2): two copies would drift. */}
             <KindPicker kinds={kinds} active={connect.kind} onPick={onSelectKind} />
           </div>
         </>
@@ -195,9 +199,10 @@ Dropping it on a container makes it a child.
 }
 
 /**
- * `memo` 가 여기로 내려왔다. 팔레트가 탭B 를 위해 **문서 데이터를 받게 되면서** `Palette` 의 memo 는
- * 매 recompute 에 무효가 된다(트리가 갱신되어야 하므로 그것이 옳다). 보호해야 할 대상은 바뀔 수 없는
- * 노드 카탈로그이므로 안쪽에서 지킨다 — §1.3 아이콘 카탈로그(수백 항목)가 붙을 자리다.
+ * `memo` moved down here. Since the palette now **receives document data** for tab B, the memo of
+ * `Palette` is invalidated on every recompute (correct, since the tree must update). What needs
+ * protection is the node catalog, which cannot change, so it is protected inside. This is where the
+ * §1.3 icon catalog (hundreds of items) will go.
  */
 const NodesTab = memo(NodesTabImpl);
 
@@ -210,12 +215,12 @@ function Tile({ item, onCreate }: { item: PaletteItem } & Pick<PaletteProps, "on
       onClick={() => onCreate(item.key, null)}
       onDragStart={(e) => {
         e.dataTransfer.setData(PALETTE_DND_MIME, item.key);
-        // text/plain 도 같이 — 일부 브라우저가 커스텀 MIME 만으로는 드래그를 시작하지 않는다.
+        // text/plain too: some browsers do not start a drag with only a custom MIME.
         e.dataTransfer.setData("text/plain", item.key);
         e.dataTransfer.effectAllowed = "copy";
       }}
-      // hover/focus 는 CSS 로 — 인라인 스타일로는 `:focus-visible` 을 표현할 수 없어 키보드
-      // 사용자에게 아무 피드백이 없었다(styles.css 가 이미 그 탈출구로 쓰이고 있다).
+      // hover/focus via CSS: inline styles cannot express `:focus-visible`, so keyboard users got no
+      // feedback at all (styles.css is already used as that escape hatch).
       className="af-palette-tile"
       style={{
         display: "flex",
@@ -229,7 +234,7 @@ function Tile({ item, onCreate }: { item: PaletteItem } & Pick<PaletteProps, "on
         fontFamily: "inherit",
       }}
     >
-      {/* §1.3 은 48×48 아이콘을 규정한다 — 카탈로그가 붙기 전까지는 같은 크기의 글리프 타일. */}
+      {/* §1.3 specifies 48×48 icons; until the catalog lands, glyph tiles of the same size. */}
       <span style={{ fontSize: 26, lineHeight: "48px", height: 48, color: INK.body }}>{item.glyph}</span>
       <span style={{ fontSize: 11, color: INK.strong }}>{item.label}</span>
     </button>

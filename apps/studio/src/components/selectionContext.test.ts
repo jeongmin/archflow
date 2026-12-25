@@ -1,16 +1,17 @@
 /**
- * 선택 컨텍스트 — §3.1 클릭 규칙 · §3.3 진입/탈출 · `Tab`/`Mod+A`/러버밴드 (#61 Phase 1).
+ * Selection context: the §3.1 click rules, §3.3 enter/exit, `Tab`/`Mod+A`/rubber band (#61 Phase 1).
  *
- * **픽스처로 고정한다.** 클릭 규칙은 "무엇이 선택되는가" 를 바꾸는 규칙이라, 합성 문서로만 테스트하면
- * 실제 문서에서의 결과(= 사용자가 겪는 것)를 아무도 안 지킨다. 픽스처 트리:
+ * **Pinned with the fixture.** The click rules change "what gets selected", so testing only with
+ * synthetic documents would leave nobody guarding the result on a real document (= what the user
+ * experiences). Fixture tree:
  *
- *   루트 ─ user · vpn · cloud
+ *   root ─ user · vpn · cloud
  *          cloud ─ app-server · crm-server · rds · llm-path
  *                     app-server ─ nginx · svcs · sso
- *                               svcs ─ shop · blog · wiki · chat   (row 밴드)
+ *                               svcs ─ shop · blog · wiki · chat   (row band)
  *
- * 그래서 §3.1 이 예로 든 상황이 실제로 존재한다: 루트에서 `blog` 을 클릭하면 `blog` 이 아니라
- * **`cloud`** 가 선택된다(직계 자식까지 끌어올림).
+ * So the situation in the §3.1 example really exists: clicking `blog` at the root selects
+ * **`cloud`**, not `blog` (lifted to the direct child).
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
@@ -49,8 +50,9 @@ let doc: ArchDoc;
 beforeAll(async () => {
   store = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
   await store.load(FIXTURE);
-  // 픽스처는 `auth-view … default: true` 로 열린다(#75). 그 뷰는 others=dim 이라 숨김은 없지만,
-  // 컨텍스트는 화면 개념이므로 **전체 뷰**를 기준으로 고정한다 — 뷰별 차이는 따로 테스트한다.
+  // The fixture opens with `auth-view … default: true` (#75). That view has others=dim, so nothing is
+  // hidden, but context is a screen concept, so it is pinned to the **all view**; differences per view
+  // are tested separately.
   await store.setActiveView(null);
   scene = store.getState().scene!;
   doc = store.getState().doc!;
@@ -59,58 +61,58 @@ beforeAll(async () => {
 const node = (id: string): SelectionTarget => ({ kind: "node", id });
 const ids = (ts: readonly SelectionTarget[]): string[] => ts.map((t) => t.id);
 
-describe("directChildren — 컨텍스트의 직계 자식", () => {
-  it("루트 컨텍스트는 최상위 노드 셋", () => {
+describe("directChildren: direct children of the context", () => {
+  it("the root context is the three top-level nodes", () => {
     expect(directChildren(scene, null).map((n) => n.id)).toEqual(["user", "vpn", "cloud"]);
   });
 
-  it("컨테이너는 자기 자식만 — 자손은 아니다", () => {
+  it("a container gives only its own children, not descendants", () => {
     expect(directChildren(scene, "app-server").map((n) => n.id)).toEqual(["nginx", "svcs", "sso"]);
   });
 
-  it("row 밴드의 자식은 문서 순서를 지킨다 — Tab 이 이 순서에 의존한다(§3.1)", () => {
+  it("children of a row band keep document order: Tab depends on this order (§3.1)", () => {
     expect(directChildren(scene, "svcs").map((n) => n.id)).toEqual(["shop", "blog", "wiki", "chat"]);
   });
 
-  it("리프는 자식이 없다", () => {
+  it("a leaf has no children", () => {
     expect(directChildren(scene, "nginx")).toEqual([]);
   });
 
-  it("scene 이 없으면 빈 배열 — 부팅 중 호출을 방어한다", () => {
+  it("returns an empty array without a scene: guards calls during boot", () => {
     expect(directChildren(null, null)).toEqual([]);
   });
 });
 
-describe("§3.1 클릭 규칙 — 컨텍스트의 직계 자식까지 끌어올린다", () => {
-  it("루트에서 blog 을 클릭하면 cloud 가 선택된다 — 스펙의 그 예다", () => {
+describe("§3.1 click rule: lifts up to the direct children of the context", () => {
+  it("clicking blog at the root selects cloud: the example from the spec", () => {
     const r = resolveClick({ scene, contextId: null, hit: node("blog") });
     expect(r.target).toEqual(node("cloud"));
     expect(r.contextId).toBeNull();
     expect(r.contextChanged).toBe(false);
   });
 
-  it("루트에서 최상위 노드를 클릭하면 그대로 — 끌어올릴 곳이 없다", () => {
+  it("clicking a top-level node at the root keeps it: nowhere to lift", () => {
     expect(resolveClick({ scene, contextId: null, hit: node("vpn") }).target).toEqual(node("vpn"));
   });
 
-  it("app-server 안에서 blog 을 클릭하면 svcs 가 선택된다 — 한 칸만 올라간다", () => {
+  it("clicking blog inside app-server selects svcs: up only one level", () => {
     const r = resolveClick({ scene, contextId: "app-server", hit: node("blog") });
     expect(r.target).toEqual(node("svcs"));
     expect(r.contextChanged).toBe(false);
   });
 
-  it("svcs 안에서 blog 을 클릭하면 blog 이 선택된다 — 직계 자식이다", () => {
+  it("clicking blog inside svcs selects blog: a direct child", () => {
     expect(resolveClick({ scene, contextId: "svcs", hit: node("blog") }).target).toEqual(node("blog"));
   });
 
-  it("Alt+클릭(deep)은 컨텍스트를 무시하고 히트한 것을 그대로 준다 — R42", () => {
+  it("Alt+click (deep) ignores the context and returns the hit itself: R42", () => {
     const r = resolveClick({ scene, contextId: null, hit: node("blog"), deep: true });
     expect(r.target).toEqual(node("blog"));
-    expect(r.contextId).toBeNull(); // 컨텍스트는 안 옮긴다
+    expect(r.contextId).toBeNull(); // The context does not move
     expect(r.contextChanged).toBe(false);
   });
 
-  it("엣지 클릭은 컨텍스트도 대상도 손대지 않는다", () => {
+  it("an edge click touches neither context nor target", () => {
     const hit: SelectionTarget = { kind: "edge", id: "user->vpn~0" };
     const r = resolveClick({ scene, contextId: "svcs", hit });
     expect(r.target).toEqual(hit);
@@ -118,35 +120,35 @@ describe("§3.1 클릭 규칙 — 컨텍스트의 직계 자식까지 끌어올�
   });
 });
 
-describe("§3.3 컨텍스트 밖 클릭 — 그 요소의 부모로 자동 전환", () => {
-  it("svcs 안에서 형제 nginx 를 클릭하면 컨텍스트가 app-server 로 옮겨지고 nginx 가 선택된다", () => {
+describe("§3.3 click outside the context: switches automatically to that element's parent", () => {
+  it("clicking the sibling nginx inside svcs moves the context to app-server and selects nginx", () => {
     const r = resolveClick({ scene, contextId: "svcs", hit: node("nginx") });
     expect(r.contextId).toBe("app-server");
     expect(r.target).toEqual(node("nginx"));
     expect(r.contextChanged).toBe(true);
   });
 
-  it("옮긴 컨텍스트에서 다시 보면 대상은 직계 자식이다 — 규칙이 자기와 어긋나지 않는다", () => {
+  it("seen again from the moved context, the target is a direct child: the rule agrees with itself", () => {
     const r = resolveClick({ scene, contextId: "svcs", hit: node("nginx") });
     const again = resolveClick({ scene, contextId: r.contextId, hit: r.target });
     expect(again.target).toEqual(r.target);
     expect(again.contextChanged).toBe(false);
   });
 
-  it("컨텍스트 자신을 클릭하면 한 칸 밖으로 나온다 — 자기 자신은 자기 자손이 아니다", () => {
+  it("clicking the context itself goes out one level: it is not its own descendant", () => {
     const r = resolveClick({ scene, contextId: "svcs", hit: node("svcs") });
     expect(r.contextId).toBe("app-server");
     expect(r.target).toEqual(node("svcs"));
     expect(r.contextChanged).toBe(true);
   });
 
-  it("멀리 있는 것을 클릭하면 그 부모로 간다 — 한 칸씩 나오지 않는다", () => {
+  it("clicking something far away goes to its parent: not one level at a time", () => {
     const r = resolveClick({ scene, contextId: "svcs", hit: node("bedrock") });
     expect(r.contextId).toBe("llm-path");
     expect(r.target).toEqual(node("bedrock"));
   });
 
-  it("최상위 노드를 클릭하면 루트로 돌아온다", () => {
+  it("clicking a top-level node returns to the root", () => {
     const r = resolveClick({ scene, contextId: "svcs", hit: node("user") });
     expect(r.contextId).toBeNull();
     expect(r.target).toEqual(node("user"));
@@ -154,36 +156,36 @@ describe("§3.3 컨텍스트 밖 클릭 — 그 요소의 부모로 자동 전�
 });
 
 describe("hoistToContext / isInContext", () => {
-  it("루트 컨텍스트는 보이는 전부를 자손으로 담는다", () => {
+  it("the root context holds everything visible as descendants", () => {
     expect(isInContext(scene, null, "blog")).toBe(true);
     expect(isInContext(scene, null, "cloud")).toBe(true);
   });
 
-  it("자기 자신은 자손이 아니다", () => {
+  it("a node is not its own descendant", () => {
     expect(isInContext(scene, "svcs", "svcs")).toBe(false);
   });
 
-  it("조상은 자손이 아니다", () => {
+  it("an ancestor is not a descendant", () => {
     expect(isInContext(scene, "svcs", "app-server")).toBe(false);
   });
 
-  it("컨텍스트 밖은 끌어올릴 수 없다 — null", () => {
+  it("cannot lift from outside the context: null", () => {
     expect(hoistToContext(scene, "svcs", "nginx")).toBeNull();
     expect(hoistToContext(scene, "svcs", "svcs")).toBeNull();
   });
 
-  it("여러 단계도 한 번에 올린다", () => {
+  it("lifts several levels at once", () => {
     expect(hoistToContext(scene, null, "bedrock")).toBe("cloud");
     expect(hoistToContext(scene, "cloud", "bedrock")).toBe("llm-path");
   });
 });
 
-describe("§3.3 진입 — 거부 사유가 화면 상태를 말한다", () => {
-  it("컨테이너에는 들어간다", () => {
+describe("§3.3 enter: the rejection reason describes the screen state", () => {
+  it("enters a container", () => {
     expect(enterContext(scene, "svcs", null)).toEqual({ ok: true, contextId: "svcs" });
   });
 
-  it("리프는 거부하고 사유를 leaf 로 남긴다 — #66 라벨 편집이 그 갈래를 쓴다", () => {
+  it("rejects a leaf with reason leaf: the #66 label editing uses that branch", () => {
     const r = enterContext(scene, "nginx", null);
     expect(r.ok).toBe(false);
     if (!r.ok) {
@@ -192,19 +194,19 @@ describe("§3.3 진입 — 거부 사유가 화면 상태를 말한다", () => {
     }
   });
 
-  it("이미 그 안이면 거부한다", () => {
+  it("rejects if already inside", () => {
     const r = enterContext(scene, "svcs", "svcs");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("same");
   });
 
-  it("없는 id 는 거부한다", () => {
+  it("rejects a missing id", () => {
     const r = enterContext(scene, "nope", null);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("notfound");
   });
 
-  it("접힌 컨테이너는 거부하고 Mod+. 를 안내한다 — R24 가 collapse 를 그쪽에 배정했다", async () => {
+  it("rejects a collapsed container and points to Mod+.: R24 assigned collapse there", async () => {
     const s2 = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
     await s2.load(FIXTURE);
     await s2.setActiveView(null);
@@ -219,18 +221,19 @@ describe("§3.3 진입 — 거부 사유가 화면 상태를 말한다", () => {
   });
 });
 
-describe("§3.1 더블클릭 = 한 단계 진입 + 커서 아래 자식 선택", () => {
-  it("루트에서 깊은 컨테이너를 더블클릭해도 **한 칸만** 내려간다", () => {
-    // RF 는 커서 아래 가장 깊은 노드를 준다(컨테이너 몸통이 클릭을 흡수) — 실측으로 루트에서 `svcs`
-    // 를 더블클릭하면 브레드크럼이 단번에 4단이 됐다. 진입은 컨텍스트의 직계 자식까지만이다.
+describe("§3.1 double click = enter one level + select the child under the cursor", () => {
+  it("double clicking a deep container at the root goes down **only one level**", () => {
+    // RF gives the deepest node under the cursor (the container body absorbs clicks). Measured: double
+    // clicking `svcs` at the root jumped the breadcrumb to 4 levels at once. Entry goes only as far as a
+    // direct child of the context.
     const p = planContextEntry({ scene, contextId: null, hitId: "svcs" });
     expect(p.ok).toBe(true);
     if (!p.ok) return;
     expect(p.contextId).toBe("cloud");
-    expect(p.select).toEqual(node("app-server")); // 그 스코프에서 커서 아래 자식
+    expect(p.select).toEqual(node("app-server")); // The child under the cursor in that scope
   });
 
-  it("반복하면 한 칸씩 내려간다 — Esc 가 한 칸씩 나오는 것과 대칭", () => {
+  it("repeating goes down one level at a time, symmetric with Esc coming out one level at a time", () => {
     const steps: Array<string | null> = [];
     let ctx: ContextId = null;
     for (let i = 0; i < 3; i++) {
@@ -242,35 +245,35 @@ describe("§3.1 더블클릭 = 한 단계 진입 + 커서 아래 자식 선택",
     expect(steps).toEqual(["cloud", "app-server", "svcs"]);
   });
 
-  it("직계 자식 컨테이너를 더블클릭하면 그것으로 들어가고 안의 자식은 안 고른다", () => {
+  it("double clicking a direct child container enters it and does not select a child inside", () => {
     const p = planContextEntry({ scene, contextId: "app-server", hitId: "svcs" });
     expect(p.ok).toBe(true);
     if (!p.ok) return;
     expect(p.contextId).toBe("svcs");
-    expect(p.select).toBeNull(); // 히트 자신이 진입 대상이라 그 안에 "커서 아래 자식" 이 없다
+    expect(p.select).toBeNull(); // The hit itself is the entry target, so there is no "child under the cursor" inside it
   });
 
-  it("리프를 더블클릭하면 거부한다 — 라벨 편집(#66)의 자리다", () => {
+  it("rejects double clicking a leaf: the place for label editing (#66)", () => {
     const p = planContextEntry({ scene, contextId: "svcs", hitId: "blog" });
     expect(p.ok).toBe(false);
     if (p.ok) return;
     expect(p.reason).toBe("leaf");
   });
 
-  it("컨텍스트 밖을 더블클릭하면 스코프를 옮긴 뒤 그 기준으로 한 칸 들어간다", () => {
-    // svcs 안에서 bedrock(llm-path 의 자식)을 더블클릭 → 클릭 규칙이 llm-path 로 옮기고,
-    // 그 스코프에서 bedrock 은 리프라 진입은 거부된다(선택은 클릭이 이미 처리한다).
+  it("double clicking outside the context moves the scope, then enters one level from there", () => {
+    // Double click bedrock (child of llm-path) inside svcs → the click rule moves to llm-path,
+    // and in that scope bedrock is a leaf so entry is rejected (the click already handled selection).
     const p = planContextEntry({ scene, contextId: "svcs", hitId: "bedrock" });
     expect(p.ok).toBe(false);
     if (p.ok) return;
     expect(p.reason).toBe("leaf");
   });
 
-  it("컨텍스트 밖 컨테이너를 더블클릭하면 그 컨테이너로 들어간다", () => {
+  it("double clicking a container outside the context enters that container", () => {
     const p = planContextEntry({ scene, contextId: "svcs", hitId: "apigw" });
-    // apigw 는 llm-path 의 리프다 → 클릭 규칙이 llm-path 로 옮기고 apigw 는 리프라 거부.
+    // apigw is a leaf of llm-path → the click rule moves to llm-path and apigw is rejected as a leaf.
     expect(p.ok).toBe(false);
-    // 반면 llm-path 자체를 더블클릭하면 들어간다.
+    // Double clicking llm-path itself, on the other hand, enters it.
     const q = planContextEntry({ scene, contextId: "svcs", hitId: "llm-path" });
     expect(q.ok).toBe(true);
     if (!q.ok) return;
@@ -279,46 +282,49 @@ describe("§3.1 더블클릭 = 한 단계 진입 + 커서 아래 자식 선택",
 });
 
 describe("exitContext / contextChain", () => {
-  it("한 단계씩 밖으로, 끝은 루트", () => {
+  it("out one level at a time, ending at the root", () => {
     expect(exitContext(scene, "svcs")).toBe("app-server");
     expect(exitContext(scene, "app-server")).toBe("cloud");
     expect(exitContext(scene, "cloud")).toBeNull();
     expect(exitContext(scene, null)).toBeNull();
   });
 
-  it("체인은 바깥에서 안으로, 자신이 마지막 — 루트 세그먼트는 포함하지 않는다(§1.4)", () => {
+  it("the chain goes from outside in, itself last, with no root segment (§1.4)", () => {
     expect(contextChain(scene, "svcs")).toEqual(["cloud", "app-server", "svcs"]);
     expect(contextChain(scene, "cloud")).toEqual(["cloud"]);
     expect(contextChain(scene, null)).toEqual([]);
   });
 });
 
-describe("pruneContext — 죽은 컨텍스트를 가장 가까운 유효 조상으로", () => {
-  it("살아 있는 컨테이너는 그대로", () => {
+describe("pruneContext: a dead context goes to the nearest valid ancestor", () => {
+  it("a live container stays as is", () => {
     expect(pruneContext(doc, scene, "svcs")).toBe("svcs");
   });
 
-  it("지워진 노드는 조상으로 내려간다 — scene 에 없으니 문서에서 체인을 읽는다", async () => {
+  it("a deleted node falls back to an ancestor: not in the scene, so the chain is read from the document", async () => {
     const s2 = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
     await s2.load(FIXTURE);
     await s2.setActiveView(null);
     const before = s2.getState().doc!;
-    // **맨 `node.remove` 로는 지울 수 없다** — `svcs` 를 가리키는 엣지가 고아가 되어 원자 dispatch 가
-    // 통째로 되돌린다(실측: dispatch=false, scene 에 svcs 가 그대로). 앱의 실제 경로인 삭제 플래너를
-    // 쓴다 — 이 함정 자체가 `pruneContext` 가 삭제 전 문서를 받아야 하는 이유의 일부다.
+    // **A bare `node.remove` cannot delete it**: the edges pointing to `svcs` would be orphaned, so the
+    // atomic dispatch reverts everything (measured: dispatch=false, svcs still in the scene). This uses
+    // the delete planner, the app's real path. This trap is part of why `pruneContext` must receive the
+    // document from before deletion.
     const plan = planDeletion({ model: s2.getState().model, scene: s2.getState().scene, nodeIds: ["svcs"], edgeIds: [] });
     expect("ops" in plan).toBe(true);
     if (!("ops" in plan)) return;
     expect(await s2.dispatch(plan.ops)).toBe(true);
     expect(s2.getState().scene!.nodes.some((n) => n.id === "svcs")).toBe(false);
 
-    // 문서에서 사라졌으므로 **삭제 전 문서**로 체인을 읽어야 조상을 알 수 있다 — App 이 그렇게 부른다.
+    // It is gone from the document, so the chain must be read from the **pre-delete document** to find the
+    // ancestors. App calls it that way.
     expect(pruneContext(before, s2.getState().scene!, "svcs")).toBe("app-server");
-    // 삭제 후 문서로 읽으면 체인이 없어 루트로 내려간다 — 안전한 폴백이고, 그래서 순서가 중요하다.
+    // Read from the post-delete document there is no chain, so it falls to the root: a safe fallback,
+    // which is why the order matters.
     expect(pruneContext(s2.getState().doc, s2.getState().scene!, "svcs")).toBeNull();
   });
 
-  it("접히면 그 조상으로 내려간다 — 접힌 것 안에는 고를 것이 없다", async () => {
+  it("falls back to the ancestor when collapsed: there is nothing to pick inside a collapsed one", async () => {
     const s2 = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
     await s2.load(FIXTURE);
     await s2.setActiveView(null);
@@ -326,19 +332,20 @@ describe("pruneContext — 죽은 컨텍스트를 가장 가까운 유효 조상
     expect(pruneContext(s2.getState().doc, s2.getState().scene!, "svcs")).toBe("app-server");
   });
 
-  it("리프에 **머무르지** 않고 가장 가까운 살아 있는 컨테이너로 내려간다", () => {
-    // `enterContext` 가 리프를 거부하므로 정상 경로로는 생기지 않는 상태다. 그래도 들고 있게 되면
-    // (외부 리로드로 컨테이너가 리프가 되는 경우) 루트까지 튕기는 것보다 부모 컨테이너가 가깝다.
+  it("does not **stay** on a leaf but falls back to the nearest live container", () => {
+    // `enterContext` rejects leaves, so this state does not arise on normal paths. Still, if it is held
+    // (an external reload turning a container into a leaf), the parent container is closer than bouncing
+    // to the root.
     expect(pruneContext(doc, scene, "nginx")).toBe("app-server");
   });
 
-  it("최상위 리프면 루트로 — 올라갈 컨테이너가 없다", () => {
+  it("a top-level leaf goes to the root: there is no container to go up to", () => {
     expect(pruneContext(doc, scene, "user")).toBeNull();
   });
 
-  it("가장 가까운 조상도 무효면 **그것을 건너뛴다** — 한 칸만 보고 멈추지 않는다", async () => {
-    // `svcs` 안에 있는데 그 부모 `app-server` 가 접히면: svcs 도 숨고 app-server 는 컨테이너이지만
-    // **접혀 있어** 들어갈 수 없다. 그러면 그 위 `cloud` 까지 올라가야 한다.
+  it("**skips** the nearest ancestor if it is invalid too: does not stop after one level", async () => {
+    // Inside `svcs`, if its parent `app-server` collapses: svcs is hidden too, and app-server is a
+    // container but **collapsed**, so it cannot be entered. Then it must go up to `cloud` above.
     const s2 = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
     await s2.load(FIXTURE);
     await s2.setActiveView(null);
@@ -348,109 +355,109 @@ describe("pruneContext — 죽은 컨텍스트를 가장 가까운 유효 조상
     expect(pruneContext(s2.getState().doc, sc, "svcs")).toBe("cloud");
   });
 
-  it("루트는 언제나 유효하다", () => {
+  it("the root is always valid", () => {
     expect(pruneContext(doc, scene, null)).toBeNull();
   });
 });
 
-describe("§3.1 Tab / Shift+Tab — 컨텍스트 안 형제 순환", () => {
+describe("§3.1 Tab / Shift+Tab: cycles siblings within the context", () => {
   const sel = (id?: string): SelectionTarget[] => (id === undefined ? [] : [node(id)]);
 
-  it("선택이 없으면 첫 형제부터", () => {
+  it("starts from the first sibling with no selection", () => {
     expect(cycleSibling(scene, "svcs", sel(), 1)).toBe("shop");
   });
 
-  it("Shift+Tab 은 마지막 형제부터", () => {
+  it("Shift+Tab starts from the last sibling", () => {
     expect(cycleSibling(scene, "svcs", sel(), -1)).toBe("chat");
   });
 
-  it("문서 순서로 다음", () => {
+  it("next in document order", () => {
     expect(cycleSibling(scene, "svcs", sel("shop"), 1)).toBe("blog");
     expect(cycleSibling(scene, "svcs", sel("blog"), 1)).toBe("wiki");
   });
 
-  it("끝에서 돌아온다", () => {
+  it("wraps around at the end", () => {
     expect(cycleSibling(scene, "svcs", sel("chat"), 1)).toBe("shop");
     expect(cycleSibling(scene, "svcs", sel("shop"), -1)).toBe("chat");
   });
 
-  it("선택이 컨텍스트 밖이면 기준점을 새로 잡는다 — 첫 Tab 이 무동작으로 보이지 않게", () => {
+  it("picks a new anchor if the selection is outside the context, so the first Tab is not a no-op", () => {
     expect(cycleSibling(scene, "svcs", sel("nginx"), 1)).toBe("shop");
   });
 
-  it("형제가 없으면 null", () => {
+  it("null when there are no siblings", () => {
     expect(cycleSibling(scene, "nginx", sel(), 1)).toBeNull();
   });
 });
 
-describe("§3.1 Mod+A · 러버밴드 — 컨텍스트를 문다", () => {
-  it("Mod+A 는 직계 자식 전체", () => {
+describe("§3.1 Mod+A and rubber band: they follow the context", () => {
+  it("Mod+A takes all direct children", () => {
     expect(ids(selectAllInContext(scene, "svcs"))).toEqual(["shop", "blog", "wiki", "chat"]);
     expect(ids(selectAllInContext(scene, null))).toEqual(["user", "vpn", "cloud"]);
   });
 
-  it("러버밴드는 **필터**다 — 승격하면 N→1 로 붕괴한다", () => {
+  it("the rubber band is a **filter**: lifting would collapse N→1", () => {
     const rf = [node("shop"), node("blog"), node("nginx"), node("cloud")];
     expect(ids(filterToContext(scene, "svcs", rf))).toEqual(["shop", "blog"]);
   });
 
-  it("엣지는 필터를 통과한다 — §3.1 이 혼합 선택을 허용하고 엣지에는 컨텍스트가 없다", () => {
+  it("edges pass the filter: §3.1 allows mixed selection and edges have no context", () => {
     const rf: SelectionTarget[] = [node("nginx"), { kind: "edge", id: "user->vpn~0" }];
     expect(filterToContext(scene, "svcs", rf)).toEqual([{ kind: "edge", id: "user->vpn~0" }]);
   });
 });
 
-describe("#78 rovingTabIndex — 캔버스의 탭 스톱은 하나", () => {
+describe("#78 rovingTabIndex: the canvas has a single tab stop", () => {
   const sel = (...ids: string[]): SelectionTarget[] => ids.map(node);
 
-  it("선택이 없으면 첫 형제 — 캔버스에 들어오면 거기서 시작한다", () => {
+  it("the first sibling with no selection: entering the canvas starts there", () => {
     expect(rovingTabIndex(scene, "svcs", [])).toBe("shop");
     expect(rovingTabIndex(scene, null, [])).toBe("user");
   });
 
-  it("선택된 직계 자식이 그 하나가 된다", () => {
+  it("the selected direct child becomes that one", () => {
     expect(rovingTabIndex(scene, "svcs", sel("wiki"))).toBe("wiki");
   });
 
-  it("**`cycleSibling` 의 기준점과 같아야 한다** — 갈리면 Tab 이 포커스와 선택을 다른 곳으로 보낸다", () => {
+  it("**must match the `cycleSibling` anchor**: otherwise Tab sends focus and selection apart", () => {
     for (const s of [[], sel("blog"), sel("nginx"), sel("chat", "wiki")]) {
       const roving = rovingTabIndex(scene, "svcs", s);
       const next = cycleSibling(scene, "svcs", s, 1);
       const ids = directChildren(scene, "svcs").map((n) => n.id);
-      // roving 에서 한 칸 나아간 것이 cycleSibling 의 결과여야 한다(선택이 스코프 안일 때).
+      // One step on from roving must be the cycleSibling result (when the selection is inside the scope).
       const inScope = s.some((t) => ids.includes(t.id));
       if (inScope) expect(next).toBe(ids[(ids.indexOf(roving!) + 1) % ids.length]);
-      else expect(roving).toBe(ids[0]); // 밖이면 둘 다 첫 형제에서 출발한다
+      else expect(roving).toBe(ids[0]); // Outside it, both start from the first sibling
     }
   });
 
-  it("선택이 컨텍스트 밖이면 첫 형제로 — 스코프 밖은 탭 대상이 아니다", () => {
+  it("falls back to the first sibling if the selection is outside the context: not a tab target", () => {
     expect(rovingTabIndex(scene, "svcs", sel("nginx"))).toBe("shop");
   });
 
-  it("자식이 없는 스코프는 탭 스톱도 없다", () => {
+  it("a scope without children has no tab stop", () => {
     expect(rovingTabIndex(scene, "nginx", [])).toBeNull();
   });
 
-  it("scene 이 없어도 던지지 않는다", () => {
+  it("does not throw without a scene", () => {
     expect(rovingTabIndex(null, null, [])).toBeNull();
   });
 });
 
-describe("describeContext — 배너가 사실을 말한다", () => {
-  it("루트", () => {
+describe("describeContext: the banner states facts", () => {
+  it("root", () => {
     expect(describeContext(scene, null)).toContain("Root context");
   });
 
-  it("컨테이너는 라벨과 직계 자식 수를 말한다", () => {
+  it("a container reports its label and number of direct children", () => {
     const s = describeContext(scene, "svcs");
     expect(s).toContain("4 direct children");
     expect(s).toContain("Esc");
   });
 });
 
-describe("뷰가 숨긴 것은 컨텍스트에도 없다 — 정본이 scene 인 이유", () => {
-  it("others=hide 뷰에서 숨은 자식은 직계 자식에서 빠진다", async () => {
+describe("what the view hides is not in the context either: why the scene is the source of truth", () => {
+  it("a child hidden in an others=hide view drops out of the direct children", async () => {
     const s2 = createEditorStore(new MemoryFilePort("t.arch.yaml", FIXTURE));
     await s2.load(FIXTURE);
     await s2.setActiveView("auth-view");
@@ -463,7 +470,7 @@ describe("뷰가 숨긴 것은 컨텍스트에도 없다 — 정본이 scene 인
   });
 });
 
-describe("경계 — scene 이 null 이어도 던지지 않는다", () => {
+describe("boundary: does not throw even if the scene is null", () => {
   const cases: Array<[string, () => unknown]> = [
     ["resolveClick", () => resolveClick({ scene: null, contextId: "svcs", hit: node("x") })],
     ["enterContext", () => enterContext(null, "svcs", null)],
@@ -478,12 +485,12 @@ describe("경계 — scene 이 null 이어도 던지지 않는다", () => {
     ["hoistToContext", () => hoistToContext(null, null, "x")],
   ];
   for (const [name, fn] of cases) {
-    it(`${name} 은 던지지 않는다`, () => {
+    it(`${name} does not throw`, () => {
       expect(fn).not.toThrow();
     });
   }
 
-  it("null scene 의 컨텍스트 해석은 입력을 그대로 돌려준다", () => {
+  it("context resolution with a null scene returns the input as is", () => {
     const r = resolveClick({ scene: null, contextId: "svcs" as ContextId, hit: node("x") });
     expect(r.contextId).toBe("svcs");
     expect(r.target).toEqual(node("x"));

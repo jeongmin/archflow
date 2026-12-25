@@ -18,7 +18,7 @@ beforeEach(() => {
   fs.mkdirSync(dir);
 });
 
-/** LF 로 적고 필요하면 CRLF 로 바꿔 디스크에 둔다. */
+/** Written with LF, converted to CRLF if needed and put on disk. */
 function put(name: string, lfText: string, eol: "\n" | "\r\n" = "\n"): string {
   const file = path.join(dir, name);
   fs.writeFileSync(file, eol === "\n" ? lfText : lfText.replace(/\n/g, "\r\n"));
@@ -27,11 +27,11 @@ function put(name: string, lfText: string, eol: "\n" | "\r\n" = "\n"): string {
 
 function body(r: ToolResult): Record<string, unknown> {
   const t = r.content[0];
-  if (t?.type !== "text") throw new Error("첫 콘텐츠가 텍스트가 아님");
+  if (t?.type !== "text") throw new Error("the first content item is not text");
   return JSON.parse(t.text) as Record<string, unknown>;
 }
 
-const DOC = `# 사람이 남긴 주석
+const DOC = `# comment left by a person
 version: 1
 nodes:
   - id: zone
@@ -48,12 +48,12 @@ views:
     match: {nodes: [api, db]}
 `;
 
-describe("공통 — file 경로 규칙", () => {
+describe("common: file path rules", () => {
   it.each([
-    ["상대 경로", "fixtures/platform.arch.yaml"],
-    ["확장자", "/tmp/diagram.yaml"],
-    ["확장자(.arch.yml)", "/tmp/diagram.arch.yml"],
-  ])("%s 는 거부", async (_n, file) => {
+    ["relative path", "fixtures/platform.arch.yaml"],
+    ["extension", "/tmp/diagram.yaml"],
+    ["extension(.arch.yml)", "/tmp/diagram.arch.yml"],
+  ])("%s is rejected", async (_n, file) => {
     for (const r of [
       await diagramRead({ file }),
       await diagramRender({ file }),
@@ -67,14 +67,14 @@ describe("공통 — file 경로 규칙", () => {
 });
 
 describe("diagram_read", () => {
-  it("outline 스냅숏 — fixtures/platform.arch.yaml", async () => {
+  it("outline snapshot: fixtures/platform.arch.yaml", async () => {
     const r = await diagramRead({ file: PLATFORM });
     expect(r.isError).toBeUndefined();
     expect(r.content[0]).toMatchObject({ type: "text" });
     expect((r.content[0] as { text: string }).text).toMatchSnapshot();
   });
 
-  it("yaml 은 LF 원문, normalized 는 검증된 문서", async () => {
+  it("yaml is the source in LF, normalized is the validated document", async () => {
     const file = put("a.arch.yaml", DOC, "\r\n");
     expect(await diagramRead({ file, format: "yaml" })).toEqual({ content: [{ type: "text", text: DOC }] });
     const n = body(await diagramRead({ file, format: "normalized" }));
@@ -83,7 +83,7 @@ describe("diagram_read", () => {
 });
 
 describe("diagram_render", () => {
-  it("진단·stats 텍스트와 PNG 이미지를 돌려준다", async () => {
+  it("returns diagnostics and stats text plus a PNG image", async () => {
     const r = await diagramRender({ file: PLATFORM });
     const summary = body(r);
     expect(summary.exitCode).toBe(0);
@@ -94,7 +94,7 @@ describe("diagram_render", () => {
     expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   });
 
-  it("image: false 면 텍스트만, 검증 에러면 이미지 없이 진단만", async () => {
+  it("image: false gives text only; validation errors give diagnostics without an image", async () => {
     expect((await diagramRender({ file: PLATFORM, image: false })).content).toHaveLength(1);
     const bad = put("bad.arch.yaml", 'version: 1\nnodes:\n  - {id: a}\nedges:\n  - "a -> ghost"\n');
     const r = await diagramRender({ file: bad });
@@ -104,7 +104,7 @@ describe("diagram_render", () => {
 });
 
 describe("diagram_write", () => {
-  it("create 규칙 — 없는 파일은 create 없이 거부, 있는 파일은 create 로 거부", async () => {
+  it("create rules: a missing file is rejected without create, an existing one is rejected with create", async () => {
     const missing = path.join(dir, "new.arch.yaml");
     expect((await diagramWrite({ file: missing, yaml: DOC })).isError).toBe(true);
     expect(fs.existsSync(missing)).toBe(false);
@@ -116,7 +116,7 @@ describe("diagram_write", () => {
     expect((await diagramWrite({ file: missing, yaml, create: true })).isError).toBe(true);
   });
 
-  it("S5: 기존 position 을 바꾸면 거부하고 파일 바이트는 그대로", async () => {
+  it("S5: rejects a change to an existing position and leaves the file bytes unchanged", async () => {
     const file = put("a.arch.yaml", DOC);
     const before = fs.readFileSync(file);
     const r = await diagramWrite({ file, yaml: DOC.replace("position: [40, 20]", "position: [80, 20]") });
@@ -125,7 +125,7 @@ describe("diagram_write", () => {
     expect(fs.readFileSync(file).equals(before)).toBe(true);
   });
 
-  it("S5: 새 position/size 를 만들면 거부하고 파일 바이트는 그대로", async () => {
+  it("S5: rejects a new position/size and leaves the file bytes unchanged", async () => {
     const file = put("a.arch.yaml", DOC);
     const before = fs.readFileSync(file);
     const r = await diagramWrite({ file, yaml: DOC.replace("{id: db, label: DB}", "{id: db, label: DB, size: [10, 10]}") });
@@ -133,7 +133,7 @@ describe("diagram_write", () => {
     expect(fs.readFileSync(file).equals(before)).toBe(true);
   });
 
-  it("검증 에러가 나면 거부하고 파일 바이트는 그대로", async () => {
+  it("rejects on validation errors and leaves the file bytes unchanged", async () => {
     const file = put("a.arch.yaml", DOC);
     const before = fs.readFileSync(file);
     const r = await diagramWrite({ file, yaml: DOC.replace('"worker -> db"', '"worker -> ghost"') });
@@ -144,7 +144,7 @@ describe("diagram_write", () => {
     expect(fs.readFileSync(file).equals(before)).toBe(true);
   });
 
-  it("S7: CRLF 파일에 LF YAML 을 써도 CRLF 로 남는다", async () => {
+  it("S7: writing LF YAML to a CRLF file keeps it CRLF", async () => {
     const file = put("a.arch.yaml", DOC, "\r\n");
     const next = DOC.replace("label: Zone", "label: Zone 2").replace(
       "  - {id: db, label: DB}\n",
@@ -155,16 +155,16 @@ describe("diagram_write", () => {
     expect(fs.readFileSync(file, "utf8")).toBe(next.replace(/\n/g, "\r\n"));
   });
 
-  it("주석이 사라지면 쓰되 경고한다", async () => {
+  it("writes but warns when comments disappear", async () => {
     const file = put("a.arch.yaml", DOC);
-    const b = body(await diagramWrite({ file, yaml: DOC.replace("# 사람이 남긴 주석\n", "") }));
+    const b = body(await diagramWrite({ file, yaml: DOC.replace("# comment left by a person\n", "") }));
     expect(b.applied).toBe(true);
     expect(String((b.warnings as string[])[0])).toContain("1 comment disappeared");
   });
 });
 
 describe("diagram_patch", () => {
-  it("S6: node.remove cascade — 엣지·뷰 참조까지 지우고 검증을 통과해 쓴다", async () => {
+  it("S6: node.remove cascade: removes edge and view references too, passes validation and writes", async () => {
     const file = put("a.arch.yaml", DOC);
     const r = await diagramPatch({ file, ops: [{ op: "node.remove", id: "zone" }] });
     const b = body(r);
@@ -177,18 +177,18 @@ describe("diagram_patch", () => {
     ]);
     const out = fs.readFileSync(file, "utf8");
     expect(out).not.toContain("api");
-    expect(out).toContain("# 사람이 남긴 주석");
+    expect(out).toContain("# comment left by a person");
     expect(body(await diagramRender({ file, image: false })).errors).toBe(0);
   });
 
-  it("node.move 로 부모가 바뀌면 position 이 지워진 채 쓴다", async () => {
+  it("writes with position removed when node.move changes the parent", async () => {
     const file = put("a.arch.yaml", DOC);
     const b = body(await diagramPatch({ file, ops: [{ op: "node.move", id: "api", parentId: null }] }));
     expect(b.applied).toBe(true);
     expect(fs.readFileSync(file, "utf8")).toContain("- {id: api, label: API}\n");
   });
 
-  it("S5: position 을 쓰는 op 는 거부하고 파일 바이트는 그대로", async () => {
+  it("S5: rejects ops that write position and leaves the file bytes unchanged", async () => {
     const file = put("a.arch.yaml", DOC, "\r\n");
     const before = fs.readFileSync(file);
     for (const op of [
@@ -203,7 +203,7 @@ describe("diagram_patch", () => {
     }
   });
 
-  it("결과가 검증 에러면 거부하고 파일 바이트는 그대로", async () => {
+  it("rejects when the result has validation errors and leaves the file bytes unchanged", async () => {
     const file = put("a.arch.yaml", DOC);
     const before = fs.readFileSync(file);
     const r = await diagramPatch({ file, ops: [{ op: "edge.add", edge: { from: "api", to: "ghost" } }] });
@@ -211,7 +211,7 @@ describe("diagram_patch", () => {
     expect(fs.readFileSync(file).equals(before)).toBe(true);
   });
 
-  it("S7: CRLF 파일에 patch 를 적용해도 CRLF 로 남는다(블록 삽입 포함 — #43 경로)", async () => {
+  it("S7: patching a CRLF file keeps it CRLF (including block insertion, the #43 path)", async () => {
     const file = put("a.arch.yaml", DOC, "\r\n");
     const r = await diagramPatch({
       file,
@@ -228,7 +228,7 @@ describe("diagram_patch", () => {
     expect(out.replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
   });
 
-  it("혼합 EOL 파일은 지배 EOL 로 통일되고 결과에 적힌다", async () => {
+  it("a mixed-EOL file is unified to the dominant EOL and the result says so", async () => {
     const file = path.join(dir, "mixed.arch.yaml");
     const crlf = DOC.replace(/\n/g, "\r\n");
     fs.writeFileSync(file, crlf.replace("version: 1\r\n", "version: 1\n"));

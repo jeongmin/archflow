@@ -1,10 +1,12 @@
 /**
- * GOAL 인수 시나리오 — 09-verification §6 의 **브라우저 무관 단계**를 기계 판정한다.
- * (§6-2 라이브 RF 스크린샷 골든은 정적 SVG export 골든으로 대체, §6-5 PNG·라이브 팬줌은
- *  뷰어 수동 스모크로 분리 — verify-goal.mjs 가 환경 제약을 기록.)
+ * GOAL acceptance scenario: machine-judges the **browser-independent steps** of 09-verification §6.
+ * (§6-2 live RF screenshot golden is replaced by a static SVG export golden; §6-5 PNG and live
+ *  pan/zoom are split off into viewer manual smoke tests; verify-goal.mjs records the environment
+ *  constraints.)
  *
- * 이 파일이 통과하면 "제품 핵심"(AI 관계정의만으로 다이어그램 + 사람배치 보존 + 복잡도 관리 +
- * 텍스트 왕복 무손실 + 다포맷 export)이 헤드리스로 실증된 것이다.
+ * If this file passes, the "product core" (diagrams from AI relationship definitions alone + manual
+ * placement preserved + complexity management + lossless text round trip + multi-format export) is
+ * demonstrated headlessly.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -20,21 +22,21 @@ import { runValidate, render } from "@archflow/cli";
 
 const SRC = readFileSync(new URL("../fixtures/platform.arch.yaml", import.meta.url), "utf8");
 
-describe("GOAL §6 (헤드리스)", () => {
-  it("§6-1 정본 검증 — fixtures/platform 에러 0", () => {
+describe("GOAL §6 (headless)", () => {
+  it("§6-1 source of truth validation: fixtures/platform has 0 errors", () => {
     const r = runValidate(SRC);
     expect(r.exitCode).toBe(0);
     expect(r.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
-  it("§6-2 렌더 골든(대체: 결정적 SVG) — 동일 입력 2회 동일 SVG", async () => {
+  it("§6-2 render golden (substitute: deterministic SVG): the same input twice gives the same SVG", async () => {
     const a = await render(SRC);
     const b = await render(SRC);
-    expect(a.svg).toBe(b.svg); // 결정적(난수·시각 없음)
+    expect(a.svg).toBe(b.svg); // deterministic (no randomness or time)
     expect(a.svg).toContain("<svg");
   });
 
-  it("§6-3 AI 협업 — 좌표없는 추가는 사람배치 불변 + 신규만 자동배치", async () => {
+  it("§6-3 AI collaboration: adding without positions leaves manual placement unchanged and auto lays out only the new", async () => {
     const lay0 = await layout(resolve(validate(parse(SRC)).doc!));
     const nginx0 = lay0.rects.get("nginx")!;
 
@@ -48,40 +50,40 @@ describe("GOAL §6 (헤드리스)", () => {
     const edited = applyOpsToSource(SRC, ops);
     const model1 = resolve(validate(parse(edited)).doc!);
 
-    // 사람이 찍은 좌표 토큰 불변(소스 레벨) + 주석 보존
+    // human-written position tokens unchanged (source level) + comments preserved
     expect(edited).toContain("position: [280, 20]");
-    expect(edited).toContain("# ── 외부 ");
-    // 신규는 ELK 배치분, 핀은 아님
+    expect(edited).toContain("# ── External ");
+    // new ones are ELK-placed, not pinned
     const lay1 = await layout(model1);
     expect(lay1.autoPositioned).toContain("agent-x");
     expect(lay1.autoPositioned).not.toContain("nginx");
-    // 핀 노드의 def.position 불변
+    // pinned nodes' def.position unchanged
     expect(model1.nodes.get("nginx")!.def.position).toEqual({ x: 280, y: 20 });
     void nginx0;
   });
 
-  it("§6-3(cont) 드래그→저장 = position 1곳만 diff", () => {
+  it("§6-3(cont) drag → save = a diff in exactly 1 position", () => {
     const moved = applyOpsToSource(SRC, [
       { op: "node.set", id: "nginx", field: "position", value: { x: 300, y: 40 } },
     ]);
-    // 변경은 nginx position 한 곳. **적혀 있던 표기를 지킨다**(§10.1 명확화 · #50) — 픽스처가
-    // 단축 표기로 적었으므로 단축 표기로 나간다. 예전에는 flow map 으로 바뀌어 값 diff 에
-    // 구두점 변경이 섞였다.
+    // The only change is the nginx position. **The written notation is kept** (§10.1 clarification, #50):
+    // the fixture wrote it in short notation, so it goes out in short notation. It used to turn into a flow
+    // map, mixing punctuation changes into the value diff.
     expect(moved).toContain("position: [300, 40]");
     expect(moved).not.toContain("[280, 20]");
-    // 다른 사람배치(user)는 그대로(tuple 유지)
+    // other manual placement (user) as is (stays a tuple)
     expect(moved).toContain("position: [40, 470]");
-    // 라인 수 동일(추가/삭제 없이 값만 교체)
+    // same line count (value replaced only, nothing added or removed)
     expect(moved.split("\n").length).toBe(SRC.split("\n").length);
   });
 
-  it("§6-4 복잡도 관리 — 뷰 활성 + collapse 가 export 에 반영", async () => {
+  it("§6-4 complexity management: an active view + collapse show in the export", async () => {
     const full = await render(SRC);
     const bedrock = await render(SRC, { view: "bedrock-view" });
-    // 뷰 전환은 결과 SVG 를 바꾼다(dim/highlight 반영)
+    // switching views changes the resulting SVG (dim/highlight reflected)
     expect(bedrock.svg).not.toBe(full.svg);
 
-    // llm-path collapse → 자식(apigw/lambda/bedrock) 노드가 사라지고 승격/병합 발생
+    // collapsing llm-path → child (apigw/lambda/bedrock) nodes disappear and lifting/merging happens
     const model = resolve(validate(parse(SRC)).doc!);
     const lay = await layout(model);
     const vs: ViewState = {
@@ -91,38 +93,38 @@ describe("GOAL §6 (헤드리스)", () => {
     const scene = compile(model, lay, vs, { router: route });
     const visibleIds = new Set(scene.nodes.filter((n) => !n.hidden).map((n) => n.id));
     expect(visibleIds.has("llm-path")).toBe(true);
-    expect(visibleIds.has("apigw")).toBe(false); // 접힌 자식 숨김
+    expect(visibleIds.has("apigw")).toBe(false); // collapsed children hidden
     const collapsedNode = scene.nodes.find((n) => n.id === "llm-path")!;
     expect(collapsedNode.collapsed).toBe(true);
-    // 승격된 엣지(svcs->apigw, crm->apigw)가 llm-path 로 병합
+    // lifted edges (svcs->apigw, crm->apigw) merge into llm-path
     const toLlm = scene.edges.filter((e) => !e.hidden && e.to === "llm-path");
     expect(toLlm.length).toBeGreaterThan(0);
     expect(toSvg(scene)).toContain("<svg");
   });
 
-  it("§6-5 산출물 — SVG·HTML 자기완결(외부요청 0), PNG 는 브라우저 소관", async () => {
+  it("§6-5 outputs: SVG and HTML are self-contained (0 external requests); PNG belongs to the browser", async () => {
     const r = await render(SRC, { sourceYaml: true });
     expect(r.svg).toContain("<svg");
     expect(r.svg).not.toMatch(/(?:xlink:href|href|src)\s*=\s*["']https?:\/\//i);
     expect(r.html!.toLowerCase()).toContain("<script");
     expect(r.html).not.toMatch(/(?:href|src)\s*=\s*["']https?:\/\//i);
-    // PNG 은 canvas 필요 → 명시적 환경 제약(감점 아님)
+    // PNG needs a canvas → explicit environment constraint (no penalty)
     const { toPng } = await import("@archflow/export");
     await expect(toPng(r.scene!)).rejects.toBeTruthy();
   });
 
-  it("§6-6 왕복 무손실 — AI 편집 후 재파싱 통과 + 주석 보존 + 원본 idempotent", () => {
-    expect(roundtrip(SRC)).toBe(SRC); // 원본 idempotent
+  it("§6-6 lossless round trip: passes reparsing after AI edits + comments preserved + original idempotent", () => {
+    expect(roundtrip(SRC)).toBe(SRC); // original idempotent
     const edited = applyOpsToSource(SRC, [
-      { op: "node.add", parentId: null, node: { id: "zz-note", label: "메모" } },
+      { op: "node.add", parentId: null, node: { id: "zz-note", label: "note" } },
     ]);
     const { doc, diagnostics } = validate(parse(edited));
     expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     expect(doc).toBeDefined();
-    expect(edited).toContain("# ── AWS 운영망"); // 주석 보존
-    // 편집본도 idempotent 왕복
+    expect(edited).toContain("# ── AWS production"); // comments preserved
+    // the edited version round-trips idempotently too
     expect(roundtrip(edited)).toBe(edited);
-    // doc 해시 안정(재resolve 동일)
+    // doc hash stable (same on re-resolve)
     expect(resolve(doc!).docHash).toBe(resolve(validate(parse(edited)).doc!).docHash);
   });
 });

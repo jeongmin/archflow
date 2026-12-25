@@ -1,8 +1,9 @@
 /**
- * 크기 하한 회귀 가드.
+ * Size lower bound regression guard.
  *
- * 이 값들이 **두 입력 경로**(인스펙터 w·h 입력, 리사이즈 핸들 드래그)에 공유된다 — 갈라지면 한쪽으로
- * 들어온 값이 다른 쪽의 규칙을 우회한다. size 에는 진단이 없어 UI 가 유일한 방어선이라 특히 중요하다.
+ * These values are shared by **two input paths** (inspector w and h input, resize handle drag). If
+ * they diverge, a value entering through one bypasses the rules of the other. This matters all the
+ * more because size has no diagnostic, so the UI is the only line of defense.
  */
 import { describe, expect, it } from "vitest";
 import type { SceneNode } from "@archflow/core";
@@ -26,16 +27,16 @@ function node(over: Partial<SceneNode> & Pick<SceneNode, "id">): SceneNode {
 describe("childBoundsOf", () => {
   const box = node({ id: "box", isContainer: true, rect: { x: 100, y: 200, w: 500, h: 300 } });
 
-  it("직계 자식이 차지하는 크기를 컨테이너 원점 기준으로 낸다", () => {
+  it("gives the space the direct children take, relative to the container origin", () => {
     const kids = [
       node({ id: "a", parentId: "box", rect: { x: 120, y: 220, w: 160, h: 84 } }),
       node({ id: "b", parentId: "box", rect: { x: 300, y: 220, w: 160, h: 84 } }),
     ];
-    // 오른쪽 끝 = 300+160-100 = 360, 아래 끝 = 220+84-200 = 104
+    // Right edge = 300+160-100 = 360, bottom edge = 220+84-200 = 104
     expect(childBoundsOf([box, ...kids], "box", box)).toEqual({ w: 360, h: 104 });
   });
 
-  it("손자는 세지 않는다 — 직계 자식만(손자는 자식 안에 있다)", () => {
+  it("does not count grandchildren: direct children only (grandchildren are inside children)", () => {
     const kids = [
       node({ id: "a", parentId: "box", rect: { x: 120, y: 220, w: 160, h: 84 } }),
       node({ id: "deep", parentId: "a", rect: { x: 130, y: 230, w: 4000, h: 4000 } }),
@@ -43,38 +44,39 @@ describe("childBoundsOf", () => {
     expect(childBoundsOf([box, ...kids], "box", box)).toEqual({ w: 180, h: 104 });
   });
 
-  it("리프·접힘·자식 없음은 하한이 없다", () => {
+  it("has no lower bound for leaves, collapsed nodes and childless nodes", () => {
     const leaf = node({ id: "leaf" });
     expect(childBoundsOf([leaf], "leaf", leaf)).toBeUndefined();
-    // 접힌 컨테이너: 자식 rect 는 펼쳤을 때 좌표고 컨테이너 rect 는 축소 카드라 좌표계가 어긋난다
+    // Collapsed container: child rects hold expanded positions while the container rect is a shrunken
+    // card, so the coordinate systems do not match
     const shut = node({ id: "shut", isContainer: true, collapsed: true });
     expect(childBoundsOf([shut, node({ id: "k", parentId: "shut" })], "shut", shut)).toBeUndefined();
     expect(childBoundsOf([box], "box", box)).toBeUndefined();
   });
 
-  it("소수 rect 는 올림한다 — 하한이 자식보다 작아지면 R16 이 깨진다", () => {
+  it("rounds fractional rects up: a lower bound smaller than the children would break R16", () => {
     const kid = node({ id: "a", parentId: "box", rect: { x: 100.2, y: 200, w: 160.6, h: 84.4 } });
     expect(childBoundsOf([box, kid], "box", box)).toEqual({ w: 161, h: 85 });
   });
 });
 
 describe("minSizeOf / clampSize", () => {
-  it("자식 bbox 가 있으면 그것이 하한, 없으면 MIN_SIDE", () => {
+  it("uses the child bbox as the lower bound if there is one, otherwise MIN_SIDE", () => {
     expect(minSizeOf({ w: 360, h: 104 })).toEqual({ w: 360, h: 104 });
     expect(minSizeOf(undefined)).toEqual({ w: MIN_SIDE, h: MIN_SIDE });
   });
 
-  it("하한은 **양축에** 걸린다 — 한 축만 검사하면 반대 축이 그대로 통과한다", () => {
+  it("applies the lower bound to **both axes**: checking one axis lets the other pass through", () => {
     expect(clampSize({ w: 4, h: 4 }, { w: 8, h: 8 })).toEqual({ w: 8, h: 8 });
     expect(clampSize({ w: 500, h: 4 }, { w: 8, h: 8 })).toEqual({ w: 500, h: 8 });
     expect(clampSize({ w: 4, h: 500 }, { w: 8, h: 8 })).toEqual({ w: 8, h: 500 });
   });
 
-  it("0·음수를 막는다 — 스키마에 minimum 이 없어 그대로 rect 로 나간다", () => {
+  it("blocks 0 and negatives: the schema has no minimum, so they would go straight out as a rect", () => {
     expect(clampSize({ w: 0, h: -10 }, { w: 8, h: 8 })).toEqual({ w: 8, h: 8 });
   });
 
-  it("하한 이상은 그대로 통과한다", () => {
+  it("passes values at or above the lower bound unchanged", () => {
     expect(clampSize({ w: 200, h: 120 }, { w: 8, h: 8 })).toEqual({ w: 200, h: 120 });
   });
 });

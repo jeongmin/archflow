@@ -1,12 +1,12 @@
 /**
- * InteractiveFloatingEdge — FloatingEdge 위에 waypoint 편집 핸들을 얹은 studio 전용 엣지
- * (03-ux §8.3). 선택된 엣지에만 핸들이 뜬다:
- *  - 기존 waypoint = 채운 사각 핸들(8px) — 드래그 이동(8px 스냅), 더블클릭 제거
- *  - 각 세그먼트 중앙 = 반투명 고스트 핸들 — 드래그하면 그 자리에 waypoint 추가
- *    (직교 세그먼트는 드래그 축을 세그먼트에 수직으로 제한)
- *  - 드롭 시 인접 waypoint 와 12px 이내면 자동 병합
- * 드래그 중에는 store.previewEdgeWaypoints 로 실시간 재라우팅하고,
- * 놓을 때 edge.set(waypoints) 1회로 커밋한다(undo 1스텝).
+ * InteractiveFloatingEdge: a studio-only edge that puts waypoint editing handles on top of FloatingEdge
+ * (03-ux §8.3). Handles appear only on the selected edge:
+ *  - existing waypoint = filled square handle (8px): drag to move (8px snap), double-click to remove
+ *  - middle of each segment = translucent ghost handle: drag to add a waypoint there
+ *    (on orthogonal segments the drag axis is restricted to perpendicular to the segment)
+ *  - on drop, it auto-merges if within 12px of an adjacent waypoint
+ * While dragging it reroutes live with store.previewEdgeWaypoints, and on release it commits with a
+ * single edge.set(waypoints) (1 undo step).
  */
 import { createContext, useContext, useEffect, useRef } from "react";
 import { ACCENT, SURFACE } from "@archflow/core";
@@ -18,26 +18,26 @@ import { gridStep } from "../settings.js";
 import { snapToGrid } from "./smartGuides.js";
 
 /**
- * 이 엣지 컴포넌트가 쓰는 통로. **커밋을 직접 dispatch 하지 않는다**(#65) — 경유점 커밋은 필요하면
- * 엔드포인트 좌표를 함께 고정해야 하고(`planWaypointCommit`) 거부·배너가 붙으므로, 다른 도구들과
- * 같은 자리(App)가 정책을 갖는다. 여기 남는 것은 드래그 중 미리보기용 `store` 뿐이다.
+ * The path this edge component uses. **It does not dispatch commits itself** (#65): a waypoint commit may
+ * need to pin endpoint positions too (`planWaypointCommit`), with rejection and banner, so the policy
+ * lives in the same place as for other tools (App). Only `store` for previews during a drag remains here.
  */
 export interface EdgeEditApi {
   store: EditorStore;
-  /** 드롭·제거 시 호출. `undefined` = 전부 제거. */
+  /** Called on drop and removal. `undefined` = remove all. */
   commitWaypoints(edgeId: string, waypoints: readonly Vec2[] | undefined): void;
 }
 
 export const EdgeEditContext = createContext<EdgeEditApi | null>(null);
 
-const HANDLE = 8; // 사각 핸들 한 변(px)
-const MERGE_DIST = 12; // 인접 waypoint 자동 병합 거리(px)
+const HANDLE = 8; // Side of the square handle (px)
+const MERGE_DIST = 12; // Auto-merge distance to adjacent waypoints (px)
 
-/** 이동 스냅(§8.3). 간격은 노드 드래그와 같은 설정을 쓴다 — 끄면 정수 반올림만 남는다. */
+/** Move snap (§8.3). Spacing shares the node drag setting: turned off, only integer rounding remains. */
 const snap = (v: number): number => snapToGrid(v, gridStep());
 const dist = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** 드롭 시 인접 waypoint 와 12px 이내면 병합(이동/추가된 점을 제거). */
+/** On drop, merge if within 12px of an adjacent waypoint (removes the moved or added point). */
 function mergeAdjacent(waypoints: Vec2[], touchedIndex: number): Vec2[] {
   const w = waypoints[touchedIndex];
   if (!w) return waypoints;
@@ -50,9 +50,9 @@ function mergeAdjacent(waypoints: Vec2[], touchedIndex: number): Vec2[] {
 }
 
 /**
- * 폴리라인 세그먼트 → waypoint 삽입 위치(gap) 매핑.
- * anchors(부착점·waypoint)는 라우터가 폴리라인에 원본 그대로 포함시키므로 순서 매칭으로 찾는다.
- * segment i 가 gap g 라면 그 세그먼트에서 추가되는 waypoint 는 waypoints[g] 자리에 splice.
+ * Maps polyline segment → waypoint insertion position (gap).
+ * anchors (attachment points, waypoints) are included by the router in the polyline as is, so they are
+ * found by ordered matching. If segment i is gap g, a waypoint added on it is spliced at waypoints[g].
  */
 function segmentGaps(points: readonly Vec2[], waypoints: readonly Vec2[]): number[] {
   const gaps: number[] = [];
@@ -68,7 +68,7 @@ function segmentGaps(points: readonly Vec2[], waypoints: readonly Vec2[]): numbe
 
 interface DragState {
   pointerId: number;
-  base: Vec2[]; // 드래그 시작 시점의 waypoints
+  base: Vec2[]; // waypoints at drag start
   mode: { kind: "move"; index: number } | { kind: "insert"; gap: number; axis: "h" | "v" | null; mid: Vec2 };
   moved: boolean;
 }
@@ -81,12 +81,13 @@ function WaypointHandles({ id, data }: Pick<EdgeProps<ArchEdge>, "id" | "data">)
   const cleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => () => cleanupRef.current?.(), []);
   /**
-   * 핸드 툴(Space, §9.1) 중에는 핸들을 감춘다 — `beginDrag` 가 `stopPropagation` + `preventDefault`
-   * 로 드래그를 가로채므로 그냥 두면 핸들 위에서 시작한 Space+드래그가 팬이 아니라 **waypoint 편집**이
-   * 된다. 손 커서(`af-pan`)가 약속한 동작이 아니다(캔버스의 리사이즈 핸들도 같은 이유로 뺀다).
+   * Hides the handles under the hand tool (Space, §9.1): `beginDrag` hijacks the drag with
+   * `stopPropagation` + `preventDefault`, so left alone, a Space+drag starting on a handle would be a
+   * **waypoint edit** instead of a pan. That is not what the hand cursor (`af-pan`) promises (the canvas
+   * resize handles are removed for the same reason).
    *
-   * 진행 중인 드래그는 끊지 않는다 — 리스너가 `window` 에 있고 이 컴포넌트가 언마운트되지도 않으니
-   * 드래그 도중 Space 를 눌러도 그 편집은 정상적으로 끝난다(중간에 취소하면 미리보기가 남는다).
+   * A drag in progress is not cut: the listeners are on `window` and this component is not unmounted, so
+   * pressing Space mid-drag still ends that edit normally (cancelling midway would leave the preview).
    */
   const spacePressed = useKeyPress("Space");
 
@@ -101,7 +102,8 @@ function WaypointHandles({ id, data }: Pick<EdgeProps<ArchEdge>, "id" | "data">)
       const list = state.base.map((w, i) => (i === index ? { x: snap(flow.x), y: snap(flow.y) } : w));
       return { list, touched: index };
     }
-    // insert — 직교 세그먼트는 수직 축만 이동 허용(직교 유지), 그 외(직선 등)는 자유 이동
+    // insert: an orthogonal segment allows only the perpendicular axis (stays orthogonal), others (straight
+    // etc.) move freely
     const { gap, axis, mid } = state.mode;
     const p: Vec2 =
       axis === "h" ? { x: mid.x, y: snap(flow.y) } : axis === "v" ? { x: snap(flow.x), y: mid.y } : { x: snap(flow.x), y: snap(flow.y) };
@@ -124,7 +126,7 @@ function WaypointHandles({ id, data }: Pick<EdgeProps<ArchEdge>, "id" | "data">)
     const onUp = (e: PointerEvent): void => {
       if (e.pointerId !== state.pointerId) return;
       cleanup();
-      if (!state.moved) return; // 클릭만 — 변경 없음
+      if (!state.moved) return; // Just a click: no change
       const flow = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
       const { list, touched } = currentWaypoints(state, flow);
       const merged = mergeAdjacent(
@@ -152,10 +154,10 @@ function WaypointHandles({ id, data }: Pick<EdgeProps<ArchEdge>, "id" | "data">)
 
   return (
     <g>
-      {/* 고스트 핸들 — 세그먼트 중앙, 드래그로 waypoint 추가 */}
+      {/* Ghost handle: middle of a segment, drag to add a waypoint */}
       {points.slice(0, -1).map((a, i) => {
         const b = points[i + 1]!;
-        if (dist(a, b) < HANDLE * 2.5) return null; // 너무 짧은 세그먼트는 생략
+        if (dist(a, b) < HANDLE * 2.5) return null; // Skip segments that are too short
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         const axis: "h" | "v" | null = a.y === b.y ? "h" : a.x === b.x ? "v" : null;
         return (
@@ -176,7 +178,7 @@ function WaypointHandles({ id, data }: Pick<EdgeProps<ArchEdge>, "id" | "data">)
           />
         );
       })}
-      {/* 기존 waypoint 핸들 — 드래그 이동, 더블클릭 제거 */}
+      {/* Existing waypoint handle: drag to move, double-click to remove */}
       {waypoints.map((w, i) => (
         <rect
           key={`wp-${i}`}
@@ -207,5 +209,5 @@ export function InteractiveFloatingEdge(props: EdgeProps<ArchEdge>) {
   );
 }
 
-/** RF edgeTypes — 참조 안정성을 위해 모듈 레벨 상수. */
+/** RF edgeTypes: a module-level constant for referential stability. */
 export const studioEdgeTypes = { floating: InteractiveFloatingEdge };

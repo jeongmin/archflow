@@ -1,5 +1,6 @@
 /**
- * RF nodeTypes/edgeTypes 레지스트리 — toReactFlow 가 낸 type:"leaf"|"container"|"floating" 키와 1:1.
+ * RF nodeTypes/edgeTypes registry: 1:1 with the type:"leaf"|"container"|"floating" keys that
+ * toReactFlow emits.
  */
 import type { NodeTypes, EdgeTypes } from "@xyflow/react";
 import { ContainerNode } from "./ContainerNode.js";

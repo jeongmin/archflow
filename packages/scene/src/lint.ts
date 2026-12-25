@@ -1,41 +1,42 @@
 /**
- * 레이아웃 품질 진단 `lintScene` (W401~W408) — 스펙 `docs/specs/ai-feedback-loop.md` §3.
+ * Layout quality diagnostics `lintScene` (W401~W408): spec `docs/specs/ai-feedback-loop.md` §3.
  *
- * 확정된 Scene 만 보고 "보기 나쁜 그림" 을 경고로 낸다. 순수 함수다 — 같은 입력이면 같은 순서의
- * 같은 배열을 낸다(코드 → 경로 → message 순 정렬). 렌더러와 **같은 식**으로 판정해야 경고가 실제
- * 그림과 맞으므로, 라벨 폭은 core `estimateTextWidth`·`NODE_PAD` 를, 엣지 라벨 상자는 export
- * `svg.ts` `renderEdge` 의 배경 사각형 식을 그대로 쓴다.
+ * Looks only at the settled Scene and warns about "ugly pictures". A pure function: the same input
+ * gives the same array in the same order (sorted by code → path → message). The judgment must use
+ * the **same formulas** as the renderer for warnings to match the actual picture, so label widths use
+ * core `estimateTextWidth`/`NODE_PAD`, and the edge label box uses the background rect formula of
+ * export `svg.ts` `renderEdge` as is.
  */
 import type { Diagnostic, EdgeId, NodeId, Rect, ResolvedModel, Scene, SceneEdge, SceneNode, Vec2 } from "@archflow/core";
 import { NODE_PAD, edgeLabelRect, estimateTextWidth } from "@archflow/core";
 import { countCrossings, segmentEntersRect, segments } from "./geometry.js";
 
-/** 선이 상자 테두리를 스치는 경우를 관통으로 보지 않도록 상자를 이만큼 줄여 판정한다(W402). */
+/** Shrinks boxes by this much so lines grazing a border do not count as running through (W402). */
 export const LINT_RECT_INSET = 2;
-/** 한 그림의 리프 상자 상한(W406). visuals.md 의 "상자 일곱 개 안팎" 에 여유를 둔 값. */
+/** Cap on leaf boxes in one picture (W406): visuals.md's "around seven boxes" with some slack. */
 export const LINT_MAX_LEAVES = 12;
-/** 한 진단 메시지에 나열하는 최대 항목 수. */
+/** Maximum number of items listed in one diagnostic message. */
 export const LINT_MAX_LIST = 10;
 
 export interface LintContext {
-  /** 노드 id → 문서 JSON 포인터 경로. 없으면 [] */
+  /** node id → document JSON pointer path. [] if none */
   nodePath(id: NodeId): (string | number)[];
-  /** 원본 엣지 id → 문서 JSON 포인터 경로. 없으면 [] */
+  /** source edge id → document JSON pointer path. [] if none */
   edgePath(id: EdgeId): (string | number)[];
   fontSize: number;
   /**
-   * 해석된 모델. 있으면 문서에 적힌 row/column 순서를 보는 W408 을 낸다 — Scene 에는 배치
-   * 모드가 남지 않는다.
+   * The resolved model. With it, W408, which looks at the row/column order written in the document, is
+   * emitted: the Scene keeps no layout mode.
    */
   model?: ResolvedModel;
 }
 
-/** W408 을 내는 최소 교차 수 — 건너뛰는 엣지에 걸린 교차가 이보다 적으면 순서를 뜻으로 본다. */
+/** Minimum crossings for W408: fewer crossings on skipping edges means the order is intentional. */
 export const LINT_FIXED_ORDER_MIN_CROSSINGS = 2;
-/** W408 이 다른 순서를 전부 따져 보는 형제 수 상한(8! = 40320). */
+/** Upper bound on siblings for which W408 tries every other order (8! = 40320). */
 export const LINT_MAX_PERMUTE = 8;
 
-/** 부동소수 오차 허용치 — 좌표는 대개 정수·반정수라 이 정도면 충분하다. */
+/** Floating point tolerance: coordinates are mostly integers or half-integers, so this is enough. */
 const EPS = 1e-9;
 
 export function lintScene(scene: Scene, ctx: LintContext): Diagnostic[] {
@@ -48,7 +49,7 @@ export function lintScene(scene: Scene, ctx: LintContext): Diagnostic[] {
   const nodes = scene.nodes.filter((n) => !n.hidden);
   const leaves = nodes.filter(isLeafBox);
   const edges = scene.edges.filter((e) => !e.hidden);
-  // 병합 엣지는 Scene 에 이미 한 개로 들어 있다 — 경로만 원본 첫 엣지로 잡는다.
+  // A merged edge is already one in the Scene: only the path is taken from the first source edge.
   const pathOfEdge = (e: SceneEdge) => ctx.edgePath(e.sources[0] ?? e.id);
 
   lintLabelFit(leaves, fs, ctx, out);
@@ -83,16 +84,17 @@ export function lintScene(scene: Scene, ctx: LintContext): Diagnostic[] {
   return out.sort(compareDiagnostics);
 }
 
-// ── W401 라벨 압축 ───────────────────────────────────────────────
+// ── W401 label compression ───────────────────────────────────────────────
 
 /**
- * svg.ts `renderNode` 의 "리프(또는 헤더 없는 컨테이너)" 분기와 같은 판정 — 헤더 밴드에 그리는
- * 라벨은 가용 폭 식이 달라 여기서 보지 않는다. 판정은 `text()` 가 `textLength` 를 붙이는 조건
- * (`maxWidth > 0 && estimateTextWidth(s, fs) > maxWidth`)과 같다.
+ * The same judgment as the "leaf (or headerless container)" branch of `renderNode` in svg.ts: labels
+ * drawn in header bands have a different available-width formula and are not looked at here. The
+ * judgment equals the condition under which `text()` adds `textLength`
+ * (`maxWidth > 0 && estimateTextWidth(s, fs) > maxWidth`).
  */
 function lintLabelFit(leaves: readonly SceneNode[], fs: number, ctx: LintContext, out: Diagnostic[]): void {
   for (const n of leaves) {
-    if (n.isContainer && n.header?.show) continue; // inside·outside 헤더 모두 리프 분기가 아니다
+    if (n.isContainer && n.header?.show) continue; // Neither inside nor outside headers take the leaf branch
     const availW = n.rect.w - NODE_PAD * 2;
     if (availW <= 0) continue;
     const fields: [string, string, number][] = [["Label", n.label, fs]];
@@ -113,7 +115,7 @@ function lintLabelFit(leaves: readonly SceneNode[], fs: number, ctx: LintContext
   }
 }
 
-// ── W402 노드 관통 ───────────────────────────────────────────────
+// ── W402 running through nodes ───────────────────────────────────────────────
 
 function lintPierce(
   edges: readonly SceneEdge[],
@@ -124,7 +126,7 @@ function lintPierce(
 ): void {
   const inner = leaves.map((n) => ({ id: n.id, r: inset(n.rect, LINT_RECT_INSET) }));
   for (const e of edges) {
-    // 끝점이 붙는 노드와 그 조상은 선이 지나는 게 당연하다.
+    // The nodes the ends attach to and their ancestors are naturally passed through by the line.
     const skip = new Set<NodeId>([...selfAndAncestors(e.from, parentOf), ...selfAndAncestors(e.to, parentOf)]);
     const segs = segments(e.points);
     const hit: NodeId[] = [];
@@ -156,18 +158,20 @@ function selfAndAncestors(id: NodeId, parentOf: ReadonlyMap<NodeId, NodeId | nul
   return chain;
 }
 
-// ── W403 엣지 교차 ───────────────────────────────────────────────
+// ── W403 edge crossings ───────────────────────────────────────────────
 
 /**
- * 두 폴리라인이 **건너가는** 곳만 센다.
+ * Counts only places where two polylines **cross over**.
  *
- * - 두 선분이 서로의 내부에서 엄밀히 교차(방향 부호가 양쪽 모두 반대)하면 한 곳.
- * - 한쪽의 꺾임점(첫·끝점 제외)이 다른 쪽 선분 내부에 놓이고, 그 꺾임점 앞뒤 점이 선분의 반대편에
- *   있으면 한 곳 — 꺾임점이 마침 상대 선 위에 떨어진 직교 경로를 놓치지 않으려는 것이다.
- * - 공선 겹침(방향 부호 0)과 끝점끼리의 접촉은 세지 않는다. 같은 노드에서 나가는 엣지들이 노드 근처에서
- *   같은 선을 타거나 같은 점에서 출발하는 것은 교차가 아니다.
+ * - One if two segments strictly cross each other's interiors (the direction signs are opposite on
+ *   both sides).
+ * - One if a bend point of one (excluding the first and last points) lies inside a segment of the
+ *   other and the points before and after it are on opposite sides of that segment: this avoids
+ *   missing orthogonal paths whose bend point happens to fall on the other line.
+ * - Collinear overlap (direction sign 0) and endpoint-to-endpoint contact are not counted. Edges from
+ *   the same node sharing a line near it or starting from the same point do not cross.
  */
-/** W403 을 내고, 엣지마다 걸린 교차 수를 돌려준다(W408 이 근거로 쓴다). */
+/** Emits W403 and returns the crossing count per edge (W408 uses it as evidence). */
 function lintCrossings(edges: readonly SceneEdge[], out: Diagnostic[]): Map<EdgeId, number> {
   const crossed = new Map<EdgeId, number>();
   const boxes = edges.map((e) => bbox(e.points));
@@ -218,7 +222,7 @@ function boxesTouch(a: Rect, b: Rect): boolean {
   return a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
 }
 
-// ── W404 엣지 라벨 겹침 ──────────────────────────────────────────
+// ── W404 edge label overlap ──────────────────────────────────────────
 
 function lintEdgeLabels(
   edges: readonly SceneEdge[],
@@ -233,13 +237,14 @@ function lintEdgeLabels(
     const r = labelRects[i];
     if (!r) continue;
     const e = edges[i]!;
-    // 자기 엣지의 from/to 상자도 센다 — 라벨이 끝점 상자를 덮는 것이 실제로 보기 나쁜 경우다.
+    // The from/to boxes of the edge itself count too: a label covering an endpoint box is a case that
+    // really does look bad.
     const hitNodes = leaves.filter((n) => overlapArea(r, n.rect) > 0).map((n) => n.id);
     if (hitNodes.length > 0) {
       const message = `Edge label "${e.label}" overlaps node ${list(hitNodes)}`;
       out.push(warn("W404", message, pathOfEdge(e), hint));
     }
-    // 라벨끼리는 한 쌍을 한 번만 — 나중 엣지 쪽에 낸다.
+    // Label against label: each pair once, reported on the later edge.
     const hitLabels: string[] = [];
     for (let j = 0; j < i; j++) {
       const o = labelRects[j];
@@ -252,7 +257,7 @@ function lintEdgeLabels(
   }
 }
 
-// ── W407 노드 겹침 ───────────────────────────────────────────────
+// ── W407 node overlap ───────────────────────────────────────────────
 
 function lintNodeOverlap(
   nodes: readonly SceneNode[],
@@ -284,22 +289,24 @@ function lintNodeOverlap(
   }
 }
 
-// ── 공용 ─────────────────────────────────────────────────────────
+// ── Shared ─────────────────────────────────────────────────────────
 
-// ── W408 고정 순서가 선을 돌게 한다 ─────────────────────────────
+// ── W408 a fixed order makes lines go around ─────────────────────────────
 
 /**
- * row/column 은 배열 순서가 곧 화면 순서다. 이어지지 않은 두 형제 사이에 다른 형제가 끼면 그 선은
- * 끼어 있는 형제를 돌아가야 해서 교차·긴 우회가 생긴다(W403 은 개수만 세고 원인은 못 짚는다).
+ * In row/column the array order is the on-screen order. When a sibling sits between two siblings
+ * that are not adjacent, their line has to go around it, causing crossings and long detours (W403
+ * only counts them and cannot point at the cause).
  *
- * 건너뛰는 엣지에 걸린 교차가 2곳 이상일 때만 낸다(코퍼스 실측: 조건 없이 내면 20건 중 다수가
- * 계층도처럼 순서가 뜻인 그림이었다). 힌트는 두 가지뿐이다.
+ * Emitted only when skipping edges are involved in 2 or more crossings (measured on the corpus:
+ * emitted unconditionally, many of 20 cases were pictures where the order is the meaning, such as
+ * layer diagrams). There are only two hints.
  *
- * - 건너뛰는 엣지가 **0개가 되는** 순서가 있으면 그 순서(그중 흐름을 거스르는 엣지가 가장 적은 것).
- *   건너뛰는 수만 줄이는 순서는 제안하지 않는다 — 시험 시나리오에서 4→2 로 줄이는 순서는 엣지가
- *   흐름을 거슬러 교차가 9→11 로 늘었다.
- * - 그런 순서가 없으면 row 는 순서 고정을 풀라고 한다(문서 4건에 적용해 4건 모두 나아졌다).
- *   column 은 내지 않는다 — 아래 lintFixedOrder 본문의 주석 참고.
+ * - If some order leaves **0** skipping edges, that order (the one with the fewest edges against the
+ *   flow). Orders that merely reduce the number of skips are not suggested: in a test scenario the
+ *   order that cut 4→2 made edges go against the flow and crossings rose 9→11.
+ * - If there is no such order, row is told to drop the fixed order (applied to 4 documents, all 4
+ *   improved). column is not reported: see the comment in the body of lintFixedOrder below.
  */
 function lintFixedOrder(
   model: ResolvedModel,
@@ -322,7 +329,8 @@ function lintFixedOrder(
       }
       return null;
     };
-    // 형제로 끌어올린 엣지(방향 유지). 병합 엣지는 원본 수만큼 센다 — 선이 여러 개면 우회도 여러 개다.
+    // Edges lifted to siblings (direction kept). A merged edge counts as many as its sources: several
+    // lines mean several detours.
     const links: { from: NodeId; to: NodeId; count: number; crossings: number }[] = [];
     for (const e of edges) {
       const from = lift(e.from);
@@ -343,9 +351,10 @@ function lintFixedOrder(
     };
     const now = cost(kids);
     if (now.skips === 0) continue;
-    // 건너뛰는 엣지에 걸린 교차가 LINT_FIXED_ORDER_MIN_CROSSINGS 곳 이상일 때만 낸다. 계층·단계도처럼
-    // 순서 자체가 뜻인 그림은 엣지가 층을 건너뛰는 것이 정상이고, 교차가 한 곳뿐이면 순서를 풀었을 때
-    // 오히려 나빠졌다(코퍼스 실측: 1→14, 1→5). 두 곳 이상이던 6건은 모두 줄었다.
+    // Emitted only when skipping edges are involved in LINT_FIXED_ORDER_MIN_CROSSINGS or more crossings.
+    // In pictures where the order itself is the meaning, such as layer or step diagrams, edges skipping
+    // layers is normal, and with only one crossing, dropping the order made things worse (measured on the
+    // corpus: 1→14, 1→5). All 6 cases with two or more went down.
     const atNow = new Map(kids.map((id, i) => [id, i]));
     const skipCrossings = links
       .filter((l) => Math.abs(atNow.get(l.to)! - atNow.get(l.from)!) >= 2)
@@ -360,11 +369,12 @@ function lintFixedOrder(
       }
     }
 
-    // 쌍별로 묶어 보여 준다: "server ↔ ext ×4(data 건너뜀)".
-    // column 은 위에서 아래로 단계를 읽는 그림이 대부분이다. 사슬 순서가 없을 때 mode 를 풀면 교차 수가
-    // 줄어도 단계 순서가 흩어져 읽기 나빠졌다(실측 3건 모두: LLM 처리 흐름은 14→10 이지만 폭 1.5배에
-    // 단계가 뒤섞였고, 보고서 양식 2→2, fsd 계층도 1→14). 건너뛰는 엣지에 fromSide/toSide 를 주는 것도
-    // 효과가 없었다(14→14, 2→2). 줄 처방이 없으므로 내지 않는다 — 교차 수는 W403 이 알린다.
+    // Shown grouped by pair: "server ↔ ext ×4 (skips data)".
+    // column pictures are mostly read top to bottom as steps. With no chain order, dropping mode reduced
+    // crossings but scattered the step order and read worse (all 3 measured cases: the LLM processing
+    // flow went 14→10 but 1.5 times wider with steps mixed up, the report template 2→2, the fsd layer
+    // diagram 1→14). Giving fromSide/toSide to the skipping edges had no effect either (14→14, 2→2).
+    // There is no prescription to offer, so it is not reported: W403 gives the crossing count.
     if (chain === null && mode === "column") continue;
 
     const at = new Map(kids.map((id, i) => [id, i]));
@@ -397,7 +407,7 @@ function lintFixedOrder(
   }
 }
 
-/** 원래 순서를 맨 앞에 두고 모든 순서를 낸다(같은 비용이면 원래 순서가 남는다). */
+/** Yields every order with the original first (at equal cost the original order stays). */
 function* permutations<T>(items: readonly T[]): Generator<T[]> {
   if (items.length <= 1) {
     yield [...items];
@@ -420,7 +430,7 @@ function inset(r: Rect, d: number): Rect | undefined {
   return { x: r.x + d, y: r.y + d, w, h };
 }
 
-/** 겹친 면적. 경계가 맞닿기만 하면 0 이다. */
+/** Overlapped area. 0 when the borders only touch. */
 function overlapArea(a: Rect, b: Rect): number {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
   const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
@@ -431,7 +441,7 @@ function edgeName(e: SceneEdge): string {
   return `${e.from} -> ${e.to}`;
 }
 
-/** 최대 `LINT_MAX_LIST` 개까지 나열하고 나머지는 개수만 붙인다. */
+/** Lists up to `LINT_MAX_LIST` items and appends just a count for the rest. */
 function list(items: readonly string[]): string {
   const shown = items.slice(0, LINT_MAX_LIST).join(", ");
   const rest = items.length - LINT_MAX_LIST;
@@ -442,7 +452,7 @@ function warn(code: string, message: string, path: (string | number)[], hint: st
   return { code, severity: "warning", message, path, hint };
 }
 
-/** 경로를 조각별로 비교한다 — 배열 인덱스는 숫자로 비교해 `edges.2` 가 `edges.10` 앞에 오게 한다. */
+/** Compares paths segment by segment, array indices as numbers, so `edges.2` precedes `edges.10`. */
 export function comparePaths(a: readonly (string | number)[], b: readonly (string | number)[]): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     const x = a[i]!;

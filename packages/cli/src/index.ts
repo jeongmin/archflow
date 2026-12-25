@@ -1,4 +1,4 @@
-/** @archflow/cli 프로그램 API (테스트 가능한 순수 진입점). */
+/** Programmatic API of @archflow/cli (testable, pure entry point). */
 export * from "./format-diagnostics.js";
 export { runValidate } from "./validate.js";
 export type { ValidateResult } from "./validate.js";

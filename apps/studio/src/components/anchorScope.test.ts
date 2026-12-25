@@ -1,10 +1,12 @@
 /**
- * 편집 범위 토글이 읽는 모델 — ADR 0006 Phase 2.
+ * The model the edit scope toggle reads: ADR 0006 Phase 2.
  *
- * 두 가지가 조용히 틀리기 쉬워서 여기서 고정한다:
- * 1. **필드 키**를 사이트 path 의 마지막 칸에서 뽑으면 `size.w` → `w`, `tags[0]` → `0` 이 나온다.
- * 2. 별칭이 `kinds`·`meta` 처럼 op 로 못 닿는 자리에 있으면 팬아웃이 **불완전**해진다 — 일부만
- *    보내면 나머지가 앵커를 따라 함께 바뀌어 두 장부가 갈린다. 그럴 땐 아예 막아야 한다.
+ * Two things are easy to get quietly wrong, so they are pinned here:
+ * 1. Taking the **field key** from the last segment of the site path yields `w` for `size.w` and `0`
+ *    for `tags[0]`.
+ * 2. If an alias is somewhere ops cannot reach, such as `kinds` or `meta`, the fan-out is
+ *    **incomplete**: sending only part makes the rest change along with the anchor and the two ledgers
+ *    diverge. In that case it must be blocked altogether.
  */
 import { describe, expect, it } from "vitest";
 import { validate, type ArchDoc } from "@archflow/core";
@@ -14,12 +16,12 @@ import { nodeFieldAtPath, scopeSummaryOf, sharedFieldsOf } from "./anchorScope.j
 function load(src: string): { graph: AnchorGraph; doc: ArchDoc } {
   const { data, doc: ydoc } = parseDocument(src);
   const doc = validate(data).doc;
-  if (!doc) throw new Error(`유효하지 않은 문서: ${src}`);
+  if (!doc) throw new Error(`invalid document: ${src}`);
   return { graph: extractAnchorGraph(ydoc, src), doc };
 }
 
 describe("sharedFieldsOf", () => {
-  it("정의를 가진 필드만 담는다 — 빌려 쓰는 자리는 고를 것이 없다", () => {
+  it("holds only fields with a definition: a borrowing place has nothing to choose", () => {
     const { graph, doc } = load("version: 1\nnodes: [{id: a, label: &v L}, {id: b, label: *v}]\n");
     const atA = sharedFieldsOf(graph, doc, ["nodes", 0]);
     expect([...atA.keys()]).toEqual(["label"]);
@@ -27,7 +29,7 @@ describe("sharedFieldsOf", () => {
     expect(sharedFieldsOf(graph, doc, ["nodes", 1]).size).toBe(0);
   });
 
-  it("별칭이 여럿이면 대상도 여럿", () => {
+  it("has several targets for several aliases", () => {
     const { graph, doc } = load(
       "version: 1\nnodes: [{id: a, style: &s {fill: red}}, {id: b, style: *s}, {id: c, style: *s}]\n",
     );
@@ -37,7 +39,7 @@ describe("sharedFieldsOf", () => {
     ]);
   });
 
-  it("자손(children) 아래 앵커는 그 노드의 것이지 부모 것이 아니다", () => {
+  it("treats an anchor under descendants (children) as that node's, not the parent's", () => {
     const src = [
       "version: 1",
       "nodes:",
@@ -54,13 +56,13 @@ describe("sharedFieldsOf", () => {
     ]);
   });
 
-  it("정의와 별칭이 **같은 노드 안**에 있어도 센다 — '이 노드만' 이 성립하지 않는 경우", () => {
+  it("counts even when definition and alias are **in the same node**: 'this node only' does not hold", () => {
     const { graph, doc } = load("version: 1\nnodes: [{id: a, label: &v L, sublabel: *v}]\n");
     const s = sharedFieldsOf(graph, doc, ["nodes", 0]).get("label");
     expect(s).toEqual({ aliasCount: 1, targets: [{ id: "a", field: "sublabel" }], canFanOut: true });
   });
 
-  it("op 로 못 닿는 별칭이 있으면 팬아웃을 막는다", () => {
+  it("blocks the fan-out when there is an alias ops cannot reach", () => {
     for (const src of [
       "version: 1\nnodes: [{id: a, label: &v L}]\nkinds: {sync: {label: *v}}\n",
       "version: 1\nnodes: [{id: a, label: &v L}]\nmeta: {note: *v}\n",
@@ -72,7 +74,7 @@ describe("sharedFieldsOf", () => {
     }
   });
 
-  it("앵커가 있어도 별칭이 0개면 고를 것이 없다", () => {
+  it("has nothing to choose when there is an anchor but 0 aliases", () => {
     const { graph, doc } = load("version: 1\nnodes: [{id: a, label: &v L}]\n");
     expect(sharedFieldsOf(graph, doc, ["nodes", 0]).size).toBe(0);
   });
@@ -83,18 +85,18 @@ describe("nodeFieldAtPath", () => {
     "version: 1\nnodes:\n  - id: box\n    children: [{id: a, label: L}]\n  - {id: b, size: {w: 10, h: 20}, tags: [x]}\n",
   );
 
-  it("중첩 노드의 필드를 짚는다", () => {
+  it("points at a field of a nested node", () => {
     expect(nodeFieldAtPath(doc, ["nodes", 0, "children", 0, "label"])).toEqual({ id: "a", field: "label" });
   });
 
-  it("**필드 안쪽**은 op 로 만들 수 없다 — size.w · tags[0]", () => {
+  it("cannot build an op for **the inside of a field**: size.w · tags[0]", () => {
     expect(nodeFieldAtPath(doc, ["nodes", 1, "size", "w"])).toBeNull();
     expect(nodeFieldAtPath(doc, ["nodes", 1, "tags", 0])).toBeNull();
-    // 필드 자체는 짚을 수 있다.
+    // The field itself can be pointed at.
     expect(nodeFieldAtPath(doc, ["nodes", 1, "size"])).toEqual({ id: "b", field: "size" });
   });
 
-  it("nodes 밖·미지 필드·없는 인덱스는 null", () => {
+  it("returns null outside nodes, for unknown fields and missing indexes", () => {
     expect(nodeFieldAtPath(doc, ["kinds", "sync", "label"])).toBeNull();
     expect(nodeFieldAtPath(doc, ["nodes", 1, "id"])).toBeNull();
     expect(nodeFieldAtPath(doc, ["nodes", 9, "label"])).toBeNull();
@@ -103,11 +105,11 @@ describe("nodeFieldAtPath", () => {
 });
 
 describe("scopeSummaryOf", () => {
-  it("공유가 없으면 토글을 그리지 않는다", () => {
+  it("draws no toggle without sharing", () => {
     expect(scopeSummaryOf(new Map())).toBeNull();
   });
 
-  it("여러 필드가 공유되면 **최댓값**을 보여 주고, 하나라도 못 닿으면 전체를 막는다", () => {
+  it("shows the **maximum** when several fields are shared, and blocks all if any is unreachable", () => {
     const { graph, doc } = load(
       "version: 1\nnodes: [{id: a, label: &v L, style: &s {fill: red}}, {id: b, label: *v, style: *s}, {id: c, style: *s}]\n",
     );

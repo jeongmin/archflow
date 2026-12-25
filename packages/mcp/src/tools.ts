@@ -1,17 +1,18 @@
 /**
- * MCP 도구 네 개의 핸들러 — 파일 I/O 는 이 모듈에서만 한다(spec ai-feedback-loop §6).
+ * Handlers of the four MCP tools: file I/O happens only in this module (spec ai-feedback-loop §6).
  *
- * - `diagram_read`   구조 읽기(outline · yaml · normalized)
- * - `diagram_render` 검증 + 배치 + W4xx 진단 + PNG 이미지(`runCheck` + `svgToPng`)
- * - `diagram_write`  YAML 전문 쓰기(트랜잭션)
- * - `diagram_patch`  DocPatchOp 열 적용(트랜잭션, cascade 전개)
+ * - `diagram_read`   reads the structure (outline · yaml · normalized)
+ * - `diagram_render` validation + layout + W4xx diagnostics + PNG image (`runCheck` + `svgToPng`)
+ * - `diagram_write`  writes the full YAML (transaction)
+ * - `diagram_patch`  applies a DocPatchOp list (transaction, cascade expansion)
  *
- * **쓰기는 트랜잭션이다.** 적용 결과가 검증 에러를 내거나 좌표 가드에 걸리면 파일을 한 바이트도
- * 바꾸지 않고 진단만 돌려준다.
+ * **Writes are transactions.** If the result has validation errors or trips the position guard, not
+ * a single byte of the file changes and only the diagnostics are returned.
  *
- * **EOL 은 디스크 경계에서만 다룬다**(#43 을 소비자 경계에서 닫는 결정). 원본 EOL 을 `readEolInfo` 로
- * 읽고 내부는 전부 LF 로 처리한 뒤 `restoreEol` 로 되돌려 쓴다. 스튜디오 `editorStore` 가 디스크
- * 경계에서 LF 로 접는 것(#32 "앱 내부는 LF 만")과 같은 구조라 io 는 계속 LF 만 받는다.
+ * **EOL is handled only at the disk boundary** (the decision that closes #43 at the consumer
+ * boundary). The original EOL is read with `readEolInfo`, everything is processed as LF internally,
+ * and `restoreEol` puts it back on write. This is the same structure as the studio `editorStore`
+ * folding to LF at the disk boundary (#32, "only LF inside the app"), so io still receives only LF.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -28,7 +29,7 @@ import { expandOps } from "./expand.js";
 import { buildOutline } from "./outline.js";
 
 // ══════════════════════════════════════════════════════════════════
-// 결과 타입 (SDK 의 CallToolResult 와 구조적으로 호환)
+// Result types (structurally compatible with the SDK's CallToolResult)
 // ══════════════════════════════════════════════════════════════════
 
 export type ToolContent =
@@ -42,12 +43,12 @@ export interface ToolResult {
 }
 
 const text = (t: string): ToolContent => ({ type: "text", text: t });
-// 들여쓰기 없는 JSON — 토큰을 아낀다(진단이 수십 건일 수 있다).
+// JSON without indentation saves tokens (there can be dozens of diagnostics).
 const json = (v: unknown): ToolContent => text(JSON.stringify(v));
 const fail = (message: string): ToolResult => ({ content: [text(message)], isError: true });
 
 // ══════════════════════════════════════════════════════════════════
-// 입력 스키마
+// Input schemas
 // ══════════════════════════════════════════════════════════════════
 
 const fileArg = z
@@ -61,7 +62,7 @@ const nodeDef = z
   .looseObject({ id: nodeId })
   .describe("NodeDef: id, label, sublabel, variant, icon, tags, children, and so on. **Do not write position or size**");
 
-/** 좌표 필드(`position`·`size`)는 일부러 뺐다 — 쓰면 거부된다(AGENTS.md §1). */
+/** Position fields (`position`, `size`) are left out on purpose: writing them is rejected (AGENTS.md §1). */
 const NODE_SET_FIELDS = [
   "label", "sublabel", "variant", "icon", "endpoint", "tags", "z", "header", "layout", "collapsed", "style", "badges",
 ] as const;
@@ -140,14 +141,14 @@ type Infer<T extends z.ZodRawShape> = z.infer<z.ZodObject<T>>;
 export type ReadArgs = Infer<typeof readInput>;
 export type RenderArgs = Infer<typeof renderInput>;
 export type WriteArgs = Infer<typeof writeInput>;
-/** `ops` 는 스키마를 거치지 않은 직접 호출(테스트)도 받도록 `DocPatchOp[]` 로 둔다. */
+/** `ops` is `DocPatchOp[]` so that direct calls (tests) that skip the schema are accepted too. */
 export type PatchArgs = { file: string; ops: DocPatchOp[] };
 
 // ══════════════════════════════════════════════════════════════════
-// 공통
+// Common
 // ══════════════════════════════════════════════════════════════════
 
-/** 경로 규칙 위반 사유. 통과면 null. */
+/** The reason a path rule is violated, or null if it passes. */
 export function checkFilePath(file: unknown): string | null {
   if (typeof file !== "string" || file === "") return "file is empty";
   if (!path.isAbsolute(file)) return `file must be an absolute path: ${file}`;
@@ -156,11 +157,11 @@ export function checkFilePath(file: unknown): string | null {
 }
 
 function readRaw(file: string): string {
-  // utf8 로 읽어도 Node 는 선두 BOM 을 떼지 않는다 — 다시 쓸 때 바이트가 보존된다.
+  // Node does not strip a leading BOM when reading as utf8, so the bytes are preserved on rewrite.
   return fs.readFileSync(file, "utf8");
 }
 
-/** 진단을 AI 가 읽기 좋은 모양으로 — 소스 범위가 있으면 1부터 세는 줄 번호를 붙인다. */
+/** Shapes diagnostics for an AI to read: adds 1-based line numbers when there is a source range. */
 function issueToJson(issue: SourceIssue, lfSource: string): Diagnostic {
   const d = { ...issue.diagnostic };
   if (issue.span !== null && d.line === undefined) {
@@ -186,14 +187,14 @@ interface WriteOutcome {
 }
 
 /**
- * 트랜잭션의 마지막 단계 — 가드·검증을 통과했을 때만 쓴다. 읽은 뒤 그 사이 파일이 바뀌었으면
- * (사람이 에디터에서 저장한 경우) 덮어쓰지 않는다.
+ * The last step of the transaction: writes only if the guard and validation pass. If the file changed
+ * since it was read (a person saved it in an editor), it is not overwritten.
  */
 function commit(args: {
   file: string;
-  /** 읽은 원문(새 파일이면 `null`) — 비교 기준·EOL·BOM 을 모두 여기서 구한다. */
+  /** The source as read (`null` for a new file): the comparison base, EOL and BOM come from it. */
   raw: string | null;
-  /** 적용할 새 원문(LF). */
+  /** The new source to apply (LF). */
   after: string;
   renames?: ReadonlyMap<string, string>;
   extra?: Record<string, unknown>;
@@ -223,7 +224,8 @@ function commit(args: {
     return { content: [json(outcome)], isError: true };
   }
 
-  // BOM 은 원본의 바이트 성질이다 — 새 YAML 에 없더라도 원본에 있었으면 되살린다.
+  // The BOM is a byte property of the original: restore it if the original had it, even if the new
+  // YAML does not.
   let body = after;
   if (raw?.startsWith("﻿") && !body.startsWith("﻿")) body = `﻿${body}`;
   const out = restoreEol(body, eol.eol);
@@ -238,7 +240,8 @@ function commit(args: {
   }
   if (raw === null) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    // 새 파일은 "없을 때만" 만든다(wx) — 확인한 뒤 그 사이 생긴 파일을 덮어쓰지 않는다.
+    // A new file is created only if absent (wx), so a file that appeared after the check is not
+    // overwritten.
     try {
       fs.writeFileSync(file, out, { encoding: "utf8", flag: "wx" });
     } catch {
@@ -254,10 +257,10 @@ function commit(args: {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// 핸들러
+// Handlers
 // ══════════════════════════════════════════════════════════════════
 
-/** 이미 있는 파일을 읽는다. 경로가 잘못됐거나 파일이 없으면 오류 결과. */
+/** Reads an existing file. A bad path or a missing file gives an error result. */
 function readExisting(file: string): { raw: string } | { error: ToolResult } {
   const bad = checkFilePath(file);
   if (bad) return { error: fail(bad) };
@@ -287,7 +290,7 @@ export async function diagramRead(args: ReadArgs): Promise<ToolResult> {
   }
 }
 
-/** PNG 한 변의 목표 상한(px). 이보다 크면 배율을 줄인다 — 클라이언트가 어차피 축소하고 응답만 커진다. */
+/** Target cap on a PNG side (px). Larger scales down: clients shrink it anyway, replies only grow. */
 const PNG_MAX_EDGE = 2400;
 const PNG_MAX_SCALE = 2;
 
