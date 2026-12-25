@@ -4,11 +4,11 @@ tags:
   - category/roadmap
   - meta/handover
 created: 2026-07-30
-updated: 2026-12-16
+updated: 2026-12-20
 status: active
 project: archflow
 type: roadmap
-summary: "archflow remaining work queue: 3 open items (3 pending decisions) and a table of spec features not implemented. #49 (drawing edges by port dot drag) and the settings gear (grid snap, auto save, camera sync, shortcut sheet) were closed on 2026-12-16. On 2026-12-06, together with the MCP server (@archflow/mcp), #43 (EOL) was closed at the consumer boundary and the cascade? of #54 was decided as 'MCP always cascades'. In the 2026-11-30 cleanup the bodies of 59 closed items were moved to backlog-done and #26 and #69 were closed, and the same day #85 (edge tag and label editing + direction reversal), #57 (source map for alias items), #70 (anchor guard's judgement of moves), #86 (same width and height snap on resize), #87 (source panel width drag), #68 (core wrap inverse op order) and #67 (io source level wrap/unwrap) were implemented and closed"
+summary: "archflow remaining work queue: 3 open items (3 pending decisions) and a table of spec features not implemented. The command palette (Mod+K, §6) was implemented on 2026-12-20 and removed from the table. #49 (drawing edges by port dot drag) and the settings gear (grid snap, auto save, camera sync, shortcut sheet) were closed on 2026-12-16. On 2026-12-06, together with the MCP server (@archflow/mcp), #43 (EOL) was closed at the consumer boundary and the cascade? of #54 was decided as 'MCP always cascades'. In the 2026-11-30 cleanup the bodies of 59 closed items were moved to backlog-done and #26 and #69 were closed, and the same day #85 (edge tag and label editing + direction reversal), #57 (source map for alias items), #70 (anchor guard's judgement of moves), #86 (same width and height snap on resize), #87 (source panel width drag), #68 (core wrap inverse op order) and #67 (io source level wrap/unwrap) were implemented and closed"
 source: conversation
 ---
 
@@ -59,7 +59,7 @@ All items below were checked against the code on 2026-11-30 and confirmed to be 
 ## Recommended next steps
 
 1. **Make all 3 decisions in one sitting.** The bodies of #72, the rest of #77 and #88 list the candidates and the material for judging, so choosing turns them into ready-to-start right away. For #88, I think bundling it with the next schema change costs less than running a separate deprecation cycle for one name. For the other two it is better to compare the candidates directly on screen before deciding.
-2. **If choosing a big feature, the command palette (§6).** The third entry point for layout conversion (§4.3), global auto layout (§4.5) and `Collapse all / Expand all` (§5.2) are waiting for it.
+2. **If choosing a big feature, the context menu or search (§5.4).** The context menu is blocking three menus: view chips, edges and outline rows. Search can use `fuzzy.ts` and `searchNodes` of the command palette (2026-12-20) as they are, so what remains is the overlay and live preview. Now that there is a palette, every feature built from here on also adds one command line to `commands.ts`.
 
 ## Ready to start: what can be begun without a decision
 
@@ -111,11 +111,11 @@ These are features that are in the v1 spec but not in the code (code checked 202
 
 | Feature | Spec | Notes |
 |------|------|------|
-| Command palette `Mod+K` | 03-ux §6 | The third entry point for §4.3 layout conversion, the §4.5 `Auto layout` entry point and the §5.2 `Collapse all / Expand all` commands are waiting for it |
-| Search · tag/kind filter bar | §5.4 · §5.5 | The path for moving the camera to a result (`canvasApi`, #79) is ready |
+| ~~Command palette `Mod+K`~~ | 03-ux §6 | **Implemented (2026-12-20)**: lists only commands for existing features. What was left out, why, and the decisions are in the implementation status note of 03-ux §6. The entry point for layout conversion (§4.3) and `Collapse all / Expand all` (§5.2) came with it |
+| Search · tag/kind filter bar | §5.4 · §5.5 | Fuzzy matching (`fuzzy.ts`) and the node index (`searchNodes` in `commandPalette.ts`) are already used by the palette's `@`. What remains is the `Mod+F` overlay and ↑↓ live preview. When the filter bar exists, open the palette's `#` prefix (`parseInput`) as well |
 | N-hop focus mode | §5.3 | `viewState.focus` is only initialized (`editorStore.ts:235`) and nothing sets it. `Esc` handling has the branch for that step in advance (`escape.ts:93`). The path for the entry fit was opened by #79 |
 | UI for creating and editing views | §5.1 | The only emitter of `view.upsert` is the delete cascade (`deletion.ts:142`). The chip context menu `Edit`/`Duplicate` needs a context menu first |
-| ELK global auto layout command + preview bar | §4.5 | Neither the command nor the preview-and-confirm bar exists. The position animation (#73) can be reused. |
+| ELK global auto layout command + preview bar | §4.5 | Neither the command nor the preview-and-confirm bar exists. The position animation (#73) can be reused. The palette, one of the entry points, exists, so just add `Auto layout` to `commands.ts` |
 | Crash snapshot (30s IndexedDB) | §7.2 | The current safety net is the `beforeunload` guard, the `●` in the tab title, and auto save when turned on |
 | Save as · save failure notice | §7.2 | There is no `Mod+Shift+S`. When the write of a direct save (`Mod+S`) fails, nothing is said on screen (code checked 2026-12-16: `void store.save()` discards the reject). Auto save failures are reported by a banner |
 | 1.2s change flash on external reload | §2.3 | The animation of #73 can be reused. The old backlog wrote §7.2, but the rule is in §2.3 |
@@ -142,6 +142,8 @@ Among what closed items left as "not done", these are either not big enough to n
 - The "escape hatch" paragraph of 02-boxmodel §5 (container pointer-events pass-through, `Esc` = promote to parent, inspector breadcrumb) differs from the shipped model. R41~R43 replaced it, so only the spec paragraph needs cleaning up (#61).
 - Adding a label or tags **for the first time** to a string edge with a hand-written `: default` removes the `: default` (measured 2026-11-30: adding a label to `"a -> b : default #web"` gives `"a -> b #web | …"`). That is because inserting a field goes to reserialization rather than in-place replacement, and `serializeEdgeString` does not write the default kind. The meaning is the same and there is no diagnostic (#85).
 - Reversing edge direction is byte exact on a round trip in documents that only align `:` (the fixture notation), but in documents that also align the arrow column, when an id that fills the column moves to the source position, reversing again loses the arrow column, because one line alone does not tell whether it was aligned. Studio undo reverts to the source before the edit, so there is no loss on the user-facing surface (#85, the `reverseEdgeString` comment).
+- The palette's `@` jump does not expand collapsed containers: it selects that container (2026-12-20). If revealing is wanted, expanding changes the session collapse, so it has to be decided separately.
+- The palette rebuilds and re-ranks the whole command list every time it opens (every time App renders). With a few dozen commands this is no problem now, but if a large list such as the icon catalog is loaded as commands, reduce it then.
 - #11 mutant leftover (c): the anchor/tag clause of the demotion block is a spot to revisit now that #9 is closed. It is not a defect.
 
 ## Things to check before starting

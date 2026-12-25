@@ -68,3 +68,14 @@ export function modKeyBelongsToEditor(target: EventTarget | null, key: string): 
   if (key === "z" && el.isContentEditable === true && el.closest?.("[data-af-locked]") != null) return false;
   return true;
 }
+
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+/**
+ * Turns shortcut notation (`Mod+Shift+Z`) into **this computer's key names**: `⌘`, `⌥` on macOS,
+ * `Ctrl` elsewhere. Shared by the cheat sheet and the command palette shortcut badges (with two
+ * copies, only one gets fixed).
+ */
+export function displayShortcut(keys: string, mac = IS_MAC): string {
+  return mac ? keys.replaceAll("Mod", "⌘").replaceAll("Alt", "⌥") : keys.replaceAll("Mod", "Ctrl");
+}

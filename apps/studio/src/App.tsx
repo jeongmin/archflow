@@ -30,7 +30,6 @@ import type { NodeId, ResolvedEdge, Vec2 } from "@archflow/core";
 import { contentOffset, resolveOptions, toLayoutOptions } from "@archflow/layout";
 import { getPanels, MIN_SUPPORTED_WIDTH, panelForShortcut, setPanelOpen, setViewportNarrow, subscribePanels, togglePanel } from "./panels.js";
 import { modKeyBelongsToEditor, normalizeKey } from "./keys.js";
-import { watchSystemTheme } from "./theme.js";
 import { closeTopOverlay, escapeStep, overlayCount, yieldsToEditor } from "./escape.js";
 import { Palette } from "./components/Palette.js";
 import { planNodeCreation, resolvePaletteItem } from "./components/nodeCreation.js";
@@ -55,6 +54,7 @@ import {
   describeContext,
   exitContext,
   filterToContext,
+  isInContext,
   planContextEntry,
   pruneContext,
   resolveClick,
@@ -62,11 +62,15 @@ import {
   type ContextId,
 } from "./components/selectionContext.js";
 import { alignForShortcut } from "./align.js";
-import { cameraForShortcut, selectionBounds, type CameraCommand } from "./camera.js";
+import { cameraForShortcut, nodeRect, selectionBounds, type CameraCommand } from "./camera.js";
 import { documentTitle } from "./unsaved.js";
 import { createAutoSaver } from "./autoSave.js";
-import { getSettings, subscribeSettings } from "./settings.js";
+import { getSettings, setSettings, subscribeSettings } from "./settings.js";
 import { ShortcutSheet } from "./components/ShortcutSheet.js";
+import { CommandPalette } from "./components/CommandPalette.js";
+import { buildCommands, type CommandActions } from "./commands.js";
+import { loadRecent, pushRecent, saveRecent, type PaletteCommand } from "./commandPalette.js";
+import { getTheme, setTheme, subscribeTheme, watchSystemTheme } from "./theme.js";
 import { describeRename, planRename } from "./components/renameNode.js";
 import { connectEscapeState } from "./components/connectDrag.js";
 import { cycleKind, kindOptions, normalizeKind, DEFAULT_KIND, type ConnectMode } from "./components/edgeCreation.js";
@@ -126,7 +130,38 @@ export function App() {
   // kept in localStorage. The toolbar also reads the same store directly, not through props.
   const panels = useSyncExternalStore(subscribePanels, getPanels);
   const settings = useSyncExternalStore(subscribeSettings, getSettings);
+  const theme = useSyncExternalStore(subscribeTheme, getTheme);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  /**
+   * Command palette (§6 · `Mod+K`): `null` = closed. `seq` creates a new component on reopening: when a
+   * command switches to `@` or `:` mode (`Go to node…`), the input has to start afresh with that
+   * prefix.
+   */
+  const [palette, setPalette] = useState<{ input: string; seq: number } | null>(null);
+  const paletteRef = useRef(palette);
+  paletteRef.current = palette;
+  /** Focus before the palette opened: restored on close (keeps keyboard flow from a canvas node). */
+  const paletteReturnFocus = useRef<HTMLElement | null>(null);
+  /** Recently used commands (§6 *"recent use weighting"*): kept in localStorage. */
+  const [recentCommands, setRecentCommands] = useState(loadRecent);
+  const openPalette = useCallback((input = "") => {
+    if (paletteRef.current === null) {
+      const el = document.activeElement;
+      paletteReturnFocus.current = el instanceof HTMLElement && el !== document.body ? el : null;
+    }
+    setPalette((cur) => ({ input, seq: (cur?.seq ?? 0) + 1 }));
+  }, []);
+  /**
+   * Closes and returns focus, **synchronously**, because a chosen command may take focus right away
+   * (`Edit label` opens an input). Deferring the return to the next tick would steal focus back from
+   * the input that just opened.
+   */
+  const closePalette = useCallback(() => {
+    const el = paletteReturnFocus.current;
+    paletteReturnFocus.current = null;
+    setPalette(null);
+    if (el?.isConnected === true) el.focus({ preventScroll: true });
+  }, []);
   // Unapplied candidate error count in the source panel (§2.1): null = no candidate/no errors. Used by
   // the banner and status bar.
   const [sourceErrors, setSourceErrors] = useState<number | null>(null);
@@ -837,14 +872,14 @@ export function App() {
   }, [announce]);
 
   /**
-   * Layout conversion (§4.3 · #63): same shape as `alignSelection`. `planLayoutMode` owns the policy
-   * and **three entry points share it**: the toolbar `Layout ▾` (§4.2), the inspector `Layout` mode
-   * segment (§1.5) and the multi-selection inspector. The command palette (the third entry point of
-   * §4.3) is out of scope because `Mod+K` itself is unimplemented.
+   * Layout conversion (§4.3 · #63): the same shape as `alignSelection`. The policy lives in
+   * `planLayoutMode`, and **four entry points share it**: toolbar `Layout ▾` (§4.2), inspector `Layout`
+   * mode segment (§1.5), the multi-selection inspector and the command palette (`Convert to row` etc.,
+   * [[commands]]).
    *
-   * The multi-selection path creates a new container (§4.3:570), so it finishes the same way as
-   * grouping: it selects the container and opens the inspector so the label can be fixed (same reason
-   * as the comment on `groupSelection`; focus is not moved).
+   * The multi-selection path creates a new container (§4.3:570), so it finishes like grouping: selects
+   * it and opens the inspector so the label can be fixed (same reason as the comment in
+   * `groupSelection`; no focus given).
    */
   const pickLayoutModeOnce = useCallback(
     async (target: LayoutTarget) => {
@@ -1327,6 +1362,17 @@ export function App() {
          */
         e.preventDefault();
         if (soleNodeId !== null) void store.toggleSessionCollapse(soleNodeId);
+      } else if (key === "k") {
+        /**
+         * §6 command palette. The browser default is **address bar search** (Chrome/Edge `Ctrl+K`), so
+         * `preventDefault` is required. It also opens from inside input fields: like save, it means the same
+         * wherever it is pressed (`modKeyBelongsToEditor` yields only `z`, `a` and `g`), and closing returns
+         * focus to that field. While open, the palette receives `Mod+K` first and closes (its box stops the
+         * key); the closing branch here is for when focus is outside the box.
+         */
+        e.preventDefault();
+        if (paletteRef.current === null) openPalette();
+        else closePalette();
       } else if (key === "s") {
         e.preventDefault();
         void store.save();
@@ -1340,7 +1386,7 @@ export function App() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [store, snapshot.scene, soleNodeId, contextId, groupSelection, ungroupSelection, duplicateSelection]);
+  }, [store, snapshot.scene, soleNodeId, contextId, groupSelection, ungroupSelection, duplicateSelection, openPalette, closePalette]);
 
   /**
    * **`Esc` arbiter** (§3.3 priority · #77): the **only place** in this app that consumes `Esc`.
@@ -1649,6 +1695,111 @@ export function App() {
     downloadText(`${snapshot.fileName.replace(/\.arch\.ya?ml$/, "")}.html`, html, "text/html");
   }, [snapshot.scene, snapshot.fileName, snapshot.source]);
 
+  /**
+   * Executor of palette commands: every line calls **the same function as the shortcuts and toolbar**.
+   * A separate execution path for the palette would make the same command behave differently per entry
+   * point (only one side would do the banner, queueing or bake).
+   */
+  const paletteActions: CommandActions = {
+    openFile: () => void handleOpenFile(),
+    save: () => void store.save(),
+    exportSvg,
+    exportHtml,
+    undo: () => void store.undo(),
+    redo: () => void store.redo(),
+    duplicate: () => duplicateSelection(null),
+    deleteSelection: () => deleteSelection(selectionRef.current),
+    editLabel: (id) => beginLabelEdit(id, "f2"),
+    toggleConnect,
+    selectAll: () => setRawSelection(selectAllInContext(store.getState().scene, contextRef.current)),
+    deselect: () => setRawSelection([]),
+    selectParent: (id) => setRawSelection([{ kind: "node", id }]),
+    /**
+     * Expanded selection (same variant, tag, neighbors) can spill outside the current context. If all of
+     * it is inside, keep the context; if even one is outside, go out to the root: staying in a scope with
+     * an out-of-scope element selected means the next click picks something unrelated to that selection.
+     */
+    selectTargets: (targets) => {
+      const scene = store.getState().scene;
+      const ctx = contextRef.current;
+      if (ctx !== null && !targets.every((t) => t.kind !== "node" || isInContext(scene, ctx, t.id))) {
+        setContextId(null);
+      }
+      selectNow(targets);
+      announce(`Selected ${plural(targets.length, "item")}`);
+    },
+    align: alignSelection,
+    evenSpacing,
+    group: groupSelection,
+    ungroup: ungroupSelection,
+    layoutMode: pickLayoutMode,
+    toggleOthers: () =>
+      void store.setOthersOverride((store.getState().viewState.othersOverride ?? "dim") === "hide" ? "dim" : "hide"),
+    toggleCollapse: (id) => void store.toggleSessionCollapse(id),
+    setAllCollapsed: (collapsed) =>
+      void store.setAllSessionCollapsed(collapsed).then((n) =>
+        announce(
+          n === 0
+            ? collapsed ? "Everything is already collapsed" : "Everything is already expanded"
+            : `${collapsed ? "Collapsed" : "Expanded"} ${plural(n, "container")} on screen only; the file is unchanged`,
+        ),
+      ),
+    hideSelection: () => {
+      for (const id of nodeIdsOf(selectionRef.current)) void store.toggleHidden(id);
+    },
+    clearHidden: () => void store.clearHidden(),
+    camera: runCamera,
+    togglePanel,
+    // The source panel scrolls to the selected block when it opens (§2.2): opening it is enough.
+    revealSource: () => setPanelOpen("source", true),
+    setSettings,
+    setTheme,
+    showShortcuts: () => setShortcutsOpen(true),
+    switchMode: (prefix) => openPalette(prefix),
+  };
+
+  /** Run a command: close, bump to recent, execute. In this order `Go to node…` can reopen the palette. */
+  const runPaletteCommand = (cmd: PaletteCommand, arg?: number): void => {
+    closePalette();
+    setRecentCommands((cur) => {
+      const next = pushRecent(cur, cmd.id);
+      saveRecent(next);
+      return next;
+    });
+    cmd.run(arg);
+  };
+
+  /**
+   * `@` go to node: selects it and moves the camera (zoom level kept, as with outline targets).
+   *
+   * If the chosen node is **not on screen**, e.g. inside a collapsed container, the nearest visible
+   * ancestor is selected and we say so. The node is not expanded to reveal it: collapse is screen state
+   * the user chose, and one search must not change it.
+   *
+   * The context moves to the node's **parent**. Staying with a node outside the context selected would
+   * make the next `Tab` cycle unrelated siblings (the same result as §3.3 *"clicking switches the
+   * context to that element's parent automatically"*).
+   */
+  const pickPaletteNode = (id: NodeId): void => {
+    closePalette();
+    const { doc, scene } = store.getState();
+    const target = visibleTarget(doc, scene, { kind: "node", id });
+    if (target === null) {
+      announce(`${id} is not on screen right now (hidden, or filtered out by the view)`);
+      return;
+    }
+    setContextId(scene?.nodes.find((n) => n.id === target.id)?.parentId ?? null);
+    selectNow([target]);
+    if (target.id !== id) announce(`${id} is not on screen, so its container ${target.id} was selected`);
+    const rect = nodeRect(scene, target.id);
+    if (rect !== null) canvasApiRef.current?.focusRect(rect);
+  };
+
+  const pickPaletteView = (id: string | null): void => {
+    closePalette();
+    void store.setActiveView(id);
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh", fontFamily: "Inter, Pretendard, sans-serif" }}>
       {!supportsFsAccess && <ChromiumBanner />}
@@ -1673,6 +1824,34 @@ export function App() {
         onShowShortcuts={() => setShortcutsOpen(true)}
       />
       {shortcutsOpen && <ShortcutSheet onClose={() => setShortcutsOpen(false)} />}
+      {palette !== null && (
+        <CommandPalette
+          key={palette.seq}
+          initialInput={palette.input}
+          commands={buildCommands({
+            model: snapshot.model,
+            scene: snapshot.scene,
+            selection,
+            canUndo: snapshot.canUndo,
+            canRedo: snapshot.canRedo,
+            canOpenFile: supportsFsAccess,
+            othersMode: snapshot.viewState.othersOverride ?? "dim",
+            hiddenCount: snapshot.viewState.hidden?.size ?? 0,
+            panels,
+            settings,
+            theme,
+            act: paletteActions,
+          })}
+          recent={recentCommands}
+          model={snapshot.model}
+          scene={snapshot.scene}
+          activeViewId={snapshot.viewState.activeViewId}
+          onRunCommand={runPaletteCommand}
+          onPickNode={pickPaletteNode}
+          onPickView={pickPaletteView}
+          onClose={closePalette}
+        />
+      )}
       <div style={{ position: "relative", flex: 1, display: "flex", minHeight: 0 }}>
         {/* Give the canvas a floor: with both the inspector (304) and diagnostics (320) open, `minWidth: 0`
             lets the canvas converge to 0 so no node can even be clicked (measured 107px below the spec's

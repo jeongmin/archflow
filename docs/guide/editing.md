@@ -1,7 +1,7 @@
 ---
 tags: [project/archflow, category/guide, type/manual]
 created: 2026-08-06
-updated: 2026-12-16
+updated: 2026-12-20
 status: active
 type: guide
 summary: How to use the archflow editor: gestures, shortcuts and the model that mixes auto layout with manual placement. Only what is implemented is listed.
@@ -188,6 +188,19 @@ is unrelated is dimmed or hidden. **The file does not change.**
 Collapsing and hiding are **session state** and are not written to the file (the status bar still says `Saved`). To make them stick in the document,
 use `collapsed: true` in the YAML or `collapse:` in a view.
 
+### Command palette (`Mod+K`)
+
+Type a command name to run it. Hangul initial-consonant search works too (`ㅈㄹ` matches `정렬`). Start with a symbol to search for other things.
+
+| Input | What it does |
+|---|---|
+| Command name | Runs the command. Commands that are not available right now appear dimmed; press Enter and the reason shows on the line below |
+| `@` + node name, id, sublabel, endpoint or tag | Selects that node and moves the view to it. If it is inside a collapsed container, selects that container |
+| `:` + view name | Switches the view |
+
+`Collapse all` · `Expand all` · `Select all with the same variant` · `Select all with the same tag` · `Select all connected nodes`
+are currently available only in the palette. `Even horizontal/vertical spacing…` asks for one more input, the gap (px).
+
 ---
 
 ## 6. Inspector (right side)
@@ -251,7 +264,7 @@ are discarded (they were relative to the old parent, so they would mean somethin
 
 These are in the spec but **do not work yet**. Do not spend time looking for them.
 
-- Command palette (`Mod+K`) · search (`Mod+F`) · filter bar
+- Search (`Mod+F`) · filter bar (to find a node, use `@` in the command palette)
 - N-hop focus mode (`F`, `1`/`2`/`3`)
 - Global auto layout preview (§4.5)
 - UI for creating and editing views (view **switching** and deletion work)
@@ -266,6 +279,7 @@ These are in the spec but **do not work yet**. Do not spend time looking for the
 | | |
 |---|---|
 | `?` | Shortcut sheet |
+| `Mod+K` | Command palette (`@` go to node · `:` switch view) |
 | `Mod+S` | Save |
 | `Mod+Z` / `Mod+Shift+Z` | Undo / redo |
 | `Mod+A` | Select everything in the current scope |

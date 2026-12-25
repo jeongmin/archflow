@@ -1,13 +1,14 @@
 /**
  * Keyboard shortcut cheat sheet: 03-ux §9.1 (`?`, `Keyboard shortcuts` in the settings gear).
  *
- * It lists **only what works now**. The spec table includes unimplemented ones (`Mod+K`, `F`,
+ * It lists **only what works now**. The spec table includes unimplemented ones (`Mod+F`, `F`,
  * `Alt+1…9` …), and showing those would have the app advertise keys that do nothing. When adding a new
  * shortcut, add a line here too.
  */
 import { useRef } from "react";
 import { ELEVATION, INK, LINE, RADIUS, SURFACE } from "@archflow/core";
 import { useDismissable } from "./useDismissable.js";
+import { displayShortcut } from "../keys.js";
 
 const GROUPS: readonly { title: string; keys: readonly (readonly [keys: string, what: string])[] }[] = [
   {
@@ -67,6 +68,7 @@ const GROUPS: readonly { title: string; keys: readonly (readonly [keys: string, 
   {
     title: "Panels",
     keys: [
+      ["Mod+K", "Command palette"],
       ["Mod+\\", "Source panel"],
       ["Mod+B", "Palette"],
       ["Mod+Alt+B", "Inspector"],
@@ -75,9 +77,8 @@ const GROUPS: readonly { title: string; keys: readonly (readonly [keys: string, 
   },
 ];
 
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 /** The table writes `Mod`; on screen the key name of that computer is shown. */
-const shown = (keys: string): string => (IS_MAC ? keys.replaceAll("Mod", "⌘").replaceAll("Alt", "⌥") : keys.replaceAll("Mod", "Ctrl"));
+const shown = (keys: string): string => displayShortcut(keys);
 
 export function ShortcutSheet({ onClose }: { onClose(): void }) {
   const box = useRef<HTMLDivElement>(null);

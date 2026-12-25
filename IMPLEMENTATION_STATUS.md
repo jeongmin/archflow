@@ -2419,6 +2419,21 @@ The avoidance search did not know about the two end boxes. Moving from the exit 
 
 The decisions and measurements are under "Completed after the cleanup" in [`docs/backlog-done.md`](docs/backlog-done.md).
 
+## 2026-12-20 — Command palette (`Mod+K`, 03-ux §6)
+
+| Piece | Location | Notes |
+|---|---|---|
+| Fuzzy matching | `apps/studio/src/fuzzy.ts` | Two stages: substring → subsequence. Accepts Hangul initial consonants (`ㅈㄹ`) and a final syllable still being composed. This is the function the §5.4 search will use as is |
+| Input parsing, ranking, search, recents | `apps/studio/src/commandPalette.ts` | Prefixes `@` (nodes) and `:` (views). Node field weights: label > id > sublabel > endpoint > tag. Recents are in localStorage `archflow.palette.recent` |
+| Command list | `apps/studio/src/commands.ts` | Only features that exist in the app. Enablement uses the same functions as the toolbar, such as `alignScope`; execution goes to App's existing functions through `CommandActions` |
+| UI | `components/CommandPalette.tsx` | Keys stop at the box. `Esc` is handled directly (the arbiter yields to input fields), and keys during IME composition are ignored |
+| Selection expansion | `components/selectionExpand.ts` | Same variant · same tag · connected nodes (based on scene edges). Visible nodes only |
+| Collapse all / expand all | `editorStore.ts` `setAllSessionCollapsed` | Applies session overrides to every node that has children. Returns the number changed and does not recompute when it is 0 |
+| Wiring | `App.tsx` | `Mod+K` is in the Mod handler. On close, focus is returned **synchronously** to where it was before opening (because `Edit label` then opens the edit field) |
+| Shared notation and tokens | `keys.ts` `displayShortcut`, `tokens.ts` `surface.scrim` | The cheat sheet and the palette use the same shortcut notation |
+
+The decisions and the real-browser checks are in the implementation status note in §6 of [`docs/design/03-ux.md`](docs/design/03-ux.md).
+
 ---
 
 GOAL: ACHIEVED (headless-verified) — L0/L1/L2/build + §6 headless scenarios (1·3·4·5 (SVG/HTML)·6) all green. L3 live editor drag E2E is ENVIRONMENT-BLOCKED (RF measurement is constrained by the hidden-tab preview, not a code defect).

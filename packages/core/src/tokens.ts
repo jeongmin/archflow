@@ -52,7 +52,7 @@
 
 /** Shape of the chrome tokens. Forces light and dark to have the same structure. */
 export interface ChromeTokens {
-  surface: { canvas: string; panel: string; raised: string; sunken: string; overlay: string };
+  surface: { canvas: string; panel: string; raised: string; sunken: string; overlay: string; scrim: string };
   ink: { strong: string; body: string; muted: string; faint: string; inverse: string };
   line: { hairline: string; border: string; onAccent: string };
   /** Hierarchy expressed as **depth**, not color. Measured: 8 shadow values expressed 3 levels. */
@@ -103,6 +103,15 @@ export const LIGHT: ChromeTokens = {
      * given a white pill in dark mode.
      */
     overlay: "rgba(255, 255, 255, 0.92)",
+    /**
+     * Veil that pushes down what is behind a modal: the command palette (03-ux §10 mockup D
+     * *"translucent scrim (black 32%)"*).
+     *
+     * It works the opposite way from `overlay`: that one lets a floating panel **show** what is below,
+     * this one makes what is below **recede**. The multi-selection behind must show through (mockup D),
+     * so it is not opaque.
+     */
+    scrim: "rgba(0, 0, 0, 0.32)",
   },
   ink: {
     strong: "#0f172a",
@@ -205,6 +214,8 @@ export const DARK: ChromeTokens = {
     raised: "#1a2537",
     sunken: "#0e1626",
     overlay: "rgba(17, 26, 43, 0.92)",
+    // The floor is already dark, so the same 32% does not read as receding: press harder to set it apart.
+    scrim: "rgba(0, 0, 0, 0.5)",
   },
   // `faint` was raised for the same reason as in light (panel 3.56 → 4.58). Dark had room to reach AA.
   ink: { strong: "#e8eef6", body: "#c3cedd", muted: "#8b9bb0", faint: "#75849b", inverse: "#0b1120" },

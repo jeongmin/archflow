@@ -689,6 +689,41 @@ views: {}
       expect(store.getState().canUndo).toBe(false);
     });
 
+    it("collapse all collapses every node with children, nested too, and returns the number changed", async () => {
+      const store = makeStore();
+      await store.load(fixtureSource);
+      // cloud, app-server, svcs, crm-server, llm-path: all expanded at first.
+      expect(await store.setAllSessionCollapsed(true)).toBe(5);
+      for (const id of ["cloud", "app-server", "svcs", "crm-server", "llm-path"]) {
+        expect(store.collapseOrigin(id)).toBe("session");
+      }
+      expect(collapsedOf(store, "cloud")).toBe(true);
+      // The outer one is collapsed so the inner ones are not on screen; their state remains as session
+      // values (expanding reveals them collapsed).
+      await store.toggleSessionCollapse("cloud");
+      expect(collapsedOf(store, "app-server")).toBe(true);
+      expect(store.getState().dirty).toBe(false);
+      expect(store.getState().canUndo).toBe(false);
+    });
+
+    it("expand all also expands what the document or view collapsed", async () => {
+      const store = makeStore();
+      await store.load(fixtureSource);
+      await store.setActiveView("overview"); // collapse: [llm-path, svcs]
+      expect(collapsedOf(store, "svcs")).toBe(true);
+      expect(await store.setAllSessionCollapsed(false)).toBe(2);
+      expect(collapsedOf(store, "svcs")).toBe(false);
+      expect(collapsedOf(store, "llm-path")).toBe(false);
+    });
+
+    it("returns 0 and does not rebuild the scene when already in that state", async () => {
+      const store = makeStore();
+      await store.load(fixtureSource);
+      const before = store.getState().scene;
+      expect(await store.setAllSessionCollapsed(false)).toBe(0);
+      expect(store.getState().scene).toBe(before);
+    });
+
     // The fixture has a hand-written `collapsed: false`: reselecting Expanded in the inspector must not
     // delete that line. Applying the projection (falseAsAbsent) to both sides makes it a no-op.
     it("an explicit `collapsed: false` in the document survives reselecting Expanded", async () => {

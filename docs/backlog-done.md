@@ -4,7 +4,7 @@ tags:
   - category/roadmap
   - meta/handover
 created: 2026-11-30
-updated: 2026-12-16
+updated: 2026-12-20
 status: completed
 project: archflow
 type: roadmap
@@ -27,6 +27,7 @@ These are the bodies of the 69 items closed in [[backlog]]. They were moved with
 
 | Completed | Item | Result |
 |--------|------|------|
+| 2026-12-20 | Command palette (`Mod+K`, §6) | ✅ |
 | 2026-12-16 | Settings gear (§1.2) — grid snap · auto save · camera sync · shortcut sheet | ✅ |
 | 2026-12-16 | #49 Creating edges by drag (port dots) | ✅ |
 | 2026-12-06 | #43 The io insertion path hardcodes LF — closed at the consumer boundary (MCP) | ✅ |
@@ -100,6 +101,14 @@ These are the bodies of the 69 items closed in [[backlog]]. They were moved with
 ## Completed after the cleanup (2026-11-30~)
 
 These are items closed after [[backlog]] was cleaned up. The text from the open queue is moved as is, with an implementation record added on top.
+
+### Command palette (`Mod+K`, §6)
+
+**Done** ✅ 2026-12-20. This item was in the backlog table of "big features that are in the spec but not in the code" (no number). Command search, `@` to jump to a node, `:` to switch views, an argument step for even spacing, and weighting by recent use are in. Features in the spec table that the app does not have were not listed, and the `#` prefix is not accepted because there is no filter bar. The source of truth for what was decided and why is the implementation status note in [[03-ux]] §6.
+
+Added along with it: `Collapse all / Expand all` (§5.2, store `setAllSessionCollapsed`), three selection expansions (`same variant` · `same tag` · `connected nodes`, `components/selectionExpand.ts`), and the token `surface.scrim`.
+
+**Verification**: all 2046 tests pass (newly added tests: `fuzzy` 15 · `commandPalette` 19 · `commands` 12 · `selectionExpand` 11 · store 3). While checking in a real browser, a defect where old rows stayed because of duplicate row keys was caught and fixed (see the 03-ux note).
 
 ### Settings gear (§1.2)
 

@@ -196,6 +196,12 @@ export interface EditorStore {
   toggleSessionCollapse(nodeId: NodeId): Promise<void>;
   /** Discards the session override so the document or view value shows again (no history entry). */
   clearSessionCollapse(nodeId: NodeId): Promise<void>;
+  /**
+   * Collapses or expands all containers (§5.2 `Collapse all / Expand all` commands). A session override,
+   * so no dirty and no history. Returns the number of containers whose **state actually changed** (0
+   * means no recompute either).
+   */
+  setAllSessionCollapsed(collapsed: boolean): Promise<number>;
   /** Which layer the currently visible collapse comes from: for the inspector's origin label. */
   collapseOrigin(nodeId: NodeId): "doc" | "view" | "session";
   setOthersOverride(mode: "dim" | "hide" | null): Promise<void>;
@@ -893,6 +899,31 @@ class EditorStoreImpl implements EditorStore {
     next.set(nodeId, !current);
     this.viewState = { ...this.viewState, sessionCollapsed: next };
     await this.recompute();
+  }
+
+  /**
+   * Collapse all / Expand all. The targets are **all nodes with children**, nested ones included.
+   * Collapsing only the outer ones would reveal the inner ones in their previous state on expanding,
+   * making "collapsed all" a promise one layer deep.
+   *
+   * Overrides are **written** even on containers already in that state. Even when equal to the document or
+   * view value, they must be fixed as session values so the meaning of the command ("be all collapsed
+   * now") survives view switches. But if there is no visible change at all, the recompute is skipped (no
+   * ELK run for an empty command).
+   */
+  async setAllSessionCollapsed(collapsed: boolean): Promise<number> {
+    if (this.model === null) return 0;
+    const next = new Map(this.viewState.sessionCollapsed);
+    let changed = 0;
+    for (const node of this.model.nodes.values()) {
+      if (node.childIds.length === 0) continue;
+      if (this.effectiveCollapsed(node.id) !== collapsed) changed++;
+      next.set(node.id, collapsed);
+    }
+    if (changed === 0) return 0;
+    this.viewState = { ...this.viewState, sessionCollapsed: next };
+    await this.recompute();
+    return changed;
   }
 
   /**
