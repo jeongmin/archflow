@@ -6,6 +6,9 @@
  * - `diagram_write`  writes the full YAML (transaction)
  * - `diagram_patch`  applies a DocPatchOp list (transaction, cascade expansion)
  *
+ * Diagnostics leave this module grouped by code (`groupDiagnostics`), so that a repeated one does not
+ * repeat its message and hint.
+ *
  * **Writes are transactions.** If the result has validation errors or trips the position guard, not
  * a single byte of the file changes and only the diagnostics are returned.
  *
@@ -18,11 +21,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { z } from "zod";
 import { parse } from "yaml";
-import { validate, plural } from "@archflow/core";
+import { plural } from "@archflow/core";
 import type { Diagnostic, DocPatchOp } from "@archflow/core";
-import { applyOpsToSourceReported, checkSource, readEolInfo, restoreEol, toLf } from "@archflow/io";
+import {
+  applyOpsToSourceReported, checkSource, readEolInfo, restoreEol, toLf, validateSource,
+} from "@archflow/io";
 import type { EolInfo, SourceIssue } from "@archflow/io";
-import { runCheck, svgToPng, pngBackground } from "@archflow/cli";
+import { runCheck, svgToPng, pngBackground, groupDiagnostics } from "@archflow/cli";
 import { guardCoordinates } from "./guard.js";
 import type { GuardViolation } from "./guard.js";
 import { expandOps } from "./expand.js";
@@ -119,7 +124,7 @@ export const readInput = {
 
 export const renderInput = {
   file: fileArg,
-  view: z.string().optional().describe("Id of the view to render. Omit for the default view (or everything if there is none)"),
+  view: z.string().optional().describe("Id of the view to render. Omit (or all) for the whole document; an id the document does not define is an error"),
   image: z.boolean().optional().describe("Whether to return a PNG image as well. Default true"),
   theme: z
     .enum(["light", "dark"])
@@ -183,18 +188,46 @@ function eolNotes(info: EolInfo): string[] {
 interface WriteOutcome {
   applied: boolean;
   file: string;
-  diagnostics: Diagnostic[];
   violations: GuardViolation[];
   warnings: string[];
   notes: string[];
   [extra: string]: unknown;
 }
 
+/** Error and warning counts next to the grouped diagnostics. */
+function report(diagnostics: Diagnostic[]) {
+  const errors = diagnostics.filter((d) => d.severity === "error").length;
+  return { errorCount: errors, warningCount: diagnostics.length - errors, diagnostics: groupDiagnostics(diagnostics) };
+}
+
+/**
+ * The result of a write that went through: the file now holds `source`, so the check of
+ * `diagram_render` runs on it (without the picture) and its layout diagnostics join the validation
+ * diagnostics. A failing check does not fail the write, which has already happened.
+ */
+async function applied(outcome: WriteOutcome, source: string, validation: Diagnostic[]): Promise<ToolResult> {
+  let diagnostics = validation;
+  try {
+    const checked = await runCheck(source);
+    diagnostics = [...validation, ...checked.diagnostics.filter((d) => d.code.startsWith("W4"))];
+    outcome.stats = checked.stats ?? null;
+    outcome.notes.push(
+      checked.stats
+        ? "diagnostics include the layout check; call diagram_render to see the picture"
+        : "The layout was not checked because the file still has errors; see diagnostics",
+    );
+  } catch (e) {
+    outcome.stats = null;
+    outcome.notes.push(`The file was written, but the layout check failed: ${(e as Error).message}`);
+  }
+  return { content: [json({ ...outcome, ...report(diagnostics) })] };
+}
+
 /**
  * The last step of the transaction: writes only if the guard and validation pass. If the file changed
  * since it was read (a person saved it in an editor), it is not overwritten.
  */
-function commit(args: {
+async function commit(args: {
   file: string;
   /** The source as read (`null` for a new file): the comparison base, EOL and BOM come from it. */
   raw: string | null;
@@ -203,7 +236,7 @@ function commit(args: {
   renames?: ReadonlyMap<string, string>;
   extra?: Record<string, unknown>;
   extraWarnings?: string[];
-}): ToolResult {
+}): Promise<ToolResult> {
   const { file, raw, after } = args;
   const before = raw === null ? null : toLf(raw);
   const eol: EolInfo = raw === null ? { eol: "\n", mixed: false } : readEolInfo(raw);
@@ -213,19 +246,19 @@ function commit(args: {
   const outcome: WriteOutcome = {
     applied: false,
     file,
-    diagnostics,
     violations: guard.violations,
     warnings: [...(args.extraWarnings ?? []), ...guard.warnings],
     notes: [],
     ...args.extra,
   };
+  const rejected = (): ToolResult => ({ content: [json({ ...outcome, ...report(diagnostics) })], isError: true });
   if (guard.violations.length > 0 || !check.ok) {
     outcome.notes.push(
       guard.violations.length > 0
         ? "The coordinate guard blocked this, and the file was not changed. Keep position and size as in the original"
         : "There are validation errors, and the file was not changed. Fix the errors in diagnostics and try again",
     );
-    return { content: [json(outcome)], isError: true };
+    return rejected();
   }
 
   // The BOM is a byte property of the original: restore it if the original had it, even if the new
@@ -235,12 +268,12 @@ function commit(args: {
   const out = restoreEol(body, eol.eol);
   if (raw !== null && fs.existsSync(file) && readRaw(file) !== raw) {
     outcome.notes.push("The file changed after it was read (someone may be editing it). Read it again with diagram_read and retry");
-    return { content: [json(outcome)], isError: true };
+    return rejected();
   }
   if (out === raw) {
     outcome.applied = true;
     outcome.notes.push("No change: the result is byte-for-byte identical to the original");
-    return { content: [json(outcome)] };
+    return applied(outcome, after, diagnostics);
   }
   if (raw === null) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -250,14 +283,14 @@ function commit(args: {
       fs.writeFileSync(file, out, { encoding: "utf8", flag: "wx" });
     } catch {
       outcome.notes.push("A file appeared at this path in the meantime. Read it with diagram_read and retry without create");
-      return { content: [json(outcome)], isError: true };
+      return rejected();
     }
   } else {
     fs.writeFileSync(file, out, "utf8");
   }
   outcome.applied = true;
-  outcome.notes.push(...eolNotes(eol), "Applied. Check the picture and the W4xx diagnostics with diagram_render");
-  return { content: [json(outcome)] };
+  outcome.notes.push(...eolNotes(eol), "Applied");
+  return applied(outcome, after, diagnostics);
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -286,8 +319,8 @@ export async function diagramRead(args: ReadArgs): Promise<ToolResult> {
       } catch (e) {
         return fail(`Could not parse YAML: ${(e as Error).message}`);
       }
-      const { doc, diagnostics } = validate(data);
-      return { content: [json(doc === undefined ? { doc: null, diagnostics } : { doc, diagnostics })] };
+      const { doc, diagnostics } = validateSource(source, data);
+      return { content: [json({ doc: doc ?? null, diagnostics: groupDiagnostics(diagnostics) })] };
     }
     case "outline":
       return { content: [text(buildOutline(source, path.basename(args.file)))] };
@@ -313,7 +346,7 @@ export async function diagramRender(args: RenderArgs): Promise<ToolResult> {
     errors,
     warnings: result.diagnostics.length - errors,
     stats: result.stats ?? null,
-    diagnostics: result.diagnostics,
+    diagnostics: groupDiagnostics(result.diagnostics),
     ...(result.svg === undefined ? { note: "Not rendered because of validation errors; fix the errors first" } : {}),
   };
   const content: ToolContent[] = [json(summary)];

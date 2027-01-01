@@ -36,23 +36,6 @@ export async function runCheck(
     return { diagnostics: r.diagnostics, exitCode: exitCodeFor(r.diagnostics, opts.strict) };
   }
 
-  // compile silently falls back to the whole view for an unknown view id, and the AI would believe
-  // it saw the view it asked for, so reject it.
-  if (view !== null && view !== "all") {
-    const ids = (r.doc.views ?? []).map((v) => v.id);
-    if (!ids.includes(view)) {
-      const d: Diagnostic = {
-        code: "E205", severity: "error", path: ["views"],
-        message: `There is no view "${view}"`,
-        hint: ids.length
-          ? `Available views: all, ${ids.join(", ")}`
-          : "This document defines no views (only all is available)",
-      };
-      const diagnostics = [...r.diagnostics, d];
-      return { diagnostics, exitCode: exitCodeFor(diagnostics, opts.strict) };
-    }
-  }
-
   const paths = buildPathIndex(r.doc, r.model);
   const lint = lintScene(r.scene, {
     ...paths,

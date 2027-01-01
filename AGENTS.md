@@ -23,14 +23,21 @@ archflow check path/to/diagram.arch.yaml --json --png /tmp/diagram.png
   `npm run cli -- check …` does the same.
 - `--theme dark|light` on `check` and `export` (and `theme` on `diagram_render`) draws the other mode without editing
   the file. Without it the picture follows `theme.mode`.
+- `-` as the file reads stdin (`validate`, `check`, `export`, `fmt`). An unknown flag, an unknown `--view` or a
+  missing flag value is an error, not ignored. `archflow <command> --help` lists the flags.
 - **Open the PNG as an image.** W4xx only catches computable defects (overflow, run-through, crossing, overlap). Reading
   order and crowding can only be judged by looking at the picture.
 - For a quick syntax-only check, `archflow validate <file> [--json] [--strict]` (no layout, synchronous).
-- If the MCP server is connected, `diagram_render` does the same and returns the PNG directly ([`docs/guide/mcp.md`](docs/guide/mcp.md)).
+- If the MCP server is connected, the loop is: edit with `diagram_write` or `diagram_patch`, read the diagnostics
+  that come back with the result (validation and W4xx), and call `diagram_render` when you need to look at the
+  picture or check one view ([`docs/guide/mcp.md`](docs/guide/mcp.md)).
 
 Each diagnostic in the `--json` output is `{ code, severity, message, path, hint? }`. `path` is a
 JSON pointer path from the document root (array indices refer to **the source arrays**). The code list is in §6 below. **Fix W4xx by following
 `hint`**: fixing them by writing coordinates is not the answer (§1).
+
+Without `--json`, a code that repeats is written once with its count, one line per item and the shared hint; the
+part of the message that differs is on the item line and shown as `…` in the heading.
 
 **exit code**: `0` = passed · `1` = errors · `2` = warnings under `--strict`, or a usage error.
 
@@ -103,7 +110,10 @@ Syntax: `<from> <arrow> <to> [: kind] [#tag ...] [| label]`
 | `\| label` | Everything after it is the label |
 
 > [!important] **Quotes are required.** Written as `- api -> db : data`, YAML reads `:` as a mapping separator
-> and the meaning changes. With a `#tag`, it is cut off as a comment.
+> and the meaning changes. With a `#tag`, it is cut off as a comment. `check`, `validate`, `export` and the MCP
+> tools report such a line as `E106` with the corrected line in `hint`.
+>
+> The word after `:` is a **kind**, not a label as in Mermaid: write `"api -> db | query"`.
 
 When you need something that cannot be expressed (`waypoints`, `fromSide`, `style` and so on), use the object form:
 
@@ -166,7 +176,7 @@ The values are preserved but do not appear on screen or in export (`W309`):
 | `E103` | enum violation |
 | `E104` | Type mismatch |
 | `E105` | id pattern violation |
-| `E106` | EdgeString syntax error |
+| `E106` | EdgeString syntax error, or an EdgeString written without quotes |
 | `E201` | `from`/`to` of an edge is a node that does not exist |
 | `E202` | Duplicate node id |
 | `E203` / `E204` | Reference to an undefined `kind` / `variant` |

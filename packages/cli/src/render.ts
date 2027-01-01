@@ -1,9 +1,10 @@
 /** Headless render pipeline, shared by CLI export and the GOAL harness. */
-import { validate, resolve, withThemeMode } from "@archflow/core";
+import { resolve, withThemeMode } from "@archflow/core";
 import type { ArchDoc, Diagnostic, ResolvedModel, Scene, ThemeMode, ViewState } from "@archflow/core";
 import { layout, toLayoutOptions } from "@archflow/layout";
 import { route } from "@archflow/routing";
 import { compile } from "@archflow/scene";
+import { validateSource } from "@archflow/io";
 import { toSvg, toStandaloneHtml } from "@archflow/export";
 import { parseSource } from "./validate.js";
 
@@ -27,6 +28,17 @@ function viewStateFor(activeViewId: string | null): ViewState {
   return { activeViewId, sessionCollapsed: new Map() };
 }
 
+function unknownView(doc: ArchDoc, view: string | null): Diagnostic | undefined {
+  if (view === null || view === "all") return undefined;
+  const ids = (doc.views ?? []).map((v) => v.id);
+  if (ids.includes(view)) return undefined;
+  return {
+    code: "E205", severity: "error", path: ["views"],
+    message: `There is no view "${view}"`,
+    hint: ids.length ? `Available views: all, ${ids.join(", ")}` : "This document defines no views (only all is available)",
+  };
+}
+
 /**
  * source → Scene + SVG + standalone HTML. No scene is produced on validation errors.
  * With `html: false` no HTML is built (for callers that use only the SVG, such as `check`; the HTML
@@ -43,8 +55,13 @@ export async function render(
 ): Promise<RenderResult> {
   const parsed = parseSource(source);
   if ("error" in parsed) return { diagnostics: [parsed.error] };
-  const { doc: written, diagnostics } = validate(parsed.data);
+  const { doc: written, diagnostics } = validateSource(source, parsed.data);
   if (!written || diagnostics.some((d) => d.severity === "error")) return { diagnostics };
+
+  // compile silently draws everything for an unknown view id (the editor relies on that), and the
+  // caller would believe it got the view it asked for, so reject it here.
+  const unknown = unknownView(written, opts.view ?? null);
+  if (unknown) return { diagnostics: [...diagnostics, unknown] };
 
   const doc = opts.theme ? withThemeMode(written, opts.theme) : written;
   const model = resolve(doc);

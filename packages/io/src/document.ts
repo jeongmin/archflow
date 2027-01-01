@@ -11,6 +11,7 @@ import * as YAML from "yaml";
 import { detectEol } from "./eol.js";
 import { danglingAliases, extractAnchorGraph, nodeStartWithProps, type AnchorGraph } from "./anchors.js";
 import { planAnchorWrite, type WriteTarget } from "./anchorwrite.js";
+import { findUnquotedEdges, unquotedEdgeHint, validateSource } from "./unquoted.js";
 import {
   parseEdgeString,
   serializeEdgeString,
@@ -19,7 +20,6 @@ import {
   reverseEdgeDef,
   canonicalJson,
   deriveEdgeId,
-  validate,
   KNOWN_KEYS,
   isValidInsertIndex,
   type DocPatchOp,
@@ -340,8 +340,10 @@ export function checkSource(source: string, baselineSource?: string): SourceChec
       const preexisting = left > 0;
       if (preexisting) budget.set(e.code as string, left - 1);
       else hasNew = true;
+      const hint = unquotedEdgeHint(source, e.pos[0]);
       return {
         diagnostic: {
+          ...(hint ? { hint } : {}),
           code: "E000",
           severity: preexisting ? ("warning" as const) : ("error" as const),
           // Parser messages span several lines (code frame included), so take only the first: the span gives
@@ -374,7 +376,7 @@ function semanticErrorBudget(baselineSource: string | undefined): Map<string, nu
   const budget = new Map<string, number>();
   if (baselineSource === undefined) return budget;
   try {
-    const { diagnostics } = validate(YAML.parseDocument(baselineSource).toJS());
+    const { diagnostics } = validateSource(baselineSource, YAML.parseDocument(baselineSource).toJS());
     for (const d of diagnostics) {
       if (d.severity !== "error") continue;
       budget.set(d.code, (budget.get(d.code) ?? 0) + 1);
@@ -390,7 +392,8 @@ function checkData(ydoc: YamlDocument, data: unknown, source: string, baselineSo
   let doc: unknown;
   let diagnostics: Diagnostic[];
   try {
-    ({ doc, diagnostics } = validate(data));
+    // Unquoted EdgeStrings are **silently** misread by YAML (R4), so the source text is looked at too.
+    ({ doc, diagnostics } = validateSource(source, data));
   } catch (err) {
     // validate is not defensive against half-typed states. Measured: TypeError on an object edge without
     // `to`, a scalar match.nodes and so on. Uncaught here, the edit pipeline dies with no indication
@@ -411,16 +414,11 @@ function checkData(ydoc: YamlDocument, data: unknown, source: string, baselineSo
       ],
     };
   }
-  // R4: the ` #tag` of an unquoted EdgeString is **silently lost** as a YAML comment. validate sees
-  // only the parsed data, so it can only be caught here. The check runs on the **source text**
-  // (Document.toString re-serializes, so quotes may differ). Same detector as the load path (studio load).
-  const r4 = detectUnquotedEdgeTag(source);
-  const all = [...diagnostics, ...r4];
 
   // Errors already in the baseline are downgraded to warnings: only **new** ones block the commit (#55).
   const budget = semanticErrorBudget(baselineSource);
   let hasNew = false;
-  const issues = all.map((diagnostic) => {
+  const issues = diagnostics.map((diagnostic) => {
     let shown = diagnostic;
     if (diagnostic.severity === "error") {
       const left = budget.get(diagnostic.code) ?? 0;
@@ -458,33 +456,11 @@ function spanForPath(ydoc: YamlDocument, path: readonly (string | number)[]): So
 }
 
 /**
- * R4: detects the case where ` #tag` in an unquoted EdgeString is lost as a YAML comment.
- * E.g. `- a -> b : k #tag` (no quotes) → error. `- "a -> b : k #tag"` → safe.
+ * R4: EdgeStrings written without quotes, which YAML silently reads as something else (a lost
+ * `#tag`, or a mapping). E.g. `- a -> b : k #tag` → error. `- "a -> b : k #tag"` → safe.
  */
 export function detectUnquotedEdgeTag(source: string): Diagnostic[] {
-  const out: Diagnostic[] = [];
-  const doc = YAML.parseDocument(source, { keepSourceTokens: true });
-  const edges = doc.get("edges", true);
-  if (!YAML.isSeq(edges)) return out;
-  edges.items.forEach((item, i) => {
-    const range = (item as YAML.Node).range;
-    if (!range) return;
-    const raw = source.slice(range[0], range[2]).replace(/\r?\n$/, "");
-    const trimmed = raw.trimStart();
-    // A quoted EdgeString is safe: #tag stays inside the value.
-    if (trimmed.startsWith('"') || trimmed.startsWith("'")) return;
-    // Unquoted + ` #<tagchar>` → that `#…` is a tag lost as a YAML comment.
-    if (/\s#[A-Za-z0-9_-]/.test(raw)) {
-      out.push({
-        code: "E106",
-        severity: "error",
-        message: 'The " #tag" in an unquoted EdgeString is lost as a YAML comment; wrap the edge in quotes',
-        path: ["edges", i],
-        hint: 'Example: `- "a -> b : kind #tag"` (quote the whole item)',
-      });
-    }
-  });
-  return out;
+  return findUnquotedEdges(source).map((u) => u.diagnostic);
 }
 
 // ══════════════════════════════════════════════════════════════════

@@ -1,7 +1,7 @@
 ---
 tags: [project/archflow, category/guide, type/manual]
 created: 2026-08-06
-updated: 2026-12-20
+updated: 2027-01-01
 status: active
 type: guide
 summary: How to use the archflow editor: gestures, shortcuts and the model that mixes auto layout with manual placement. Only what is implemented is listed.
@@ -252,6 +252,10 @@ npm run cli -- validate my.arch.yaml
 npm run cli -- fmt my.arch.yaml --write
 npm run cli -- export my.arch.yaml --svg out.svg --html out.html   # --theme dark|light overrides theme.mode
 ```
+
+`npm run cli -- --help` lists the commands, and `<command> --help` the flags of one. A file of `-` reads stdin.
+An unknown flag or view is an error. The `check` command also reports the layout problems (W4xx); agents that
+edit through MCP get them back with every edit ([`mcp.md`](mcp.md)).
 
 **When an AI agent edits the same file**: the editor detects the file change and reloads it automatically.
 If you had unsaved edits, a conflict banner appears and you pick one of three: `Load the version on disk` / `Keep my changes` /

@@ -9,7 +9,7 @@ import type {
 } from "./types.js";
 import { SCHEMA, KNOWN_KEYS } from "./schema.js";
 import { BUILTIN_VARIANTS, ID_RE } from "./constants.js";
-import { parseEdgeString } from "./edgestring.js";
+import { parseEdgeString, serializeEdgeString } from "./edgestring.js";
 import { suggest, ignoresChildPosition, isLayoutPlaced } from "./normalize.js";
 
 const ajv = new Ajv2020({ strict: false, allErrors: true });
@@ -334,8 +334,13 @@ function semanticChecks(
     if (kind !== undefined) {
       usedKinds.add(kind);
       if (!kindSet.has(kind)) {
+        // `"a -> b : query"` is how Mermaid writes a label; here the word after `:` is a kind.
+        const written = arrOf(raw.edges)[at];
+        const asLabel = typeof written === "string" && e.label === undefined
+          ? `. A label goes after "|", not after ":": "${serializeEdgeString({ ...e, kind: "default", label: kind })}"`
+          : "";
         diags.push(D("E203", "error", `Undefined kind "${kind}"`, [...ep, "kind"],
-          { suggestions: suggest(kind, [...kindSet]), hint: `Defined kinds: ${[...kindSet].join(", ")}` }));
+          { suggestions: suggest(kind, [...kindSet]), hint: `Defined kinds: ${[...kindSet].join(", ")}${asLabel}` }));
       }
     }
     // ancestor↔descendant (R12 = error)

@@ -7,10 +7,17 @@ import type { ToolResult } from "./tools.js";
 
 /** Every SVG `diagram_render` hands to the rasteriser; the real one still runs. */
 const rasterised = vi.hoisted((): string[] => []);
+/** Set to make the next `runCheck` throw. */
+const brokenCheck = vi.hoisted(() => ({ next: false }));
 vi.mock("@archflow/cli", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@archflow/cli")>();
   return {
     ...actual,
+    runCheck: (...args: Parameters<typeof actual.runCheck>) => {
+      if (!brokenCheck.next) return actual.runCheck(...args);
+      brokenCheck.next = false;
+      return Promise.reject(new Error("layout engine down"));
+    },
     svgToPng: (...args: Parameters<typeof actual.svgToPng>) => {
       rasterised.push(args[0]);
       return actual.svgToPng(...args);
@@ -276,5 +283,83 @@ describe("diagram_patch", () => {
     expect(b.applied).toBe(true);
     expect((b.notes as string[]).some((n) => n.includes("CRLF"))).toBe(true);
     expect(fs.readFileSync(file, "utf8")).toBe(crlf.replace("label: DB}", "label: DB2}"));
+  });
+});
+
+describe("diagnostics of the write tools", () => {
+  type Group = {
+    code: string; severity: string; count: number; message?: string; hint?: string;
+    items: { path: (string | number)[]; detail?: string }[];
+  };
+  type Written = {
+    applied: boolean; errorCount: number; warningCount: number; diagnostics: Group[];
+    stats?: { nodes: number; edges: number } | null; notes: string[];
+  };
+  const UNLABELLED = 'version: 1\nnodes: [{id: a}, {id: b}, {id: c}]\nedges:\n  - "a -> b"\n  - "b -> c"\n';
+  const GROUPED: Group = {
+    code: "W405", severity: "warning", count: 2, message: "Edge … has no label",
+    hint: "Say what flows along it with a | label",
+    items: [{ path: ["edges", 0], detail: "a -> b" }, { path: ["edges", 1], detail: "b -> c" }],
+  };
+
+  it("write returns the layout diagnostics and stats, grouped, without a picture", async () => {
+    const file = path.join(dir, "w.arch.yaml");
+    const r = await diagramWrite({ file, yaml: UNLABELLED, create: true });
+    expect(r.content).toHaveLength(1);
+    expect(body(r) as unknown as Written).toMatchObject({
+      applied: true, errorCount: 0, warningCount: 2, diagnostics: [GROUPED], stats: { nodes: 3, edges: 2 },
+    });
+    const render = body(await diagramRender({ file, image: false })) as { diagnostics: Group[]; warnings: number };
+    expect(render.diagnostics).toEqual([GROUPED]);
+    expect(render.warnings).toBe(2);
+  });
+
+  it("patch returns them too, also when nothing changes the file", async () => {
+    const file = put("p.arch.yaml", UNLABELLED);
+    const r = await diagramPatch({ file, ops: [{ op: "edge.set", id: "a->b~0", field: "label", value: "go" }] });
+    const b = body(r) as unknown as Written;
+    expect(b.diagnostics).toMatchObject([{ code: "W405", count: 1, items: [{ path: ["edges", 1] }] }]);
+    expect(b.stats).toMatchObject({ edges: 2 });
+    const again = body(await diagramWrite({ file, yaml: fs.readFileSync(file, "utf8") })) as unknown as Written;
+    expect(again.diagnostics).toEqual(b.diagnostics);
+  });
+
+  it("a failing layout check leaves the write applied", async () => {
+    const file = path.join(dir, "f.arch.yaml");
+    brokenCheck.next = true;
+    const r = await diagramWrite({ file, yaml: UNLABELLED, create: true });
+    expect(r.isError).toBeUndefined();
+    const b = body(r) as unknown as Written;
+    expect(b).toMatchObject({ applied: true, stats: null, errorCount: 0 });
+    expect(b.notes.join(" ")).toContain("the layout check failed: layout engine down");
+    expect(fs.readFileSync(file, "utf8")).toBe(UNLABELLED);
+  });
+
+  it("errors the file already had skip the layout check", async () => {
+    const file = put("e.arch.yaml", 'version: 1\nnodes: [{id: a}]\nedges: ["a -> gone"]\n');
+    const r = await diagramPatch({ file, ops: [{ op: "node.add", parentId: null, node: { id: "b" } }] });
+    const b = body(r) as unknown as Written;
+    expect(b).toMatchObject({ applied: true, stats: null, errorCount: 0, diagnostics: [{ code: "E201" }] });
+  });
+
+  it.each([
+    ["web -> api : calls #sync", '- "web -> api : calls #sync"'],
+    ["web -> api #sync", '- "web -> api #sync"'],
+  ])("write rejects the unquoted edge %s with one diagnostic", async (written, corrected) => {
+    const file = path.join(dir, "q.arch.yaml");
+    const yaml = `version: 1\nkinds: {calls: {color: "#111111"}}\nnodes: [{id: web}, {id: api}]\nedges:\n  - ${written}\n`;
+    const r = await diagramWrite({ file, yaml, create: true });
+    expect(r.isError).toBe(true);
+    const b = body(r) as unknown as Written;
+    const errors = b.diagnostics.filter((d) => d.severity === "error");
+    expect(errors).toMatchObject([{ code: "E106", count: 1, hint: `Write it as: ${corrected}` }]);
+    expect(fs.existsSync(file)).toBe(false);
+  });
+
+  it("render rejects an unknown view and lists the views", async () => {
+    const file = put("v.arch.yaml", DOC);
+    const r = body(await diagramRender({ file, view: "nope" })) as { diagnostics: Group[]; errors: number };
+    expect(r.errors).toBe(1);
+    expect(r.diagnostics.find((d) => d.code === "E205")?.hint).toBe("Available views: all, core");
   });
 });

@@ -6,6 +6,7 @@ export * from "./fileport.js";
 export * from "./memory-fileport.js";
 export * from "./opfs-fileport.js";
 export * from "./document.js";
+export * from "./unquoted.js";
 // Anchor graph: the single source of anchor and alias decisions (ADR 0006). Owned by io (byte offsets
 // are its concept, so it lives outside core).
 export * from "./anchors.js";

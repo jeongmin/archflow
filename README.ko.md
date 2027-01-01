@@ -96,9 +96,13 @@ archflow check  my.arch.yaml --json --png out.png              # 검증 + 자동
 archflow export my.arch.yaml --svg out.svg --html out.html     # 내보내기 (--png, --view 도 가능, 정지 화면은 --no-motion, 밝기 전환은 --theme dark|light)
 archflow fmt    my.arch.yaml --write                           # 주석을 보존하며 정리
 archflow validate my.arch.yaml                                 # 배치 없이 문법만 검사
+cat my.arch.yaml | archflow check -                            # - 는 표준 입력
+archflow check --help                                          # 명령의 플래그, 예시, 종료 코드
 ```
 
-**AI 에이전트(MCP).** Claude Code에서는 아래 한 줄로 등록합니다. 읽기(`diagram_read`), 진단과 PNG(`diagram_render`), 전문 쓰기(`diagram_write`), 부분 편집(`diagram_patch`) 네 도구가 생깁니다. Claude 데스크톱 등록과 도구별 동작은 [`docs/guide/mcp.md`](docs/guide/mcp.md)에 있습니다.
+모르는 플래그나 view는 무시하지 않고 오류로 알립니다. 같은 진단이 반복되면 한 번만 쓰고 해당 항목을 나열합니다(`--json`은 항목마다 하나씩 그대로 출력합니다).
+
+**AI 에이전트(MCP).** Claude Code에서는 아래 한 줄로 등록합니다. 읽기(`diagram_read`), 진단과 PNG(`diagram_render`), 전문 쓰기(`diagram_write`), 부분 편집(`diagram_patch`) 네 도구가 생깁니다. 쓰기 도구 둘은 결과의 진단까지 돌려주므로, `diagram_render`는 그림을 직접 볼 때 호출하면 됩니다. Claude 데스크톱 등록과 도구별 동작은 [`docs/guide/mcp.md`](docs/guide/mcp.md)에 있습니다.
 
 ```bash
 claude mcp add --scope user archflow -- "$PWD/bin/archflow-mcp"

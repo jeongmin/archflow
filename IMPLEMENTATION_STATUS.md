@@ -2500,3 +2500,20 @@ The SVG of a document without `theme:` did not change by a byte. Its standalone 
 
 > [!note] Remaining
 > `view.dimOpacity` is in the schema but still not read by any renderer.
+
+## 2027-01-01 — CLI and MCP: diagnostics an agent can act on
+
+Agents write a diagram, check it and fix it in a loop, and parts of that loop gave them nothing to act on or accepted wrong input silently.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Unquoted edges | `packages/io/src/unquoted.ts` | YAML reads `- a -> b : k #t` as a mapping and a comment. `validateSource` gives one `E106` with the quoted line and validates the rest as if it had been quoted, so there is no cascade. Used by `validate`, `check`, `export` and the MCP tools. A comment line below an item no longer counts as a lost tag |
+| YAML syntax errors | `unquotedEdgeHint` | `- a -> b : k \| x: y` does not parse at all: `E000` now carries the quoted line |
+| Label after `:` | `core/validate.ts` | `E203` shows the line rewritten with `\|` |
+| Repeated diagnostics | `groupDiagnostics` in `cli/format-diagnostics.ts` | CLI text writes a code once with its count, items and hint. MCP tools return the same groups. `--json` is unchanged |
+| Arguments | `cli/src/commands.ts` | One table drives the parser and `--help`. Unknown flags, missing values and a second file are usage errors. `--version`. `-` reads stdin |
+| Unknown view | `cli/src/render.ts` | Rejected in `render`, so `export` fails like `check` did. `compile` still falls back to everything, which the editor relies on |
+| Write results | `mcp/src/tools.ts` | `diagram_write` and `diagram_patch` run the check of `diagram_render` after writing and return its diagnostics and stats, without the picture. A failing check does not fail the write |
+| Tests | `cli/src/usability.test.ts`, `mcp/src/tools.test.ts` | |
+
+Writing `fixtures/platform.arch.yaml` through the tool took a median of 4 ms before and now takes about 40 ms (the layout); the first call of a process also starts the layout engine.

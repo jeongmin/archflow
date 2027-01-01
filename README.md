@@ -100,7 +100,11 @@ archflow check  my.arch.yaml --json --png out.png              # validate, lay o
 archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work; --no-motion for stills; --theme dark|light)
 archflow fmt    my.arch.yaml --write                           # format, keeping comments
 archflow validate my.arch.yaml                                 # check the document without laying it out
+cat my.arch.yaml | archflow check -                            # - reads stdin
+archflow check --help                                          # flags, an example and exit codes of a command
 ```
+
+An unknown flag or view is an error rather than ignored, and a diagnostic that repeats is printed once with the items it applies to (`--json` keeps one entry per item).
 
 ### AI agents (MCP)
 
@@ -110,7 +114,7 @@ Register the server with Claude Code:
 claude mcp add --scope user archflow -- "$PWD/bin/archflow-mcp"
 ```
 
-This adds four tools: `diagram_read`, `diagram_render` (diagnostics and PNG), `diagram_write` (whole document), and `diagram_patch` (partial edits). See [`docs/guide/mcp.md`](docs/guide/mcp.md) for Claude Desktop setup and details on each tool.
+This adds four tools: `diagram_read`, `diagram_render` (diagnostics and PNG), `diagram_write` (whole document), and `diagram_patch` (partial edits). Both write tools return the diagnostics of the result, so `diagram_render` is needed only to look at the picture. See [`docs/guide/mcp.md`](docs/guide/mcp.md) for Claude Desktop setup and details on each tool.
 
 ## The smallest useful document
 

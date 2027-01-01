@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * archflow CLI: validate / check / fmt / export.
+ * archflow CLI: validate / check / fmt / export. Commands and flags are listed in `commands.ts`.
  * Run: archflow <command> <file> … (bin/archflow runs this file with tsx)
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -10,54 +10,74 @@ import {
 import type { ThemeMode } from "@archflow/core";
 import { roundtrip, detectUnquotedEdgeTag } from "@archflow/io";
 import { render } from "./render.js";
+import { helpText, parseArgs } from "./commands.js";
 
-/** Flags that take a value: the argument after them is not a file path. */
-const VALUE_FLAGS = new Set(["--svg", "--html", "--png", "--view", "--theme"]);
+/** The text of the file, or of standard input for `-`. */
+async function readSource(file: string): Promise<string> {
+  if (file !== "-") return readFileSync(file, "utf8");
+  let text = "";
+  process.stdin.setEncoding("utf8");
+  for await (const chunk of process.stdin) text += chunk;
+  return text;
+}
+
+function version(): string {
+  const pkg = readFileSync(new URL("../../../package.json", import.meta.url), "utf8");
+  return (JSON.parse(pkg) as { version: string }).version;
+}
 
 async function main(argv: string[]): Promise<number> {
-  const [cmd, ...rest] = argv;
-  const arg = (flag: string) => {
-    const i = rest.indexOf(flag);
-    return i >= 0 ? rest[i + 1] : undefined;
-  };
-  const fileArg = () => rest.find((a, i) => !a.startsWith("--") && !VALUE_FLAGS.has(rest[i - 1] ?? ""));
+  const args = parseArgs(argv);
+  if (args.kind === "help") {
+    process.stdout.write(helpText(args.command) + "\n");
+    return 0;
+  }
+  if (args.kind === "version") {
+    process.stdout.write(`archflow ${version()}\n`);
+    return 0;
+  }
+  if (args.kind === "error") {
+    process.stderr.write(args.message + "\n");
+    return 2;
+  }
 
-  const usage = (line: string) => `Usage: ${line}\n`;
-  /** `--theme` of the commands that render: absent keeps the mode of the document, `null` is an error. */
-  const themeArg = (): { theme?: ThemeMode } | null => {
-    if (!rest.includes("--theme")) return {};
-    const value = arg("--theme");
-    if (value === "light" || value === "dark") return { theme: value };
-    process.stderr.write(`--theme takes light or dark${value === undefined ? "" : `, not "${value}"`}\n`);
-    return null;
+  const { command, file, flags } = args;
+  const theme = flags.get("--theme") as ThemeMode | undefined;
+  const view = flags.get("--view") ?? null;
+  let source: string;
+  try {
+    source = await readSource(file);
+  } catch {
+    process.stderr.write(`Cannot read file: ${file}\n`);
+    return 1;
+  }
+  const print = (diagnostics: Parameters<typeof formatDiagnosticsText>[0]) => {
+    const format = flags.has("--json") ? formatDiagnosticsJson : formatDiagnosticsText;
+    process.stdout.write(format(diagnostics) + "\n");
   };
-  if (cmd === "fmt") {
-    const file = fileArg();
-    if (!file) { process.stderr.write(usage("archflow fmt <file> [--write]")); return 2; }
-    const src = readFileSync(file, "utf8");
-    const warns = detectUnquotedEdgeTag(src);
-    for (const w of warns) process.stderr.write(`${w.code} ${w.message}\n`);
-    const out = roundtrip(src);
-    if (rest.includes("--write")) writeFileSync(file, out, "utf8");
+
+  if (command === "fmt") {
+    for (const w of detectUnquotedEdgeTag(source)) {
+      process.stderr.write(`${w.code} ${w.message}\n      ↳ ${w.hint}\n`);
+    }
+    const out = roundtrip(source);
+    if (flags.has("--write")) writeFileSync(file, out, "utf8");
     else process.stdout.write(out);
     return 0;
   }
 
-  if (cmd === "export") {
-    const file = fileArg();
-    if (!file) { process.stderr.write(usage("archflow export <file> [--svg out.svg] [--html out.html] [--png out.png] [--view id] [--theme light|dark] [--no-motion]")); return 2; }
-    const theme = themeArg();
-    if (!theme) return 2;
-    const src = readFileSync(file, "utf8");
+  if (command === "export") {
     // --no-motion: the SVG and HTML are written without the flow dots (the PNG never has them).
-    const r = await render(src, { view: arg("--view") ?? null, sourceYaml: true, motion: !rest.includes("--no-motion"), ...theme });
+    const r = await render(source, {
+      view, sourceYaml: true, motion: !flags.has("--no-motion"), ...(theme ? { theme } : {}),
+    });
     if (!r.scene) {
       process.stderr.write(formatDiagnosticsText(r.diagnostics) + "\n");
       return 1;
     }
-    const svgOut = arg("--svg");
-    const htmlOut = arg("--html");
-    const pngOut = arg("--png");
+    const svgOut = flags.get("--svg");
+    const htmlOut = flags.get("--html");
+    const pngOut = flags.get("--png");
     if (svgOut) writeFileSync(svgOut, r.svg!, "utf8");
     if (htmlOut) writeFileSync(htmlOut, r.html!, "utf8");
     if (pngOut) writeFileSync(pngOut, await svgToPng(r.pngInputSvg!, { background: pngBackground(r.scene.theme) }));
@@ -66,57 +86,25 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
 
-  if (cmd === "check") {
-    const file = fileArg();
-    if (!file) {
-      process.stderr.write(usage("archflow check <file.arch.yaml> [--json] [--strict] [--view id] [--theme light|dark] [--png out.png]"));
-      return 2;
-    }
-    const theme = themeArg();
-    if (!theme) return 2;
-    let source: string;
-    try {
-      source = readFileSync(file, "utf8");
-    } catch {
-      process.stderr.write(`Cannot read file: ${file}\n`);
-      return 1;
-    }
-    const r = await runCheck(source, { strict: rest.includes("--strict"), view: arg("--view") ?? null, ...theme });
-    const json = rest.includes("--json");
-    process.stdout.write((json ? formatDiagnosticsJson(r.diagnostics) : formatDiagnosticsText(r.diagnostics)) + "\n");
-    const pngOut = arg("--png");
-    if (pngOut && r.svg) {
-      writeFileSync(pngOut, await svgToPng(r.svg, { background: pngBackground(r.scene!.theme) }));
-      process.stderr.write(`png → ${pngOut}\n`);
-    }
-    if (r.stats) {
-      const { nodes, leaves, edges, bounds } = r.stats;
-      process.stderr.write(`nodes ${nodes} (leaves ${leaves}), edges ${edges}, ${bounds.w}×${bounds.h}\n`);
-    }
-    return r.exitCode;
-  }
-
-  if (cmd === "validate") {
-    const json = rest.includes("--json");
-    const strict = rest.includes("--strict");
-    const file = fileArg();
-    if (!file) {
-      process.stderr.write(usage("archflow validate <file.arch.yaml> [--json] [--strict]"));
-      return 2;
-    }
-    let source: string;
-    try {
-      source = readFileSync(file, "utf8");
-    } catch {
-      process.stderr.write(`Cannot read file: ${file}\n`);
-      return 1;
-    }
+  const strict = flags.has("--strict");
+  if (command === "validate") {
     const { diagnostics, exitCode } = runValidate(source, { strict });
-    process.stdout.write((json ? formatDiagnosticsJson(diagnostics) : formatDiagnosticsText(diagnostics)) + "\n");
+    print(diagnostics);
     return exitCode;
   }
-  process.stderr.write("Commands: validate | check | fmt | export\n");
-  return 2;
+
+  const r = await runCheck(source, { strict, view, ...(theme ? { theme } : {}) });
+  print(r.diagnostics);
+  const pngOut = flags.get("--png");
+  if (pngOut && r.svg) {
+    writeFileSync(pngOut, await svgToPng(r.svg, { background: pngBackground(r.scene!.theme) }));
+    process.stderr.write(`png → ${pngOut}\n`);
+  }
+  if (r.stats) {
+    const { nodes, leaves, edges, bounds } = r.stats;
+    process.stderr.write(`nodes ${nodes} (leaves ${leaves}), edges ${edges}, ${bounds.w}×${bounds.h}\n`);
+  }
+  return r.exitCode;
 }
 
 main(process.argv.slice(2)).then(

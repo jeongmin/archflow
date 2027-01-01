@@ -1,7 +1,7 @@
 ---
 tags: [project/archflow, category/guide, type/manual, feature/ai-bridge, feature/ai-bridge/feedback-loop]
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2027-01-01
 status: active
 type: guide
 summary: How to use the archflow MCP server (@archflow/mcp): the four tools diagram_read, render, write and patch, registering with Claude Code and Claude Desktop, and the cases the coordinate guard rejects
@@ -24,21 +24,42 @@ Every tool's `file` must be an **absolute path** ending in `.arch.yaml`. Relativ
 | Tool | Input | What it does |
 |---|---|---|
 | `diagram_read` | `file`, `format?` = `outline` (default) · `yaml` · `normalized` | Reads the structure. outline shows a tree with one line per node, one line per edge (the source EdgeString) and only the names of kinds, variants and views, so it uses the fewest tokens. Coordinate values are not included; nodes are only marked `(placed by hand)` |
-| `diagram_render` | `file`, `view?`, `image?` (default true), `theme?` = `light` · `dark` (default: the document's `theme.mode`) | Runs validation → auto layout → W4xx layout diagnostics and returns the diagnostics and statistics as JSON plus a **PNG image**. If there are validation errors, only diagnostics come back, with no image |
-| `diagram_write` | `file`, `yaml`, `create?` | Writes the full YAML text. For new diagrams or large structural changes. `create: true` is for new files only (rejected if the file exists); omitted, it only overwrites an existing file (rejected if there is none) |
-| `diagram_patch` | `file`, `ops: DocPatchOp[]` | Applies a list of ops to the source text with minimal intrusion (comments, key order and quotes are preserved). For local edits that need reference cleanup, such as deleting, moving or renaming nodes |
+| `diagram_render` | `file`, `view?`, `image?` (default true), `theme?` = `light` · `dark` (default: the document's `theme.mode`) | Runs validation → auto layout → W4xx layout diagnostics and returns the diagnostics and statistics as JSON plus a **PNG image**. If there are validation errors, only diagnostics come back, with no image. A `view` the document does not define is an error that lists the views |
+| `diagram_write` | `file`, `yaml`, `create?` | Writes the full YAML text and returns the diagnostics and stats of the result. For new diagrams or large structural changes. `create: true` is for new files only (rejected if the file exists); omitted, it only overwrites an existing file (rejected if there is none) |
+| `diagram_patch` | `file`, `ops: DocPatchOp[]` | Applies a list of ops to the source text with minimal intrusion (comments, key order and quotes are preserved), and returns the diagnostics and stats of the result. For local edits that need reference cleanup, such as deleting, moving or renaming nodes |
 
 ### The editing loop
 
 ```
-diagram_read ─▶ diagram_write / diagram_patch ─▶ diagram_render (diagnostics + PNG)
-                        ▲                                  │
-                        └──── fix using hints and picture ◀┘
+diagram_read ─▶ diagram_write / diagram_patch (apply + diagnostics)
+                        ▲                  │
+                        └── fix using hints┘      diagram_render (PNG), when you need to look
 ```
+
+Edit, read the diagnostics that come back, and render when you need to look: reading order and crowding show only in the picture, and one view is checked only by `diagram_render` with `view`.
+
+### Diagnostics
+
+All tools return diagnostics grouped by code and severity, so a repeated one does not repeat its message and hint:
+
+```json
+{"code":"W405","severity":"warning","count":2,"message":"Edge … has no label","hint":"Say what flows along it with a | label",
+ "items":[{"path":["edges",0],"detail":"user -> waf"},{"path":["edges",1],"detail":"waf -> signin"}]}
+```
+
+| Field | Content |
+|---|---|
+| `code`, `severity`, `count`, `items` | Always present. `items` has `count` entries, in document order of discovery |
+| `message` | The message. Where the messages of the items differ, the part that differs is `…` and each item gives it as `detail`. Absent when they share no wording; then `detail` is the whole message |
+| `hint` | The hint all items share. Where hints differ, each item has its own `hint` |
+| `items[].path` | Path from the document root, as in `check --json` |
+| `items[].detail`, `.hint`, `.line`, `.suggestions` | Only where they apply |
+
+`diagram_render` counts items in `errors` and `warnings`. `diagram_write` and `diagram_patch` use `errorCount` and `warningCount`, since their `warnings` holds the remarks of the coordinate guard. A successful write also has `stats` (as in `diagram_render`). It is `null`, with the reason in `notes`, when the file still has errors it had before or when the layout check fails; the write stays applied either way.
 
 ### What the write tools have in common
 
-- **They are transactional.** If the result has validation errors or trips the coordinate guard (§3), not a single byte of the file changes, and the diagnostics and violations are returned. Errors that were already in the file are downgraded to warnings; only **newly introduced** errors block the write.
+- **They are transactional.** If the result has validation errors or trips the coordinate guard (§3), not a single byte of the file changes, and the diagnostics and violations are returned. An EdgeString without quotes is one such error (`E106`, with the corrected line). Errors that were already in the file are downgraded to warnings; only **newly introduced** errors block the write.
 - **Line endings are preserved.** A CRLF file stays CRLF. A file with mixed line endings is normalized to the more common one, and the result's `notes` says so. The BOM is preserved too.
 - If the file changed after it was read and before it is written (a person saved from the editor), it is not overwritten.
 
