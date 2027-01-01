@@ -203,6 +203,12 @@
         "extends": {
           "type": "string"
         },
+        "shape": {
+          "enum": [
+            "rect",
+            "cylinder"
+          ]
+        },
         "fill": {
           "$ref": "#/$defs/color"
         },

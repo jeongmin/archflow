@@ -2437,3 +2437,32 @@ The decisions and the real-browser checks are in the implementation status note 
 ---
 
 GOAL: ACHIEVED (headless-verified) — L0/L1/L2/build + §6 headless scenarios (1·3·4·5 (SVG/HTML)·6) all green. L3 live editor drag E2E is ENVIRONMENT-BLOCKED (RF measurement is constrained by the hidden-tab preview, not a code defect).
+
+## 2027-01-01 — Edges keep apart
+
+The router draws one edge at a time and does not know the others, so unrelated edges ran on top of each other (the "remaining cost" of 2026-12-16). Instead of teaching the search about other edges, a pass after routing and bundling slides segments sideways.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Separation | `packages/scene/src/separate.ts`, `edges.ts` | 12px lanes, 6px where it is tight. Only edges that lie on or beside another one move, in document order. Design and limits: 04-architecture §1.4 |
+| Which paths may move | `RouteOutput.cornerRadius` in `packages/core/src/route-contract.ts` | Set by the router for free orthogonal paths. Waypoint, straight, bezier and bundled paths stay |
+| Drawing a polyline | `packages/core/src/polyline.ts` | `roundedOrthogonalPath` and `polylineMidpoint`, moved from routing because scene redraws too |
+| Two-way edges are not merged | `edges.ts`, `bundle.ts` | On a trunk, the start box next to the junction kept a stub of a few px with an arrowhead on it, which looked unconnected |
+| Regression test | `packages/cli/src/lineOverlap.test.ts` | Every fixture, example and scenario, also with each container collapsed: no overlap outside a trunk, no added run-through or crossing |
+
+The ghost edge of the connect tool is still the router's path alone, so the committed edge can lie a lane beside it.
+
+## 2027-01-01 — Edge labels keep clear
+
+The router puts a label in the middle of its edge and knows nothing else, so labels lay on boxes, on each other and under foreign edges, and a label longer than its edge hid all of it. A pass after the separation of edges moves the labels that have such a defect and leaves the others where they were.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Placement | `packages/scene/src/labels.ts`, `edges.ts` | On the edge, else beside it, else up to 48px off it. Design, measurements and limits: 04-architecture §1.4 |
+| What a label avoids | `nodes.ts` `labelObstacles` | Leaf boxes and the title texts of containers. Title positions follow the header drawing in export `svg.ts` |
+| Shared with lint | `packages/scene/src/trunk.ts`, `geometry.ts` | Trunk recognition and rect helpers moved out of `lint.ts`, so that placement and W404/W409 judge alike |
+| Text size | `ResolvedModel.fontSize` | `theme.fontSize` or the default. compile had no access to it before |
+| Scene bounds | `compile.ts` | Include the labels |
+| Regression test | `packages/cli/src/labelPlacement.test.ts` | Every fixture, example and scenario: no W404/W409, clean labels unmoved, labels near their edge and inside the picture |
+
+The exporter draws edge labels at the default text size even when the document sets `theme.fontSize`, while lint and placement use the size of the document. That difference is older than this change.

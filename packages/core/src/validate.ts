@@ -281,7 +281,16 @@ function semanticChecks(
   // variant extends cycle (E210)
   detectVariantCycles(objOf(doc.variants) as Record<string, VariantDef>, diags);
 
-  // node variant reference (E204)
+  /** `shape` of a variant along its `extends` chain. `seen` guards against a cycle (E210 reports it). */
+  const variantDefs: Record<string, unknown> = { ...BUILTIN_VARIANTS, ...objOf(doc.variants) };
+  const shapeOfVariant = (name: string | undefined, seen = new Set<string>()): unknown => {
+    if (name === undefined || seen.has(name)) return undefined;
+    seen.add(name);
+    const def = objOf(variantDefs[name]);
+    return def.shape ?? shapeOfVariant(strOf(def.extends), seen);
+  };
+
+  // node variant reference (E204) + shape on a container (W304)
   const walk2 = (nodes: readonly NodeDef[], path: Path) => {
     nodes.forEach((n, i) => {
       const np: Path = [...path, i];
@@ -292,6 +301,13 @@ function semanticChecks(
           diags.push(D("E204", "error", `Undefined variant "${variant}"`, [...np, "variant"],
             { suggestions: suggest(variant, [...variantSet]), hint: `Defined variants: ${[...variantSet].join(", ")}` }));
         }
+      }
+      // The mirror image of layout/header on a leaf: written, but without effect on this kind of node.
+      // Only what the node itself says counts: a `defaults.node.variant` is not written on the container.
+      const ownShape = objOf(n.style).shape;
+      if (arrOf(n.children).length > 0 && (ownShape ?? shapeOfVariant(variant)) === "cylinder") {
+        diags.push(D("W304", "warning", "shape has no effect on a container; only leaf nodes are drawn as a cylinder",
+          ownShape !== undefined ? [...np, "style", "shape"] : [...np, "variant"]));
       }
       walk2(arrOf(n.children) as NodeDef[], [...np, "children"]);
     });

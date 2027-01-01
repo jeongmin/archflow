@@ -27,7 +27,8 @@ edges:
 | | |
 |---|---|
 | **No coordinates to write** | Describe the relationships and the ELK engine does the layout. Boxes inside a group are placed with their connections outside the group in mind, so lines between groups tangle less. |
-| **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, and label overlaps as diagnostic codes (W401–W408), each with a hint. It can also render a PNG, so the agent can look at the result and revise. |
+| **Lines and labels stay readable** | Lines that would run on top of each other are drawn apart, and a label that would cover a box or be struck through by another line moves to a free spot next to its own line. |
+| **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, label overlaps, and lines on top of each other as diagnostic codes (W401–W410), each with a hint. It can also render a PNG, so the agent can look at the result and revise. |
 | **Your layout stays yours** | Drag a box in the editor and only that box moves; its neighbors are pinned in place. The MCP editing tools reject any edit that changes or invents coordinates. |
 | **One document, many views** | Define `views` such as "Payment path" or "Async processing" to highlight one part of the diagram and dim the rest. |
 | **Lines that show direction** | Mark a line type `animated: true`, or a view `flow: true`, and dots travel along those lines in the editor, the SVG and the HTML. PNG, print and "reduce motion" keep the plain line. |
@@ -44,7 +45,7 @@ This is what `check` reports for that draft:
 
 ```text
 $ archflow check shop.arch.yaml --png shop.png
-W403  W edges  7 edge crossings: order -> cache × order -> pay, pay -> pg × order -> db, pay -> pg × order -> queue, pay -> pg × queue -> worker, order -> db × order -> queue
+W403  W edges  3 edge crossings: pay -> pg × order -> db, pay -> pg × order -> queue, pay -> pg × queue -> worker
       ↳ Put the endpoints of the crossing edges in the same container (reordering top-level nodes usually has no effect because the layers stay the same)
 
 0 error, 1 warning
@@ -118,13 +119,13 @@ version: 1
 nodes:
   - {id: user, label: User, variant: external}
   - {id: api,  label: API server}
-  - {id: db,   label: PostgreSQL, icon: aws/rds}
+  - {id: db,   label: PostgreSQL, variant: storage}
 edges:
   - "user -> api : | request"
   - "api -> db : | query"
 ```
 
-Use `children` to put boxes in a group, `kinds` to define line types (color, dash, width, flow animation), and `variants` to define box styles. Set the flow direction and spacing with, for example, `defaults.layout: {direction: DOWN, nodeSpacing: 48}`. The full syntax, with examples, is in [`docs/guide/yaml.md`](docs/guide/yaml.md).
+Use `children` to put boxes in a group, `kinds` to define line types (color, dash, width, flow animation), and `variants` to define box styles. Four styles are built in: `container` and `band` for groups, `external` for systems you do not own (dashed), and `storage` for databases and caches (a cylinder). Set the flow direction and spacing with, for example, `defaults.layout: {direction: DOWN, nodeSpacing: 48}`. The full syntax, with examples, is in [`docs/guide/yaml.md`](docs/guide/yaml.md).
 
 ## In the editor
 
@@ -148,6 +149,8 @@ All gestures and shortcuts are in [`docs/guide/editing.md`](docs/guide/editing.m
 | `W406` | The diagram has more than 12 leaf boxes |
 | `W407` | Two unrelated boxes overlap because of manually set positions |
 | `W408` | A fixed row or column order forces lines around the groups in between, causing crossings |
+| `W409` | A line runs through another line's label, so the label is hard to read |
+| `W410` | Two lines run on top of each other, so you cannot tell which goes where |
 
 Each diagnostic comes with a hint and a path to the relevant part of the document. Errors (`E`) and the remaining warnings are listed in [`AGENTS.md`](AGENTS.md).
 

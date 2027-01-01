@@ -20,13 +20,13 @@ const fixture = readFileSync(resolvePath(here, "../../../../fixtures/platform.ar
 const fixtureDoc = validate(parseDocument(fixture).data).doc as ArchDoc;
 
 describe("variantOptions", () => {
-  it("only the 4 built-ins without document definitions", () => {
-    expect(variantOptions({ version: 1, nodes: [] })).toEqual(["default", "container", "band", "external"]);
+  it("only the 5 built-ins without document definitions", () => {
+    expect(variantOptions({ version: 1, nodes: [] })).toEqual(["default", "container", "band", "external", "storage"]);
   });
 
-  it("null and undefined also give the 4 built-ins", () => {
-    expect(variantOptions(null)).toEqual(["default", "container", "band", "external"]);
-    expect(variantOptions(undefined)).toEqual(["default", "container", "band", "external"]);
+  it("null and undefined also give the 5 built-ins", () => {
+    expect(variantOptions(null)).toEqual(["default", "container", "band", "external", "storage"]);
+    expect(variantOptions(undefined)).toEqual(["default", "container", "band", "external", "storage"]);
   });
 
   it("includes document-defined variants without duplicates even when they overlap built-ins", () => {

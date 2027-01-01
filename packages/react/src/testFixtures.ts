@@ -7,6 +7,7 @@ import type { Scene, SceneNode, SceneEdge, KindDef, Rect } from "@archflow/core"
 
 export function makeStyle(over: Partial<SceneNode["style"]> = {}): SceneNode["style"] {
   return {
+    shape: "rect",
     fill: "#ffffff",
     stroke: "#333333",
     strokeWidth: 1,

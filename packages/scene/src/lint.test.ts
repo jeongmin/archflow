@@ -21,6 +21,7 @@ import {
   LINT_FIXED_ORDER_MIN_CROSSINGS,
   LINT_MAX_LEAVES,
   LINT_MAX_LIST,
+  LINT_MIN_OVERLAP,
   type LintContext,
 } from "./lint.js";
 import { compile } from "./compile.js";
@@ -32,6 +33,7 @@ import { straightRouter } from "./router.js";
 const FS = 13;
 
 const mkStyle = (): Required<StyleOverride> => ({
+  shape: "rect",
   fill: "#ffffff",
   stroke: "#b9c6da",
   strokeWidth: 1.5,
@@ -297,6 +299,90 @@ describe("W404: edge label overlap", () => {
   it("does not report a label in empty space", () => {
     const e = edge("a", "db", [P(100, 30), P(300, 30)], { label: "SQL", labelAnchor: P(200, 30) });
     expect(only(lint(scene([a, db], [e])), "W404")).toEqual([]);
+  });
+});
+
+// ── W409 ─────────────────────────────────────────────────────────
+
+describe("W409: a line through another edge's label", () => {
+  const own = edge("a", "b", [P(0, 100), P(400, 100)], { label: "Fill event", labelAnchor: P(200, 100) });
+  const across = (x: number, over: Partial<SceneEdge> = {}) => edge("c", "d", [P(x, 0), P(x, 200)], over);
+
+  it("reports the label together with the line that crosses it", () => {
+    const ds = only(lint(scene([], [own, across(200)])), "W409");
+    expect(ds).toHaveLength(1);
+    expect(ds[0]!.path).toEqual(["edges", "a->b~0"]);
+    expect(ds[0]!.message).toBe('Edge label "Fill event"(a -> b) is struck through by edge c -> d');
+    expect(ds[0]!.hint).toContain("fromSide");
+  });
+
+  it("does not report the edge's own line, or a line that only grazes the box", () => {
+    expect(only(lint(scene([], [own])), "W409")).toEqual([]);
+    const r = edgeLabelRect(own, FS)!;
+    expect(only(lint(scene([], [own, across(r.x + 1)])), "W409")).toEqual([]);
+    expect(only(lint(scene([], [own, across(r.x + 3)])), "W409")).toHaveLength(1);
+  });
+
+  it("does not count the trunk a bundled line shares with the labelled one", () => {
+    const first = edge("a", "t", [P(0, 100), P(300, 100), P(300, 200)], { labelAnchor: P(300, 150) });
+    const second = edge("b", "t", [P(600, 100), P(300, 100), P(300, 200)]);
+    expect(only(lint(scene([], [first, second])), "W409")).toEqual([]);
+  });
+});
+
+// ── W410 ─────────────────────────────────────────────────────────
+
+describe("W410: lines on top of each other", () => {
+  const base = edge("a", "b", [P(0, 0), P(200, 0), P(200, 100)]);
+  /** Runs along `base` from x = 200 - len to 200, then leaves upward. */
+  const along = (len: number, y = 0) => edge("c", "d", [P(200 - len, 50), P(200 - len, y), P(200, y), P(200, -50)]);
+  const report = (...edges: SceneEdge[]) => only(lint(scene([], edges)), "W410");
+
+  it("reports each pair once, on the later edge", () => {
+    const ds = report(base, along(100));
+    expect(ds).toHaveLength(1);
+    expect(ds[0]!.path).toEqual(["edges", "c->d~0"]);
+    expect(ds[0]!.message).toBe("Edge c -> d runs on top of edge a -> b, so the lines cannot be told apart");
+  });
+
+  it("needs a stretch longer than the threshold", () => {
+    expect(report(base, along(LINT_MIN_OVERLAP))).toEqual([]);
+    expect(report(base, along(LINT_MIN_OVERLAP + 1))).toHaveLength(1);
+  });
+
+  it("measures a straight run as a whole, across bend points on it", () => {
+    const split = edge("c", "d", [P(180, 0), P(192, 0), P(204, 0), P(204, 50)]);
+    expect(report(base, split)).toHaveLength(1);
+  });
+
+  it("counts lines whose strokes touch, not ones with background between them", () => {
+    // Both are 1.5 wide.
+    expect(report(base, along(100, 1.5))).toHaveLength(1);
+    expect(report(base, along(100, 2))).toEqual([]);
+  });
+
+  const trunkA = edge("a", "t", [P(0, 0), P(100, 0), P(100, 50), P(100, 80)]);
+  const trunkB = edge("b", "t", [P(200, 0), P(100, 0), P(100, 80)]);
+
+  it("does not report the shared trunk of lines that look the same and enter one target", () => {
+    expect(report(trunkA, trunkB)).toEqual([]);
+  });
+
+  it("reads same-looking lines that enter a pixel apart as one trunk", () => {
+    const beside = edge("b", "t", [P(200, 1), P(101, 1), P(101, 80)]);
+    expect(report(trunkA, beside)).toEqual([]);
+  });
+
+  it("reports the same shape when the lines differ in target, style or state", () => {
+    expect(report(trunkA, { ...trunkB, to: "u" })).toHaveLength(1);
+    expect(report(trunkA, { ...trunkB, style: { ...edgeStyle(), dash: "dashed" } })).toHaveLength(1);
+    expect(report(trunkA, { ...trunkB, dimmed: true })).toHaveLength(1);
+  });
+
+  it("reports an overlap away from the trunk of two lines entering one target", () => {
+    const one = edge("a", "t", [P(0, 0), P(100, 0), P(100, 50), P(300, 50), P(300, 80)]);
+    const two = edge("b", "t", [P(20, 20), P(20, 0), P(80, 0), P(80, 70), P(300, 70), P(300, 80)]);
+    expect(report(one, two)).toHaveLength(1);
   });
 });
 
@@ -581,7 +667,7 @@ describe("lintScene: smoke test on a compile-produced Scene", () => {
     const s = compile(model, layout, { activeViewId: null, sessionCollapsed: new Map() }, { router: straightRouter });
     const ds = lintScene(s, { nodePath: () => [], edgePath: () => [], fontSize: 13 });
     expect(Array.isArray(ds)).toBe(true);
-    expect(ds.every((d) => d.severity === "warning" && /^W40[1-8]$/.test(d.code))).toBe(true);
+    expect(ds.every((d) => d.severity === "warning" && /^W4(0[1-9]|10)$/.test(d.code))).toBe(true);
     expect(only(ds, "W405")).toHaveLength(1);
   });
 });

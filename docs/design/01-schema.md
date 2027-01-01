@@ -45,7 +45,7 @@ views: [ … ]          # saved views (filter/highlight/collapse state)
 | `meta` | object | | `{}` | Recommended keys `title`, `description`, `author`, `created`, `updated` + **free extension allowed** (the only top-level section with additionalProperties: true) |
 | `defaults` | `Defaults` | | §6.1 | Global defaults |
 | `kinds` | map\<string, `KindDef`\> | | 1 built-in `default` | Edge kinds. The key is the kind name |
-| `variants` | map\<string, `VariantDef`\> | | 4 built-ins (§6.2) | Node style presets. The key is the variant name |
+| `variants` | map\<string, `VariantDef`\> | | 5 built-ins (§6.2) | Node style presets. The key is the variant name |
 | `icons` | `IconConfig` | | §6.3 | Icon resolution rules |
 | `theme` | `ThemeDef` | | §6.4 | Canvas tokens |
 | `nodes` | `Node[]` | ✅ | — | Top-level nodes. Array order = ordering hint for auto layout |
@@ -158,8 +158,8 @@ ELK subgraph projection rule: **edges between descendants** of different direct 
 | `to` | `IdRef` | ✅ | — | Target node. `from == to` is E206 |
 | `kind` | string (kinds key) | | `defaults.edge.kind` (`"default"`) | E203 when referencing an undefined kind |
 | `tags` | `TagsVal` | | `[]` | For view selectors |
-| `label` | string | | — | Label at the middle of the edge |
-| `fromSide` / `toSide` | `"auto" \| "top" \| "right" \| "bottom" \| "left"` | | `"auto"` | Attachment side hint. auto = floating intersection |
+| `label` | string | | — | Label at the middle of the edge, or at the nearest free place along or beside it |
+| `fromSide` / `toSide` | `"auto" \| "top" \| "right" \| "bottom" \| "left"` | | `"auto"` | Attachment side hint. auto = floating intersection. An edge attaches at the middle of a given side, or beside it when another edge is there already |
 | `waypoints` | `Vec2[]` | | `[]` | Manual waypoints. **Canvas absolute positions** (note below) |
 | `routing` | `"orthogonal" \| "straight" \| "bezier"` | | the kind's `routing` | Per-edge override |
 | `style` | `{color?, dash?, width?, arrowStart?, arrowEnd?, animated?}` | | `{}` | Partial override on top of the kind. `animated` resolves as: the edge's own `style.animated` if present (`true` or `false`), else the kind's `animated`, else `false` |
@@ -187,15 +187,15 @@ Grammar (EBNF approximation): `edge = id ws arrow ws id [ws ":" ws kind] {ws "#"
 | Field | Type | Required | Default | Description |
 |------|------|:---:|--------|------|
 | `label` | string | | the kind key name | Shown in legend/tooltip |
-| `color` | `Color` | | `theme.edgeColor` (`#6b7280`) | Line color |
+| `color` | `Color` | | `theme.edgeColor` (`#566275`) | Line color. The label tag takes its outline and text colors from it |
 | `dash` | `Dash` | | `"solid"` | Dash pattern |
-| `width` | number | | `1.5` | Line width px |
+| `width` | number | | `1.75` | Line width px |
 | `arrowStart` | `"none" \| "arrow" \| "triangle" \| "diamond" \| "waf"` | | `"none"` | Start marker |
 | `arrowEnd` | 〃 | | `"arrow"` | End marker |
 | `routing` | `"orthogonal" \| "straight" \| "bezier"` | | `defaults.edge.routing` | Default routing |
 | `animated` | boolean | | `false` | Dots travel along the edge, from → to. The line keeps its colour, width and dash. Output rules: [[06-export]] §4 |
 
-There is one built-in kind, `default` (gray solid arrow). The prototype's 7 kinds (proxy/auth/data/…) become **user kinds defined by the document** (see the §11.2 example), which meets the "kinds are user-definable" requirement.
+There is one built-in kind, `default` (slate solid arrow). The prototype's 7 kinds (proxy/auth/data/…) become **user kinds defined by the document** (see the §11.2 example), which meets the "kinds are user-definable" requirement.
 
 ### 4.4 Container endpoint rules (normative)
 
@@ -248,7 +248,7 @@ N_f  ∪= ancestors(N_f)                                            # ancestor c
 
 With `others: hide`: non-focused nodes are hidden → hiding a container hides all its descendants → edges outside `E_f` are not drawn.
 
-**`others` decides what is drawn, never where.** Edge geometry is computed as if `others` were `dim`: nodes hidden by the view stay routing obstacles, edges hidden by the view are still routed and take part in bundling, and they are removed only afterwards. Routing under `hide` is therefore the same as under `dim`, for the view's own `others` and for the session toggle alike. A merge group (§4.4) that keeps only some of its edges keeps the group's geometry and counts only the drawn ones in `×N`. Collapse and manual hide change which node an edge attaches to, so their routes can differ.
+**`others` decides what is drawn, never where.** Edge geometry is computed as if `others` were `dim`: nodes hidden by the view stay routing obstacles, edges hidden by the view are still routed, take part in bundling and keep their lane beside other edges, and they are removed only afterwards. Routing under `hide` is therefore the same as under `dim`, for the view's own `others` and for the session toggle alike. A merge group (§4.4) that keeps only some of its edges keeps the group's geometry and counts only the drawn ones in `×N`. Collapse and manual hide change which node an edge attaches to, so their routes can differ.
 
 ---
 
@@ -262,7 +262,7 @@ With `others: hide`: non-focused nodes are hidden → hiding a container hides a
 | `edge.kind` | string | `"default"` | Default edge kind |
 | `edge.routing` | enum | `"orthogonal"` | Global default routing |
 | `layout.direction` | `"RIGHT" \| "DOWN" \| "LEFT" \| "UP"` | `"RIGHT"` | ELK flow direction |
-| `layout.nodeSpacing` | number | `64` | ELK spacing within a rank |
+| `layout.nodeSpacing` | number | `64` | ELK spacing within a rank. Siblings that nothing in their container connects are `32` apart unless this is set; then it applies to them too |
 | `layout.layerSpacing` | number | `104` | ELK spacing between ranks |
 | `layout.gap` | number | `32` | Default gap for row/column/grid |
 | `layout.padding` | `Padding` | `24` | Default container padding |
@@ -286,19 +286,21 @@ With `others: hide`: non-focused nodes are hidden → hiding a container hides a
 | Field | Type | Default | Description |
 |------|------|--------|------|
 | `extends` | string | — | Inherit another variant (single). E210 on a cycle |
+| `shape` | `"rect"` \| `"cylinder"` | `"rect"` | How a leaf is drawn. The node rect does not change, and `radius` is ignored on a cylinder. W304 on a container |
 | `fill` | `Color` | `"#ffffff"` | Background |
-| `stroke` | `Color` | `"#94a3b8"` | Border color |
-| `strokeWidth` | number | `1.5` | Border width |
+| `stroke` | `Color` | leaf `"#7a8699"`, container `"#94a3b8"` | Border color. The `container` variant uses `"#cfd7e3"` |
+| `strokeWidth` | number | `1.5` | Border width. The default colors `"#7a8699"` and `"#cfd7e3"` are drawn 1.25 and 1 wide |
 | `strokeDash` | `Dash` | `"solid"` | Border dash (external systems = dashed by convention) |
-| `radius` | number | `10` | Corner radius |
-| `textColor` / `subColor` | `Color` | derived from theme | Label/sublabel color |
-| `headerFill` | `Color` | derived from fill | Container header strip background |
-| `opacity` | number 0–1 | `1` | Opacity of the whole box (band = 0.5 etc.) |
-| `shadow` | boolean | `false` | Drop shadow |
+| `radius` | number | leaf `9`, container `10` | Corner radius |
+| `textColor` | `Color` | leaf `"#0f172a"`, container `"#27344a"` | Label color |
+| `subColor` | `Color` | derived from theme | Sublabel color |
+| `headerFill` | `Color` | `"transparent"` | Container header strip background. The strip is not drawn by default |
+| `opacity` | number 0–1 | `1` | Opacity of the whole box, its text included. For a faint area use a translucent `fill` |
+| `shadow` | boolean | unset | Unset = a soft resting shadow, `true` = a stronger one, `false` = none. Ignored on containers |
 | `icon` | string | — | Variant-level default icon |
 | `defaultSize` | `{w, h}` | `{w: 140, h: 84}` | Leaf auto size / collapsed size |
 
-**4 built-in variants** (overridable): `default` (leaf card), `container` (light gray background, header inside), `band` (faint fill at opacity 0.35, header outside: the prototype biband/band family), `external` (dashed border: external systems).
+**5 built-in variants** (overridable): `default` (leaf card), `container` (translucent white background, pale border), `band` (a translucent tint without a border: the prototype biband/band family), `external` (dashed border, filled with `theme.background`, no shadow: external systems), `storage` (`shape: cylinder`: databases and caches).
 
 ### 6.3 `IconConfig`
 
@@ -328,7 +330,7 @@ With `others: hide`: non-focused nodes are hidden → hiding a container hides a
 | `background` | `Color` | `"#f8fafc"` |
 | `font` | string | system stack |
 | `fontSize` | number | `13` |
-| `edgeColor` | `Color` | `"#6b7280"` |
+| `edgeColor` | `Color` | `"#566275"` |
 | `dimOpacity` | number | `0.15` |
 | `selectionColor` | `Color` | `"#3b82f6"` |
 
@@ -468,7 +470,7 @@ E201  edges[3].to (line 42)  Unknown node id "nginx2" — similar ids: nginx
 | W102 | **Unknown key (warning level)** | Includes the list of valid keys: the schema is open, so semantic validation catches it (R8) |
 | W302 | Defined but unused kind/variant | — |
 | W303 | position on a row/column/grid child ignored | — |
-| W304 | layout/header set on a leaf | — |
+| W304 | layout/header set on a leaf, or `shape: cylinder` on a container | — |
 | W305 | Use of a deprecated field | Points to the replacement field (§9). Current use: `view.highlight` → `focus` (#83) |
 | W310 | view match glob matches 0 | — (a nonexistent **name** is error E205, a glob is a warning) |
 | W307 | view.collapse target is a leaf | — |

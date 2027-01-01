@@ -50,6 +50,34 @@ describe("validate: semantic errors", () => {
   it("E204 undefined variant", () => {
     expect(has(validate({ version: 1, nodes: [{ id: "a", variant: "ghost" }] }).diagnostics, "E204")).toBe(true);
   });
+  it("shape: known values pass, an unknown one is E103 in a variant and in an inline style", () => {
+    const ok = validate({
+      version: 1, variants: { db: { extends: "storage", shape: "cylinder" } },
+      nodes: [{ id: "a", variant: "db" }, { id: "b", variant: "storage" }, { id: "c", style: { shape: "rect" } }],
+    });
+    expect(ok.diagnostics).toEqual([]);
+    const bad = validate({
+      version: 1, variants: { db: { shape: "disk" } },
+      nodes: [{ id: "a", variant: "db" }, { id: "b", style: { shape: "disk" } }],
+    }).diagnostics.filter((d) => d.code === "E103");
+    expect(bad.map((d) => d.path)).toEqual(expect.arrayContaining([["variants", "db", "shape"], ["nodes", 1, "style", "shape"]]));
+    expect(bad).toHaveLength(2);
+    expect(bad[0]!.message).toContain("rect, cylinder");
+  });
+  it("W304 a cylinder on a container, at the key that asks for it", () => {
+    const children = [{ id: "x" }];
+    const paths = (node: object, rest: object = {}) =>
+      validate({ version: 1, nodes: [{ id: "g", children, ...node }], ...rest }).diagnostics
+        .filter((d) => d.code === "W304").map((d) => d.path);
+    expect(paths({ variant: "storage" })).toEqual([["nodes", 0, "variant"]]);
+    expect(paths({ variant: "db" }, { variants: { db: { extends: "storage" } } })).toEqual([["nodes", 0, "variant"]]);
+    expect(paths({ style: { shape: "cylinder" } })).toEqual([["nodes", 0, "style", "shape"]]);
+    // An inline rect wins over the variant, and a document default is not written on the container.
+    expect(paths({ variant: "storage", style: { shape: "rect" } })).toEqual([]);
+    expect(paths({}, { defaults: { node: { variant: "storage" } } })).toEqual([]);
+    // A cycle is reported as E210 and must not loop here.
+    expect(paths({ variant: "a" }, { variants: { a: { extends: "b" }, b: { extends: "a" } } })).toEqual([]);
+  });
   it("E207 view id all is reserved", () => {
     expect(has(validate({ version: 1, nodes: [{ id: "a" }], views: [{ id: "all" }] }).diagnostics, "E207")).toBe(true);
   });

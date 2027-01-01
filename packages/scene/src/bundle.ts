@@ -16,6 +16,9 @@
  * Cases that are not bundled (conservative: the bundled picture must not get worse):
  * - Lines differing in kind, style or dim/highlight state (what the trunk's color and dashes mean
  *   becomes unclear)
+ * - Lines with an arrowhead at the start too (`<->`, the caller leaves them out): half of such a line
+ *   leaves the destination, so the trunk would not be "everything here goes in", and a start box close
+ *   to the junction keeps a few px of its own with an arrowhead on them, which looks unconnected
  * - Lines that are not orthogonal, or have manual waypoints (the user chose that shape)
  * - Lines whose start box is not farther out than the junction (they would have to double back
  *   against the trunk to enter)

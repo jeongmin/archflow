@@ -15,8 +15,8 @@ nodes:
   - {id: web,    label: Web App}
   - {id: api,    label: API Server}
   - {id: worker, label: Worker}
-  - {id: db,     label: PostgreSQL}
-  - {id: cache,  label: Redis}
+  - {id: db,     label: PostgreSQL, variant: storage}
+  - {id: cache,  label: Redis, variant: storage}
 
 edges:
   - "user -> cdn  : http"

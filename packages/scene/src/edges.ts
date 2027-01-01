@@ -8,13 +8,18 @@
  * 4) Fills points/svgPath/sides of each edge with the router.
  * 5) Bundles lines of the same kind coming into the same destination onto one trunk (`bundleFanIn`,
  *    unless the document turned it off).
- * 6) Under `others: hide`, removes the unfocused edges.
+ * 6) Moves lines that run on top of each other apart (`separateLines`).
+ * 7) Moves labels off boxes, titles, other labels and other lines (`placeLabels`).
+ * 8) Under `others: hide`, removes the unfocused edges.
  *
- * Steps 1–5 compute the geometry as if `others` were `dim`: `others` decides what is drawn, never
- * where. So the view filter is applied last, after bundling has seen every path.
+ * Steps 1–7 compute the geometry as if `others` were `dim`: `others` decides what is drawn, never
+ * where. So the view filter is applied last, after bundling and separation have seen every path.
  */
-import { isLayoutPlaced } from "@archflow/core";
+import { edgeLabelSize, isLayoutPlaced, polylineMidpoint, roundedOrthogonalPath } from "@archflow/core";
 import { bundleFanIn, type BundleCandidate } from "./bundle.js";
+import { unionRect } from "./geometry.js";
+import { placeLabels, type LabelScene } from "./labels.js";
+import { carryPoint, separateLines, type LineContext } from "./separate.js";
 import type {
   ResolvedModel,
   ResolvedEdge,
@@ -45,6 +50,8 @@ export interface EdgeContext {
    * division of labor as a contract).
    */
   obstacleRects: ReadonlyArray<{ id: NodeId; rect: Rect }>;
+  /** What labels keep clear of, for the same nodes. */
+  labelScene: Omit<LabelScene, "extent">;
 }
 
 /** Whether `a` is an ancestor of `b`. Only walks up the parent chain. */
@@ -86,6 +93,8 @@ interface Routed {
   route: RouteOutput;
   /** What routing actually used (empty when ignored). */
   waypoints: ResolvedEdge["waypoints"];
+  /** What the line must respect if it is moved off another line. */
+  limits: Omit<LineContext, "sourceSide" | "targetSide">;
 }
 
 export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[] {
@@ -174,7 +183,11 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
       isAncestorOf(model, rep.visFrom, id) ||
       isAncestorOf(model, rep.visTo, id);
     const obstacles: Rect[] = [];
-    for (const v of ctx.obstacleRects) if (!related(v.id)) obstacles.push(v.rect);
+    const frames: Rect[] = [];
+    for (const v of ctx.obstacleRects) {
+      if (!related(v.id)) obstacles.push(v.rect);
+      else if (isAncestorOf(model, v.id, rep.visFrom) || isAncestorOf(model, v.id, rep.visTo)) frames.push(v.rect);
+    }
     const sourceSideHint = rep.visFrom === rep.edge.from ? rep.edge.fromSide : "auto";
     const route = ctx.router({
       source: src,
@@ -186,7 +199,9 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
       obstacles,
     });
 
-    if (model.edgeBundle && rep.edge.style.routing === "orthogonal" && waypoints.length === 0) {
+    // A line with an arrowhead at its start also leads away from the destination (see `bundle.ts`).
+    const incoming = rep.edge.style.arrowStart === "none";
+    if (model.edgeBundle && incoming && rep.edge.style.routing === "orthogonal" && waypoints.length === 0) {
       cands.push({
         edge: routed.length,
         // The trunk is drawn as one line, so only lines that look the same are bundled (kind, style,
@@ -199,11 +214,20 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
         obstacles,
       });
     }
-    routed.push({ group, from: rep.visFrom, to: rep.visTo, route, waypoints });
+    routed.push({
+      group,
+      from: rep.visFrom,
+      to: rep.visTo,
+      route,
+      waypoints,
+      limits: { source: src, target: tgt, obstacles, frames },
+    });
   }
 
   const paths = routed.map((r) => r.route.points);
   for (const [i, r] of bundleFanIn(cands, ctx.router, paths)) routed[i]!.route = r;
+  separate(routed);
+  label(routed, model.fontSize, ctx.labelScene);
 
   // Only now drop what `hide` hides: `cands` and `paths` refer to positions in `routed`. A group that
   // keeps some edges keeps the geometry of the whole group and takes everything else from those.
@@ -239,6 +263,64 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
   }
 
   return out;
+}
+
+/**
+ * Moves lines off each other ([[separate]]) and redraws the ones that moved. Lines without a
+ * `cornerRadius` stay: the user chose their shape, or they belong to a bundle, whose trunk is shared on
+ * purpose.
+ */
+function separate(routed: readonly Routed[]): void {
+  const lines = routed.map(({ route, limits }) => ({
+    points: route.points,
+    free: route.cornerRadius === undefined
+      ? null
+      : { ...limits, sourceSide: route.sourceSide, targetSide: route.targetSide },
+  }));
+  for (const [i, points] of separateLines(lines)) {
+    const r = routed[i]!;
+    const old = r.route;
+    const moved: RouteOutput = { ...old, points, svgPath: roundedOrthogonalPath(points, old.cornerRadius ?? 0) };
+    const anchor = (old.labelAnchor && carryPoint(old.labelAnchor, old.points, points)) ?? polylineMidpoint(points);
+    if (anchor) moved.labelAnchor = anchor;
+    r.route = moved;
+  }
+}
+
+/** Moves the labels that are in the way ([[labels]]). Runs last: it needs the final lines. */
+function label(routed: readonly Routed[], fontSize: number, obstacles: EdgeContext["labelScene"]): void {
+  const { boxes, titles, frames } = obstacles;
+  const extent = unionRect([...boxes, ...titles, ...frames], routed.flatMap((r) => r.route.points));
+  const lines = routed.map(({ group, to, route }) => {
+    const text = labelText(group);
+    return {
+      to,
+      dimmed: isDimmed(group),
+      highlighted: isHighlighted(group),
+      style: group[0]!.edge.style,
+      points: route.points,
+      anchor: route.labelAnchor,
+      label: text === null ? null : edgeLabelSize(text, fontSize),
+      fixed: group[0]!.edge.style.routing === "bezier" || isBadge(group),
+    };
+  });
+  for (const [i, at] of placeLabels(lines, { ...obstacles, extent })) routed[i]!.route = { ...routed[i]!.route, labelAnchor: at };
+}
+
+/**
+ * Edges of the group that `others: hide` leaves. One alone is drawn with its own label there, while `dim`
+ * draws the merge badge. Both must use the same place, so the label decides.
+ */
+const focusedOf = (group: readonly Pending[]): readonly Pending[] => group.filter((g) => !g.dimmed);
+
+function isBadge(group: readonly Pending[]): boolean {
+  return group.length > 1 && focusedOf(group).length !== 1;
+}
+
+function labelText(group: readonly Pending[]): string | null {
+  if (isBadge(group)) return `×${group.length}`;
+  const e = group.length === 1 ? group[0]! : focusedOf(group)[0]!;
+  return e.edge.label || null;
 }
 
 /** Not dim if any one is focused. */

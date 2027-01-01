@@ -13,6 +13,12 @@ export interface LayoutOptions {
   nodeSpacing: number;
   /** Spacing between layers (elk.layered.spacing.nodeNodeBetweenLayers). */
   layerSpacing: number;
+  /**
+   * Spacing between siblings that nothing in their container connects. No line has to fit between
+   * them, so by default they are as close as the children of a row/column (`DEFAULTS.layout.gap`)
+   * rather than `nodeSpacing` apart. Not a document setting: an explicit `nodeSpacing` applies here too.
+   */
+  siblingSpacing: number;
   /** Spacing between children in row/column/grid manual placement. */
   gap: number;
   /**
@@ -53,6 +59,7 @@ export function resolveOptions(p?: Partial<LayoutOptions>): LayoutOptions {
     direction: p?.direction ?? d.direction ?? "RIGHT",
     nodeSpacing: p?.nodeSpacing ?? d.nodeSpacing ?? 48,
     layerSpacing: p?.layerSpacing ?? d.layerSpacing ?? 80,
+    siblingSpacing: p?.siblingSpacing ?? p?.nodeSpacing ?? d.gap ?? 24,
     gap: p?.gap ?? d.gap ?? 24,
     padding: p?.padding ?? dPadding,
   };
@@ -65,6 +72,9 @@ export function elkGraphOptions(opts: LayoutOptions): Record<string, string> {
     "elk.direction": opts.direction,
     "elk.layered.spacing.nodeNodeBetweenLayers": String(opts.layerSpacing),
     "elk.spacing.nodeNode": String(opts.nodeSpacing),
+    // Spacing between unconnected parts, which ELK lays out separately. Left out, it is 20 whatever
+    // the other spacings are: less than the padding between a box and its container.
+    "elk.spacing.componentComponent": String(opts.siblingSpacing),
     // Edge-node spacing: keeps edges from running right against nodes (readability)
     "elk.spacing.edgeNode": "24",
     "elk.layered.spacing.edgeNodeBetweenLayers": "24",
@@ -77,15 +87,26 @@ export function elkGraphOptions(opts: LayoutOptions): Record<string, string> {
   };
 }
 
+/**
+ * [R36] Options of a ghost node (`ElkChild.ghost`). Ghosts are not drawn, so they need no room of their
+ * own: at the normal node spacing, a box with eight outside partners kept its neighbor as far away as
+ * eight stacked ghosts.
+ */
+export const GHOST_ELK_OPTIONS: Readonly<Record<string, string>> = {
+  "elk.spacing.individual": "elk.spacing.nodeNode:4",
+};
+
 /** [R36] Options fingerprint: signals golden and cache invalidation when options change. */
 export function layoutFingerprint(opts: LayoutOptions): string {
   return hashValue({
-    v: 1,
+    v: 2,
     direction: opts.direction,
     nodeSpacing: opts.nodeSpacing,
     layerSpacing: opts.layerSpacing,
+    siblingSpacing: opts.siblingSpacing,
     gap: opts.gap,
     padding: opts.padding,
     elk: elkGraphOptions(opts),
+    ghost: GHOST_ELK_OPTIONS,
   });
 }

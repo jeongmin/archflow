@@ -184,4 +184,9 @@ describe("compile: bundling wiring", () => {
     ]);
     expect(bundled(doc)).toEqual([false, false]);
   });
+
+  it("does not bundle lines with an arrowhead at the start as well", () => {
+    const both = { style: { arrowStart: "arrow" } } as const;
+    expect(bundled(docOf({}, [{ from: "a", to: "t", ...both }, { from: "b", to: "t", ...both }]))).toEqual([false, false]);
+  });
 });

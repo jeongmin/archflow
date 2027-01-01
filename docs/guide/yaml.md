@@ -213,6 +213,12 @@ kinds:
 The only built-in kind is `default`; the document defines the rest. Using an undeclared kind gives
 `E203`.
 
+A kind without `color` draws in `theme.edgeColor` (default `#566275`), and one without `width` draws
+1.75 wide. An edge label is a white tag whose outline and text take the line's color. The tag is
+computed from hex and `rgb()`/`rgba()` colors; with any other color string it uses the default line
+color. Write hex if the file goes through the PNG export, whose rasterizer does not know every color
+name.
+
 ### Flowing edges
 
 An edge flows when dots travel along it. The line under them keeps its colour, width and dash, and the
@@ -244,17 +250,28 @@ variants:
   aws:     {stroke: "#ff9900"}
 ```
 
-There are four built-in variants:
+There are five built-in variants:
 
 | Name | Use |
 |---|---|
 | `default` | Plain box |
-| `container` | For containers: translucent background and a header background |
-| `band` | Faint band: marks out an area |
-| `external` | Dashed border: external system |
+| `container` | For containers: translucent background and a pale outline |
+| `band` | Faint tint without an outline: marks out an area |
+| `external` | External system: dashed border, filled with the canvas color, no shadow |
+| `storage` | Cylinder: database, cache, or other storage |
 
 Inherit with `extends` (a cycle is `E210`). Available keys: `fill` `stroke` `strokeWidth` `strokeDash`
-`radius` `textColor` `subColor` `headerFill` `opacity` `shadow` `icon` `defaultSize`.
+`radius` `textColor` `subColor` `headerFill` `opacity` `shadow` `icon` `defaultSize` `shape`.
+
+`headerFill` colors the header strip of a container; without it the strip is not drawn. An outline is
+1.5 wide when you set `stroke`, unless you also set `strokeWidth`; the default outlines are thinner.
+
+Boxes have a soft shadow. `shadow: true` makes it stronger and `shadow: false` removes it. Containers
+never have one.
+
+`shape` is `rect` (default) or `cylinder`. It changes only how the box is drawn: size, placement and
+lines stay the same. A cylinder ignores `radius`. A node with `children` is always a rectangle, so
+`shape: cylinder` there reports `W304`.
 
 ---
 
@@ -298,6 +315,8 @@ defaults:
 ```
 
 `direction` is the flow direction of auto layout: `RIGHT` (default) · `DOWN` · `LEFT` · `UP`.
+`nodeSpacing` (default 64) is the space between boxes at the same step of the flow. Boxes that
+nothing in their group connects sit closer together (32), unless you set `nodeSpacing`.
 
 `edge.bundle` (default `true`) **merges incoming lines**. Among lines of the same kind going into the
 same target, those whose source boxes sit together on the same side of the target are gathered into
@@ -307,11 +326,21 @@ Lines are not merged in these cases:
 
 - lines whose `routing` is not `orthogonal`, or that have `waypoints`
 - lines that differ in kind or style, or in dimmed or highlighted state in a view
+- two-way lines (`<->`)
 - lines whose merged branch would pass through another box, or run on top of another line or a source
   box border
 - cases where the merged picture would cross other lines more often
 
 If you don't like the result, turn it off with `bundle: false`.
+
+Lines that are not merged are kept apart: where two would run on top of each other, the one written later
+in the document moves beside the other. Lines with `waypoints`, and `straight` or `bezier` lines, stay
+where they are.
+
+Labels sit in the middle of their line. One that would lie on a box, a container title or another label,
+or that another line would cross, moves along its line, or right beside it. If the gap between two boxes
+is narrower than the label, it goes just above or below them; a shorter label or a larger `layerSpacing`
+(or `gap` in a container) brings it back onto the line. There is no key for the position of a label.
 
 ---
 
@@ -373,6 +402,7 @@ Ones you will run into often:
 | `E203` | An undeclared kind is used | Add it to `kinds:` |
 | `E211` | An ancestor is connected to its descendant | Delete that edge or move one end outside |
 | `W303` | A child of `row`/`column`/`grid` has a position | Delete the position; it is ignored anyway |
+| `W304` | `layout`/`header` on a box without children, or `shape: cylinder` on one with children | Delete it; it has no effect there |
 | `W308` | Waypoints on an auto-placed node | Give the node a `position` or delete the waypoints |
 
 For the full list, see [`AGENTS.md` §6](../../AGENTS.md) or [`01-schema.md` §8.3](../design/01-schema.md).

@@ -158,7 +158,11 @@ export interface Matcher {
 
 // ── Style presets ────────────────────────────────────────────────
 
+/** How a leaf box is drawn. The node rect, and everything computed from it, does not depend on it. */
+export type NodeShape = "rect" | "cylinder";
+
 export interface StyleOverride {
+  shape?: NodeShape; // leaves only. W304 on a container
   fill?: Color;
   stroke?: Color;
   strokeWidth?: number;
@@ -172,6 +176,11 @@ export interface StyleOverride {
   icon?: string;
   defaultSize?: Size; // [R15] leaf auto / collapsed size. Default {w:160,h:84}
 }
+/**
+ * A style with every default filled in. `shadow` keeps apart what the document leaves open: `"resting"`
+ * is the default shadow of a leaf, while `true` and `false` come from the document (or a variant).
+ */
+export type ResolvedStyle = Required<Omit<StyleOverride, "shadow">> & { shadow: boolean | "resting" };
 /** A variants value = StyleOverride + extends */
 export interface VariantDef extends StyleOverride {
   extends?: string; // single inheritance. Cycle → E210
@@ -247,6 +256,8 @@ export interface ResolvedModel {
   kinds: ReadonlyMap<string, Required<KindDef>>;
   /** Whether to merge incoming edges (`defaults.edge.bundle`, default true). */
   edgeBundle: boolean;
+  /** Text size of the document (`theme.fontSize` or the default): the room an edge label takes. */
+  fontSize: number;
 }
 export interface ResolvedNode {
   id: NodeId;
@@ -256,7 +267,7 @@ export interface ResolvedNode {
   childIds: readonly NodeId[];
   isContainer: boolean;
   def: Readonly<NodeDef>;
-  effectiveStyle: Required<StyleOverride>; // extends chain + defaults merged
+  effectiveStyle: ResolvedStyle; // extends chain + defaults merged
   /**
    * Leaves whose label needs more than the variant width: the size auto layout gives them. Set even when
    * `size` or `position` switches the widening off, so an editor can keep the width when it pins the node.
@@ -391,7 +402,7 @@ export interface SceneNode {
    * (leaf).
    */
   childCount?: number;
-  style: Required<StyleOverride>;
+  style: ResolvedStyle;
   label: string;
   sublabel?: string;
   endpoint?: string;

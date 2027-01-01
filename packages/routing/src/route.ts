@@ -11,6 +11,7 @@
  *  - sideHint = a side → attached fixed at the middle of that side.
  */
 import { getSmoothStepPath, getBezierPath, getStraightPath, Position } from "@xyflow/system";
+import { polylineMidpoint, roundedOrthogonalPath } from "@archflow/core";
 import type { RouteFn, RouteInput, RouteOutput, Side, Vec2, Rect, SideHint } from "@archflow/core";
 import { borderIntersection, sideOfPoint, sideMidpoint } from "./geometry.js";
 import { AVOID_MARGIN, exitBlocked, leavesCleanly, orthogonalAvoidPath, pathClear, pathCost } from "./avoid.js";
@@ -121,13 +122,21 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
       targetX: targetPoint.x,
       targetY: targetPoint.y,
     });
-    straightBase = { points: [sourcePoint, targetPoint], svgPath, sourceSide, targetSide, labelAnchor: { x: labelX, y: labelY } };
+    straightBase = {
+      points: [sourcePoint, targetPoint],
+      svgPath,
+      sourceSide,
+      targetSide,
+      labelAnchor: { x: labelX, y: labelY },
+      cornerRadius: BORDER_RADIUS,
+    };
   }
 
   // (2) Facing forward cases limit offset to half the gap (prevents overshoot zigzags)
   const gap = horiz ? Math.abs(targetPoint.x - sourcePoint.x) : Math.abs(targetPoint.y - sourcePoint.y);
   const offset = facing ? Math.max(0, Math.min(DEFAULT_OFFSET, gap / 2 - 1)) : DEFAULT_OFFSET;
 
+  const cornerRadius = Math.min(BORDER_RADIUS, offset);
   let base: RouteOutput;
   if (straightBase !== null) {
     base = straightBase;
@@ -139,7 +148,7 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
       targetX: targetPoint.x,
       targetY: targetPoint.y,
       targetPosition: SIDE_TO_POSITION[targetSide],
-      borderRadius: Math.min(BORDER_RADIUS, offset),
+      borderRadius: cornerRadius,
       offset,
     });
     base = {
@@ -148,6 +157,7 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
       sourceSide,
       targetSide,
       labelAnchor: { x: labelX, y: labelY },
+      cornerRadius,
     };
   }
 
@@ -174,6 +184,7 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
     sourceSide: avoided.sourceSide,
     targetSide: avoided.targetSide,
     labelAnchor: polylineMidpoint(avoided.points),
+    cornerRadius: AVOID_MARGIN / 2,
   };
 };
 
@@ -275,61 +286,6 @@ function dedupe(points: Vec2[]): Vec2[] {
     if (!last || last.x !== p.x || last.y !== p.y) out.push(p);
   }
   return out;
-}
-
-/** Midpoint of a polyline by length: the labelAnchor of waypoint paths. */
-export function polylineMidpoint(points: readonly Vec2[]): Vec2 | undefined {
-  if (points.length === 0) return undefined;
-  if (points.length === 1) return points[0];
-  let total = 0;
-  for (let i = 1; i < points.length; i++) {
-    total += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
-  }
-  let acc = 0;
-  const half = total / 2;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    const seg = Math.hypot(b.x - a.x, b.y - a.y);
-    if (acc + seg >= half && seg > 0) {
-      const t = (half - acc) / seg;
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    }
-    acc += seg;
-  }
-  return points[points.length - 1];
-}
-
-/**
- * Orthogonal polyline → rounded svgPath. Same layout as getSmoothStepPath
- * (`L<approach> Q<corner> <departure>`), so it can round-trip through polylineFromStepPath.
- */
-export function roundedOrthogonalPath(points: readonly Vec2[], radius: number): string {
-  if (points.length === 0) return "";
-  const first = points[0]!;
-  let d = `M${first.x} ${first.y}`;
-  for (let i = 1; i < points.length - 1; i++) {
-    const prev = points[i - 1]!;
-    const c = points[i]!;
-    const next = points[i + 1]!;
-    const dIn = Math.hypot(c.x - prev.x, c.y - prev.y);
-    const dOut = Math.hypot(next.x - c.x, next.y - c.y);
-    const r = Math.min(radius, dIn / 2, dOut / 2);
-    if (r < 0.5) {
-      d += `L${c.x} ${c.y}`;
-      continue;
-    }
-    const inUx = (c.x - prev.x) / dIn;
-    const inUy = (c.y - prev.y) / dIn;
-    const outUx = (next.x - c.x) / dOut;
-    const outUy = (next.y - c.y) / dOut;
-    const approach = { x: c.x - inUx * r, y: c.y - inUy * r };
-    const leave = { x: c.x + outUx * r, y: c.y + outUy * r };
-    d += `L${approach.x} ${approach.y}Q${c.x} ${c.y} ${leave.x} ${leave.y}`;
-  }
-  const last = points[points.length - 1]!;
-  d += `L${last.x} ${last.y}`;
-  return d;
 }
 
 /**

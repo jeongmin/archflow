@@ -173,7 +173,7 @@ The values are preserved but do not appear on screen or in export (`W309`):
 | `E211` | Ancestor↔descendant edge |
 | `W302` | Declared but unused kind/variant |
 | `W303` | `position` of a child of `row`/`column`/`grid`: ignored |
-| `W304` | `layout`/`header` on a leaf node |
+| `W304` | `layout`/`header` on a leaf node, or `shape: cylinder` on a container |
 | `W305` | Deprecated field |
 | `W307` | `view.collapse` target is a leaf |
 | `W308` | `waypoints` on an edge whose place is decided by auto layout: ignored |
@@ -186,6 +186,8 @@ The values are preserved but do not appear on screen or in export (`W309`):
 | `W406` | Too many leaf boxes (more than 12) |
 | `W407` | Two nodes that are not ancestor and descendant overlap (manual coordinates) |
 | `W408` | Because of row/column order, an edge skips over a sibling and creates a crossing: the hint suggests an order to change or releasing `mode` |
+| `W409` | A line runs through the label of another edge |
+| `W410` | Two lines run on top of each other along a straight stretch (the shared trunk of lines bundled into one target does not count) |
 
 ---
 

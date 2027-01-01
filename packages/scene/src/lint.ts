@@ -1,5 +1,5 @@
 /**
- * Layout quality diagnostics `lintScene` (W401~W408): spec `docs/specs/ai-feedback-loop.md` §3.
+ * Layout quality diagnostics `lintScene` (W401~W410): spec `docs/specs/ai-feedback-loop.md` §3.
  *
  * Looks only at the settled Scene and warns about "ugly pictures". A pure function: the same input
  * gives the same array in the same order (sorted by code → path → message). The judgment must use
@@ -9,12 +9,23 @@
  */
 import type { Diagnostic, EdgeId, NodeId, Rect, ResolvedModel, Scene, SceneEdge, SceneNode, Vec2 } from "@archflow/core";
 import { NODE_PAD, edgeLabelRect, estimateTextWidth } from "@archflow/core";
-import { countCrossings, segmentEntersRect, segments } from "./geometry.js";
+import { countCrossings, inset, overlapArea, pathsOverlap, segmentEntersRect, segments } from "./geometry.js";
+import { STRIKE_INSET } from "./labels.js";
+import { sharedTrunk, straighten, withoutTail } from "./trunk.js";
 
-/** Shrinks boxes by this much so lines grazing a border do not count as running through (W402). */
-export const LINT_RECT_INSET = 2;
+/**
+ * Shrinks boxes by this much so lines grazing a border do not count as running through (W402, W409).
+ * Label placement uses the same value, or it would be content with places W409 complains about.
+ */
+export const LINT_RECT_INSET = STRIKE_INSET;
 /** Cap on leaf boxes in one picture (W406): visuals.md's "around seven boxes" with some slack. */
 export const LINT_MAX_LEAVES = 12;
+/**
+ * W410 reports only a shared straight stretch longer than this (px). The router rounds bends with a
+ * 14px radius (routing `BORDER_RADIUS`), so anything that short is a touch at a corner or a stub at a
+ * shared port that is over before the eye has to follow it.
+ */
+export const LINT_MIN_OVERLAP = 16;
 /** Maximum number of items listed in one diagnostic message. */
 export const LINT_MAX_LIST = 10;
 
@@ -56,6 +67,8 @@ export function lintScene(scene: Scene, ctx: LintContext): Diagnostic[] {
   lintPierce(edges, leaves, parentOf, pathOfEdge, out);
   const crossed = lintCrossings(edges, out);
   lintEdgeLabels(edges, leaves, fs, pathOfEdge, out);
+  lintLabelStrikes(edges, fs, pathOfEdge, out);
+  lintLineOverlap(edges, pathOfEdge, out);
   for (const e of edges) {
     if (!e.label?.trim()) {
       out.push(
@@ -257,6 +270,89 @@ function lintEdgeLabels(
   }
 }
 
+/**
+ * The one lever the YAML has on where a single line goes. Measured on the comparison scenarios: for all
+ * but one of 27 W409/W410 reports some side of some named edge removed it, but not every side does, and
+ * the string shorthand cannot carry a side.
+ */
+const TRY_SIDES =
+  "Give one of these edges another fromSide or toSide (object form: {from, to, fromSide: top}) and check again, trying other sides until the line moves away";
+
+// ── W409 a line through another line's label ─────────────────────────────
+
+/**
+ * An edge's own label sits on its own line by design, so only other lines count. The box is inset like
+ * in W402: a line running along the padding of the label background does not touch the text.
+ */
+function lintLabelStrikes(
+  edges: readonly SceneEdge[],
+  fs: number,
+  pathOfEdge: (e: SceneEdge) => (string | number)[],
+  out: Diagnostic[],
+): void {
+  for (const e of edges) {
+    const rect = edgeLabelRect(e, fs);
+    const r = rect && inset(rect, LINT_RECT_INSET);
+    if (!r) continue;
+    const hit: string[] = [];
+    for (const o of edges) {
+      if (o === e) continue;
+      // A trunk shared with this edge is this edge's own line as far as the picture goes.
+      const other = withoutTail(o.points, sharedTrunk(e, o));
+      if (segments(other).some(([a, b]) => segmentEntersRect(a, b, r))) hit.push(edgeName(o));
+    }
+    if (hit.length === 0) continue;
+    out.push(
+      warn(
+        "W409",
+        `Edge label "${e.label}"(${edgeName(e)}) is struck through by edge ${list(hit)}`,
+        pathOfEdge(e),
+        `${TRY_SIDES}; a shorter label also leaves more room`,
+      ),
+    );
+  }
+}
+
+// ── W410 lines on top of each other ──────────────────────────────────────
+
+/** Each pair once, reported on the later edge. */
+function lintLineOverlap(
+  edges: readonly SceneEdge[],
+  pathOfEdge: (e: SceneEdge) => (string | number)[],
+  out: Diagnostic[],
+): void {
+  // Bend points on a straight run are dropped so the threshold applies to the whole stretch.
+  const paths = edges.map((e) => straighten(e.points));
+  for (let i = 1; i < edges.length; i++) {
+    const e = edges[i]!;
+    const hit: string[] = [];
+    for (let j = 0; j < i; j++) {
+      const o = edges[j]!;
+      const trunk = sharedTrunk(e, o);
+      const a = paths[i]!;
+      const b = paths[j]!;
+      // Everything but trunk against trunk: a branch running over a third part of the other line counts.
+      // Centers closer than half the two widths: the strokes touch and no background shows between them.
+      const gap = (e.style.width + o.style.width) / 2;
+      if (
+        pathsOverlap(withoutTail(a, trunk), b, LINT_MIN_OVERLAP, gap) ||
+        pathsOverlap(a, withoutTail(b, trunk), LINT_MIN_OVERLAP, gap)
+      ) {
+        hit.push(edgeName(o));
+      }
+    }
+    if (hit.length === 0) continue;
+    out.push(
+      warn(
+        "W410",
+        `Edge ${edgeName(e)} runs on top of edge ${list(hit)}, so the lines cannot be told apart`,
+        pathOfEdge(e),
+        TRY_SIDES,
+      ),
+    );
+  }
+}
+
 // ── W407 node overlap ───────────────────────────────────────────────
 
 function lintNodeOverlap(
@@ -421,20 +517,6 @@ function* permutations<T>(items: readonly T[]): Generator<T[]> {
 
 function isLeafBox(n: SceneNode): boolean {
   return !n.isContainer || n.collapsed;
-}
-
-function inset(r: Rect, d: number): Rect | undefined {
-  const w = r.w - d * 2;
-  const h = r.h - d * 2;
-  if (w <= 0 || h <= 0) return undefined;
-  return { x: r.x + d, y: r.y + d, w, h };
-}
-
-/** Overlapped area. 0 when the borders only touch. */
-function overlapArea(a: Rect, b: Rect): number {
-  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-  return w > EPS && h > EPS ? w * h : 0;
 }
 
 function edgeName(e: SceneEdge): string {

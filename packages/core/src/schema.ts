@@ -65,6 +65,7 @@ export const SCHEMA = {
       type: "object",
       properties: {
         extends: { type: "string" },
+        shape: { enum: ["rect", "cylinder"] },
         fill: { $ref: "#/$defs/color" },
         stroke: { $ref: "#/$defs/color" },
         strokeWidth: { type: "number" },
@@ -267,6 +268,6 @@ export const KNOWN_KEYS = {
   layout: ["mode", "gap", "padding", "align", "justify", "cols"],
   matcher: ["kinds", "tags", "nodes", "variants", "mode"],
   kindDef: ["label", "color", "dash", "width", "arrowStart", "arrowEnd", "routing", "animated"],
-  styleOverride: ["extends", "fill", "stroke", "strokeWidth", "strokeDash", "radius", "textColor",
+  styleOverride: ["extends", "shape", "fill", "stroke", "strokeWidth", "strokeDash", "radius", "textColor",
     "subColor", "headerFill", "opacity", "shadow", "icon", "defaultSize"],
 } as const;

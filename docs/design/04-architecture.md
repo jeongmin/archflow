@@ -227,6 +227,8 @@ export function createMetricMeasure(metrics: FontMetricsTable): MeasureContext;
 **Pass structure (implementation instructions)**
 1. **Pass A, intrinsic size (bottom-up)**: a leaf with `size` uses it as is; otherwise `measureLabel` computes the card size. A container places its children by the rules of its layout mode, then takes bbox + padding.
 2. **Pass B, ELK (when needed)**: only the siblings without `position` are collected and fed into ELK layered. Nodes with coordinates are pinned with `elk.fixed`. Applied recursively inside containers too (ELK hierarchical).
+   - **As implemented, a container whose boxes connect outside it is not one ELK run.** Each connected part of it gets its own run, with 1px ghosts standing for the outside partners, and `packages/layout/src/pack.ts` stacks the parts: in the order of their partners across the flow, `siblingSpacing` (32) apart, on the leading edge (or the trailing edge when all partners are behind and the part is at least a layer shorter), beside an earlier part where that fits. Left to ELK, the bounding boxes of the parts include the ghosts, so the gaps in one column depended on who shared a partner (20, 20, 64) and boxes with partners on opposite sides were staggered by a layer spacing.
+   - Partner positions come from the previous pass, so passes repeat until nothing moves (at most 6). If they never settle, the pass with the lowest `readingCost` (line length plus crossings, `cost.ts`) is used.
 3. **Pass C, fix absolute coordinates (top-down)**: accumulate parent-relative → world coordinates, round to 0.01 units (§4).
 
 Collapsed container: Pass A does not compute its children and treats it as a leaf of header size (measured). Inner nodes are excluded from `rects` → routing reattaches their edges to the container through `collapsedProxy`.
@@ -281,6 +283,40 @@ The intersection and sideOf algorithms of the prototype's `FloatingEdge.tsx` are
 > - **Measured**: on the AWS development environment document (39 nodes, 17 edges) run-throughs went 25→0, platform 8→0. compile takes 2.4ms on average
 >   (including avoidance), within the frame budget for drag previews. The incremental cache in the sketch above is still not implemented,
 >   and this figure supports the "full recompute == incremental" guarantee (DoD) for the time being.
+
+> [!note] Implementation status (2027-01-01): lines keep apart
+> The router still sees one edge at a time, so unrelated edges used to end up on top of each other. `scene/separate.ts` runs after
+> routing and bundling, in place of the `fanOffsets` sketched above (which covers only edges between the same pair).
+>
+> - Edges are placed in document order, after those that may not move (waypoints, `straight`, `bezier`, bundles). An edge within 12px
+>   of a placed one slides its segments sideways, one lane or half a lane beside it. The best combination is found by dynamic
+>   programming with a fixed order of costs: through a box ≫ on top of an edge ≫ on top of a border ≫ crossing ≫ distance moved.
+> - An edge that is not in the way of another keeps the router's path unchanged, character for character. An edge added at the end
+>   of the document goes around the existing ones. An existing one moves only if the new one ran on top of it and would cross it.
+> - The sides stay as chosen (`fromSide`/`toSide` included), but the point on the side may leave the middle.
+> - **Contract**: `RouteOutput.cornerRadius` marks a path the caller may move, and says how to redraw it. The redrawn path is our own
+>   polyline + `roundedOrthogonalPath` (now in core, since scene depends on core only), like the avoidance paths.
+> - **Limit**: it never adds a bend or picks another way around a box. An overlap remains when both edges may not move, or when a
+>   side or a corridor is full.
+
+> [!note] Implementation status (2027-01-01): labels keep clear
+> `labelAnchor` from the router is the middle of the edge and only a proposal. `scene/labels.ts` runs after the separation, when the
+> edges are final, and moves the labels that cover something or are crossed. It writes the same `labelAnchor` (the center of the
+> label), so the renderers did not change.
+>
+> - **A label without a defect keeps the router's place exactly.** Defects: on a leaf box or another label (W404), a foreign edge
+>   through it (W409), and, without a diagnostic, on a container title, on an arrowhead of its own edge, or on a bundle trunk.
+> - The others are placed in document order around all that stay: on the edge first, then right beside it (5px), then up to 48px
+>   further off with no foreign edge in between. The last step is for a label longer than the gap between two boxes: there is no room
+>   for it at the height of its edge, so it goes above or below the boxes, and the edge with both arrowheads stays visible.
+> - Boxes and edges that only `others: hide` removes still count, so `dim` and `hide` put a label at the same place.
+> - The bounds of the Scene now include the labels: one beside an outer edge was cut off in the export.
+> - **Measured** on 76 documents outside the repository (348 labels): W404 59→8, W409 48→8. Removing any one edge moves 2% of the
+>   labels whose own edge stays the same. Compile time rises by 0.3ms on average, by 5ms on the document with the most blocked labels.
+> - **Off its edge, a label prefers a place no nearer to a foreign edge than to its own**, or it would be read as the foreign one's. This is
+>   a preference, weighed against the distance from the router's place: where every free place is near a foreign edge, it still takes one.
+> - **Limit**: it does not make room. In a gap lower than the label (boxes stacked 16px apart) or between edges a lane apart, a defect
+>   remains. `bezier` labels and merge badges do not move.
 
 ### 1.5 @archflow/icons
 

@@ -10,6 +10,8 @@ import type {
   Rect,
   HeaderDef,
 } from "@archflow/core";
+import { HEADER_LINE_H, ICON_SIZE, NODE_PAD, SUBLABEL_EXTRA_H, estimateTextWidth } from "@archflow/core";
+import type { LabelScene } from "./labels.js";
 
 export interface NodeFlags {
   collapsed: ReadonlySet<NodeId>;
@@ -84,4 +86,35 @@ export function compileNodes(
   }
 
   return { nodes, rectOf };
+}
+
+/**
+ * What an edge label must not cover. Title rects follow the header drawing of export `svg.ts`, whose
+ * numbers the canvas matches: the text itself, not the band, since a label on the empty part of a header
+ * hides nothing.
+ */
+export function labelObstacles(nodes: readonly SceneNode[], fontSize: number): Omit<LabelScene, "extent"> {
+  const boxes: Rect[] = [];
+  const titles: Rect[] = [];
+  const frames: Rect[] = [];
+  for (const n of nodes) {
+    if (!n.isContainer || n.collapsed) {
+      boxes.push(n.rect);
+      continue;
+    }
+    frames.push(n.rect);
+    if (!n.header?.show) continue;
+    const { x, y, w } = n.rect;
+    const outside = n.header.place === "outside";
+    const start = outside ? x : x + (n.icon ? 6 + ICON_SIZE + 6 : NODE_PAD);
+    const line = (text: string, size: number, middle: number): void => {
+      const tw = Math.min(estimateTextWidth(text, size), w);
+      const left =
+        n.header!.align === "center" ? x + (w - tw) / 2 : n.header!.align === "end" ? x + w - NODE_PAD - tw : start;
+      titles.push({ x: left, y: middle - size / 2, w: tw, h: size });
+    };
+    line(n.label, fontSize, outside ? y - 6 - fontSize / 2 : y + HEADER_LINE_H / 2);
+    if (n.sublabel && !outside) line(n.sublabel, fontSize - 2, y + HEADER_LINE_H + SUBLABEL_EXTRA_H / 2);
+  }
+  return { boxes, titles, frames };
 }

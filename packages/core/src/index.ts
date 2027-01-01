@@ -4,6 +4,7 @@
  */
 export * from "./types.js";
 export * from "./route-contract.js";
+export * from "./polyline.js";
 export * from "./constants.js";
 // App chrome tokens: a different layer from the document theme (constants; see its header table).
 export * from "./tokens.js";
@@ -12,6 +13,11 @@ export * from "./normalize.js";
 export * from "./header.js";
 // Label text width estimate and padding, shared by automatic width, export and lint.
 export * from "./text.js";
+export * from "./shape.js";
+// Label tag colors derived from the line color, shared by export and canvas.
+export * from "./color.js";
+// Arrowhead shapes and the shortened line under them, shared by export and canvas.
+export * from "./marker.js";
 export * from "./hash.js";
 export * from "./edgestring.js";
 export { SCHEMA, KNOWN_KEYS } from "./schema.js";

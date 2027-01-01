@@ -227,6 +227,17 @@ Rendering rules:
 | Edge dim | `opacity` attribute (not a CSS class: minimize CSS dependence in static SVG) | viewer compatibility |
 | Markers | `<marker>` defs per kind. But against marker rendering bugs in Office products, **an option to draw the path directly from the `arrow` field** (`compatMode`) | the reason the §3 arrow field exists |
 
+**Edge look** (the canvas draws the same; shared numbers are in `@archflow/core`):
+
+| Part | Drawing |
+|---|---|
+| Line | round joins and caps, width from the kind (default 1.75) |
+| Line end | at a marker the stroke stops short of the tip, far enough back that its round cap fits inside the head (`trimEdgePath`, from the marker shape and the drawn width). Markers and the flow overlay keep the full path; a dashed line trimmed at its start gets a `stroke-dashoffset` so its dashes do not move |
+| `arrow` marker | filled triangle, 10.5 long, 4.8 half-width, with a 1px same-color outline and round joins (`EDGE_ARROW`). The size does not follow the line width. `triangle`, `diamond` and `circle` are filled without an outline |
+| Label | white tag with fully rounded ends on `edgeLabelRect`, a 1px outline of the line color mixed 30% into white, text in weight 500 of the line color mixed 72% with `#0f172a` |
+
+The tag colors are written as literal hex (`edgeLabelColors`), because rasterizers cannot resolve `color-mix()`. A line color it cannot parse (anything but hex and `rgb()`/`rgba()`) keeps the line as written and takes the tag of the default line color.
+
 **Font strategy** (3 levels, `svg.embedFont`):
 
 | Mode | Content | Size | Default |

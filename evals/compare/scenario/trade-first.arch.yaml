@@ -34,8 +34,8 @@ nodes:
     label: Data
     variant: container
     children:
-      - {id: pg, label: PostgreSQL}
-      - {id: redis, label: Redis cache}
+      - {id: pg, label: PostgreSQL, variant: storage}
+      - {id: redis, label: Redis cache, variant: storage}
   - id: ext
     label: External services
     variant: container

@@ -143,7 +143,9 @@ export function normalizeKind(names: readonly string[], current: string): string
  * zero-size rectangle: `borderIntersection` turns width and height 0 back into the centre point, so
  * the attachment point is the cursor itself.
  *
- * Over a target node, that node's rect is passed, previewing **the same path as the committed edge**.
+ * Over a target node, that node's rect is passed, previewing **the same path as the committed edge**,
+ * except for what depends on the rest of the picture: the committed edge also avoids other boxes, may
+ * join a bundle, and moves off lines it would run on top of.
  */
 export function ghostPath(source: Rect, target: Rect | Vec2): string {
   const rect: Rect = "w" in target ? target : { x: target.x, y: target.y, w: 0, h: 0 };

@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { runCheck } from "../packages/cli/src/check.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const W4_CODES = ["W401", "W402", "W403", "W404", "W405", "W406", "W407", "W408"];
+const W4_CODES = ["W401", "W402", "W403", "W404", "W405", "W406", "W407", "W408", "W409", "W410"];
 const COLS = ["E", "W3xx", ...W4_CODES];
 
 const usage = () => {

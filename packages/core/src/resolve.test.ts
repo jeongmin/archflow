@@ -48,6 +48,26 @@ describe("resolve", () => {
     expect(m.nodes.get("u")!.effectiveStyle.strokeDash).toBe("dashed");
   });
 
+  it("shape: rect by default, and the storage variant makes a cylinder that `extends` inherits", () => {
+    const m = resolve(build({
+      version: 1,
+      variants: { db: { extends: "storage", stroke: "#336791" }, flat: { extends: "storage", shape: "rect" } },
+      nodes: [
+        { id: "plain" }, { id: "pg", variant: "storage" }, { id: "main", variant: "db" },
+        { id: "box", variant: "flat" }, { id: "inline", style: { shape: "cylinder" } },
+      ],
+    }));
+    const shape = (id: string) => m.nodes.get(id)!.effectiveStyle.shape;
+    expect(["plain", "pg", "main", "box", "inline"].map(shape)).toEqual(["rect", "cylinder", "cylinder", "rect", "cylinder"]);
+    expect(m.nodes.get("main")!.effectiveStyle.stroke).toBe("#336791");
+  });
+
+  it("shape does not change the automatic size", () => {
+    const label = "A label that widens the box";
+    const m = resolve(build({ version: 1, nodes: [{ id: "a", label }, { id: "b", label, variant: "storage" }] }));
+    expect(m.nodes.get("b")!.effectiveStyle.defaultSize).toEqual(m.nodes.get("a")!.effectiveStyle.defaultSize);
+  });
+
   it("merges variant extends (a document variant extends a builtin)", () => {
     const m = resolve(build({
       version: 1,
@@ -56,7 +76,66 @@ describe("resolve", () => {
     }));
     const s = m.nodes.get("box")!.effectiveStyle;
     expect(s.stroke).toBe("#f59e0b"); // own override
-    expect(s.headerFill).toBe("#eef2ff"); // container inheritance
+    expect(s.fill).toBe("rgba(255,255,255,0.66)"); // container inheritance
+  });
+
+  describe("default look", () => {
+    const styles = (input: object) => {
+      const m = resolve(build({ version: 1, ...input }));
+      return (id: string) => m.nodes.get(id)!.effectiveStyle;
+    };
+
+    it("leaves are figures, containers are ground", () => {
+      const s = styles({
+        nodes: [
+          { id: "leaf" },
+          { id: "group", variant: "container", children: [{ id: "x" }] },
+          { id: "plain", children: [{ id: "y" }] },
+        ],
+      });
+      expect(s("leaf")).toMatchObject({ stroke: "#7a8699", strokeWidth: 1.25, radius: 9, textColor: "#0f172a", shadow: "resting" });
+      expect(s("group")).toMatchObject({
+        stroke: "#cfd7e3", strokeWidth: 1, radius: 10, textColor: "#27344a", headerFill: "transparent", shadow: false,
+      });
+      expect(s("plain")).toMatchObject({ fill: "#ffffff", stroke: "#94a3b8", strokeWidth: 1.5, textColor: "#27344a", shadow: false });
+    });
+
+    it("an outline color of the document is 1.5 wide, unless the document sets the width", () => {
+      const s = styles({
+        variants: {
+          aws: { stroke: "#ff9900" },
+          ec2: { extends: "container", stroke: "#f59e0b", headerFill: "#fef3c7" },
+          thick: { extends: "container", strokeWidth: 3 },
+          "thick-red": { extends: "thick", stroke: "red" },
+        },
+        nodes: [
+          { id: "a", variant: "aws" }, { id: "t", variant: "thick" }, { id: "r", variant: "thick-red" },
+          { id: "e", variant: "ec2", children: [{ id: "x" }] }, { id: "i", style: { stroke: "#123456" } },
+        ],
+      });
+      expect(["a", "e", "i", "t", "r"].map((id) => s(id).strokeWidth)).toEqual([1.5, 1.5, 1.5, 3, 3]);
+      expect(s("e").headerFill).toBe("#fef3c7");
+    });
+
+    it("an external system takes the canvas color, also the one the document sets", () => {
+      const nodes = [{ id: "u", variant: "external" }, { id: "v", variant: "partner" }];
+      const variants = { partner: { extends: "external" } };
+      expect(styles({ nodes, variants })("u")).toMatchObject({ fill: "#f7f8fa", shadow: false });
+      const themed = styles({ nodes, variants, theme: { background: "#fff8e7" } });
+      expect([themed("u").fill, themed("v").fill]).toEqual(["#fff8e7", "#fff8e7"]);
+    });
+
+    it("a band is a tint at full opacity with no outline", () => {
+      const s = styles({ nodes: [{ id: "b", variant: "band", children: [{ id: "x" }] }] });
+      expect(s("b")).toMatchObject({ fill: "rgba(226,232,244,0.42)", stroke: "transparent", opacity: 1, textColor: "#55617a" });
+    });
+
+    it("shadow: resting when left open, otherwise what the document says", () => {
+      const s = styles({
+        nodes: [{ id: "a" }, { id: "b", style: { shadow: true } }, { id: "c", style: { shadow: false } }, { id: "d", variant: "storage" }],
+      });
+      expect(["a", "b", "c", "d"].map((id) => s(id).shadow)).toEqual(["resting", true, false, "resting"]);
+    });
   });
 
   it("docHash is stable: same input → same hash", () => {
@@ -249,5 +328,24 @@ describe("edge `animated`: edge override, then kind, then false", () => {
       edges: [{ from: "a", to: "b", kind: "k", style: { animated: false } }, "a -> b : k"],
     }));
     expect(m.edges.map((e) => e.style.animated)).toEqual([false, true]);
+  });
+});
+
+describe("resolve: line and sublabel colors", () => {
+  const doc = (extra: Record<string, unknown>) =>
+    resolve(build({
+      version: 1, kinds: { plain: {}, red: { color: "#ff0000", width: 3 } },
+      nodes: [{ id: "a" }, { id: "b" }], edges: ["a -> b", "a -> b : plain", "a -> b : red"], ...extra,
+    }));
+
+  it("lines without a color or width of their own take the defaults", () => {
+    const styles = doc({}).edges.map((e) => [e.style.color, e.style.width]);
+    expect(styles).toEqual([["#566275", 1.75], ["#566275", 1.75], ["#ff0000", 3]]);
+  });
+
+  it("theme.edgeColor colors the lines and leaves node text alone", () => {
+    const m = doc({ theme: { edgeColor: "#00aa00" } });
+    expect(m.edges.map((e) => e.style.color)).toEqual(["#00aa00", "#00aa00", "#ff0000"]);
+    expect(m.nodes.get("a")!.effectiveStyle.subColor).toBe("#5b6577");
   });
 });

@@ -7,7 +7,7 @@
  */
 import ElkDefault, { type ELK as ElkInstance } from "elkjs/lib/elk.bundled.js";
 import type { Vec2 } from "@archflow/core";
-import { elkGraphOptions, type LayoutOptions } from "./options.js";
+import { elkGraphOptions, GHOST_ELK_OPTIONS, type LayoutOptions } from "./options.js";
 
 // elkjs is a CJS (browserify) bundle: the default export is the constructor itself (ELKNode, and
 // .default is itself too). To absorb interop differences between bundlers, prefer default and
@@ -66,7 +66,10 @@ export async function runElk(
       id: c.id,
       width: c.w,
       height: c.h,
-      ...(c.layer ? { layoutOptions: { "elk.layered.layering.layerConstraint": c.layer } } : {}),
+      layoutOptions: {
+        ...(c.layer ? { "elk.layered.layering.layerConstraint": c.layer } : {}),
+        ...(c.ghost ? GHOST_ELK_OPTIONS : {}),
+      },
     })),
     edges: edges.map((e) => ({ id: e.id, sources: [e.from], targets: [e.to] })),
   };

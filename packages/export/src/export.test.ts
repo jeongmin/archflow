@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { DEFAULT_THEME, LIGHT } from "@archflow/core";
+import { DEFAULT_THEME, LIGHT, cylinderCapRadius, cylinderOutlinePath, cylinderPath, edgeLabelColors } from "@archflow/core";
 import type {
   Scene,
   SceneNode,
@@ -14,6 +14,7 @@ import { toSvg, toStandaloneHtml, toPng, extractSceneJson } from "./index.js";
 
 function mkStyle(over: Partial<Required<StyleOverride>> = {}): Required<StyleOverride> {
   return {
+    shape: "rect",
     fill: "#ffffff",
     stroke: "#b9c6da",
     strokeWidth: 1.5,
@@ -548,5 +549,167 @@ describe("toPng", () => {
       createUrl.mockRestore();
       revokeUrl.mockRestore();
     }
+  });
+});
+
+describe("toSvg: shadows and invisible paint", () => {
+  const rect = { x: 0, y: 0, w: 160, h: 84 };
+  const at = (id: string, over: Partial<SceneNode["style"]>, rest: Partial<SceneNode> = {}): SceneNode =>
+    node({ id, rect, style: { ...mkStyle(), ...over }, ...rest });
+  const svgOf = (...nodes: SceneNode[]): string => toSvg({ nodes, edges: [], bounds: rect, revision: 0 });
+  const count = (s: string, part: string): number => s.split(part).length - 1;
+
+  it("defines one filter per level, however many boxes use it", () => {
+    const svg = svgOf(
+      at("a", { shadow: "resting" }), at("b", { shadow: "resting" }),
+      at("c", { shadow: "resting", shape: "cylinder" }), at("d", { shadow: true }),
+    );
+    expect(count(svg, "<filter ")).toBe(2);
+    expect(count(svg, 'filter="url(#af-shadow-resting)"')).toBe(3);
+    expect(count(svg, 'filter="url(#af-shadow-raised)"')).toBe(1);
+    expect(svg).toMatch(/<path class="af-box"[^>]* filter="url\(#af-shadow-resting\)"\/>/);
+  });
+
+  it("only what is drawn counts: no filter for containers, hidden boxes and `shadow: false`", () => {
+    const svg = svgOf(
+      at("a", { shadow: false }), at("b", { shadow: true }, { isContainer: true }), at("c", { shadow: true }, { hidden: true }),
+    );
+    expect(svg).not.toContain("<defs>");
+    expect(svg).not.toContain("filter");
+  });
+
+  it("writes `transparent` as `none`, and leaves out an invisible header strip", () => {
+    const group = { isContainer: true, header: mkHeader() };
+    const svg = svgOf(at("a", { stroke: "transparent", headerFill: "transparent" }, group));
+    expect(svg).toMatch(/class="af-box"[^>]* stroke="none"/);
+    expect(svg).not.toContain("transparent");
+    expect(svg).not.toContain("af-header");
+    expect(svgOf(at("a", { headerFill: "#fef3c7" }, group))).toMatch(/class="af-header"[^>]* fill="#fef3c7"/);
+  });
+});
+
+describe("toSvg: cylinder", () => {
+  const rect = { x: 0, y: 0, w: 160, h: 84 };
+  const svgOf = (over: Partial<SceneNode> = {}, style: Partial<Required<StyleOverride>> = {}): string =>
+    toSvg({
+      nodes: [node({ id: "db", rect, style: mkStyle({ shape: "cylinder", ...style }), ...over })],
+      edges: [],
+      bounds: rect,
+      revision: 0,
+    });
+  const textY = (svg: string, s: string): number => Number(svg.match(new RegExp(`y="([-\\d.]+)"[^>]*>${s}<`))![1]);
+
+  it("draws the body as the shared cylinder path, with the style of the node", () => {
+    const svg = svgOf({}, { fill: "#e8f0f7", stroke: "#336791", strokeWidth: 2.5 });
+    expect(svg).toContain(`<path class="af-box" d="${cylinderPath(rect)}" fill="#e8f0f7" stroke="#336791" stroke-width="2.5"/>`);
+    expect(svg).not.toContain('<rect class="af-box"');
+  });
+
+  it("keeps the dash", () => {
+    expect(svgOf({}, { strokeDash: "dashed" })).toMatch(/<path class="af-box"[^>]* stroke-dasharray="6 5"\/>/);
+  });
+
+  it("highlighted: a thicker border and a ring that follows the silhouette", () => {
+    const svg = svgOf({ highlighted: true });
+    expect(svg).toContain(`<path class="af-ring" d="${cylinderOutlinePath(rect, 3)}" fill="none" stroke="${DEFAULT_THEME.selectionColor}"`);
+    expect(svg).toMatch(/<path class="af-box"[^>]* stroke-width="2\.5"/);
+  });
+
+  it("puts the icon and the label below the cap, and keeps the rows in order", () => {
+    const cap = cylinderCapRadius(rect.w, rect.h);
+    const svg = svgOf({ label: "Orders", sublabel: "sub", endpoint: "host", icon: "simple/nginx" });
+    const iconY = Number(svg.match(/class="af-icon"[^]*? y="([\d.]+)"/)![1]);
+    expect(iconY).toBeGreaterThan(cap * 2);
+    // Baseline minus the height of a capital is the top of the label.
+    expect(textY(svg, "Orders") - DEFAULT_THEME.fontSize * 0.75).toBeGreaterThan(cap * 2);
+    expect(textY(svg, "sub")).toBeGreaterThan(textY(svg, "Orders"));
+    expect(textY(svg, "host") - 10).toBeGreaterThan(textY(svg, "sub"));
+    expect(textY(svg, "host")).toBeLessThan(rect.h - cap / 2);
+    // Without an endpoint the block is centered in the body.
+    expect(textY(svgOf(), "db")).toBeCloseTo(rect.h / 2 + cap + DEFAULT_THEME.fontSize * 0.35, 1);
+  });
+
+  it("still compresses a label that overflows", () => {
+    expect(svgOf({ label: "A label that is much longer than the box that holds it" })).toContain('textLength="140"');
+  });
+
+  it("a container stays a rectangle, expanded or collapsed", () => {
+    for (const collapsed of [false, true]) {
+      const svg = svgOf({ isContainer: true, collapsed });
+      expect(svg).toContain('<rect class="af-box"');
+      expect(svg).not.toContain('<path class="af-box"');
+    }
+  });
+});
+
+describe("edge arrowheads and label tags", () => {
+  const scene = (style: Partial<Required<KindDef>>): Scene => {
+    const base = buildScene();
+    const e = edge({
+      id: "e",
+      from: "a",
+      to: "b",
+      points: [{ x: 0, y: 0 }, { x: 100, y: 0 }],
+      label: "calls",
+      style: mkKind(style),
+    });
+    return { ...base, edges: [e] };
+  };
+
+  it("draws a filled head of the same color, at both ends of a two-way line", () => {
+    const heads = toSvg(scene({ color: "#123456", arrowStart: "arrow", width: 3 })).match(/<path class="af-marker"[^>]*>/g);
+    expect(heads).toEqual([
+      '<path class="af-marker" d="M89.5,4.8 L100,0 L89.5,-4.8 Z" fill="#123456" stroke="#123456" stroke-width="1" stroke-linejoin="round"/>',
+      '<path class="af-marker" d="M10.5,-4.8 L0,0 L10.5,4.8 Z" fill="#123456" stroke="#123456" stroke-width="1" stroke-linejoin="round"/>',
+    ]);
+  });
+
+  it("writes literal tag colors mixed from the line color", () => {
+    const svg = toSvg(scene({ color: "rgb(255, 0, 0)" }));
+    expect(svg).toContain('rx="9.5" fill="#ffffff" stroke="#ffb3b3" stroke-width="1"');
+    expect(svg).toContain('fill="#bc060c" font-size="13" font-weight="500">calls</text>');
+    expect(svg).not.toContain("color-mix");
+  });
+
+  it("gives a line whose color it cannot read the default tag, and keeps the line's own color", () => {
+    const svg = toSvg(scene({ color: "rebeccapurple" }));
+    expect(svg).toContain('stroke="rebeccapurple"');
+    expect(svg).toContain(`stroke="${edgeLabelColors("#566275").border}"`);
+    expect(svg).toContain(`fill="${edgeLabelColors("#566275").text}"`);
+  });
+});
+
+describe("the line stops inside its arrowheads", () => {
+  const svgOf = (over: Partial<SceneEdge>, style: Partial<Required<KindDef>>, motion = false): string => {
+    const e = edge({
+      id: "e",
+      from: "a",
+      to: "b",
+      points: [{ x: 0, y: 0 }, { x: 100, y: 0 }],
+      style: mkKind(style),
+      ...over,
+    });
+    return toSvg({ ...buildScene(), edges: [e] }, { motion });
+  };
+  const line = (svg: string): string => svg.match(/<path class="af-path"[^>]*>/)![0];
+
+  it("shortens further for a highlighted line, and leaves the head on the endpoint", () => {
+    const plain = svgOf({}, { width: 6 });
+    const wide = svgOf({ highlighted: true }, { width: 6 });
+    expect(line(plain)).toContain('d="M0 0L93.987 0"');
+    expect(line(wide)).toContain('d="M0 0L92.183 0"');
+    expect(wide).toContain('L100,0 L89.5,-4.8 Z"');
+  });
+
+  it("offsets the dashes by what the start lost, and keeps the full path for the flow dots", () => {
+    const svg = svgOf({ flows: true }, { width: 3, dash: "dashed", arrowStart: "arrow" }, true);
+    expect(line(svg)).toContain('d="M2.405 0L97.595 0"');
+    expect(line(svg)).toContain('stroke-dashoffset="2.4"');
+    expect(svg).toContain('<path class="af-flow" d="M0 0 L100 0"');
+  });
+
+  it("leaves a line without markers as the router drew it", () => {
+    expect(line(svgOf({}, { arrowEnd: "none", dash: "dashed" }))).toContain('d="M0 0 L100 0"');
+    expect(line(svgOf({}, { arrowEnd: "none", dash: "dashed" }))).not.toContain("dashoffset");
   });
 });

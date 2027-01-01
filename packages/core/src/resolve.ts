@@ -4,38 +4,52 @@
  */
 import type {
   ArchDoc, ResolvedModel, ResolvedNode, ResolvedEdge, NodeDef,
-  KindDef, Size, StyleOverride, VariantDef,
+  KindDef, ResolvedStyle, Size, StyleOverride, ThemeDef, VariantDef,
 } from "./types.js";
-import { BUILTIN_KINDS, BUILTIN_VARIANTS, DEFAULT_THEME, DEFAULTS, DEFAULT_NODE_SIZE } from "./constants.js";
+import {
+  BUILTIN_KINDS, CONTAINER_OUTLINE, CUSTOM_OUTLINE_WIDTH, DEFAULT_THEME, DEFAULTS, DEFAULT_NODE_SIZE,
+  LEAF_OUTLINE, builtinVariants,
+} from "./constants.js";
 import { deriveEdgeId } from "./normalize.js";
 import { hashValue } from "./hash.js";
 import { estimateTextWidth, NODE_PAD, AUTO_WIDTH_MAX } from "./text.js";
 
-// full StyleOverride defaults (schema §6.2)
-function baseStyle(theme: ArchDoc["theme"]): Required<StyleOverride> {
-  const t = { ...DEFAULT_THEME, ...(theme ?? {}) };
-  return {
+/** Width of an outline that sets none (`LEAF_OUTLINE`): only the two default colors have their own. */
+function outlineWidth(stroke: string): number {
+  const own = [LEAF_OUTLINE, CONTAINER_OUTLINE].find((o) => o.stroke === stroke);
+  return own?.strokeWidth ?? CUSTOM_OUTLINE_WIDTH;
+}
+
+// full StyleOverride defaults (schema §6.2). `strokeWidth` is missing: it depends on the merged stroke.
+function baseStyle(t: Required<ThemeDef>, isContainer: boolean): Omit<ResolvedStyle, "strokeWidth"> {
+  const leaf = {
+    shape: "rect",
     fill: "#ffffff",
-    stroke: "#94a3b8",
-    strokeWidth: 1.5,
+    stroke: LEAF_OUTLINE.stroke,
     strokeDash: "solid",
-    radius: 10,
+    radius: 9,
     textColor: "#0f172a",
-    subColor: t.edgeColor,
-    headerFill: "#eef2ff",
+    // Its own color: node text must not change when the line color does.
+    subColor: "#5b6577",
+    headerFill: "transparent",
     opacity: 1,
-    shadow: false,
+    shadow: "resting",
     icon: "",
     defaultSize: { ...DEFAULT_NODE_SIZE },
-  };
+  } satisfies Omit<ResolvedStyle, "strokeWidth">;
+  if (!isContainer) return leaf;
+  // A container with no variant stays an opaque box, but it is a group and must not look like a leaf.
+  return { ...leaf, stroke: "#94a3b8", radius: 10, textColor: "#27344a", shadow: false };
 }
 
 export function resolve(doc: ArchDoc): ResolvedModel {
   const theme = doc.theme;
-  const base = baseStyle(theme);
+  const fullTheme: Required<ThemeDef> = { ...DEFAULT_THEME, ...(theme ?? {}) };
+  const leafBase = baseStyle(fullTheme, false);
+  const containerBase = baseStyle(fullTheme, true);
 
   // ── variants (builtin + doc), merge extends ──
-  const variantDefs: Record<string, VariantDef> = { ...BUILTIN_VARIANTS, ...(doc.variants ?? {}) };
+  const variantDefs: Record<string, VariantDef> = { ...builtinVariants(fullTheme), ...(doc.variants ?? {}) };
   const styleCache = new Map<string, StyleOverride>();
   const resolveVariant = (name: string, seen = new Set<string>()): StyleOverride => {
     if (styleCache.has(name)) return styleCache.get(name)!;
@@ -53,13 +67,14 @@ export function resolve(doc: ArchDoc): ResolvedModel {
   const iconAliases = doc.icons?.aliases ?? {};
   const iconAutoById = doc.icons?.autoById !== false;
 
-  const effectiveStyle = (n: NodeDef): { style: Required<StyleOverride>; autoSize?: Size } => {
+  const effectiveStyle = (n: NodeDef): { style: ResolvedStyle; autoSize?: Size } => {
     const variantName = n.variant ?? DEFAULTS.node.variant ?? "default";
     const v = resolveVariant(variantName);
-    const s = { ...base, ...v, ...(n.style ?? {}) } as Required<StyleOverride>;
+    const isLeaf = !(n.children && n.children.length > 0);
+    const merged = { ...(isLeaf ? leafBase : containerBase), ...v, ...(n.style ?? {}) };
+    const s: ResolvedStyle = { ...merged, strokeWidth: merged.strokeWidth ?? outlineWidth(merged.stroke) };
     // Icon key: def.icon > style/variant icon > autoById(id), then alias mapping → final pack key.
     // autoById applies to leaves only (containers use header/label; no id-based icon fallback).
-    const isLeaf = !(n.children && n.children.length > 0);
     const rawIcon = n.icon ?? (s.icon || undefined) ?? (iconAutoById && isLeaf ? n.id : undefined);
     s.icon = rawIcon ? (iconAliases[rawIcon] ?? rawIcon) : "";
     // Automatic label width: layout does not measure text, so box widths ignore label length. Only
@@ -118,17 +133,19 @@ export function resolve(doc: ArchDoc): ResolvedModel {
 
   // ── kinds (builtin default + doc) ──
   const kinds = new Map<string, Required<KindDef>>();
+  // `theme.edgeColor` is the color of every line whose kind does not name one.
+  const lineColor = theme?.edgeColor ?? DEFAULT_THEME.edgeColor;
   const resolveKind = (name: string, def?: KindDef): Required<KindDef> => ({
     label: def?.label ?? name,
-    color: def?.color ?? DEFAULT_THEME.edgeColor,
+    color: def?.color ?? lineColor,
     dash: def?.dash ?? "solid",
-    width: def?.width ?? 1.5,
+    width: def?.width ?? BUILTIN_KINDS.default!.width!,
     arrowStart: def?.arrowStart ?? "none",
     arrowEnd: def?.arrowEnd ?? "arrow",
     routing: def?.routing ?? DEFAULTS.edge.routing ?? "orthogonal",
     animated: def?.animated ?? false,
   });
-  kinds.set("default", { ...BUILTIN_KINDS.default! });
+  kinds.set("default", { ...BUILTIN_KINDS.default!, color: lineColor });
   for (const [name, def] of Object.entries(doc.kinds ?? {})) kinds.set(name, resolveKind(name, def));
 
   // ── edges: derive ids (R26) + kind styles ──
@@ -177,5 +194,6 @@ export function resolve(doc: ArchDoc): ResolvedModel {
     views: doc.views ?? [],
     kinds,
     edgeBundle: doc.defaults?.edge?.bundle ?? true,
+    fontSize: theme?.fontSize ?? DEFAULT_THEME.fontSize,
   };
 }

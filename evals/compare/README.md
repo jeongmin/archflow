@@ -1,7 +1,7 @@
 ---
 tags: [project/archflow, category/eval, feature/layout, type/benchmark]
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2027-01-01
 status: active
 type: benchmark
 summary: A rerunnable comparison benchmark that draws one order-path scenario in Archflow, Mermaid and D2 and measures first-draft diagnostics (W403, W404) and how far existing boxes move across three edits
@@ -66,6 +66,20 @@ These figures were measured with Korean labels. The scenario now uses English la
 
 > [!warning] Limitations
 > There is only one scenario, and the same AI wrote the sources for all three tools. Do not generalize from one improved number; read it together with the real-diagram results of `npm run eval:corpus`.
+
+## Results of 2027-01-01: even packing inside groups
+
+Groups whose boxes connect outside them are now packed by `packages/layout/src/pack.ts` instead of by ELK (see [[04-architecture]] §1.3). "Space" is the canvas area divided by the summed area of the leaf boxes.
+
+| Item | Before | After |
+|---|---|---|
+| `trade-first`: canvas, space, W403 / W404 | 1364×888, 7.51, 5 / 2 | 1364×848, 7.17, 6 / 2 |
+| `trade`: canvas, space, W403 / W404 | 1600×592, 5.87, 9 / 2 | 1600×584, 5.79, 4 / 4 |
+| Test 2: archflow-first moved (E1·E2·E3) | 6·3·2 | 4·2·2 |
+| Test 2: archflow-band moved (E1·E2·E3) | 4·4·0 | 4·4·0 |
+| Test 2: archflow-pinned movement | 0 at every step | 0 at every step |
+
+What remains in `trade-first` is the height of its last layer: the external services (4 boxes) and the data group (2 boxes) are both one step after the server, so a layered layout stacks them.
 
 ## Related Documents
 

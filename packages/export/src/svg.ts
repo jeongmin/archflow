@@ -9,7 +9,26 @@
  */
 import type { Scene, SceneNode, SceneEdge, Vec2, ArrowMarker, ThemeDef } from "@archflow/core";
 // core owns the header band height: it **must equal** what layout reserved (#40).
-import { EDGE_FLOW, HEADER_LINE_H, SUBLABEL_EXTRA_H, headerHeight, edgeLabelAnchor, edgeLabelRect } from "@archflow/core";
+import {
+  EDGE_ARROW,
+  EDGE_FLOW,
+  EDGE_LABEL_TAG,
+  HEADER_LINE_H,
+  MARKER_SHAPES,
+  NODE_SHADOW,
+  SUBLABEL_EXTRA_H,
+  cylinderCapRadius,
+  cylinderOutlinePath,
+  cylinderPath,
+  headerHeight,
+  edgeLabelAnchor,
+  edgeLabelColors,
+  edgeLabelRect,
+  isCylinder,
+  isInvisible,
+  nodeShadow,
+  trimEdgePath,
+} from "@archflow/core";
 import { getIconDataUri } from "@archflow/icons";
 import {
   DEFAULT_PADDING,
@@ -52,6 +71,31 @@ const FLOW_CSS = [
   `@media print,(prefers-reduced-motion:reduce){.${EDGE_FLOW.name}{animation:none}}`,
 ].join("\n");
 
+type ShadowLevel = keyof typeof NODE_SHADOW;
+
+const shadowId = (level: ShadowLevel): string => `af-shadow-${level}`;
+
+/**
+ * One filter per shadow level, shared by every box that uses it. Spelled out in SVG 1.1 primitives
+ * because `feDropShadow` is newer and unknown to some editors. The region is in percent of the box, with
+ * room for the blur (three deviations) even around a small one.
+ */
+function shadowFilter(level: ShadowLevel): string {
+  const s = NODE_SHADOW[level];
+  return (
+    `<filter id="${shadowId(level)}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">` +
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="${num(s.blur)}"/>` +
+    `<feOffset dx="0" dy="${num(s.dy)}" result="blur"/>` +
+    `<feFlood flood-color="rgb(${s.rgb})" flood-opacity="${num(s.opacity)}"/>` +
+    `<feComposite in2="blur" operator="in" result="shadow"/>` +
+    `<feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge>` +
+    `</filter>`
+  );
+}
+
+/** A paint attribute value. `transparent` is CSS only: SVG 1.1 readers may fall back to black. */
+const paint = (color: string): string => (isInvisible(color) ? "none" : escAttr(color));
+
 /** Renders a Scene to a self-contained SVG string */
 export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
   const theme = mergeTheme(opts.theme);
@@ -64,10 +108,12 @@ export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
   const vbH = Math.max(1, b.h + pad * 2);
 
   // Nodes to render in parent→child order (scene.nodes is already topological). hidden excluded.
-  const nodeSvg = scene.nodes
-    .filter((n) => !n.hidden)
-    .map((n) => renderNode(n, theme))
-    .join("");
+  const drawnNodes = scene.nodes.filter((n) => !n.hidden);
+  const nodeSvg = drawnNodes.map((n) => renderNode(n, theme)).join("");
+
+  const used = new Set(drawnNodes.map(nodeShadow));
+  const filters = (Object.keys(NODE_SHADOW) as ShadowLevel[]).filter((l) => used.has(l)).map(shadowFilter);
+  const defs = filters.length > 0 ? `<defs>${filters.join("")}</defs>` : "";
 
   const motion = opts.motion ?? false;
   const drawnEdges = scene.edges.filter((e) => !e.hidden);
@@ -86,6 +132,7 @@ export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
     `font-family="${escAttr(theme.font)}" font-size="${num(theme.fontSize)}">` +
     fontStyle +
     flowStyle +
+    defs +
     `<rect class="af-bg" x="${num(vbX)}" y="${num(vbY)}" ` +
     `width="${num(vbW)}" height="${num(vbH)}" fill="${escAttr(theme.background)}"/>` +
     `<g class="af-viewport">` +
@@ -121,15 +168,18 @@ export function topRoundedPath(x: number, y: number, w: number, h: number, r: nu
 function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
   const { rect: r, style: st } = n;
   const op = n.dimmed ? theme.dimOpacity : st.opacity;
+  const cylinder = isCylinder(n);
   const parts: string[] = [];
 
   // highlight ring (behind the body)
   if (n.highlighted) {
     const off = 3;
     parts.push(
-      `<rect class="af-ring" x="${num(r.x - off)}" y="${num(r.y - off)}" ` +
-        `width="${num(r.w + off * 2)}" height="${num(r.h + off * 2)}" ` +
-        `rx="${num(st.radius + off)}" fill="none" ` +
+      (cylinder
+        ? `<path class="af-ring" d="${cylinderOutlinePath(r, off)}" fill="none" `
+        : `<rect class="af-ring" x="${num(r.x - off)}" y="${num(r.y - off)}" ` +
+          `width="${num(r.w + off * 2)}" height="${num(r.h + off * 2)}" ` +
+          `rx="${num(st.radius + off)}" fill="none" `) +
         `stroke="${escAttr(theme.selectionColor)}" stroke-width="2"/>`,
     );
   }
@@ -137,12 +187,16 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
   // body
   const strokeW = st.strokeWidth + (n.highlighted ? 1 : 0);
   const dash = dashArray(st.strokeDash);
+  const shadow = nodeShadow(n);
   parts.push(
-    `<rect class="af-box" x="${num(r.x)}" y="${num(r.y)}" ` +
-      `width="${num(r.w)}" height="${num(r.h)}" rx="${num(st.radius)}" ` +
-      `fill="${escAttr(st.fill)}" stroke="${escAttr(st.stroke)}" ` +
+    (cylinder
+      ? `<path class="af-box" d="${cylinderPath(r)}" `
+      : `<rect class="af-box" x="${num(r.x)}" y="${num(r.y)}" ` +
+        `width="${num(r.w)}" height="${num(r.h)}" rx="${num(st.radius)}" `) +
+      `fill="${paint(st.fill)}" stroke="${paint(st.stroke)}" ` +
       `stroke-width="${num(strokeW)}"` +
       (dash ? ` stroke-dasharray="${dash}"` : "") +
+      (shadow ? ` filter="url(#${shadowId(shadow)})"` : "") +
       `/>`,
   );
 
@@ -164,10 +218,12 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
      */
     const hInset = strokeW / 2;
     const hr = Math.max(0, st.radius - hInset);
-    parts.push(
-      `<path class="af-header" d="${topRoundedPath(r.x + hInset, r.y + hInset, r.w - hInset * 2, bandH - hInset, hr)}" ` +
-        `fill="${escAttr(st.headerFill)}"/>`,
-    );
+    if (!isInvisible(st.headerFill)) {
+      parts.push(
+        `<path class="af-header" d="${topRoundedPath(r.x + hInset, r.y + hInset, r.w - hInset * 2, bandH - hInset, hr)}" ` +
+          `fill="${escAttr(st.headerFill)}"/>`,
+      );
+    }
     let tx = r.x + NODE_PAD;
     if (icon) {
       // Align the icon with the **first line**: centering on the band misaligns it when there is a sublabel.
@@ -200,11 +256,15 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
   } else {
     // Leaf (or a container without a header): centered label (+ sublabel)
     const cx = r.x + r.w / 2;
-    const cy = r.y + r.h / 2;
+    // On a cylinder the content belongs to the body, so everything moves below the cap.
+    const cap = cylinder ? cylinderCapRadius(r.w, r.h) : 0;
+    // The bottom edge curves up towards the sides, where the ends of a long endpoint are.
+    const endpointY = r.y + r.h - 6 - cap / 3;
+    const cy = r.y + r.h / 2 + (cylinder ? cylinderTextShift(n, cap, theme.fontSize, endpointY) : 0);
     // Leaves have the same problem: the box width is the constant `defaultSize` and knows nothing of the
     // label length (layout does not measure text). Fixing only headers leaves the overflow on leaves.
     const availW = r.w - NODE_PAD * 2;
-    if (icon) parts.push(renderIcon(icon, r.x + 8, r.y + 8));
+    if (icon) parts.push(renderIcon(icon, r.x + 8, r.y + (cylinder ? cap * 2 + 2 : 8)));
     if (n.sublabel) {
       parts.push(text(n.label, cx, cy - theme.fontSize * 0.15, "middle", st.textColor, theme.fontSize, 600, availW));
       parts.push(
@@ -214,7 +274,7 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
       parts.push(text(n.label, cx, cy + theme.fontSize * 0.35, "middle", st.textColor, theme.fontSize, 600, availW));
     }
     if (n.endpoint) {
-      parts.push(text(n.endpoint, cx, r.y + r.h - 6, "middle", st.subColor, theme.fontSize - 3, 400, availW));
+      parts.push(text(n.endpoint, cx, endpointY, "middle", st.subColor, theme.fontSize - 3, 400, availW));
     }
   }
 
@@ -225,6 +285,17 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
 
   const opAttr = op !== 1 ? ` opacity="${num(op)}"` : "";
   return `<g class="af-node" data-id="${escAttr(n.id)}"${opAttr}>${parts.join("")}</g>`;
+}
+
+/**
+ * How far the label block of a cylinder moves down. The body under the cap is centered one cap radius
+ * below the center of the box; an endpoint line at the bottom takes that room back when it is scarce.
+ */
+function cylinderTextShift(n: SceneNode, cap: number, fs: number, endpointY: number): number {
+  if (!n.endpoint) return cap;
+  const lastBaseline = n.rect.y + n.rect.h / 2 + fs * (n.sublabel ? 1.05 : 0.35);
+  const endpointTop = endpointY - (fs - 3) * 0.75;
+  return Math.min(cap, endpointTop - 5 - lastBaseline);
 }
 
 function renderIcon(icon: string, x: number, y: number): string {
@@ -339,11 +410,14 @@ function renderEdge(e: SceneEdge, theme: Required<ThemeDef>, motion: boolean): s
   const dash = dashArray(st.dash);
   const parts: string[] = [];
 
+  // The line stops inside its arrowheads. Markers and the flow dots keep the full path.
+  const line = e.points.length >= 2 ? trimEdgePath(e.svgPath, st, width) : { d: e.svgPath, dashOffset: 0 };
   parts.push(
-    `<path class="af-path" d="${escAttr(e.svgPath)}" fill="none" ` +
-      `stroke="${escAttr(st.color)}" stroke-width="${num(width)}"` +
+    `<path class="af-path" d="${escAttr(line.d)}" fill="none" ` +
+      `stroke="${escAttr(st.color)}" stroke-width="${num(width)}" ` +
+      `stroke-linecap="round" stroke-linejoin="round"` +
       (dash ? ` stroke-dasharray="${dash}"` : "") +
-      (e.highlighted ? ` stroke-linecap="round"` : "") +
+      (dash && line.dashOffset ? ` stroke-dashoffset="${num(line.dashOffset)}"` : "") +
       `/>`,
   );
 
@@ -373,12 +447,15 @@ function renderEdge(e: SceneEdge, theme: Required<ThemeDef>, motion: boolean): s
   if (anchorPt) {
     const box = edgeLabelRect(e, theme.fontSize);
     if (e.label && box) {
+      const tag = edgeLabelColors(st.color);
       parts.push(
         `<rect class="af-edge-label-bg" x="${num(box.x)}" y="${num(box.y)}" width="${num(box.w)}" ` +
-          `height="${num(box.h)}" rx="3" fill="${escAttr(theme.background)}"/>`,
+          `height="${num(box.h)}" rx="${num(box.h / 2)}" fill="${EDGE_LABEL_TAG.fill}" ` +
+          `stroke="${tag.border}" stroke-width="1"/>`,
       );
+      const baseline = anchorPt.y + theme.fontSize * 0.3;
       parts.push(
-        text(e.label, anchorPt.x, anchorPt.y + theme.fontSize * 0.3, "middle", theme.edgeColor, theme.fontSize),
+        text(e.label, anchorPt.x, baseline, "middle", tag.text, theme.fontSize, EDGE_LABEL_TAG.fontWeight),
       );
     }
     if (e.mergedCount > 1) {
@@ -398,7 +475,7 @@ function angle(from: Vec2, to: Vec2): number {
 /** Draws the marker shape directly at the endpoint (direction angle a is the travel direction) */
 function marker(kind: ArrowMarker, p: Vec2, a: number, color: string): string {
   if (kind === "none") return "";
-  const size = 9;
+  const { length, halfWidth } = MARKER_SHAPES[kind];
   const dx = Math.cos(a);
   const dy = Math.sin(a);
   const px = -dy; // perpendicular unit
@@ -406,37 +483,34 @@ function marker(kind: ArrowMarker, p: Vec2, a: number, color: string): string {
   const pt = (mx: number, my: number) => `${num(mx)},${num(my)}`;
 
   if (kind === "arrow") {
-    const phi = 0.5;
-    const b1x = p.x - size * Math.cos(a - phi);
-    const b1y = p.y - size * Math.sin(a - phi);
-    const b2x = p.x - size * Math.cos(a + phi);
-    const b2y = p.y - size * Math.sin(a + phi);
+    const { strokeWidth } = EDGE_ARROW;
+    const bx = p.x - length * dx;
+    const by = p.y - length * dy;
+    const s1 = pt(bx + halfWidth * px, by + halfWidth * py);
+    const s2 = pt(bx - halfWidth * px, by - halfWidth * py);
     return (
-      `<path class="af-marker" d="M${pt(b1x, b1y)} L${pt(p.x, p.y)} L${pt(b2x, b2y)}" ` +
-      `fill="none" stroke="${escAttr(color)}" stroke-width="1.5"/>`
+      `<path class="af-marker" d="M${s1} L${pt(p.x, p.y)} L${s2} Z" fill="${escAttr(color)}" ` +
+      `stroke="${escAttr(color)}" stroke-width="${num(strokeWidth)}" stroke-linejoin="round"/>`
     );
   }
   if (kind === "triangle") {
-    const bcx = p.x - size * dx;
-    const bcy = p.y - size * dy;
-    const hw = size * 0.55;
-    const s1 = pt(bcx + hw * px, bcy + hw * py);
-    const s2 = pt(bcx - hw * px, bcy - hw * py);
+    const bcx = p.x - length * dx;
+    const bcy = p.y - length * dy;
+    const s1 = pt(bcx + halfWidth * px, bcy + halfWidth * py);
+    const s2 = pt(bcx - halfWidth * px, bcy - halfWidth * py);
     return `<polygon class="af-marker" points="${pt(p.x, p.y)} ${s1} ${s2}" fill="${escAttr(color)}"/>`;
   }
   if (kind === "diamond") {
-    const len = size;
-    const midx = p.x - len * dx;
-    const midy = p.y - len * dy;
-    const backx = p.x - 2 * len * dx;
-    const backy = p.y - 2 * len * dy;
-    const hw = size * 0.5;
-    const s1 = pt(midx + hw * px, midy + hw * py);
-    const s2 = pt(midx - hw * px, midy - hw * py);
+    const midx = p.x - (length / 2) * dx;
+    const midy = p.y - (length / 2) * dy;
+    const backx = p.x - length * dx;
+    const backy = p.y - length * dy;
+    const s1 = pt(midx + halfWidth * px, midy + halfWidth * py);
+    const s2 = pt(midx - halfWidth * px, midy - halfWidth * py);
     return `<polygon class="af-marker" points="${pt(p.x, p.y)} ${s1} ${pt(backx, backy)} ${s2}" fill="${escAttr(color)}"/>`;
   }
   // circle
-  const cx = p.x - (size / 2) * dx;
-  const cy = p.y - (size / 2) * dy;
-  return `<circle class="af-marker" cx="${num(cx)}" cy="${num(cy)}" r="${num(size / 2)}" fill="${escAttr(color)}"/>`;
+  const cx = p.x - halfWidth * dx;
+  const cy = p.y - halfWidth * dy;
+  return `<circle class="af-marker" cx="${num(cx)}" cy="${num(cy)}" r="${num(halfWidth)}" fill="${escAttr(color)}"/>`;
 }

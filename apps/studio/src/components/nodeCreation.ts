@@ -42,8 +42,8 @@ export function uniqueNodeId(base: string, taken: { has(id: string): boolean }):
  * this section alone already makes "you can create a node" true.
  *
  * The container is `variant: "container"`, the one in `BUILTIN_VARIANTS` defined for containers
- * (white translucent fill + border + header fill). At first `band` was used, but that is a tint fill
- * (opacity 0.5) and not meant for containers (it was confused with the fixtures using it as a band
+ * (white translucent fill + border). At first `band` was used, but that is a tint without a border
+ * and not meant for containers (it was confused with the fixtures using it as a band
  * style).
  *
  * `children: []` is included: this is the mark that "a container was declared", and `containerAt`

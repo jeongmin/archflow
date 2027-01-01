@@ -119,8 +119,15 @@ def d2_pos(svg):
 
 
 def af_rects(svg):
-    return {m.group(1): tuple(map(float, m.groups()[1:])) for m in re.finditer(
+    rects = {m.group(1): tuple(map(float, m.groups()[1:])) for m in re.finditer(
         r'data-id="([a-z]+)"[^>]*><rect class="af-box" x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"', svg)}
+    # A cylinder (`shape: cylinder`) is a path drawn inside the same rectangle:
+    # "M x1 top A rx ry 0 0 1 x2 top V bottom ...", where top and bottom are one cap radius inside it.
+    for m in re.finditer(r'data-id="([a-z]+)"[^>]*><path class="af-box" d="M([-\d.]+) ([-\d.]+)A[\d.]+ ([\d.]+) 0 0 1 '
+                         r'([-\d.]+) [-\d.]+V([-\d.]+)', svg):
+        x1, top, ry, x2, bottom = map(float, m.groups()[1:])
+        rects[m.group(1)] = (x1, top - ry, x2 - x1, bottom - top + 2 * ry)
+    return rects
 
 
 def af_pos(svg):

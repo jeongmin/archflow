@@ -679,3 +679,14 @@ describe("compile: others decides what is drawn, never where", () => {
     expect(scene.bounds).toEqual({ x: 0, y: 0, w: 500, h: 60 });
   });
 });
+
+describe("compile: shape", () => {
+  it("style.shape reaches the SceneNode and leaves the rect alone", () => {
+    const doc: ArchDoc = { version: 1, nodes: [{ id: "a" }, { id: "db", variant: "storage" }] };
+    const rects = { a: R(0, 0, 160, 84), db: R(300, 0, 160, 84) };
+    const scene = compile(resolve(doc), layoutOf(rects), viewState(), { router: straightRouter });
+    expect(nodeById(scene, "a").style.shape).toBe("rect");
+    expect(nodeById(scene, "db").style.shape).toBe("cylinder");
+    expect(nodeById(scene, "db").rect).toEqual(rects.db);
+  });
+});

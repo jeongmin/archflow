@@ -9,6 +9,7 @@ import type { NodeProps } from "@xyflow/react";
 import type { ArchNode } from "../toReactFlow.js";
 import { pointerEventsFor } from "../hitModel.js";
 import { headerFlexAxes } from "../headerLayout.js";
+import { borderWidth, boxShadow } from "../nodeLook.js";
 import { ACCENT, HEADER_LINE_H, headerHeight } from "@archflow/core";
 import { FloatingHandles } from "./handles.js";
 import { NodeResizeHandles } from "./resizer.js";
@@ -39,7 +40,7 @@ const clip: React.CSSProperties = {
 };
 
 function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
-  const { style, label, sublabel, header, collapsed, childCount, dimmed, highlighted, resize, resizeHint } = data;
+  const { style, label, sublabel, header, collapsed, childCount, dimmed, resize, resizeHint } = data;
   const showHeader = header !== undefined && header.show !== false;
   /**
    * With `place: "outside"` the header **takes no space inside the box** (R14). layout already computes
@@ -62,7 +63,7 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
    * border gets thicker when `highlighted`, so that value is considered too: it is computed in one
    * place with the same formula the frame uses.
    */
-  const inset = highlighted ? style.strokeWidth + 1.5 : style.strokeWidth;
+  const inset = borderWidth(data);
   const innerRadius = Math.max(0, style.radius - inset);
 
   return (
@@ -91,6 +92,7 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
           border: `${inset}px solid ${style.stroke}`,
           borderRadius: style.radius,
           boxSizing: "border-box",
+          boxShadow: boxShadow(data), // Only the highlight ring: containers cast no shadow
           // Selection ring (03-ux §3.1). Containers put it on the border frame: the root is
           // pointer-events:none so the empty inside passes through to the pane, and the ring also looks
           // natural in the same place as the frame.

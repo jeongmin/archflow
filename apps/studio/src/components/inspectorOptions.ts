@@ -10,7 +10,7 @@ import { BUILTIN_VARIANTS, type ArchDoc, type NodeDef } from "@archflow/core";
 import { iconKeys } from "@archflow/icons";
 
 /**
- * The selectable variant names: the union of the 4 built-ins and document definitions (`doc.variants`),
+ * The selectable variant names: the union of the 5 built-ins and document definitions (`doc.variants`),
  * without duplicates.
  *
  * Using a value outside this set makes `validate` raise E204 (severity=error) **the next time the file is

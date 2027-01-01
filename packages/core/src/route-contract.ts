@@ -36,6 +36,12 @@ export interface RouteOutput {
   sourceSide: Side; // the sides actually attached to
   targetSide: Side;
   labelAnchor?: Vec2; // reference point for label placement (usually the center)
+  /**
+   * Present when the router chose the path freely and `points` are the exact corners of `svgPath`,
+   * rounded by this radius: the caller may then slide segments sideways and redraw the line with
+   * `roundedOrthogonalPath`. Absent for shapes the user chose (waypoints, straight, bezier).
+   */
+  cornerRadius?: number;
 }
 
 export type RouteFn = (input: RouteInput) => RouteOutput;

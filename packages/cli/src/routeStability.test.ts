@@ -85,10 +85,10 @@ describe("others: hide keeps the dim routes", () => {
         .edges.find((e) => e.from === "order" && e.to === "queue")!;
     const hide = edge("hide");
     expect(geometry(hide)).toEqual(geometry(edge("dim")));
-    // Down to y=622 first, then right. Treating hidden nodes as absent bent it at y=433.5.
-    expect(hide.points[1]!.y).toBe(622);
-    expect(hide.labelAnchor!.x).toBeCloseTo(705.5, 1);
-    expect(hide.labelAnchor!.y).toBeCloseTo(564, 1);
+    // Down to y=590 first, then right. Treating hidden nodes as absent would bend it halfway, at y=412.5.
+    expect(hide.points[1]!.y).toBe(590);
+    expect(hide.labelAnchor!.x).toBeCloseTo(706.7, 1);
+    expect(hide.labelAnchor!.y).toBeCloseTo(541.8, 1);
   });
 
   it("a fan-in bundle listed after an unfocused edge lands on the right edges", async () => {

@@ -28,7 +28,7 @@ export const DEFAULT_THEME: Required<ThemeDef> = {
   background: LIGHT.surface.canvas,
   font: LIGHT.font.ui,
   fontSize: 13,
-  edgeColor: "#6b7280",
+  edgeColor: "#566275",
   dimOpacity: 0.15,
   selectionColor: LIGHT.accent.base,
 };
@@ -68,9 +68,9 @@ export const DEFAULTS: Required<Defaults> = {
 export const BUILTIN_KINDS: Record<string, Required<KindDef>> = {
   default: {
     label: "default",
-    color: "#6b7280",
+    color: DEFAULT_THEME.edgeColor,
     dash: "solid",
-    width: 1.5,
+    width: 1.75,
     arrowStart: "none",
     arrowEnd: "arrow",
     routing: "orthogonal",
@@ -78,13 +78,69 @@ export const BUILTIN_KINDS: Record<string, Required<KindDef>> = {
   },
 };
 
-/** The 4 built-in variants (can be overridden) */
-export const BUILTIN_VARIANTS: Record<string, VariantDef> = {
-  default: {},
-  container: { fill: "rgba(255,255,255,0.55)", stroke: "#b9c6da", headerFill: "#eef2ff" },
-  band: { fill: "#eef2ff", opacity: 0.5 },
-  external: { strokeDash: "dashed" },
-};
+/**
+ * The `arrow` marker: a filled triangle with a thin outline of the same color, whose round joins
+ * soften the corners. The other marker kinds keep their own shapes.
+ */
+export const EDGE_ARROW = {
+  /** Tip to base, scene units */
+  length: 10.5,
+  halfWidth: 4.8,
+  strokeWidth: 1,
+} as const;
+
+/** The edge label tag. The shares are how much of the line color goes into each mix ([[color]]). */
+export const EDGE_LABEL_TAG = {
+  fill: "#ffffff",
+  /** Mixed into `fill` */
+  borderShare: 0.3,
+  /** Mixed into `ink` */
+  textShare: 0.72,
+  ink: "#0f172a",
+  fontWeight: 500,
+} as const;
+
+/**
+ * Default outlines. Boxes are the figures of a diagram and groups are its ground, so a leaf gets a
+ * dark, thin outline and a container a pale one.
+ *
+ * A width belongs to its color: an outline color that the document sets is drawn `CUSTOM_OUTLINE_WIDTH`
+ * wide, because these widths are tuned to these two colors.
+ */
+export const LEAF_OUTLINE = { stroke: "#7a8699", strokeWidth: 1.25 } as const;
+export const CONTAINER_OUTLINE = { stroke: "#cfd7e3", strokeWidth: 1 } as const;
+export const CUSTOM_OUTLINE_WIDTH = 1.5;
+
+/**
+ * The 5 built-in variants (can be overridden). A function of the theme because an external system takes
+ * the color of the canvas, which the document can set.
+ *
+ * `shadow: false` on everything that is ground or recedes: it matters when a leaf uses the variant, such
+ * as a container that has no children yet.
+ */
+export function builtinVariants(theme: Pick<Required<ThemeDef>, "background">): Record<string, VariantDef> {
+  return {
+    default: {},
+    container: { fill: "rgba(255,255,255,0.66)", stroke: CONTAINER_OUTLINE.stroke, shadow: false },
+    // Only a tint. It is the fill that is translucent, not the node: `opacity` would fade the title too.
+    band: { fill: "rgba(226,232,244,0.42)", stroke: "transparent", textColor: "#55617a", shadow: false },
+    external: { fill: theme.background, strokeDash: "dashed", shadow: false },
+    storage: { shape: "cylinder" },
+  };
+}
+
+/** The built-in variants under the default theme: the source of their names. */
+export const BUILTIN_VARIANTS: Record<string, VariantDef> = builtinVariants(DEFAULT_THEME);
+
+/**
+ * Shadows of a leaf box: `resting` is the default, `raised` is `shadow: true` in the document.
+ * `blur` is a standard deviation, the unit of SVG filters and of CSS `drop-shadow()`. The blur radius of
+ * a CSS `box-shadow` is twice that.
+ */
+export const NODE_SHADOW = {
+  resting: { dy: 1, blur: 1.5, rgb: "15,23,42", opacity: 0.1 },
+  raised: { dy: 2, blur: 3, rgb: "15,23,42", opacity: 0.2 },
+} as const;
 
 const FLOW_GAP = 30;
 const FLOW_SPEED = 32;

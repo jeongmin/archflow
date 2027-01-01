@@ -142,16 +142,20 @@ export function segments(pts: readonly Vec2[]): [Vec2, Vec2][] {
 /**
  * Whether two polylines have a stretch where they **run overlapped on one straight line** (overlap
  * length over `minLen`). Unlike a crossing, overlapped lines make it impossible to tell which line
- * goes where.
+ * goes where. Parallel segments up to `gap` apart count as the same straight line: drawn with a stroke
+ * width, lines that close touch and read as one.
  */
-export function pathsOverlap(pa: readonly Vec2[], pb: readonly Vec2[], minLen = 1): boolean {
+export function pathsOverlap(pa: readonly Vec2[], pb: readonly Vec2[], minLen = 1, gap = 0): boolean {
   for (const [a1, a2] of segments(pa)) {
     const len = Math.hypot(a2.x - a1.x, a2.y - a1.y);
     if (len < EPS) continue;
     const ux = (a2.x - a1.x) / len;
     const uy = (a2.y - a1.y) / len;
     for (const [b1, b2] of segments(pb)) {
-      if (orient(a1, a2, b1) !== 0 || orient(a1, a2, b2) !== 0) continue;
+      // Signed distances of b's ends from the line through a: equal when parallel.
+      const d1 = ux * (b1.y - a1.y) - uy * (b1.x - a1.x);
+      const d2 = ux * (b2.y - a1.y) - uy * (b2.x - a1.x);
+      if (Math.abs(d1 - d2) > EPS || Math.abs(d1) > gap + EPS) continue;
       // Overlap length of the two intervals projected onto direction a.
       const p = (b1.x - a1.x) * ux + (b1.y - a1.y) * uy;
       const q = (b2.x - a1.x) * ux + (b2.y - a1.y) * uy;
@@ -170,4 +174,19 @@ export function rectOutline(r: Rect): Vec2[] {
     { x: r.x, y: r.y + r.h },
     { x: r.x, y: r.y },
   ];
+}
+
+/** The rectangle shrunk by `d` on every side, or undefined if nothing is left. */
+export function inset(r: Rect, d: number): Rect | undefined {
+  const w = r.w - d * 2;
+  const h = r.h - d * 2;
+  if (w <= 0 || h <= 0) return undefined;
+  return { x: r.x + d, y: r.y + d, w, h };
+}
+
+/** Overlapped area. 0 when the borders only touch. */
+export function overlapArea(a: Rect, b: Rect): number {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > EPS && h > EPS ? w * h : 0;
 }

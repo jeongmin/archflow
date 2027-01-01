@@ -167,7 +167,7 @@ describe("kind list and cycling", () => {
   it("`default` comes first, then document order; colours are used as is for the swatches", async () => {
     const opts = kindOptions(modelOf(await loadedStore()));
     expect(opts.map((o) => o.name)).toEqual(["default", "proxy", "auth", "data", "call", "access"]);
-    expect(opts[0]!.color).toBe("#6b7280"); // built-in
+    expect(opts[0]!.color).toBe("#566275"); // built-in
     expect(opts.find((o) => o.name === "auth")!.color).toBe("#c0392b");
     expect(opts.find((o) => o.name === "auth")!.label).toBe("Session auth");
     // A kind without a label uses its name as the label
@@ -205,15 +205,16 @@ describe("ghostPath", () => {
     const store = await loadedStore();
     // Pick a pair with no other box in between. The ghost does not avoid obstacles, so for a pair whose
     // committed edge takes an avoidance path (e.g. `user → rds`, now that `waf` sits right next to them)
-    // the two could never be equal.
-    const plan = planEdgeCreation({ model: modelOf(store), from: "waf", to: "nginx", kind: "default" });
+    // the two could never be equal. Nor for a pair whose edge would run on top of an existing one and is
+    // moved beside it (e.g. `waf → nginx`, next to `waf → signin`).
+    const plan = planEdgeCreation({ model: modelOf(store), from: "waf", to: "svcs", kind: "default" });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     await store.dispatch(plan.ops);
     // Compare with the rects after adding the edge, so both see the same state even if auto layout moved
     // positions
-    const ghost = ghostPath(rectOf(store, "waf"), rectOf(store, "nginx"));
-    const real = store.getState().scene!.edges.find((e) => e.from === "waf" && e.to === "nginx")!.svgPath;
+    const ghost = ghostPath(rectOf(store, "waf"), rectOf(store, "svcs"));
+    const real = store.getState().scene!.edges.find((e) => e.from === "waf" && e.to === "svcs")!.svgPath;
     expect(ghost).toBe(real);
   });
 

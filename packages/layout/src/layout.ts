@@ -31,6 +31,8 @@ import { runElk, type ElkChild, type ElkEdgeIn } from "./elk.js";
 // this file no longer looks at 28/16. studio uses the same functions (backlog #35: the defect where
 // the mirror hardcoded the default padding and ignored the document's `defaults.layout.padding`).
 import { contentOffset, paddingOf } from "./boxmodel.js";
+import { readingCost } from "./cost.js";
+import { components, stackBlocks, type Block } from "./pack.js";
 
 interface ChildInfo {
   id: NodeId;
@@ -60,6 +62,17 @@ function normalizeGap(
 }
 function aabbOverlap(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+/** What the inside of a container knows about the lines that leave it (`outsideGhosts`). */
+interface Outside {
+  first: ElkChild[];
+  last: ElkChild[];
+  edges: ElkEdgeIn[];
+  /**
+   * Child with a line leading outside → cross-axis centers of its partners, one per line. Empty in the
+   * first pass, where the partners have no position yet. An empty map = no line leaves the container.
+   */
+  partners: Map<NodeId, number[]>;
 }
 /** Upper bound on repeated relayouts (`outsideGhosts`). */
 const MAX_PASSES = 6;
@@ -155,15 +168,16 @@ export async function layout(
    * - Ghosts are added in order of cross-axis position. The model order strategy uses that order as
    *   the order within a layer.
    *
-   * Without `hints` (first pass) none are made; it only reports whether a second pass is needed
-   * (`crossing`).
+   * Without `hints` (first pass) none are made; it only reports which children have a line leading
+   * outside (`partners`), and if there are any, a second pass is needed.
    */
   const outsideGhosts = (
     containerId: NodeId,
     idSet: ReadonlySet<NodeId>,
     hints: ReadonlyMap<NodeId, Rect> | null,
-  ): { crossing: boolean; first: ElkChild[]; last: ElkChild[]; edges: ElkEdgeIn[] } => {
-    const none = { first: [], last: [], edges: [] };
+  ): Outside => {
+    const partners = new Map<NodeId, number[]>();
+    const none: Outside = { first: [], last: [], edges: [], partners };
     const pairs: { inner: NodeId; outer: NodeId; edgeId: string }[] = [];
     for (const e of model.edges) {
       const fromIn = within(e.from, containerId);
@@ -171,10 +185,10 @@ export async function layout(
       const inner = liftInto(fromIn ? e.from : e.to, idSet);
       if (inner === null) continue; // Edges on the pinned node side are not ELK's job
       pairs.push({ inner, outer: fromIn ? e.to : e.from, edgeId: e.id });
+      if (!partners.has(inner)) partners.set(inner, []);
     }
-    if (pairs.length === 0) return { crossing: false, ...none };
     const box = hints?.get(containerId);
-    if (!hints || !box) return { crossing: true, ...none };
+    if (pairs.length === 0 || !hints || !box) return none;
 
     // Flow coordinates: u = layer axis (the direction of travel is +), v = cross axis.
     const horiz = opts.direction === "RIGHT" || opts.direction === "LEFT";
@@ -195,6 +209,7 @@ export async function layout(
       while (key !== null && !hints.has(key)) key = model.nodes.get(key)?.parentId ?? null;
       if (key === null) continue;
       const r = hints.get(key)!;
+      partners.get(inner)!.push(vMid(r));
       const [o0, o1] = span(r);
       const mid = (o0 + o1) / 2;
       const layer = mid < c0 ? "FIRST" : mid > c1 ? "LAST" : null;
@@ -212,7 +227,63 @@ export async function layout(
         .filter(([, g]) => g.layer === layer)
         .sort((a, b) => a[1].v - b[1].v)
         .map(([id]) => ({ id, w: 1, h: 1, ghost: true, layer }));
-    return { crossing: true, first: list("FIRST"), last: list("LAST"), edges };
+    return { first: list("FIRST"), last: list("LAST"), edges, partners };
+  };
+
+  /**
+   * Lays out the unpositioned children of a container that has lines leading outside.
+   *
+   * ELK gets each connected part on its own, with the ghosts of that part, and the parts are stacked
+   * (see `pack.ts` for what goes wrong when ELK packs them). The stack follows the order of the
+   * outside partners along the cross axis, so the lines leading out cross less. Parts with no line
+   * leading outside have no order to follow: ELK packs them among themselves, and they go last.
+   */
+  const placeWithOutside = async (
+    auto: ElkChild[],
+    edges: ElkEdgeIn[],
+    outside: Outside,
+  ): Promise<Map<NodeId, Vec2>> => {
+    const run = async (ids: readonly NodeId[]): Promise<Block> => {
+      const idSet = new Set(ids);
+      const children = auto.filter((c) => idSet.has(c.id));
+      const ghostEdges = outside.edges.filter((e) => idSet.has(e.from) || idSet.has(e.to));
+      const ends = new Set(ghostEdges.flatMap((e) => [e.from, e.to]));
+      const first = outside.first.filter((g) => ends.has(g.id));
+      const last = outside.last.filter((g) => ends.has(g.id));
+      // A single box has nothing to be laid out against.
+      const pos =
+        children.length === 1
+          ? new Map<NodeId, Vec2>()
+          : await runElk(
+              [...first, ...children, ...last],
+              [...edges.filter((e) => idSet.has(e.from) && idSet.has(e.to)), ...ghostEdges],
+              opts,
+            );
+      return {
+        boxes: new Map(
+          children.map((c) => [c.id, { ...(pos.get(c.id) ?? { x: 0, y: 0 }), w: c.w, h: c.h }]),
+        ),
+        trailing: first.length === 0 && last.length > 0,
+      };
+    };
+
+    const leading: { ids: NodeId[]; v: number }[] = [];
+    const loose: NodeId[] = [];
+    for (const ids of components(auto.map((c) => c.id), edges)) {
+      if (!ids.some((id) => outside.partners.has(id))) {
+        loose.push(...ids);
+        continue;
+      }
+      const vs = ids.flatMap((id) => outside.partners.get(id) ?? []);
+      // First pass: no positions yet, so every part ties and the document order stays.
+      leading.push({ ids, v: vs.reduce((a, b) => a + b, 0) / Math.max(1, vs.length) });
+    }
+    leading.sort((a, b) => a.v - b.v); // Stable: ties keep the document order.
+
+    const blocks: Block[] = [];
+    for (const part of leading) blocks.push(await run(part.ids));
+    if (loose.length > 0) blocks.push(await run(loose));
+    return stackBlocks(blocks, opts.siblingSpacing, opts.layerSpacing, opts.direction);
   };
 
   /**
@@ -409,17 +480,16 @@ export async function layout(
 
       if (auto.length > 0) {
         const autoIdSet = new Set(auto.map((c) => c.id));
-        const ghost = containerId === null ? null : outsideGhosts(containerId, autoIdSet, hints);
-        if (ghost?.crossing) crossing = true;
-        const elkPos = await runElk(
-          [
-            ...(ghost?.first ?? []),
-            ...auto.map((c) => ({ id: c.id, w: c.size.w, h: c.size.h })),
-            ...(ghost?.last ?? []),
-          ],
-          [...edgesAmong(autoIdSet), ...(ghost?.edges ?? [])],
-          opts,
-        );
+        const outside = containerId === null ? null : outsideGhosts(containerId, autoIdSet, hints);
+        const elkChildren = auto.map((c) => ({ id: c.id, w: c.size.w, h: c.size.h }));
+        const edges = edgesAmong(autoIdSet);
+        let elkPos: Map<NodeId, Vec2>;
+        if (outside !== null && outside.partners.size > 0) {
+          crossing = true;
+          elkPos = await placeWithOutside(elkChildren, edges, outside);
+        } else {
+          elkPos = await runElk(elkChildren, edges, opts);
+        }
 
         // 2) Seed the pinned rects as obstacles → push ELK-placed nodes away by AABB in document order (R36).
         const placed: Rect[] = pinned.map((c) => {
@@ -555,20 +625,33 @@ export async function layout(
     return { rects, autoPositioned, crossing };
   };
 
-  // The first pass gets the outside partners' positions; a second runs only when an auto-placed box
-  // connects outside its container.
   // The first pass gets the outside partners' positions, and if any auto-placed box connects outside
   // its container, it lays out again using those positions. Laying out again also shifts the outer
-  // positions slightly, so this repeats until the result stops changing. Measured: it stopped on the
-  // 3rd or 4th pass (16 to 47 nodes, 40 to 80ms in total); the upper bound guards against oscillation.
+  // positions slightly, so this repeats until the result stops changing. Measured: it mostly stops on
+  // the 3rd or 4th pass. In a dense diagram two groups can keep reordering each other, and then the
+  // pass where the repetition is cut off is arbitrary, so the easiest one to read is taken instead.
   const first = await runPass(null);
   let final = first;
   if (first.crossing) {
-    for (let pass = 2; pass <= MAX_PASSES; pass++) {
+    const tried: (typeof first)[] = [];
+    let settled = false;
+    for (let pass = 2; pass <= MAX_PASSES && !settled; pass++) {
       const next = await runPass(final.rects);
-      const settled = sameRects(next.rects, final.rects);
+      settled = sameRects(next.rects, final.rects);
       final = next;
-      if (settled) break;
+      // A pass depends only on the previous rects, so a repeat means the rest would repeat too.
+      if (!settled && tried.some((t) => sameRects(t.rects, next.rects))) break;
+      tried.push(next);
+    }
+    if (!settled) {
+      let best = Infinity;
+      for (const t of tried) {
+        const cost = readingCost(model, t.rects);
+        if (cost < best) {
+          best = cost;
+          final = t;
+        }
+      }
     }
   }
   return { rects: final.rects, contentBounds: boundsOf(final.rects), autoPositioned: final.autoPositioned };

@@ -17,6 +17,7 @@ import type { Scene, SceneNode, StyleOverride, HeaderDef } from "@archflow/core"
 
 /** Same shape as the builder in `export.test.ts`: fills in all of the frozen types. */
 const mkStyle = (): Required<StyleOverride> => ({
+  shape: "rect",
   fill: "#ffffff",
   stroke: "#b9c6da",
   strokeWidth: 1.5,

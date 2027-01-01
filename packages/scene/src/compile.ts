@@ -14,11 +14,11 @@ import type {
   Rect,
 } from "@archflow/core";
 // Outside header band height: coordinates, render and bounds use the same function (#40).
-import { headerHeight } from "@archflow/core";
+import { edgeLabelRect, headerHeight } from "@archflow/core";
 import { straightRouter } from "./router.js";
 import { computeCollapsed, computeCollapseHidden, computeManualHidden } from "./collapse.js";
 import { computeProjection } from "./projection.js";
-import { compileNodes } from "./nodes.js";
+import { compileNodes, labelObstacles } from "./nodes.js";
 import { compileEdges } from "./edges.js";
 import { unionRect } from "./geometry.js";
 
@@ -85,10 +85,13 @@ export function compile(
   const obstacleRects: { id: NodeId; rect: Rect }[] = [];
   for (const n of nodes) if (!structureHidden.has(n.id)) obstacleRects.push({ id: n.id, rect: n.rect });
 
+  const labelScene = labelObstacles(nodes.filter((n) => !structureHidden.has(n.id)), model.fontSize);
+
   const edges = compileEdges(model, {
     isHidden: (id) => structureHidden.has(id),
     rectOf,
     obstacleRects,
+    labelScene,
     focusEdges: projection ? projection.focusEdges : null,
     othersHide,
     highlightOn,
@@ -96,7 +99,7 @@ export function compile(
     router,
   });
 
-  // ── bounds: visible node rects + visible edge points + outside header bands ──
+  // ── bounds: visible node rects + visible edge points and labels + outside header bands ──
   //
   // 02-boxmodel §8 (S8-C) states: *"`outside` has content offset 0, but **the export bounds must be
   // computed as border-box ∪ the outside label rect**"*. Taking only the union of border-boxes leaves
@@ -121,7 +124,17 @@ export function compile(
     }
   }
   const edgePoints: Vec2[] = [];
-  for (const e of edges) for (const p of e.points) edgePoints.push(p);
+  for (const e of edges) {
+    for (const p of e.points) edgePoints.push(p);
+    // A label beside the outermost line, or wider than what is around it, sticks out. Its width is an
+    // estimate with decimals, so the picture is enlarged to whole px.
+    const label = edgeLabelRect(e, model.fontSize);
+    if (label) {
+      const x = Math.floor(label.x);
+      const y = Math.floor(label.y);
+      visRects.push({ x, y, w: Math.ceil(label.x + label.w) - x, h: Math.ceil(label.y + label.h) - y });
+    }
+  }
   const bounds = unionRect(visRects, edgePoints);
 
   return { nodes, edges, bounds, revision: 0 };

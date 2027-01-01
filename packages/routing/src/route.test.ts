@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { getSmoothStepPath, getStraightPath, getBezierPath, Position } from "@xyflow/system";
-import type { Rect, RouteInput } from "@archflow/core";
+import { roundedOrthogonalPath, type Rect, type RouteInput, type Vec2 } from "@archflow/core";
 import {
   route,
   routeOrthogonal,
@@ -91,6 +91,26 @@ describe("route() mode dispatch", () => {
     expect(route(input(R(0, 0, 100, 50), R(300, 220, 120, 60), "bezier")).svgPath).toBe(
       routeBezier(DIAG).svgPath,
     );
+  });
+});
+
+describe("cornerRadius: which paths the caller may move", () => {
+  const far = { source: R(0, 0, 100, 50), target: R(300, 220, 120, 60) };
+  it("set for free orthogonal paths, and redrawing them with it keeps the corners", () => {
+    for (const obstacles of [[], [R(60, 90, 300, 60)]]) {
+      const out = route({ ...input(far.source, far.target, "orthogonal"), obstacles });
+      expect(out.cornerRadius).toBeGreaterThan(0);
+      expect(polylineFromStepPath(roundedOrthogonalPath(out.points, out.cornerRadius!))).toEqual(
+        polylineFromStepPath(out.svgPath),
+      );
+    }
+  });
+  it("absent for shapes the user chose", () => {
+    const at = (routing: "orthogonal" | "straight" | "bezier", waypoints: Vec2[]) =>
+      route({ ...input(far.source, far.target, routing), waypoints }).cornerRadius;
+    expect(at("straight", [])).toBeUndefined();
+    expect(at("bezier", [])).toBeUndefined();
+    expect(at("orthogonal", [{ x: 200, y: 100 }])).toBeUndefined();
   });
 });
 
@@ -241,6 +261,7 @@ describe("golden: svgPath snapshots of representative placements", () => {
   it("full orthogonal output (points/sides/labelAnchor)", () => {
     expect(routeOrthogonal(DIAG)).toMatchInlineSnapshot(`
       {
+        "cornerRadius": 14,
         "labelAnchor": {
           "x": 201.55555555555554,
           "y": 135,

@@ -4,7 +4,7 @@
  * resolve is inside core and the others depend on core, so this is the only shared place (the same
  * reason as `header.ts`).
  */
-import type { Rect, SceneEdge, Vec2 } from "./types.js";
+import type { Rect, SceneEdge, Size, Vec2 } from "./types.js";
 
 /** Left and right padding inside a leaf label. The render uses `availW = w - NODE_PAD * 2`. */
 export const NODE_PAD = 10;
@@ -63,18 +63,21 @@ export function edgeLabelAnchor(e: SceneEdge): Vec2 | undefined {
 export const EDGE_LABEL_PAD_X = 8;
 export const EDGE_LABEL_PAD_Y = 3;
 
+/** Size of the edge label background: text width estimate + side padding, fontSize + vertical padding. */
+export function edgeLabelSize(label: string, fontSize: number): Size {
+  return { w: estimateTextWidth(label, fontSize) + EDGE_LABEL_PAD_X * 2, h: fontSize + EDGE_LABEL_PAD_Y * 2 };
+}
+
 /**
- * Edge label background rectangle (width = text width estimate + side padding, height = fontSize +
- * vertical padding). Export rendering (`svg.ts`) draws this box and layout diagnostics (W404) measure
- * overlap with it, so they must use the same formula. The text is centered with its baseline at
- * `anchor.y + 0.3em`.
+ * Edge label background rectangle. Export rendering (`svg.ts`) draws this box, label placement in scene
+ * looks for room for it and layout diagnostics (W404) measure overlap with it, so they must use the same
+ * formula. The text is centered with its baseline at `anchor.y + 0.3em`.
  */
 export function edgeLabelRect(e: SceneEdge, fontSize: number): Rect | undefined {
   if (!e.label) return undefined;
   const anchor = edgeLabelAnchor(e);
   if (!anchor) return undefined;
-  const w = estimateTextWidth(e.label, fontSize) + EDGE_LABEL_PAD_X * 2;
-  const h = fontSize + EDGE_LABEL_PAD_Y * 2;
+  const { w, h } = edgeLabelSize(e.label, fontSize);
   return { x: anchor.x - w / 2, y: anchor.y - h / 2, w, h };
 }
 

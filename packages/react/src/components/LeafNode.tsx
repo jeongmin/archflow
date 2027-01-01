@@ -3,16 +3,20 @@
  * settles everything). There is no jsdom, so rendering is not unit tested (by design).
  */
 import { memo } from "react";
-import { ACCENT } from "@archflow/core";
+import { ACCENT, isCylinder } from "@archflow/core";
 import type { NodeProps } from "@xyflow/react";
 import { getIconDataUri } from "@archflow/icons";
 import type { ArchNode } from "../toReactFlow.js";
+import { borderWidth, boxShadow } from "../nodeLook.js";
+import { CylinderBody, cylinderRootStyle } from "./CylinderBody.js";
+import { LeafOutline } from "./LeafOutline.js";
 import { FloatingHandles } from "./handles.js";
 import { NodeResizeHandles } from "./resizer.js";
 
 function LeafNodeImpl({ data, selected }: NodeProps<ArchNode>) {
-  const { style, label, sublabel, endpoint, icon, dimmed, highlighted, resize } = data;
+  const { style, label, sublabel, endpoint, icon, dimmed, resize } = data;
   const opacity = dimmed ? Math.min(style.opacity, 0.4) : style.opacity;
+  const cylinder = isCylinder(data);
 
   return (
     <div
@@ -27,13 +31,10 @@ function LeafNodeImpl({ data, selected }: NodeProps<ArchNode>) {
         gap: 2,
         padding: "8px 12px",
         background: style.fill,
-        border: `${highlighted ? style.strokeWidth + 1.5 : style.strokeWidth}px solid ${style.stroke}`,
+        // Only reserves the room: LeafOutline draws the line.
+        border: `${borderWidth(data)}px solid transparent`,
         borderRadius: style.radius,
-        boxShadow: highlighted
-          ? `0 0 0 3px ${style.stroke}55`
-          : style.shadow
-            ? "0 1px 4px rgba(0,0,0,.15)"
-            : undefined,
+        boxShadow: boxShadow(data),
         opacity,
         color: style.textColor,
         overflow: "hidden",
@@ -43,8 +44,11 @@ function LeafNodeImpl({ data, selected }: NodeProps<ArchNode>) {
         // says what the group is. Single selection stays 2px.
         outline: selected ? `${data.multi === true ? 1 : 2}px solid ${ACCENT.base}` : undefined,
         outlineOffset: 1,
+        // Same root and content: only the CSS box gives way to the drawn body.
+        ...(cylinder ? cylinderRootStyle(data) : undefined),
       }}
     >
+      {cylinder ? <CylinderBody data={data} selected={selected === true} /> : <LeafOutline data={data} />}
       <FloatingHandles />
       <NodeResizeHandles resize={resize} selected={selected} />
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>

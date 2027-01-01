@@ -88,3 +88,23 @@ describe("runCheck", () => {
     expect(r.exitCode).toBe(2);
   });
 });
+
+// The comparison scenario is where these defects were first seen by eye. A routing or layout change
+// that removes them should update this test, after looking at the picture.
+describe("runCheck: line defects of the comparison scenario", () => {
+  // This file is where the overlapped lines were first found by eye. The separation pass removes them,
+  // so the diagnostic staying silent here is the end-to-end check that both halves agree.
+  it("reports no overlapped lines", async () => {
+    const src = readFileSync(new URL("../../../evals/compare/scenario/trade.arch.yaml", import.meta.url), "utf8");
+    const codes = (await runCheck(src)).diagnostics.map((d) => d.code);
+    expect(codes).not.toContain("W410");
+  });
+
+  // Same check for labels, which used to lie on boxes and under foreign lines in both files.
+  it.each(["trade", "trade-first"])("%s: no label on a box, on another label or under a foreign line", async (name) => {
+    const src = readFileSync(new URL(`../../../evals/compare/scenario/${name}.arch.yaml`, import.meta.url), "utf8");
+    const codes = (await runCheck(src)).diagnostics.map((d) => d.code);
+    expect(codes).not.toContain("W404");
+    expect(codes).not.toContain("W409");
+  });
+});
