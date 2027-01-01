@@ -2466,3 +2466,16 @@ The router puts a label in the middle of its edge and knows nothing else, so lab
 | Regression test | `packages/cli/src/labelPlacement.test.ts` | Every fixture, example and scenario: no W404/W409, clean labels unmoved, labels near their edge and inside the picture |
 
 The exporter draws edge labels at the default text size even when the document sets `theme.fontSize`, while lint and placement use the size of the document. That difference is older than this change.
+
+## 2027-01-01 — The canvas draws leaf text as the export does
+
+The two renderers laid the content of a leaf out on their own: the canvas put the label on the left next to its icon in HTML and cut a long one off with an ellipsis, the export centered it under an icon in the corner and squeezed a long one. The same document looked different in the editor and in the exported picture.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Shared geometry | `packages/core/src/leafContent.ts` | `leafContent` gives the icon corner and the centered lines (label, sublabel, endpoint), also below the cap of a cylinder. `textOverflows` decides when a line is squeezed |
+| Export | `packages/export/src/svg.ts` | Draws from `leafContent`. The SVG bytes did not change |
+| Canvas | `packages/react/src/components/LeafContent.tsx`, `LeafNode.tsx` | Draws the same lines in SVG. A squeezed line is shown in full in the tooltip of the box |
+| Sizes | `ContainerNode.tsx`, `FloatingEdge.tsx` | Container titles and edge labels use the text size of the export (13px). They were 16px and 10px |
+
+This supersedes the 2026 decision to clip leaf labels on the canvas (backlog #48): a clipped label hid text that the exported picture showed. Container titles are still clipped with an ellipsis on the canvas and squeezed in the export.

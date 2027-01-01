@@ -26,7 +26,10 @@ import {
   edgeLabelRect,
   isCylinder,
   isInvisible,
+  leafContent,
+  nodeIcon,
   nodeShadow,
+  textOverflows,
   trimEdgePath,
 } from "@archflow/core";
 import { getIconDataUri } from "@archflow/icons";
@@ -200,7 +203,7 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
       `/>`,
   );
 
-  const icon = n.icon ?? (st.icon || undefined);
+  const icon = nodeIcon(n);
   const insideHeader =
     n.isContainer && !!n.header && n.header.show && n.header.place === "inside";
   const outsideHeader =
@@ -254,27 +257,11 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
       headerText(n.label, n.header!.align, r.x, r.x, r.w, r.y - 6, st.textColor, theme.fontSize),
     );
   } else {
-    // Leaf (or a container without a header): centered label (+ sublabel)
-    const cx = r.x + r.w / 2;
-    // On a cylinder the content belongs to the body, so everything moves below the cap.
-    const cap = cylinder ? cylinderCapRadius(r.w, r.h) : 0;
-    // The bottom edge curves up towards the sides, where the ends of a long endpoint are.
-    const endpointY = r.y + r.h - 6 - cap / 3;
-    const cy = r.y + r.h / 2 + (cylinder ? cylinderTextShift(n, cap, theme.fontSize, endpointY) : 0);
-    // Leaves have the same problem: the box width is the constant `defaultSize` and knows nothing of the
-    // label length (layout does not measure text). Fixing only headers leaves the overflow on leaves.
-    const availW = r.w - NODE_PAD * 2;
-    if (icon) parts.push(renderIcon(icon, r.x + 8, r.y + (cylinder ? cap * 2 + 2 : 8)));
-    if (n.sublabel) {
-      parts.push(text(n.label, cx, cy - theme.fontSize * 0.15, "middle", st.textColor, theme.fontSize, 600, availW));
-      parts.push(
-        text(n.sublabel, cx, cy + theme.fontSize * 1.05, "middle", st.subColor, theme.fontSize - 2, 400, availW),
-      );
-    } else {
-      parts.push(text(n.label, cx, cy + theme.fontSize * 0.35, "middle", st.textColor, theme.fontSize, 600, availW));
-    }
-    if (n.endpoint) {
-      parts.push(text(n.endpoint, cx, endpointY, "middle", st.subColor, theme.fontSize - 3, 400, availW));
+    // Leaf (or a container without a header): the geometry the canvas draws too.
+    const content = leafContent(n, theme.fontSize);
+    if (icon && content.icon) parts.push(renderIcon(icon, content.icon.x, content.icon.y));
+    for (const l of content.lines) {
+      parts.push(text(l.text, l.x, l.y, "middle", l.color, l.size, l.weight, l.maxWidth));
     }
   }
 
@@ -285,17 +272,6 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
 
   const opAttr = op !== 1 ? ` opacity="${num(op)}"` : "";
   return `<g class="af-node" data-id="${escAttr(n.id)}"${opAttr}>${parts.join("")}</g>`;
-}
-
-/**
- * How far the label block of a cylinder moves down. The body under the cap is centered one cap radius
- * below the center of the box; an endpoint line at the bottom takes that room back when it is scarce.
- */
-function cylinderTextShift(n: SceneNode, cap: number, fs: number, endpointY: number): number {
-  if (!n.endpoint) return cap;
-  const lastBaseline = n.rect.y + n.rect.h / 2 + fs * (n.sublabel ? 1.05 : 0.35);
-  const endpointTop = endpointY - (fs - 3) * 0.75;
-  return Math.min(cap, endpointTop - 5 - lastBaseline);
 }
 
 function renderIcon(icon: string, x: number, y: number): string {
@@ -350,9 +326,9 @@ function headerText(
  * With `maxWidth`, leaves fitting to the renderer via `textLength` **only when the text overflows**
  * (backlog #48, decision (c)).
  *
- * Why not clip: static SVG has no tooltip, so **there is no way to read clipped text**. On the
- * canvas, clip + tooltip is right (interactive), while export should show the full text even if
- * squeezed. That is why the two renderers treat the same overflow differently.
+ * Why not clip: static SVG has no tooltip, so **there is no way to read clipped text**. The canvas
+ * squeezes leaf text the same way (`leafContent` in core), so that the editor shows what the export
+ * will; only container headers are still clipped there.
  *
  * Why conditional: `textLength` forces an **exact** advance width, so adding it to a short label
  * **stretches** the text to fill the box. So overflow is judged by the estimate
@@ -370,7 +346,7 @@ function text(
   maxWidth?: number,
 ): string {
   const fit =
-    maxWidth !== undefined && maxWidth > 0 && estimateTextWidth(s, fs) > maxWidth
+    maxWidth !== undefined && textOverflows(s, fs, maxWidth)
       ? ` textLength="${num(maxWidth)}" lengthAdjust="spacingAndGlyphs"`
       : "";
   return (

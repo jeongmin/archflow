@@ -14,6 +14,8 @@ export * from "./header.js";
 // Label text width estimate and padding, shared by automatic width, export and lint.
 export * from "./text.js";
 export * from "./shape.js";
+// Leaf content geometry, shared by export and canvas.
+export * from "./leafContent.js";
 // Label tag colors derived from the line color, shared by export and canvas.
 export * from "./color.js";
 // Arrowhead shapes and the shortened line under them, shared by export and canvas.

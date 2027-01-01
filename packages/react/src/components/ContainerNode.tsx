@@ -10,7 +10,7 @@ import type { ArchNode } from "../toReactFlow.js";
 import { pointerEventsFor } from "../hitModel.js";
 import { headerFlexAxes } from "../headerLayout.js";
 import { borderWidth, boxShadow } from "../nodeLook.js";
-import { ACCENT, HEADER_LINE_H, headerHeight } from "@archflow/core";
+import { ACCENT, DEFAULT_THEME, HEADER_LINE_H, headerHeight } from "@archflow/core";
 import { FloatingHandles } from "./handles.js";
 import { NodeResizeHandles } from "./resizer.js";
 
@@ -30,7 +30,7 @@ const BORDER_WIDTH = 8;
  * > dependency would pull elkjs into the elk-free bundle, so it is still forbidden.
  */
 
-/** Common single-line truncation style, as in `LeafNode` labels. `minWidth: 0` is required in flex. */
+/** Single-line truncation style of the header texts. `minWidth: 0` is required in flex. */
 const clip: React.CSSProperties = {
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -141,6 +141,8 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
             // defense and this is the last.
             overflow: "hidden",
             padding: "0 10px",
+            // The sizes and colors of the exporter, which ignores `theme.fontSize` too.
+            fontSize: DEFAULT_THEME.fontSize,
             fontWeight: 600,
             color: style.textColor,
             background: style.headerFill,
@@ -157,7 +159,7 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
           {/*
             The first line must take exactly HEADER_LINE_H so the label sits where it does without a sublabel.
 
-            **Long labels are truncated** (backlog #48), as `LeafNode` does for leaf labels. Without it a long
+            **Long labels are truncated** (backlog #48). Without it a long
             label wraps, spills over the band and **covers the first child** (measured: scrollHeight 28 → 42,
             intrusion into the child confirmed). §8 says header/child overlap (S8-A) is "impossible in the
             coordinate system", but that promise breaks if the coordinates leave the band empty and **the
@@ -172,7 +174,14 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
           {sublabel !== undefined && (
             <span
               className="af-container-sublabel"
-              style={{ ...clip, lineHeight: 1, fontWeight: 400, fontSize: "0.85em", opacity: 0.75, textAlign: axes.textAlign }}
+              style={{
+                ...clip,
+                lineHeight: 1,
+                fontWeight: 400,
+                fontSize: DEFAULT_THEME.fontSize - 2,
+                color: style.subColor,
+                textAlign: axes.textAlign,
+              }}
               title={sublabel}
             >
               {sublabel}

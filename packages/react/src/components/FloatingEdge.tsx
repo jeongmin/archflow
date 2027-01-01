@@ -130,7 +130,8 @@ function FloatingEdgeImpl({ id, data, style, markerEnd: markerEndProp, selected 
             x={anchor.x}
             y={anchor.y}
             label={label}
-            labelStyle={{ fill: tag.text, fontWeight: EDGE_LABEL_TAG.fontWeight }}
+            // The size the exporter draws and label placement reserves: the default of RF is 10px.
+            labelStyle={{ fill: tag.text, fontWeight: EDGE_LABEL_TAG.fontWeight, fontSize: DEFAULT_THEME.fontSize }}
             labelBgStyle={{ fill: EDGE_LABEL_TAG.fill, stroke: tag.border, strokeWidth: 1 }}
             labelBgPadding={[EDGE_LABEL_PAD_X, EDGE_LABEL_PAD_Y]}
             labelBgBorderRadius={LABEL_RADIUS}

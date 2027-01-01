@@ -4,15 +4,12 @@
  * SVG exporter uses too.
  */
 import type { CSSProperties } from "react";
-import { ACCENT, cylinderCapRadius, cylinderOutlinePath, cylinderPath, normalizeDash } from "@archflow/core";
+import { ACCENT, cylinderOutlinePath, cylinderPath, normalizeDash } from "@archflow/core";
 import type { ArchNodeData } from "../toReactFlow.js";
 import { RING_ALPHA, RING_WIDTH, borderWidth, dropShadow, ringColor } from "../nodeLook.js";
 
 /** Overrides for the leaf root: the CSS box goes away and the content moves below the cap. */
-export function cylinderRootStyle(data: ArchNodeData): CSSProperties {
-  const { w, h } = data.rect;
-  const border = borderWidth(data);
-  // The border is drawn, not CSS, so its width joins the padding.
+export function cylinderRootStyle(): CSSProperties {
   return {
     background: undefined,
     border: undefined,
@@ -20,9 +17,6 @@ export function cylinderRootStyle(data: ArchNodeData): CSSProperties {
     boxShadow: undefined,
     outline: undefined,
     outlineOffset: undefined,
-    // Content taller than the body must not spill upwards over the cap.
-    justifyContent: "safe center",
-    padding: `${cylinderCapRadius(w, h) * 2 + border + 2}px ${border + 12}px ${border + 2}px`,
   };
 }
 
