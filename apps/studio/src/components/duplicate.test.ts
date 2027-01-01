@@ -60,26 +60,26 @@ describe("planDuplicate", () => {
     const node = (plan.ops[0] as { node: NodeDef }).node;
     expect(node.id).toBe("svcs-2");
     const kids = node.children!.map((k) => k.id);
-    expect(kids).toEqual(["shop-2", "blog-2", "wiki-2", "chat-2"]);
+    expect(kids).toEqual(["series-2", "channels-2", "wishlist-2", "clips-2"]);
     // No original id remains anywhere in the copy: if one did, it would be E202.
     const all = JSON.stringify(node);
-    for (const orig of ["\"shop\"", "\"blog\"", "\"wiki\"", "\"chat\"", "\"svcs\""]) {
+    for (const orig of ["\"series\"", "\"channels\"", "\"wishlist\"", "\"clips\"", "\"svcs\""]) {
       expect(all.includes(orig), orig).toBe(false);
     }
   });
 
   it("duplicates **only the ancestor** when a descendant is also selected, as the subtree comes along", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const plan = planDuplicate({ model, scene, targets: nodes("svcs", "wiki"), toRelativeIn: idToRel });
+    const plan = planDuplicate({ model, scene, targets: nodes("svcs", "wishlist"), toRelativeIn: idToRel });
     expect(plan.ids).toEqual(["svcs-2"]);
     expect(plan.ops).toHaveLength(1);
   });
 
   it("puts a child of an auto parent (row) **right after the original, without a position**", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const src = model!.nodes.get("blog")!;
+    const src = model!.nodes.get("channels")!;
     expect(model!.nodes.get(src.parentId!)!.def.layout?.mode).toBe("row"); // Check the premise
-    const plan = planDuplicate({ model, scene, targets: nodes("blog"), toRelativeIn: idToRel });
+    const plan = planDuplicate({ model, scene, targets: nodes("channels"), toRelativeIn: idToRel });
     const op = plan.ops[0] as { node: NodeDef; index?: number; parentId: string | null };
     expect(op.node.position).toBeUndefined(); // W303: writing it would make a dead field
     expect(op.index).toBe(src.orderIndex + 1);
@@ -88,7 +88,7 @@ describe("planDuplicate", () => {
 
   it("skips edges and duplicates only the nodes in a mixed selection", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const targets: SelectionTarget[] = [{ kind: "node", id: "user" }, { kind: "edge", id: "user->vpn~0" }];
+    const targets: SelectionTarget[] = [{ kind: "node", id: "user" }, { kind: "edge", id: "user->waf~0" }];
     const plan = planDuplicate({ model, scene, targets, toRelativeIn: idToRel });
     expect(plan.ids).toEqual(["user-2"]);
     expect(plan.skippedEdges).toBe(1);
@@ -97,7 +97,7 @@ describe("planDuplicate", () => {
 
   it("emits no op and states the reason when only edges are selected", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const plan = planDuplicate({ model, scene, targets: [{ kind: "edge", id: "user->vpn~0" }], toRelativeIn: idToRel });
+    const plan = planDuplicate({ model, scene, targets: [{ kind: "edge", id: "user->waf~0" }], toRelativeIn: idToRel });
     expect(plan.ops).toEqual([]);
     expect(describeDuplicate(plan)).toContain("Edges cannot be duplicated");
   });
@@ -137,9 +137,9 @@ describe("planDuplicate", () => {
 
   it("assigns a new position from auto to free, or else ELK would place the copy somewhere", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    expect(model!.nodes.get("blog")!.def.position).toBeUndefined(); // Premise: the original has no position
+    expect(model!.nodes.get("channels")!.def.position).toBeUndefined(); // Premise: the original has no position
     const plan = planDuplicate({
-      model, scene, targets: nodes("blog"), parentId: null, at: { x: 500, y: 600 }, toRelativeIn: idToRel,
+      model, scene, targets: nodes("channels"), parentId: null, at: { x: 500, y: 600 }, toRelativeIn: idToRel,
     });
     expect((plan.ops[0] as { node: NodeDef }).node.position).toEqual({ x: 500, y: 600 });
   });
@@ -159,8 +159,8 @@ describe("planDuplicate", () => {
 
   it("assigns non-clashing ids when duplicating several at once", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const plan = planDuplicate({ model, scene, targets: nodes("user", "vpn"), toRelativeIn: idToRel });
-    expect(plan.ids).toEqual(["user-2", "vpn-2"]);
+    const plan = planDuplicate({ model, scene, targets: nodes("user", "waf"), toRelativeIn: idToRel });
+    expect(plan.ids).toEqual(["user-2", "waf-2"]);
     expect(new Set(plan.ids).size).toBe(2);
     expect(describeDuplicate(plan)).toBe("Duplicated 2 nodes");
   });
@@ -174,7 +174,7 @@ describe("planDuplicate", () => {
   it("level points to the original's parent, a value the copy's id cannot provide", async () => {
     const { model, scene } = await storeOf(fixtureSource);
     // A node inside an auto parent
-    expect(planDuplicate({ model, scene, targets: nodes("blog"), toRelativeIn: idToRel }).level).toBe("svcs");
+    expect(planDuplicate({ model, scene, targets: nodes("channels"), toRelativeIn: idToRel }).level).toBe("svcs");
     // A top-level free node
     expect(planDuplicate({ model, scene, targets: nodes("user"), toRelativeIn: idToRel }).level).toBeNull();
     // A nested container
@@ -210,7 +210,7 @@ describe("the duplication result is a valid document", () => {
     const after = store.getState();
     expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     expect(after.model!.nodes.has("svcs-2")).toBe(true);
-    expect(after.model!.nodes.has("wiki-2")).toBe(true);
+    expect(after.model!.nodes.has("wishlist-2")).toBe(true);
   });
 
   it("keeps producing new ids when **duplicating twice in a row**", async () => {

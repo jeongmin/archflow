@@ -262,20 +262,20 @@ describe("planWaypointCommit: the commit creates the precondition", () => {
 
   it("auto layout edges in the fixtures become valid after commit, baking ancestor levels too (#58)", async () => {
     const s = await loaded(FIXTURE);
-    expect(endpointIsLoose(s.getState().model!, "crm")).toBe(true);
+    expect(endpointIsLoose(s.getState().model!, "encoder")).toBe(true);
     const plan = planWaypointCommit({
       model: s.getState().model,
       scene: s.getState().scene,
       writable: s.getState().writableNodes,
-      edgeId: "crm->rds~0",
+      edgeId: "encoder->rds~0",
       waypoints: [{ x: 500, y: 900 }],
       toRelativeIn: rel(s),
     });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     expect(await s.dispatch(plan.ops)).toBe(true);
-    expect(endpointIsLoose(s.getState().model!, "crm")).toBe(false);
-    const edge = s.getState().scene!.edges.find((e) => e.id === "crm->rds~0")!;
+    expect(endpointIsLoose(s.getState().model!, "encoder")).toBe(false);
+    const edge = s.getState().scene!.edges.find((e) => e.id === "encoder->rds~0")!;
     expect(edge.waypoints).toEqual([{ x: 500, y: 900 }]);
     expect(diagsOf(s.getState().source).filter((x) => x.code === "W308")).toEqual([]);
   });
@@ -286,7 +286,7 @@ describe("planWaypointCommit: the commit creates the precondition", () => {
       model: s.getState().model,
       scene: s.getState().scene,
       writable: s.getState().writableNodes,
-      edgeId: "crm->rds~0",
+      edgeId: "encoder->rds~0",
       waypoints: [{ x: 500, y: 900 }],
       toRelativeIn: rel(s),
     });
@@ -296,9 +296,9 @@ describe("planWaypointCommit: the commit creates the precondition", () => {
     // Besides the two endpoints, their siblings and ancestor levels must be baked too. Otherwise ELK
     // re-places the rest and the waypoint just placed points at the wrong spot (see the measured table
     // at the top of `alignment.ts`).
-    expect(pinned).toContain("crm");
+    expect(pinned).toContain("encoder");
     expect(pinned.length).toBeGreaterThan(2);
-    for (const sibling of ["app-server", "crm-server", "llm-path"]) expect(pinned).toContain(sibling);
+    for (const sibling of ["app-server", "encoder-host", "live-captions"]) expect(pinned).toContain(sibling);
   });
 
   it("a single undo reverts the bake as well: one array is one entry", async () => {
@@ -308,7 +308,7 @@ describe("planWaypointCommit: the commit creates the precondition", () => {
       model: s.getState().model,
       scene: s.getState().scene,
       writable: s.getState().writableNodes,
-      edgeId: "crm->rds~0",
+      edgeId: "encoder->rds~0",
       waypoints: [{ x: 500, y: 900 }],
       toRelativeIn: rel(s),
     });

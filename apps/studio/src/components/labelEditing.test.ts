@@ -54,7 +54,7 @@ describe("labelEditScope: eligibility differs by path", () => {
   it("a container is editable with F2, which §9.1 assigns without conditions", () => {
     const r = scopeOf("svcs", "f2");
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.initial).toBe("Services (SSO session auth)");
+    if (r.ok) expect(r.initial).toBe("Services (signed-in session)");
   });
 
   it("the container made by Mod+G is immediately editable too (§4.2:587)", () => {
@@ -62,8 +62,8 @@ describe("labelEditScope: eligibility differs by path", () => {
   });
 
   it("a node without a label starts as an empty string, with the placeholder showing the id", () => {
-    // `blog` has no label in the fixture (`{id: blog, variant: service}`).
-    const r = scopeOf("blog", "dblclick");
+    // `channels` has no label in the fixture (`{id: channels, variant: service}`).
+    const r = scopeOf("channels", "dblclick");
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.initial).toBe("");
   });
@@ -85,7 +85,7 @@ describe("labelEditScope: eligibility differs by path", () => {
     const r = labelEditScope({
       model: s2.getState().model,
       scene: s2.getState().scene,
-      nodeId: "blog",
+      nodeId: "channels",
       entry: "f2",
     });
     expect(r.ok).toBe(false);
@@ -115,12 +115,12 @@ describe("planLabelCommit: the same value rules as the inspector", () => {
   });
 
   it("committing an empty value to a label-less node emits no op, as there is nothing to delete", () => {
-    expect(planLabelCommit({ model, nodeId: "blog", next: "   " })).toEqual([]);
+    expect(planLabelCommit({ model, nodeId: "channels", next: "   " })).toEqual([]);
   });
 
   it("giving a value to a label-less node creates the field", () => {
-    expect(planLabelCommit({ model, nodeId: "blog", next: "Magazine" })).toEqual([
-      { op: "node.set", id: "blog", field: "label", value: "Magazine" },
+    expect(planLabelCommit({ model, nodeId: "channels", next: "Live TV" })).toEqual([
+      { op: "node.set", id: "channels", field: "label", value: "Live TV" },
     ]);
   });
 

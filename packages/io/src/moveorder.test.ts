@@ -49,18 +49,18 @@ const coreOrder = (id: string, parentId: string | null, index?: number): string[
 
 describe("node.move: reordering within the same parent preserves formatting", () => {
   // The 4 children of `svcs` in the fixture are **flow maps with alignment spaces**:
-  //   - {id: blog,  variant: service}
+  //   - {id: channels,  variant: service}
   // Re-serializing loses those spaces and the flow notation.
   it("the source text of the moved item survives character for character", () => {
-    const line = src.split("\n").find((l) => l.includes("id: shop"))!;
-    expect(line).toContain("{id: shop"); // premise: it is a one-line flow map
-    const out = move(src, "shop", "svcs", 2);
+    const line = src.split("\n").find((l) => l.includes("id: series"))!;
+    expect(line).toContain("{id: series"); // premise: it is a one-line flow map
+    const out = move(src, "series", "svcs", 2);
     expect(out.split("\n").some((l) => l === line)).toBe(true);
   });
 
   it("the alignment spaces of the siblings are unchanged too", () => {
-    const out = move(src, "shop", "svcs", 2);
-    for (const id of ["blog", "wiki", "chat"]) {
+    const out = move(src, "series", "svcs", 2);
+    for (const id of ["channels", "wishlist", "clips"]) {
       const before = src.split("\n").find((l) => l.includes(`id: ${id}`))!;
       expect(out.split("\n").some((l) => l === before), id).toBe(true);
     }
@@ -68,58 +68,58 @@ describe("node.move: reordering within the same parent preserves formatting", ()
 
   it("the order matches core: index is relative to the list after removal", () => {
     for (const [id, index] of [
-      ["shop", 2],
-      ["shop", 3],
-      ["chat", 0],
-      ["chat", 1],
-      ["blog", 2],
+      ["series", 2],
+      ["series", 3],
+      ["clips", 0],
+      ["clips", 1],
+      ["channels", 2],
     ] as [string, number][]) {
       const out = move(src, id, "svcs", index);
       expect(childIds(out, "svcs"), `${id}→${index}`).toEqual(coreOrder(id, "svcs", index));
     }
   });
 
-  it("actual order: move(shop, 2) comes after blog and wiki", () => {
-    expect(childIds(move(src, "shop", "svcs", 2), "svcs")).toEqual([
-      "blog",
-      "wiki",
-      "shop",
-      "chat",
+  it("actual order: move(series, 2) comes after channels and wishlist", () => {
+    expect(childIds(move(src, "series", "svcs", 2), "svcs")).toEqual([
+      "channels",
+      "wishlist",
+      "series",
+      "clips",
     ]);
   });
 
   it("omitting index goes to the end", () => {
-    expect(childIds(move(src, "shop", "svcs"), "svcs")).toEqual([
-      "blog",
-      "wiki",
-      "chat",
-      "shop",
+    expect(childIds(move(src, "series", "svcs"), "svcs")).toEqual([
+      "channels",
+      "wishlist",
+      "clips",
+      "series",
     ]);
   });
 
   // This is the core of P6: undoing must give **the same bytes**.
   it("the round trip is byte-identical", () => {
-    // Moving shop to 2 gives [blog, wiki, shop, chat].
-    // To undo: before position 0 of the list after removal [blog, wiki, chat] = index 0.
-    const moved = move(src, "shop", "svcs", 2);
+    // Moving series to 2 gives [channels, wishlist, series, clips].
+    // To undo: before position 0 of the list after removal [channels, wishlist, clips] = index 0.
+    const moved = move(src, "series", "svcs", 2);
     expect(moved).not.toBe(src);
-    expect(move(moved, "shop", "svcs", 0)).toBe(src);
+    expect(move(moved, "series", "svcs", 0)).toBe(src);
   });
 
   it("a move to the same place does not touch the bytes", () => {
-    // shop is at 0. Before position 0 in the list after removal = same place.
-    expect(move(src, "shop", "svcs", 0)).toBe(src);
+    // series is at 0. Before position 0 in the list after removal = same place.
+    expect(move(src, "series", "svcs", 0)).toBe(src);
   });
 
   it("a first ↔ last round trip is byte-identical too", () => {
-    const toEnd = move(src, "shop", "svcs", 3);
-    expect(childIds(toEnd, "svcs")).toEqual(["blog", "wiki", "chat", "shop"]);
-    expect(move(toEnd, "shop", "svcs", 0)).toBe(src);
+    const toEnd = move(src, "series", "svcs", 3);
+    expect(childIds(toEnd, "svcs")).toEqual(["channels", "wishlist", "clips", "series"]);
+    expect(move(toEnd, "series", "svcs", 0)).toBe(src);
   });
 
   it("no change with 1 child: nowhere to move", () => {
-    // `crm-server` has 1 child (crm)
-    expect(move(src, "crm", "crm-server", 0)).toBe(src);
+    // `encoder-host` has 1 child (encoder)
+    expect(move(src, "encoder", "encoder-host", 0)).toBe(src);
   });
 
   it("an item with a comment moves together with its comment", () => {
@@ -144,9 +144,9 @@ nodes:
   });
 
   it("the order is right even when the parent changes", () => {
-    const out = move(src, "shop", "llm-path", 0);
-    expect(childIds(out, "llm-path")[0]).toBe("shop");
-    expect(childIds(out, "svcs")).toEqual(["blog", "wiki", "chat"]);
+    const out = move(src, "series", "live-captions", 0);
+    expect(childIds(out, "live-captions")[0]).toBe("series");
+    expect(childIds(out, "svcs")).toEqual(["channels", "wishlist", "clips"]);
   });
 });
 
@@ -160,12 +160,12 @@ nodes:
  */
 describe("node.move: changing the parent preserves formatting too", () => {
   it("the one source line survives with only its indentation changed", () => {
-    // svcs children have a 14-column dash, llm-path children a 10-column dash → outdent by 4
-    const out = move(src, "shop", "llm-path", 0);
-    const orig = src.split("\n").find((l) => l.includes("id: shop"))!;
-    const moved = out.split("\n").find((l) => l.includes("id: shop"))!;
+    // svcs children have a 14-column dash, live-captions children a 10-column dash → outdent by 4
+    const out = move(src, "series", "live-captions", 0);
+    const orig = src.split("\n").find((l) => l.includes("id: series"))!;
+    const moved = out.split("\n").find((l) => l.includes("id: series"))!;
     expect(orig.trim()).toBe(moved.trim()); // the content is character for character
-    expect(moved).toContain("{id: shop"); // flow notation kept
+    expect(moved).toContain("{id: series"); // flow notation kept
     expect(moved.length).toBeLessThan(orig.length); // only the indentation shrank
   });
 

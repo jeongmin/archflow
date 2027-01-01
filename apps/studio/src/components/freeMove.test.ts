@@ -2,7 +2,7 @@
  * A position gesture rearranging the whole document: backlog #81 (03-ux §3.4, §4.4).
  *
  * It started from a user report: *"when I move one component, the rest get rearranged far too much."*
- * Measured (20px drag): `app-server` → 11 siblings shook, the `llm-path` subtree moved **902px**.
+ * Measured (20px drag): `app-server` → 11 siblings shook, the `live-captions` subtree moved **902px**.
  *
  * The oracle of this file is one thing: **"nothing moves except what was dragged"**. It is checked in
  * scene coordinates after dispatching to the real store: this is the kind of defect that shows only
@@ -66,7 +66,7 @@ describe("planFreeMove: nothing moves except what was dragged", () => {
     expect(await s.dispatch(plan.ops)).toBe(true);
 
     // The dragged node and **its descendants** move together (the subtree follows its parent).
-    const subtree = ["app-server", "nginx", "svcs", "shop", "blog", "wiki", "chat", "sso"];
+    const subtree = ["app-server", "nginx", "svcs", "series", "channels", "wishlist", "clips", "signin"];
     const worst = maxDriftExcept(before, rects(s), subtree);
     expect(worst, `${worst.id} shifted by ${worst.d}px`).toEqual({ id: "", d: 0 });
 
@@ -85,7 +85,7 @@ describe("planFreeMove: nothing moves except what was dragged", () => {
       field: "position",
       value: s.toRelativePosition("app-server", { x: cur.x + 20, y: cur.y + 20 }),
     });
-    const subtree = ["app-server", "nginx", "svcs", "shop", "blog", "wiki", "chat", "sso"];
+    const subtree = ["app-server", "nginx", "svcs", "series", "channels", "wishlist", "clips", "signin"];
     const worst = maxDriftExcept(before, rects(s), subtree);
     expect(worst.d).toBeGreaterThan(500);
   });
@@ -228,74 +228,74 @@ describe("planReparent: bakes both chains together", () => {
     });
     if (!plan.ok) return;
     const baked = plan.bake.ops.map((o) => (o as { id: string }).id);
-    for (const child of ["shop", "blog", "wiki", "chat"]) expect(baked).not.toContain(child);
+    for (const child of ["series", "channels", "wishlist", "clips"]) expect(baked).not.toContain(child);
   });
 
   /**
-   * These three are the oracle for reparenting. `sso` (no position) moves from `app-server` to `cloud`:
+   * These three are the oracle for reparenting. `signin` (no position) moves from `app-server` to `cloud`:
    * a layout where both **the level of the parent left** (the sibling `svcs` of `app-server`) and **the
-   * level of the parent entered** (the siblings `crm-server`, `llm-path`, `rds` in `cloud`) can shake.
+   * level of the parent entered** (the siblings `encoder-host`, `live-captions`, `rds` in `cloud`) can shake.
    */
   it("nothing but the moved node moves, checked with a real dispatch", async () => {
     const s = await loaded();
     const before = rects(s);
-    const cur = before.get("sso")!;
+    const cur = before.get("signin")!;
     const plan = planReparent({
-      model: M(s), scene: S(s), writable: W(s), nodeId: "sso", parentId: "cloud",
+      model: M(s), scene: S(s), writable: W(s), nodeId: "signin", parentId: "cloud",
       anchor: { x: cur.x, y: cur.y }, toRelativeIn: rel(s),
     });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     expect(await s.dispatch(plan.ops)).toBe(true);
-    const worst = maxDriftExcept(before, rects(s), ["sso"]);
+    const worst = maxDriftExcept(before, rects(s), ["signin"]);
     expect(worst, `${worst.id} shifted by ${worst.d}px`).toEqual({ id: "", d: 0 });
   });
 
   it("also bakes siblings at **the old parent's level**, which drift if only the new chain is baked", async () => {
     const s = await loaded();
-    const cur = rects(s).get("sso")!;
+    const cur = rects(s).get("signin")!;
     const plan = planReparent({
-      model: M(s), scene: S(s), writable: W(s), nodeId: "sso", parentId: "cloud",
+      model: M(s), scene: S(s), writable: W(s), nodeId: "signin", parentId: "cloud",
       anchor: { x: cur.x, y: cur.y }, toRelativeIn: rel(s),
     });
     if (!plan.ok) return;
     const baked = plan.bake.ops.map((o) => (o as { id: string }).id);
     expect(baked, "siblings at the level it left (app-server)").toContain("svcs");
-    expect(baked, "siblings at the level it entered (cloud)").toContain("crm-server");
+    expect(baked, "siblings at the level it entered (cloud)").toContain("encoder-host");
   });
 
   /**
    * In the tests above the new parent is an **ancestor** of the old one, so walking one chain happens to
-   * cover everything. This is the layout where the chains really split: moving `sso` (inside
-   * `app-server`) into the **sibling container** `crm-server`, the child `crm` of `crm-server` is **only
+   * cover everything. This is the layout where the chains really split: moving `signin` (inside
+   * `app-server`) into the **sibling container** `encoder-host`, the child `encoder` of `encoder-host` is **only
    * in the new chain**.
    */
-  it("when the chains split, both must be walked: walking one misses `crm`", async () => {
+  it("when the chains split, both must be walked: walking one misses `encoder`", async () => {
     const s = await loaded();
     const before = rects(s);
-    const cur = before.get("sso")!;
+    const cur = before.get("signin")!;
     const plan = planReparent({
-      model: M(s), scene: S(s), writable: W(s), nodeId: "sso", parentId: "crm-server",
+      model: M(s), scene: S(s), writable: W(s), nodeId: "signin", parentId: "encoder-host",
       anchor: { x: cur.x, y: cur.y }, toRelativeIn: rel(s),
     });
     expect(plan.ok, plan.ok ? "" : plan.message).toBe(true);
     if (!plan.ok) return;
     const baked = plan.bake.ops.map((o) => (o as { id: string }).id);
-    expect(baked, "siblings only on the new parent chain").toContain("crm");
+    expect(baked, "siblings only on the new parent chain").toContain("encoder");
     expect(baked, "siblings only on the old parent chain").toContain("svcs");
   });
 
   it("does not bake the moved node itself: the main op writes the position", async () => {
     const s = await loaded();
-    const cur = rects(s).get("sso")!;
+    const cur = rects(s).get("signin")!;
     const plan = planReparent({
-      model: M(s), scene: S(s), writable: W(s), nodeId: "sso", parentId: "cloud",
+      model: M(s), scene: S(s), writable: W(s), nodeId: "signin", parentId: "cloud",
       anchor: { x: cur.x, y: cur.y }, toRelativeIn: rel(s),
     });
     if (!plan.ok) return;
-    const mine = plan.ops.filter((o) => o.op === "node.set" && o.field === "position" && (o as { id: string }).id === "sso");
+    const mine = plan.ops.filter((o) => o.op === "node.set" && o.field === "position" && (o as { id: string }).id === "signin");
     expect(mine).toHaveLength(1);
-    expect(plan.bake.ops.map((o) => (o as { id: string }).id)).not.toContain("sso");
+    expect(plan.bake.ops.map((o) => (o as { id: string }).id)).not.toContain("signin");
   });
 
   it("without `scene` and `writable`, behaves as before with no bake", async () => {
@@ -320,7 +320,7 @@ describe("planCreationBake: creation also bakes siblings", () => {
     const bake = planCreationBake({ model: M(s), scene: S(s), writable: W(s), parentId: "svcs", toRelativeIn: rel(s) });
     const ids = bake.ops.map((o) => (o as { id: string }).id);
     // `svcs` itself (a child at an auto level) is not baked, but the free level above it is.
-    expect(ids).not.toContain("blog");
+    expect(ids).not.toContain("channels");
     expect(bake.bakedCount).toBeGreaterThan(0);
   });
 

@@ -2087,7 +2087,7 @@ function setEdgeField(src: string, doc: YamlDocument, id: string, field: string,
  *    verifies itself, so value-level meaning is already guaranteed here.
  * 3. **Re-parse afterwards**: YAML-level traps remain. In an unquoted scalar a `#` after a space is a
  *    **comment**, so the label or tag is silently cut off (measured: changing the label of
- *    `- a -> b:k | label` to `shop #item` gives 0 YAML errors but the value becomes `shop`). Return
+ *    `- a -> b:k | label` to `series #item` gives 0 YAML errors but the value becomes `series`). Return
  *    only after re-parsing the edited source and confirming **the item is still the same edge and the
  *    intended value survived**.
  *
@@ -2337,7 +2337,7 @@ function sameValue(a: unknown, b: unknown): boolean {
  * one character** of the values rewrote the shipped fixture (measured): the one-line flow view
  * `- {id: auth-view, label: Auth, match: {kinds: [auth]}, default: true}` **blew up into a 6-line
  * block** (101 lines → 106 lines), and in a view already in block style the inner
- * `match: {tags: [bedrock]}` burst into 3 lines. End-of-line comments inside the item vanished too.
+ * `match: {tags: [caption]}` burst into 3 lines. End-of-line comments inside the item vanished too.
  *
  * ## Why it was not fixed until now, and what changed
  *

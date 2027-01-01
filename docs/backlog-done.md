@@ -185,7 +185,7 @@ The signature has been settled. Instead of an `eol` parameter on every function,
 >
 > **Studio.** The structural op of `planGroup` is now a single `node.wrap`, and the `gid-tmp` placeholder is gone. Ungrouping (`planUngroup`) still needs the cascade for edges and views that pointed at the container, so it remains moves + `planDeletion`.
 >
-> **Verification.** 21 tests in `wrap.test.ts`: tree agreement with core, byte round trip for every adjacent pair in the fixtures, and a 300-run property over arbitrary siblings, comments, notations, subsets and orders (io = core; the inverse restores the original as a tree, and byte for byte when contiguous and in document order). In a real browser, grouping `crm-server`·`rds` with `Mod+G` puts the one-line flow entry of `rds` into the group exactly as in the source with no `-tmp` trace, and `Mod+Z` returns the original bytes and clears dirty. The edit was not saved.
+> **Verification.** 21 tests in `wrap.test.ts`: tree agreement with core, byte round trip for every adjacent pair in the fixtures, and a 300-run property over arbitrary siblings, comments, notations, subsets and orders (io = core; the inverse restores the original as a tree, and byte for byte when contiguous and in document order). In a real browser, grouping `encoder-host`·`rds` with `Mod+G` puts the one-line flow entry of `rds` into the group exactly as in the source with no `-tmp` trace, and `Mod+Z` returns the original bytes and clears dirty. The edit was not saved.
 
 It removes the two things left by the composed workaround of #59: the mid-batch **placeholder** (`gid-tmp`) and the **change of ownership of the comment run
 before the insertion point** (the same surface as #69). Much is already reusable: `itemLineStart` · `insertPointBefore` ·
@@ -260,7 +260,7 @@ Wrapping p and r in `[p,q,r,s]` and then undoing gives `[p,r,q,s]` (hash mismatc
 >
 > **Also changed.** `commitResize` compared against the rect in `snapshot.scene` to tell whether the origin had moved. But the preview swaps that scene every frame, so there is no guarantee that the rect at commit time is the starting point (an actual mismatch was not reproduced). The rect at resize start (`resizing.current.start`) is now carried along and used for the origin comparison, restore on cancel, and the fixed-side decision for snapping.
 >
-> **Real-browser check**: stretching the fixture's `vpn` to near its sibling `user` (width 160) commits `w: 160`, and stretching to the same spot while holding `Mod` commits `w: 171`. Shrinking with the left handle keeps the right side at 381 and gives `position: [221, 470], size: {w: 160}`. The dimension display during the drag was checked in the DOM (two `W 160`), but watching it follow frame by frame was not possible because rAF stops in a hidden tab (the verification constraint of 03-ux §4.1). The edit was not saved and was discarded by reloading.
+> **Real-browser check**: stretching the fixture's `waf` to near its sibling `user` (width 160) commits `w: 160`, and stretching to the same spot while holding `Mod` commits `w: 171`. Shrinking with the left handle keeps the right side at 381 and gives `position: [221, 470], size: {w: 160}`. The dimension display during the drag was checked in the DOM (two `W 160`), but watching it follow frame by frame was not possible because rAF stops in a hidden tab (the verification constraint of 03-ux §4.1). The edit was not saved and was discarded by reloading.
 
 This is the remaining half of smart guides (§4.1, 2026-08-11). It is a different calculation that compares dimensions rather than positions, so it was not included then. Code check (2026-11-30): `smartGuides.ts` has no resize path. The alignment line rendering and snap threshold can probably be reused (a guess). No decision is needed.
 
@@ -277,7 +277,7 @@ This is the remaining half of smart guides (§4.1, 2026-08-11). It is a differen
 >
 > The studio emits ops with `planEdgeReverse` **from the end of the document backwards**. The ordinal of a derived id is assigned by looking only at earlier items, so reversing two parallel edges from the front makes the second one's id disappear (the ordinal trap of #54). The same function computes the id to select after reversal, so the selection is not lost. The button is queued in the command-style edit line (`editQueue`) and reads its target from the selection at execution time. So a rapid second click reverses the edge produced by the first reversal and returns to the original direction (confirmed in a real browser).
 >
-> **Real-browser check**: added the tag `https` and the label `SSO redirect` to `user → vpn` and saw the canvas label and subtitle update; reversed the direction and confirmed that the path is drawn as `vpn → user` and the selection follows to `vpn->user~0`. Everything was undone back to the fixture bytes.
+> **Real-browser check**: added the tag `https` and the label `Sign-in redirect` to `user → waf` and saw the canvas label and subtitle update; reversed the direction and confirmed that the path is drawn as `waf → user` and the selection follows to `waf->user~0`. Everything was undone back to the fixture bytes.
 >
 > **Left**: the edge right-click menu of §8.2 needs a context menu primitive first, so it stays in the big features table of [[backlog]]. Two small leftovers (loss of `: default`, round trip of arrow alignment) are written under "Small leftovers not yet filed as items" in [[backlog]].
 
@@ -365,7 +365,7 @@ Places that cannot be made valid even by fixing are **rejected**: inside an auto
 
 Along the way, `InteractiveEdge` calling `store.dispatch` directly was changed to **App's callback** (`EdgeEditApi`), so policy, rejection and banner live in the same place as for the other tools.
 
-**Real browser**: select `svcs->rds` → 3 ghost handles → drag one → banner *"Fixed 7 positions in the document to apply the waypoint"* · `✓ Schema valid` (no W308, since they are fixed) · 1 actual waypoint handle + 4 ghosts · a single `Mod+Z` restores the waypoint and the 7 positions together (`Saved`) · console 0. (`crm->rds` has a path length of 44 flow units, so all ghost handles are omitted: a preexisting geometry condition, and that edge was covered by unit tests.)
+**Real browser**: select `svcs->rds` → 3 ghost handles → drag one → banner *"Fixed 7 positions in the document to apply the waypoint"* · `✓ Schema valid` (no W308, since they are fixed) · 1 actual waypoint handle + 4 ghosts · a single `Mod+Z` restores the waypoint and the 7 positions together (`Saved`) · console 0. (`encoder->rds` has a path length of 44 flow units, so all ghost handles are omitted: a preexisting geometry condition, and that edge was covered by unit tests.)
 
 ### ~~#74 Field deletion → undo loses the notation~~ ✅ 2026-08-05 — patch undo via source snapshot
 
@@ -390,7 +390,7 @@ All three have one cause: **the inverse op carries only the value and knows noth
 
 **The cost, written down**: every entry carries a copy of the source (a few KB, since it is one document) · the undo path **no longer exercises** `applyOps` inverses at runtime (the equivalence properties in `patch.test.ts` and `document.test.ts` cover that contract) · inverse ops are not stored in history.
 
-**Real browser**: emptied the `sublabel` of `VPN` in the inspector and committed (the key disappears from the source · dirty) → `Mod+Z` → the line returns **byte-identical** (the Korean `sublabel:` value still unquoted) · back to `Saved` · console 0. (CodeMirror does not render off-screen lines, so this was verified with a node near the start of the file; the other two losses are covered by unit tests that compare `store.getState().source` directly.)
+**Real browser**: emptied the `sublabel` of `WAF` in the inspector and committed (the key disappears from the source · dirty) → `Mod+Z` → the line returns **byte-identical** (the Korean `sublabel:` value still unquoted) · back to `Saved` · console 0. (CodeMirror does not render off-screen lines, so this was verified with a node near the start of the file; the other two losses are covered by unit tests that compare `store.getState().source` directly.)
 
 ### ~~#76 Editing a value of a map-notation edge downgrades the notation~~ ✅ 2026-08-05 — **(a) code fix**
 
@@ -449,7 +449,7 @@ So `forecastOverlap` was built and delivered as a **forecast before pressing**: 
 
 The forecast and the after-the-fact report use **the same function** (`planAlign` calls `forecastOverlap`): with two copies, the warned count and the reported count would diverge, which reads as "the warning lies". A test pins that the two counts agree for all 6 ops.
 
-Tests +8 (**1380** total) · all 8 mutants detected (the mutation that counts edge contact as overlap slipped through at first, so a test "exactly touching is not overlap" was added) · real browser: amber border + warning tooltip on the 3 horizontal alignments, the 3 vertical ones plain (user and vpn already share y) · left align → two nodes overlap exactly · the banner names the remedy · applying `Spacing ▾` vertical 24 → overlap resolved · undo returns to `Saved`.
+Tests +8 (**1380** total) · all 8 mutants detected (the mutation that counts edge contact as overlap slipped through at first, so a test "exactly touching is not overlap" was added) · real browser: amber border + warning tooltip on the 3 horizontal alignments, the 3 vertical ones plain (user and waf already share y) · left align → two nodes overlap exactly · the banner names the remedy · applying `Spacing ▾` vertical 24 → overlap resolved · undo returns to `Saved`.
 
 ### ~~#77 ESC priority chain~~ ✅ 2026-08-05 (the 6% scrim is left over) · ~~#78 roving tabindex~~ ✅
 
@@ -486,7 +486,7 @@ New `selectionContext.ts` (pure policy) + `Breadcrumb.tsx` (§1.4 `Panel` at the
 | (omitted from the list) | **The click row of §3.1** was not listed, and it is the most invasive piece |
 
 > [!warning] #61 was not "adding gestures" but **changing what a click means**
-> §3.1 defines a click as *"the topmost among the direct children of the current selection context"*, but `applyClick` **did nothing** to the hit target: that row was unimplemented, and could not be implemented without a context. So clicking `blog` at the root now selects `cloud` (user decision: switch to what the spec says). This is why it went into **the same commit** as entry and breadcrumb: changing only the click would leave no way to select anything inside.
+> §3.1 defines a click as *"the topmost among the direct children of the current selection context"*, but `applyClick` **did nothing** to the hit target: that row was unimplemented, and could not be implemented without a context. So clicking `channels` at the root now selects `cloud` (user decision: switch to what the spec says). This is why it went into **the same commit** as entry and breadcrumb: changing only the click would leave no way to select anything inside.
 
 **The spec contradicted itself on three of #61's core gestures, and there was no ruling.** All 40 entries of the R table and the 30 items of 07-critique were checked, and `Alt+click` (cycle through overlapping candidates vs the innermost leaf) · `Esc` (promote to parent vs the 5-step chain) · breadcrumb location (inspector vs canvas) appeared nowhere; only R24 (double-click) and R25 (Alt key) had settled adjacent conflicts. The adoption of ux was recorded as **R41~R43** (grounds: the "escape hatch" paragraph of 02-boxmodel §5 was written on the premise that *there is no context*). Also, the **container pointer-events pass-through model designed in that paragraph never shipped** (measured: the body absorbs clicks with `.af-container-frame`).
 
@@ -496,7 +496,7 @@ New `selectionContext.ts` (pure policy) + `Breadcrumb.tsx` (§1.4 `Panel` at the
 1. The branch that sets `selected: false` on unselected nodes had **never run** because of the `n.selected === true` condition (`toReactFlow` does not set that key). While the clicked node = the selected node, they happened to agree and it stayed hidden; once the click rule split the two, **two rings** showed.
 2. RF attaches its own `onKeyDown` to the focused node and changes its internal selection directly with `Esc`/`Enter` → `disableKeyboardA11y` + `nodesFocusable={false}`. The price was losing the canvas keyboard focus model, so **#78** was filed.
 
-**All confirmed in a real browser**: click rule (root→`cloud`) · click inside the context (→`app-server`) · `Alt+click` deep · double-click enters one level + selects the child under the cursor · `Enter`/`Shift+Enter` · `Tab` cycles in document order · `Mod+A` 4 items · `Esc` in 2 steps (deselect→exit) · all 4 breadcrumb segments hittable + jump from a middle segment · leaf refusal message · **rubber band filter** (even when the band catches all nested nodes, only `user·vpn·cloud` remain; `panned: false` confirms it is not a pan).
+**All confirmed in a real browser**: click rule (root→`cloud`) · click inside the context (→`app-server`) · `Alt+click` deep · double-click enters one level + selects the child under the cursor · `Enter`/`Shift+Enter` · `Tab` cycles in document order · `Mod+A` 4 items · `Esc` in 2 steps (deselect→exit) · all 4 breadcrumb segments hittable + jump from a middle segment · leaf refusal message · **rubber band filter** (even when the band catches all nested nodes, only `user·waf·cloud` remain; `panned: false` confirms it is not a pan).
 
 ### ~~#75 A `default: true` view is not applied when the document is opened~~ ✅ 2026-08-04
 
@@ -520,11 +520,11 @@ New `edgeEdits.ts` (pure policy) · `KindPicker.tsx` (shared widget extracted fr
 **The defect was real and worse than the spec.** "0 ops if the representative already has the value", as the backlog recorded, was right, but there was also the opposite direction: if only the representative differs, **targets that do not need it are rewritten too** (measured with `fromSide`: `top` → 0 ops, `auto` → 2 where 1 would do). Now `planEdgeFieldForAll` judges each target and skips only those that already have the value.
 
 > [!warning] This item dragged out **two io defects** — both on paths that already shipped buttons take
-> **(1) Value reserialization destroys hand-made alignment.** `setEdgeField` rewrote the whole EdgeString, so `"user -> vpn       : access"` became `"user -> vpn : data"`. The fixture is a document with 14 lines of aligned columns, so changing a kind once broke the alignment of that line only, and **undo restores values and parents but not the whitespace** (§10.2 diff stability already gives the same reason for `vec2` notation). A new `core.edgeStringFieldSpan` **splices only the field's slot**: the candidate is reparsed and adopted only if exactly the intended field changed to the intended value (`verified`); otherwise it returns `null` and falls back to reserialization (insertions, deletions and grammar-breaking values all go there).
+> **(1) Value reserialization destroys hand-made alignment.** `setEdgeField` rewrote the whole EdgeString, so `"user -> waf       : access"` became `"user -> waf : data"`. The fixture is a document with 14 lines of aligned columns, so changing a kind once broke the alignment of that line only, and **undo restores values and parents but not the whitespace** (§10.2 diff stability already gives the same reason for `vec2` notation). A new `core.edgeStringFieldSpan` **splices only the field's slot**: the candidate is reparsed and adopted only if exactly the intended field changed to the intended value (`verified`); otherwise it returns `null` and falls back to reserialization (insertions, deletions and grammar-breaking values all go there).
 >
 > **(2) An anchored EdgeString bypassed ADR 0006 entirely.** `setValueRange` returned `null` for a scalar, so `planAnchorWrite` judged it `PLAIN`, and so **with the alias sites not expanded**, core changed one place and io another: the two ledgers diverged **with 0 diagnostics** (measured: core `call` / io `auth`). Fixed by adding a scalar branch (`expandedAliases: 1` + hash agreement confirmed). What #9 closed was the **map value** surface; EdgeString lay outside that net.
 
-**Real-browser check**: single change · bulk change (mixed display · `describeEdgeKind` banner · refusal message when the value is already the same) · **merged edge**. The fixture produces no merge (collapsing any container never yields two of the same `visFrom/visTo/kind` pair), so `chat -> rds : data` was drawn with the connect tool and `svcs` collapsed to make 2 `sources`: applying `auth` changed **both document lines together** and preserved the column alignment of the existing line. Everything was restored to the fixture bytes with `Mod+Z`.
+**Real-browser check**: single change · bulk change (mixed display · `describeEdgeKind` banner · refusal message when the value is already the same) · **merged edge**. The fixture produces no merge (collapsing any container never yields two of the same `visFrom/visTo/kind` pair), so `clips -> rds : data` was drawn with the connect tool and `svcs` collapsed to make 2 `sources`: applying `auth` changed **both document lines together** and preserved the column alignment of the existing line. Everything was restored to the fixture bytes with `Mod+Z`.
 
 What branched off from here: **#75** (`default: true` view not applied) · **#76** (editing a value of a map-notation edge downgrades the notation).
 
@@ -639,7 +639,7 @@ Fixed the canvas part: the container header label is **truncated** to one line (
 > **Not only headers were fixed**: leaves have the same problem (layout does not measure text, so leaf auto width is
 > the `defaultSize` constant). label, sublabel and endpoint all get the same decision.
 >
-> Measured (real-browser `getBBox`): the fixture's `Bedrock LLM path (AWS managed)` label, then written in Korean, had a natural width of **189.4px**
+> Measured (real-browser `getBBox`): the fixture's `Live captions (AWS managed)` label, then written in Korean, had a natural width of **189.4px**
 > against an available width of **172px**: it overflowed by 17px. Now it is drawn at exactly 172px and **not a single character
 > is cut**. Other labels are untouched (golden snapshot bytes unchanged). The `MeasureContext`/`createMetricMeasure(FontMetricsTable)` designed in 04-architecture is not implemented. Going around with `<clipPath>` is also possible, but export has a compatMode practice of avoiding `<marker>` and drawing directly in coordinates (06-export §4.1), so bringing in a feature of the same class would need a judgment.
 
@@ -741,7 +741,7 @@ Tests: `packages/io/src/valuestyle.test.ts` (22 cases): 6 notation preservation 
 
 ### ~~#81 A drag rearranges the whole document — position gestures moved to the draw.io model~~ ✅ 2026-08-06
 
-**User report**: *"When I move one component, the rest rearrange along with it far too much. It has nothing to do with my intent, and the result is not harmonious either."* Measured (`platform`, 20px drag): `app-server` → 11 nodes shift, the `llm-path` subtree moves **902px**. The cause: **15 of the 18** nodes in this fixture are placed by ELK with no position, and the drag commit writes `position` to **only the one dragged node**, changing the ELK input wholesale.
+**User report**: *"When I move one component, the rest rearrange along with it far too much. It has nothing to do with my intent, and the result is not harmonious either."* Measured (`platform`, 20px drag): `app-server` → 11 nodes shift, the `live-captions` subtree moves **902px**. The cause: **15 of the 18** nodes in this fixture are placed by ELK with no position, and the drag commit writes `position` to **only the one dragged node**, changing the ELK input wholesale.
 
 **Adopted model (draw.io)**: Figma and draw.io have no "automatic rearrangement": the engine computes once when asked, hands over positions and steps back. So **a gesture with position intent fixes (bakes) the siblings that would shift at their current spots before writing its position**. The text path (YAML authoring, agents, source panel) never bakes, keeping the benefit of auto layout. A drag inside an auto (row/column/grid) parent is already a reorder and unaffected, like a Figma Auto Layout frame.
 
@@ -809,7 +809,7 @@ all 8 mutants detected · core and studio unchanged.
 **Decided on (a)**: `focus` is canonical and `highlight` is kept for reading only (W305). Tests +12 (**1588** total) ·
 all 6 mutants detected.
 
-**Measured** (reproduced before starting): turning on `bedrock-view` (fixture) gave **0** highlighted · 9 dimmed. `compile.ts` looked
+**Measured** (reproduced before starting): turning on `caption-view` (fixture) gave **0** highlighted · 9 dimmed. `compile.ts` looked
 only at `viewDef?.highlight === true`, while the fixture used `focus: highlight`. The schema allows both names, so **there
 was not even a diagnostic**: a shipped document was quietly lying.
 
@@ -919,7 +919,7 @@ inspector) + floating canvas toolbar + 8 `Alt` shortcuts. Tests +30 (**1139** to
 
 **The bug was not 'align' but 'partial pinning'.** A free container passes only children **without** positions to ELK and
 seeds positioned siblings as obstacles. So freezing one sibling **exactly where it is now** still changes the ELK input
-graph, and the unselected `llm-path` strays by `(-392,+792)px`: even an alignment that changes no position by 1px
+graph, and the unselected `live-captions` strays by `(-392,+792)px`: even an alignment that changes no position by 1px
 breaks the picture.
 
 **The bake scope was the easiest part of this work to get wrong.** "The free siblings of the parent" is not enough:
@@ -928,7 +928,7 @@ breaks the picture.
 |---|---|
 | None | `app-server (604,-388)` + all its descendants |
 | Parent's free siblings only | **still** `app-server (604,-388)` |
-| + the parent itself | `llm-path (0, 2808)` |
+| + the parent itself | `live-captions (0, 2808)` |
 | **+ all free siblings at every ancestor level** | **(none)** |
 
 That is because ELK runs per container scope but **auto size spreads upward** and changes the input of each ancestor level
@@ -969,7 +969,7 @@ dropdown `SpacingMenu.tsx` + multi inspector. Tests +14 (**1213** total) · **al
 
 **The premise was right and measurement made it stronger**: distribute is refused not in "4 groups" but in **every free group of the
 fixtures, on both axes** (minimal root -109/-54 · platform root -160/-18 · `cloud` -181/-69 ·
-`app-server` -160/-32). `svcs` (H) and `llm-path` (V), where the gap is positive, are managed layouts and are refused as `managed`:
+`app-server` -160/-32). `svcs` (H) and `live-captions` (V), where the gap is positive, are managed layouts and are refused as `managed`:
 that is, **distribute cannot be used anywhere in the fixtures**, and the backlog's judgment that this is the only remedy was accurate.
 
 **Two premises were different.** ① *"One new UI part is the bulk"*: #63 had already built the dropdown skeleton with `LayoutModeMenu`
@@ -1027,7 +1027,7 @@ Pure policy `layoutAnimation.ts` (`capturePlacements`·`planLayoutAnimation` + a
 
 > [!warning] The answer of the first experiment was "unusable" — CSS transition applies to **only 4 of 14**
 > With `.react-flow__node { transition: transform 200ms }` set, a conversion changed 14 transforms in one batch,
-> but `getAnimations()` caught only 4 (`llm-path`·`apigw`·`lambda`·`bedrock`): reproduced twice.
+> but `getAnimations()` caught only 4 (`live-captions`·`apigw`·`lambda`·`caption`): reproduced twice.
 > Writing directly to the same elements from a script applies to all 18, so the problem is not the elements but **the order in which styles are
 > flushed during a React commit** (`updateNodeInternals`, which runs for every scene, calls `getBoundingClientRect`).
 > The cause was not fully identified. **WAAPI** (`el.animate`) has us specify the keyframes, so it does not depend on that
@@ -1055,7 +1055,7 @@ input within one layout window plans against stale state. Measured with two inpu
 |---|---|---|
 | `Mod+G` | `[E202]` duplicate node id `"group"`: **document broken** | one group · the second yields to name editing |
 | Palette click | `[E202]` duplicate node id `"leaf"`: **document broken** | `leaf` · `leaf-2` |
-| `Delete` | `[E999]` no such edge `user->vpn~0` | deleted only once |
+| `Delete` | `[E999]` no such edge `user->waf~0` | deleted only once |
 | `Mod+Shift+G` | `[E999]` no such edge `svcs->apigw~0` | ungrouped only once |
 | `Alt+A` align | empty undo entry: one undo does not restore positions | one undo restores positions |
 | View delete ✕ | (same class) | deleted only once |
@@ -1266,7 +1266,7 @@ The slot left empty by reassigning `Alt` was actually filled: leaving it only re
 a reassignment. +39 tests (**1656** total) · 12 of 13 mutants caught · core and io unchanged.
 
 **Duplication copies the original `def`.** `ResolvedNode.def` is **exactly as written in the file**
-(measured: the def of `nginx` has no `variant` and `blog` has no `label`; both are filled in by
+(measured: the def of `nginx` has no `variant` and `channels` has no `label`; both are filled in by
 inheritance), so using the resolved side would bake every default into the file and break P5.
 `def.children` is the original subtree, so **one deep copy brings all descendants**, and every id is newly
 assigned (`svcs` → `svcs-2`, and each descendant gets its own).
@@ -1318,10 +1318,10 @@ guards removed earlier were unreachable by local logic alone: a different catego
 
 ```
 user      Shift+→  x 40 → 50   (+10)      ·  →  50 → 51  (+1)
-blog  →        swaps places with wiki (468 ↔ 648)
-blog  ↑        no-op + "There is no order in this direction; it is the cross axis of an auto layout container"
-blog  Mod+D    blog-2 created · selection moves to the copy · schema passes · 18→19 nodes
-                   one-line banner: "Duplicated: blog-2  Fixed 6 positions …"
+channels  →        swaps places with wishlist (468 ↔ 648)
+channels  ↑        no-op + "There is no order in this direction; it is the cross axis of an auto layout container"
+channels  Mod+D    channels-2 created · selection moves to the copy · schema passes · 18→19 nodes
+                   one-line banner: "Duplicated: channels-2  Fixed 6 positions …"
 ```
 
 Only `Alt+drag` could not be visually verified (a drag gets no frames in a hidden tab where rAF is paused).
@@ -1402,7 +1402,7 @@ Pure layer `smartGuides.ts`: 6 alignment lines (left/center/right · top/middle/
 leaves the user still matching pixels by hand, so the problem this feature was meant to remove remains.
 What the user asked for was also *"similar to draw.io and Figma"*, and both of those snap.
 
-**Measured** (real coordinates fed into the fixture's `svcs` band): dragging `wiki` from a spot 3px and 4px
+**Measured** (real coordinates fed into the fixture's `svcs` band): dragging `wishlist` from a spot 3px and 4px
 off returns it exactly to its original coordinates, showing 3 y-axis alignment lines (same height, so left,
 center and right match at once) + **an x-axis equal spacing label `20`** (the actual spacing of the service
 cards).
@@ -1486,8 +1486,8 @@ the `zoom %` menu in the status bar (§1.6). +18 tests (**1561** total) · all 7
 unchanged.
 
 **Reproduced before starting** (435px pane with the source panel open): after `cloud` free→row, **6 of the
-18 nodes disappear completely from the screen** (`crm-server`, `crm`, `llm-path`, `apigw`, `lambda`,
-`bedrock`, 32% of the width outside). The 44%/719px originally measured in #73 was from when the pane was
+18 nodes disappear completely from the screen** (`encoder-host`, `encoder`, `live-captions`, `apigw`, `lambda`,
+`caption`, 32% of the width outside). The 44%/719px originally measured in #73 was from when the pane was
 1177px, so the numbers move with the pane, but **the symptom still reproduces**.
 
 > [!note] **`Shift+1` arrives as `!`**: the fifth keyboard trap this repo has fallen into
@@ -1564,7 +1564,7 @@ node.set(gid, position) · node.set(child, position) × n
 **Ungroup needed a shadow model**: for `planDeletion` to handle the container removal cascade, it needs a
 model in which *the children have already left*. Called with the original model, the descendants end up in
 doomed too and **even edges that point at the children are deleted** (the stock fixture passes by luck, and
-in a variant with one more edge on a child, `shop->rds~0` silently disappears; the mutant sweep demanded
+in a variant with one more edge on a child, `series->rds~0` silently disappears; the mutant sweep demanded
 that test).
 
 **Two premises corrected**: what the backlog said, *"a new store method is needed
@@ -1637,7 +1637,7 @@ screen.
 
 Added a `key === "."` branch to the Mod handler (`App.tsx`). It does **the same thing** as the toolbar's
 `Collapse/expand` button (`store.toggleSessionCollapse(soleNodeId)`), so there is one policy. Measured:
-select `llm-path` then `Mod+.` → 3 children hidden + the container shrinks to a preset card (78×41), press
+select `live-captions` then `Mod+.` → 3 children hidden + the container shrinks to a preset card (78×41), press
 again to restore (94×180). **`Saved` stays**: session collapse does not touch the document (§10.1).
 
 It **does not yield** to the source panel (contenteditable). The yields of `z`, `a` and `g` in the same

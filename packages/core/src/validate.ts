@@ -100,7 +100,7 @@ function mapAjvError(e: ErrorObject): Diagnostic {
     }
     case "pattern":
       return D("E105", "error", "Invalid id; it must match ^[a-z][a-z0-9_-]{0,63}$ (lowercase kebab-case)", path,
-        { hint: "Examples: sso, crm-server" });
+        { hint: "Examples: signin, encoder-host" });
     case "type":
       return D("E104", "error", `Wrong type; expected ${(e.params as { type: string }).type}`, path);
     case "minimum":

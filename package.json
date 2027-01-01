@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "archflow: lay it out like draw.io, maintain it like code. Interactive architecture diagram editor.",
+  "description": "Diagram tool that lays itself out: write only the relationships in YAML. Editor, CLI and MCP server.",
   "workspaces": [
     "packages/*",
     "apps/*",

@@ -187,8 +187,8 @@ export interface EntryPlan {
  * The **entry plan** for one double click, implementing the whole double click row of §3.1:
  * *"if a container, **enter the context** (3.3), then select the child under the cursor inside"*.
  *
- * **It goes down only one level at a time.** Even with `magazine` under the cursor, from the root you
- * enter `aws-prod`: the entry target is **the direct child of the current context** that contains what
+ * **It goes down only one level at a time.** Even with `channels` under the cursor, from the root you
+ * enter `cloud`: the entry target is **the direct child of the current context** that contains what
  * the cursor points at. Three reasons:
  * - It is symmetric with `Esc` coming out only one level (§3.3 ④). Otherwise you would enter three
  *   levels at once and need three presses to get out.

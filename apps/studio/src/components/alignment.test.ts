@@ -88,8 +88,8 @@ describe("alignScope: when it can be used", () => {
 
   it("rejects row/column parents, since allowing them would only pile up dead `position` values", async () => {
     const s = await loaded();
-    // svcs is a row band, llm-path a column band.
-    for (const ids of [["blog", "wiki"], ["apigw", "lambda"]]) {
+    // svcs is a row band, live-captions a column band.
+    for (const ids of [["channels", "wishlist"], ["apigw", "lambda"]]) {
       const r = alignScope({ model: M(s), scene: S(s), targets: sel(...ids), op: "left" });
       expect(r.ok, ids.join(",")).toBe(false);
       if (!r.ok) expect(r.reason).toBe("managed");
@@ -98,15 +98,15 @@ describe("alignScope: when it can be used", () => {
 
   it("allows free siblings", async () => {
     const s = await loaded();
-    const r = alignScope({ model: M(s), scene: S(s), targets: sel("rds", "crm-server"), op: "left" });
+    const r = alignScope({ model: M(s), scene: S(s), targets: sel("rds", "encoder-host"), op: "left" });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.parentId).toBe("cloud");
   });
 
   it("blocks a collapsed container **only for actions that use size**: left and top look only at x and y", async () => {
     const s = await loaded();
-    await s.setActiveView("overview"); // collapse: [llm-path, svcs]
-    const targets = sel("app-server", "llm-path");
+    await s.setActiveView("overview"); // collapse: [live-captions, svcs]
+    const targets = sel("app-server", "live-captions");
     expect(alignScope({ model: M(s), scene: S(s), targets, op: "left" }).ok).toBe(true);
     expect(alignScope({ model: M(s), scene: S(s), targets, op: "top" }).ok).toBe(true);
     for (const op of ["right", "bottom", "hcenter", "vcenter"] as const) {
@@ -118,15 +118,15 @@ describe("alignScope: when it can be used", () => {
 
   it("rejects distribution with fewer than three", async () => {
     const s = await loaded();
-    const r = alignScope({ model: M(s), scene: S(s), targets: sel("rds", "crm-server"), op: "distributeH" });
+    const r = alignScope({ model: M(s), scene: S(s), targets: sel("rds", "encoder-host"), op: "distributeH" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("few");
   });
 
   it("rejects distribution when widths exceed the range, since allowing it **reverses the order**", async () => {
     const s = await loaded();
-    // `rds` and `llm-path` are stacked in the same column, so the widths of the three exceed the x range.
-    const ids = ["crm-server", "rds", "llm-path"];
+    // `rds` and `live-captions` are stacked in the same column, so the widths of the three exceed the x range.
+    const ids = ["encoder-host", "rds", "live-captions"];
     const rs = ids.map((id) => rectsOf(s).get(id)!);
     const span = Math.max(...rs.map((r) => r.x + r.w)) - Math.min(...rs.map((r) => r.x));
     expect(rs.reduce((a, r) => a + r.w, 0)).toBeGreaterThan(span); // Precondition
@@ -150,7 +150,7 @@ describe("bakeTargets: up the ancestor chain", () => {
     const s = await loaded();
     const got = bakeTargets(M(s), S(s), "app-server", W(s)).sort();
     // app-server level (children) + cloud level (siblings) + root level.
-    expect(got).toEqual(["sso", "cloud", "app-server", "llm-path", "crm-server", "rds", "svcs"].sort());
+    expect(got).toEqual(["signin", "cloud", "app-server", "live-captions", "encoder-host", "rds", "svcs"].sort());
   });
 
   it("**skips a level with a band in the ancestor chain**: baking it would leave ignored dead fields", async () => {
@@ -186,7 +186,7 @@ describe("bakeTargets: up the ancestor chain", () => {
   it("does not include the band children of the fixture either", async () => {
     const s = await loaded();
     const got = new Set(bakeTargets(M(s), S(s), "svcs", W(s)));
-    for (const banded of ["shop", "blog", "wiki", "chat"]) {
+    for (const banded of ["series", "channels", "wishlist", "clips"]) {
       expect(got.has(banded), banded).toBe(false);
     }
   });
@@ -287,7 +287,7 @@ describe("alignment **moves nothing outside the selection**: the reason this fea
   it("with the planner, **nothing** outside the selection moves", async () => {
     const s = await loaded();
     const before = rectsOf(s);
-    const ids = ["rds", "crm-server"];
+    const ids = ["rds", "encoder-host"];
     const p = plan(s, ids, "left");
     expect(p.ok).toBe(true);
     if (!p.ok) return;
@@ -300,7 +300,7 @@ describe("alignment **moves nothing outside the selection**: the reason this fea
   it("top align also keeps the screen steady, where ancestors would jump without bake", async () => {
     const s = await loaded();
     const beforeBounds = { ...S(s).bounds };
-    const p = plan(s, ["rds", "crm-server"], "top");
+    const p = plan(s, ["rds", "encoder-host"], "top");
     expect(p.ok).toBe(true);
     if (!p.ok) return;
     await s.dispatch(p.ops);
@@ -310,7 +310,7 @@ describe("alignment **moves nothing outside the selection**: the reason this fea
 
   it("produces a valid document with no W303", async () => {
     const s = await loaded();
-    const p = plan(s, ["rds", "crm-server"], "left");
+    const p = plan(s, ["rds", "encoder-host"], "left");
     if (!p.ok) throw new Error("plan failed");
     await s.dispatch(p.ops);
     const diags = validate(parseDocument(s.getState().source).data).diagnostics;
@@ -321,7 +321,7 @@ describe("alignment **moves nothing outside the selection**: the reason this fea
   it("bake + align reverts to the exact bytes with **one undo**", async () => {
     const s = await loaded();
     const src = s.getState().source;
-    const p = plan(s, ["rds", "crm-server"], "left");
+    const p = plan(s, ["rds", "encoder-host"], "left");
     if (!p.ok) throw new Error("plan failed");
     expect(p.bakedCount).toBeGreaterThan(0); // Had they been sent separately, this would be 0
     await s.dispatch(p.ops);
@@ -333,11 +333,11 @@ describe("alignment **moves nothing outside the selection**: the reason this fea
 
   it("the second of two identical alignments moves nothing (idempotent)", async () => {
     const s = await loaded();
-    const p1 = plan(s, ["rds", "crm-server"], "left");
+    const p1 = plan(s, ["rds", "encoder-host"], "left");
     if (!p1.ok) throw new Error("plan failed");
     await s.dispatch(p1.ops);
     const mid = rectsOf(s);
-    const p2 = plan(s, ["rds", "crm-server"], "left");
+    const p2 = plan(s, ["rds", "encoder-host"], "left");
     expect(p2.ok).toBe(true);
     if (!p2.ok) return;
     expect(p2.movedCount).toBe(0);
@@ -419,8 +419,8 @@ describe("alignment arithmetic", () => {
 describe("result report", () => {
   it("counts overlapping pairs, which really happen since alignment matches only one axis", async () => {
     const s = await loaded();
-    // `crm-server` and `llm-path` overlap vertically, so aligning left really stacks them.
-    const p = plan(s, ["crm-server", "llm-path"], "left");
+    // `encoder-host` and `live-captions` overlap vertically, so aligning left really stacks them.
+    const p = plan(s, ["encoder-host", "live-captions"], "left");
     expect(p.ok).toBe(true);
     if (!p.ok) return;
     expect(p.overlapPairs).toBeGreaterThan(0);
@@ -429,7 +429,7 @@ describe("result report", () => {
 
   it("the banner text announces the bake, since positions fixed in the document are hard to revert", async () => {
     const s = await loaded();
-    const p = plan(s, ["rds", "crm-server"], "left");
+    const p = plan(s, ["rds", "encoder-host"], "left");
     if (!p.ok) throw new Error("plan failed");
     expect(describeAlign(p)).toMatch(/\d+ positions? fixed in the document/);
     expect(describeAlign(p)).toContain("Mod+Z");
@@ -454,7 +454,7 @@ const spacing = (s: EditorStore, ids: string[], axis: SpacingAxis, gap: number) 
 describe("spacingScope: covers where distribution cannot", () => {
   it("**passes for groups distribution rejects**, which is why this tool exists", async () => {
     const s = await loaded();
-    const ids = ["crm-server", "rds", "llm-path"];
+    const ids = ["encoder-host", "rds", "live-captions"];
     // On the same selection, distribution rejects as degenerate (test above).
     expect(alignScope({ model: M(s), scene: S(s), targets: sel(...ids), op: "distributeH" }).ok).toBe(false);
     // Even spacing fixes only the first element and pushes the rest, so it always works.
@@ -463,7 +463,7 @@ describe("spacingScope: covers where distribution cannot", () => {
 
   it("works **from two**: distribution needs three", async () => {
     const s = await loaded();
-    const two = sel("rds", "crm-server");
+    const two = sel("rds", "encoder-host");
     expect(alignScope({ model: M(s), scene: S(s), targets: two, op: "distributeH" }).ok).toBe(false);
     expect(spacingScope({ model: M(s), scene: S(s), targets: two }).ok).toBe(true);
   });
@@ -474,12 +474,12 @@ describe("spacingScope: covers where distribution cannot", () => {
     expect(mixed.ok).toBe(false);
     if (!mixed.ok) expect(mixed.reason).toBe("mixed-parent");
 
-    const managed = spacingScope({ model: M(s), scene: S(s), targets: sel("blog", "wiki") });
+    const managed = spacingScope({ model: M(s), scene: S(s), targets: sel("channels", "wishlist") });
     expect(managed.ok).toBe(false);
     if (!managed.ok) expect(managed.reason).toBe("managed");
 
-    await s.setActiveView("overview"); // collapse: [llm-path, svcs]
-    const collapsed = spacingScope({ model: M(s), scene: S(s), targets: sel("app-server", "llm-path") });
+    await s.setActiveView("overview"); // collapse: [live-captions, svcs]
+    const collapsed = spacingScope({ model: M(s), scene: S(s), targets: sel("app-server", "live-captions") });
     expect(collapsed.ok).toBe(false);
     // Sequential placement reads w/h, so using the preset shrunken card would misalign on expand.
     if (!collapsed.ok) expect(collapsed.reason).toBe("collapsed");
@@ -489,17 +489,17 @@ describe("spacingScope: covers where distribution cannot", () => {
 describe("suggestGap: the positive median, not the mean", () => {
   it("filters out negative adjacent gaps in 2D arrangements", async () => {
     const s = await loaded();
-    // `crm-server` → `rds` is a positive gap, `rds` ↔ `llm-path` stacked in one column is negative: the
+    // `encoder-host` → `rds` is a positive gap, `rds` ↔ `live-captions` stacked in one column is negative: the
     // mean is negative.
     const r = rectsOf(s);
-    const crmServer = r.get("crm-server")!;
+    const crmServer = r.get("encoder-host")!;
     const rds = r.get("rds")!;
-    const llm = r.get("llm-path")!;
+    const captions = r.get("live-captions")!;
     const positive = rds.x - (crmServer.x + crmServer.w);
-    const negative = llm.x - (rds.x + rds.w);
+    const negative = captions.x - (rds.x + rds.w);
     expect(positive).toBeGreaterThan(0); // Precondition
     expect(positive + negative).toBeLessThan(0); // Precondition: using the mean yields a negative number
-    expect(suggestGap({ scene: S(s), targets: sel("crm-server", "rds", "llm-path"), axis: "h" })).toBe(positive);
+    expect(suggestGap({ scene: S(s), targets: sel("encoder-host", "rds", "live-captions"), axis: "h" })).toBe(positive);
   });
 
   it("uses the engine default 24 when there is no positive sample", async () => {
@@ -523,7 +523,7 @@ describe("suggestGap: the positive median, not the mean", () => {
 describe("planEvenSpacing: first element fixed, the rest pushed", () => {
   it("makes the main-axis gap exactly gap and keeps the other axis", async () => {
     const s = await loaded();
-    const ids = ["app-server", "crm-server", "rds", "llm-path"];
+    const ids = ["app-server", "encoder-host", "rds", "live-captions"];
     const before = rectsOf(s);
     const p = spacing(s, ids, "h", 40);
     expect(p.ok).toBe(true);
@@ -546,7 +546,7 @@ describe("planEvenSpacing: first element fixed, the rest pushed", () => {
 
   it("the vertical axis works the same", async () => {
     const s = await loaded();
-    const ids = ["app-server", "crm-server", "rds"];
+    const ids = ["app-server", "encoder-host", "rds"];
     const before = rectsOf(s);
     const p = spacing(s, ids, "v", 12);
     if (!p.ok) throw new Error(p.message);
@@ -562,7 +562,7 @@ describe("planEvenSpacing: first element fixed, the rest pushed", () => {
 
   it("**nodes outside the selection do not move**: same bake contract as alignment", async () => {
     const s = await loaded();
-    const ids = ["rds", "crm-server"];
+    const ids = ["rds", "encoder-host"];
     const before = rectsOf(s);
     const p = spacing(s, ids, "h", 30);
     if (!p.ok) throw new Error(p.message);
@@ -575,7 +575,7 @@ describe("planEvenSpacing: first element fixed, the rest pushed", () => {
 
   it("**creates no overlap**: sequential placement with gap ≥ 0 makes it structurally impossible", async () => {
     const s = await loaded();
-    const ids = ["app-server", "crm-server", "rds", "llm-path"];
+    const ids = ["app-server", "encoder-host", "rds", "live-captions"];
     const p = spacing(s, ids, "h", 0);
     if (!p.ok) throw new Error(p.message);
     await s.dispatch(p.ops);
@@ -592,21 +592,21 @@ describe("planEvenSpacing: first element fixed, the rest pushed", () => {
 
   it("clamps a negative gap to 0: no instruction to overlap is accepted", async () => {
     const s = await loaded();
-    const p = spacing(s, ["rds", "crm-server"], "h", -50);
+    const p = spacing(s, ["rds", "encoder-host"], "h", -50);
     if (!p.ok) throw new Error(p.message);
     expect(p.gap).toBe(0);
   });
 
   it("rounds a decimal gap: it is typed, not dragged, but keeps the source tidy", async () => {
     const s = await loaded();
-    const p = spacing(s, ["rds", "crm-server"], "h", 17.6);
+    const p = spacing(s, ["rds", "encoder-host"], "h", 17.6);
     if (!p.ok) throw new Error(p.message);
     expect(p.gap).toBe(18);
   });
 
   it("**bakes unpositioned nodes** even when already at that gap, or ELK would replace them", async () => {
     const s = await loaded();
-    const ids = ["rds", "crm-server"];
+    const ids = ["rds", "encoder-host"];
     // Neither node has a position (both placed by ELK).
     expect(M(s).nodes.get("rds")?.def.position).toBeUndefined();
     const gap = suggestGap({ scene: S(s), targets: sel(...ids), axis: "h" });
@@ -642,7 +642,7 @@ describe("planEvenSpacing: first element fixed, the rest pushed", () => {
 
   it("the banner states the axis, gap and bake", async () => {
     const s = await loaded();
-    const p = spacing(s, ["rds", "crm-server"], "h", 30);
+    const p = spacing(s, ["rds", "encoder-host"], "h", 30);
     if (!p.ok) throw new Error(p.message);
     const msg = describeSpacing(p);
     expect(msg).toContain("horizontal spacing to 30");
@@ -676,8 +676,8 @@ describe("#64 overlap forecast: known before pressing", () => {
 
   it("gives no remedy without overlap, so the tooltip says nothing", async () => {
     const s = await loaded();
-    // Of platform's 3 top-level nodes, user and vpn are side by side and top align creates no overlap.
-    const f = forecastOverlap({ model: M(s), scene: S(s), targets: sel("user", "vpn"), op: "top" });
+    // Of platform's 3 top-level nodes, user and waf are side by side and top align creates no overlap.
+    const f = forecastOverlap({ model: M(s), scene: S(s), targets: sel("user", "waf"), op: "top" });
     expect(f.pairs).toBe(0);
     expect(f.remedy).toBeNull();
     expect(describeForecast(f)).toBeNull();

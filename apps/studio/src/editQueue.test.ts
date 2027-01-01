@@ -169,11 +169,11 @@ describe("createNudgeCoalescer: coalescing", () => {
     });
     press("right", 1, nodes("user"));
     press("right", 1, nodes("user")); // same content, different array: once the earlier move applies, selection is derived anew
-    press("right", 1, nodes("vpn"));
+    press("right", 1, nodes("waf"));
     await q.enqueue(async () => {});
     expect(counts).toEqual([
       ["user", 2],
-      ["vpn", 1],
+      ["waf", 1],
     ]);
   });
 });

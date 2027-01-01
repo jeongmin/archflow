@@ -37,7 +37,7 @@ describe("planCommit", () => {
 
   it("is a no-op when the actual values are equal", () => {
     expect(planCommit(autoAsAbsent, "top", "top")).toBeNull();
-    expect(planCommit(blankAsAbsent, "crm", "crm")).toBeNull();
+    expect(planCommit(blankAsAbsent, "encoder", "encoder")).toBeNull();
     expect(planCommit(asWritten<string>, "aws/rds", "aws/rds")).toBeNull();
     expect(planCommit(asWritten<string>, undefined, undefined)).toBeNull();
   });
@@ -45,8 +45,8 @@ describe("planCommit", () => {
   it("commits the **projected** value when different, with defaults as field deletion", () => {
     expect(planCommit(autoAsAbsent, "auto", "top")).toEqual({ value: "top" });
     expect(planCommit(autoAsAbsent, "top", "auto")).toEqual({ value: undefined });
-    expect(planCommit(blankAsAbsent, undefined, "CRM")).toEqual({ value: "CRM" });
-    expect(planCommit(blankAsAbsent, "CRM", "")).toEqual({ value: undefined });
+    expect(planCommit(blankAsAbsent, undefined, "Encoder")).toEqual({ value: "Encoder" });
+    expect(planCommit(blankAsAbsent, "Encoder", "")).toEqual({ value: undefined });
     expect(planCommit(defaultAsAbsent, undefined, "service")).toEqual({ value: "service" });
     expect(planCommit(defaultAsAbsent, "service", "default")).toEqual({ value: undefined });
   });

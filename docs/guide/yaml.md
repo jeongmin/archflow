@@ -50,15 +50,15 @@ edges:
 ### Commonly used fields
 
 ```yaml
-- id: crm                        # required. Starts with a lowercase letter; lowercase, digits, _ and - only. Globally unique
-  label: crm                     # shown large on screen
-  sublabel: CRM (FastAPI)        # small, below the label
+- id: encoder                        # required. Starts with a lowercase letter; lowercase, digits, _ and - only. Globally unique
+  label: encoder                     # shown large on screen
+  sublabel: Encoder (FFmpeg)        # small, below the label
   endpoint: /auth/session        # one monospace line at the very bottom
   variant: service               # style preset name
   icon: docker                   # icon (pack key or alias)
   tags: [core, auth]             # values view filters look at. A single string works too
   notes: Handles session checks  # memo for the document (not shown on screen)
-  href: https://wiki/crm         # click-through link in exported SVG/HTML
+  href: https://wishlist/encoder         # click-through link in exported SVG/HTML
 ```
 
 ### Nesting: containers
@@ -263,16 +263,16 @@ Inherit with `extends` (a cycle is `E210`). Available keys: `fill` `stroke` `str
 ```yaml
 views:
   - {id: auth-view, label: Auth, match: {kinds: [auth]}, default: true}
-  - id: bedrock-view
-    label: Bedrock path
-    match: {tags: [bedrock]}
+  - id: caption-view
+    label: Caption path
+    match: {tags: [caption]}
     focus: highlight  # normal | highlight
     others: dim       # dim (default) | hide
     flow: true        # the selected edges flow while this view is open
   - id: overview
     label: Overview
     match: {}                   # everything in focus
-    collapse: [llm-path, svcs]  # containers kept collapsed in this view
+    collapse: [live-captions, svcs]  # containers kept collapsed in this view
 ```
 
 | Field | Meaning |

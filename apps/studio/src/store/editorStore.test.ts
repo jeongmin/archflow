@@ -37,7 +37,7 @@ describe("createEditorStore", () => {
     await store.load(fixtureSource);
     const originalHash = hashValue(store.getState().doc);
 
-    await store.dispatch({ op: "node.set", id: "crm", field: "position", value: { x: 999, y: 111 } });
+    await store.dispatch({ op: "node.set", id: "encoder", field: "position", value: { x: 999, y: 111 } });
     const afterDispatch = store.getState();
     expect(afterDispatch.dirty).toBe(true);
     expect(afterDispatch.canUndo).toBe(true);
@@ -59,11 +59,11 @@ describe("createEditorStore", () => {
   it("externalChange while dirty moves to the conflict state and preserves local edits", async () => {
     const store = makeStore();
     await store.load(fixtureSource);
-    await store.dispatch({ op: "node.set", id: "crm", field: "sublabel", value: "changed-locally" });
+    await store.dispatch({ op: "node.set", id: "encoder", field: "sublabel", value: "changed-locally" });
     const localSource = store.getState().source;
     expect(store.getState().dirty).toBe(true);
 
-    const diskSource = fixtureSource.replace("CRM (FastAPI)", "CRM (FastAPI) v2");
+    const diskSource = fixtureSource.replace("Encoder (FFmpeg)", "Encoder (FFmpeg) v2");
     await store.externalChange(diskSource);
     const state = store.getState();
     expect(state.conflict).not.toBeNull();
@@ -74,7 +74,7 @@ describe("createEditorStore", () => {
   it("externalChange while not dirty reloads automatically with no conflict", async () => {
     const store = makeStore();
     await store.load(fixtureSource);
-    const diskSource = fixtureSource.replace("CRM (FastAPI)", "CRM (FastAPI) v2");
+    const diskSource = fixtureSource.replace("Encoder (FFmpeg)", "Encoder (FFmpeg) v2");
 
     await store.externalChange(diskSource);
     const state = store.getState();
@@ -86,8 +86,8 @@ describe("createEditorStore", () => {
   it("resolveConflict('disk') loads the disk version and clears the conflict", async () => {
     const store = makeStore();
     await store.load(fixtureSource);
-    await store.dispatch({ op: "node.set", id: "crm", field: "sublabel", value: "changed-locally" });
-    const diskSource = fixtureSource.replace("CRM (FastAPI)", "CRM (FastAPI) v2");
+    await store.dispatch({ op: "node.set", id: "encoder", field: "sublabel", value: "changed-locally" });
+    const diskSource = fixtureSource.replace("Encoder (FFmpeg)", "Encoder (FFmpeg) v2");
     await store.externalChange(diskSource);
     expect(store.getState().conflict).not.toBeNull();
 
@@ -101,9 +101,9 @@ describe("createEditorStore", () => {
   it("resolveConflict('mine') keeps local edits and only clears the conflict", async () => {
     const store = makeStore();
     await store.load(fixtureSource);
-    await store.dispatch({ op: "node.set", id: "crm", field: "sublabel", value: "changed-locally" });
+    await store.dispatch({ op: "node.set", id: "encoder", field: "sublabel", value: "changed-locally" });
     const localSource = store.getState().source;
-    const diskSource = fixtureSource.replace("CRM (FastAPI)", "CRM (FastAPI) v2");
+    const diskSource = fixtureSource.replace("Encoder (FFmpeg)", "Encoder (FFmpeg) v2");
     await store.externalChange(diskSource);
 
     await store.resolveConflict("mine");
@@ -116,16 +116,16 @@ describe("createEditorStore", () => {
   it("resolveConflict('coords') takes the disk structure but reapplies local positions", async () => {
     const store = makeStore();
     await store.load(fixtureSource);
-    await store.dispatch({ op: "node.set", id: "crm", field: "position", value: { x: 321, y: 654 } });
-    const diskSource = fixtureSource.replace("CRM (FastAPI)", "CRM (FastAPI) v2 (disk)");
+    await store.dispatch({ op: "node.set", id: "encoder", field: "position", value: { x: 321, y: 654 } });
+    const diskSource = fixtureSource.replace("Encoder (FFmpeg)", "Encoder (FFmpeg) v2 (disk)");
     await store.externalChange(diskSource);
 
     await store.resolveConflict("coords");
     const state = store.getState();
     expect(state.conflict).toBeNull();
-    expect(state.source).toContain("CRM (FastAPI) v2 (disk)"); // disk structure adopted
-    const crm = findNode(state.doc!.nodes, "crm");
-    expect(crm?.position).toEqual({ x: 321, y: 654 }); // local positions preserved
+    expect(state.source).toContain("Encoder (FFmpeg) v2 (disk)"); // disk structure adopted
+    const encoder = findNode(state.doc!.nodes, "encoder");
+    expect(encoder?.position).toEqual({ x: 321, y: 654 }); // local positions preserved
     expect(state.coordsDropped).toBeNull(); // with the parent unchanged, nothing was discarded
   });
 
@@ -216,7 +216,7 @@ describe("createEditorStore", () => {
   it("reload-then-undo moves to the conflict state and pauses autosave (R32)", async () => {
     const store = makeStore();
     await store.load(fixtureSource);
-    const diskSource = fixtureSource.replace("CRM (FastAPI)", "CRM (FastAPI) v2");
+    const diskSource = fixtureSource.replace("Encoder (FFmpeg)", "Encoder (FFmpeg) v2");
     await store.externalChange(diskSource); // auto reload (since it was not dirty)
     expect(store.getState().source).toBe(diskSource);
 
@@ -275,24 +275,24 @@ describe("createEditorStore", () => {
     const store = makeStore();
     await store.load(fixtureSource);
     const before = store.getState();
-    const containerBefore = before.rf?.nodes.find((n) => n.id === "crm-server");
-    const childBefore = before.rf?.nodes.find((n) => n.id === "crm");
+    const containerBefore = before.rf?.nodes.find((n) => n.id === "encoder-host");
+    const childBefore = before.rf?.nodes.find((n) => n.id === "encoder");
     const outsideBefore = before.rf?.nodes.find((n) => n.id === "user");
     expect(containerBefore && childBefore && outsideBefore).toBeTruthy();
     if (!containerBefore || !childBefore || !outsideBefore) return;
 
-    store.previewNodeDrag("crm-server", { x: containerBefore.position.x + 60, y: containerBefore.position.y - 30 });
+    store.previewNodeDrag("encoder-host", { x: containerBefore.position.x + 60, y: containerBefore.position.y - 30 });
 
     const after = store.getState();
-    const childAfter = after.rf?.nodes.find((n) => n.id === "crm");
+    const childAfter = after.rf?.nodes.find((n) => n.id === "encoder");
     const outsideAfter = after.rf?.nodes.find((n) => n.id === "user");
     expect(childAfter?.position).toEqual({ x: childBefore.position.x + 60, y: childBefore.position.y - 30 });
     expect(outsideAfter?.position).toEqual(outsideBefore.position); // unchanged outside the subtree
   });
 
   /**
-   * **Use an edge with pinned endpoints** (#65). `user` and `vpn` have `position` in the fixture.
-   * With `crm->rds` this test would not work: ELK decides where `crm` goes, so the scene **ignores**
+   * **Use an edge with pinned endpoints** (#65). `user` and `waf` have `position` in the fixture.
+   * With `encoder->rds` this test would not work: ELK decides where `encoder` goes, so the scene **ignores**
    * absolute waypoints (01-schema §450 `"waypoints ignored"`, W308). The separate test below pins that
    * ignoring.
    */
@@ -301,14 +301,14 @@ describe("createEditorStore", () => {
     await store.load(fixtureSource);
     const before = store.getState();
     const beforeHash = hashValue(before.doc);
-    const edgeBefore = before.rf?.edges.find((e) => e.id === "user->vpn~0");
+    const edgeBefore = before.rf?.edges.find((e) => e.id === "user->waf~0");
     expect(edgeBefore).toBeDefined();
     if (!edgeBefore) return;
 
-    store.previewEdgeWaypoints("user->vpn~0", [{ x: 500, y: 900 }]);
+    store.previewEdgeWaypoints("user->waf~0", [{ x: 500, y: 900 }]);
 
     const after = store.getState();
-    const edgeAfter = after.rf?.edges.find((e) => e.id === "user->vpn~0");
+    const edgeAfter = after.rf?.edges.find((e) => e.id === "user->waf~0");
     expect(edgeAfter?.data?.svgPath).not.toBe(edgeBefore.data?.svgPath);
     expect(edgeAfter?.data?.points.some((p) => p.x === 500 && p.y === 900)).toBe(true);
     expect(edgeAfter?.data?.waypoints).toEqual([{ x: 500, y: 900 }]);
@@ -324,21 +324,21 @@ describe("createEditorStore", () => {
 
     await store.dispatch({
       op: "edge.set",
-      id: "user->vpn~0",
+      id: "user->waf~0",
       field: "waypoints",
       value: [{ x: 500, y: 900 }],
     });
     const after = store.getState();
     expect(after.source).toContain("waypoints");
     expect(after.source).toContain("{x: 500, y: 900}");
-    const edge = after.rf?.edges.find((e) => e.id === "user->vpn~0");
+    const edge = after.rf?.edges.find((e) => e.id === "user->waf~0");
     expect(edge?.data?.points.some((p) => p.x === 500 && p.y === 900)).toBe(true);
     expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
 
     await store.undo();
     /**
      * **Restored to the byte** (#74). Before, a promote → demote normalization returned
-     * `"user -> vpn       : access"` changed (the hand-aligned columns vanished), and this test locked
+     * `"user -> waf       : access"` changed (the hand-aligned columns vanished), and this test locked
      * that loss in. Now patch undo restores the source text from just before the edit, alignment included.
      */
     const undone = store.getState();
@@ -507,48 +507,48 @@ views: {}
       const store = makeStore();
       await store.load(fixtureSource);
       const rectOf = (id: string) => store.getState().scene?.nodes.find((n) => n.id === id)?.rect;
-      const before = { ...rectOf("crm")! };
-      const parentBefore = { ...rectOf("crm-server")! };
+      const before = { ...rectOf("encoder")! };
+      const parentBefore = { ...rectOf("encoder-host")! };
 
-      await store.dispatch({ op: "node.set", id: "crm", field: "size", value: { w: 320, h: 180 } });
+      await store.dispatch({ op: "node.set", id: "encoder", field: "size", value: { w: 320, h: 180 } });
       const after = store.getState();
       expect(after.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-      expect(rectOf("crm")).toMatchObject({ w: 320, h: 180 });
+      expect(rectOf("encoder")).toMatchObject({ w: 320, h: 180 });
       expect(before.w).not.toBe(320); // if the fixture already had that size, this test proves nothing
       // An auto-sized container grows when a child grows: why the inspector says "decided by the layout"
-      expect(rectOf("crm-server")!.w).toBeGreaterThan(parentBefore.w);
+      expect(rectOf("encoder-host")!.w).toBeGreaterThan(parentBefore.w);
     });
 
     // `normalizeSize` making "auto" and a missing field both undefined is why the inspector has 2 states.
     it("writing size as 'auto' and removing the field give the same rect", async () => {
       const store = makeStore();
       await store.load(fixtureSource);
-      const rect = () => ({ ...store.getState().scene!.nodes.find((n) => n.id === "crm")!.rect });
+      const rect = () => ({ ...store.getState().scene!.nodes.find((n) => n.id === "encoder")!.rect });
       const autoRect = rect();
 
-      await store.dispatch({ op: "node.set", id: "crm", field: "size", value: { w: 320, h: 180 } });
+      await store.dispatch({ op: "node.set", id: "encoder", field: "size", value: { w: 320, h: 180 } });
       expect(rect()).not.toMatchObject({ w: autoRect.w });
 
-      await store.dispatch({ op: "node.set", id: "crm", field: "size", value: "auto" });
+      await store.dispatch({ op: "node.set", id: "encoder", field: "size", value: "auto" });
       expect(rect()).toMatchObject({ w: autoRect.w, h: autoRect.h });
-      expect(nodeLine(store.getState().source, "crm")).toContain("size: auto");
+      expect(nodeLine(store.getState().source, "encoder")).toContain("size: auto");
 
-      await store.dispatch({ op: "node.set", id: "crm", field: "size", value: undefined });
+      await store.dispatch({ op: "node.set", id: "encoder", field: "size", value: undefined });
       expect(rect()).toMatchObject({ w: autoRect.w, h: autoRect.h });
-      expect(nodeLine(store.getState().source, "crm")).not.toContain("size");
+      expect(nodeLine(store.getState().source, "encoder")).not.toContain("size");
     });
 
     it("removing the last tag drops the field rather than leaving `tags: []`", async () => {
       const store = makeStore();
       await store.load(fixtureSource);
-      await store.dispatch({ op: "node.set", id: "crm", field: "tags", value: ["bedrock"] });
-      expect(findNode(store.getState().doc!.nodes, "crm")?.tags).toEqual(["bedrock"]);
+      await store.dispatch({ op: "node.set", id: "encoder", field: "tags", value: ["caption"] });
+      expect(findNode(store.getState().doc!.nodes, "encoder")?.tags).toEqual(["caption"]);
 
       // The inspector projects an empty array to field removal (emptyAsAbsent): no empty sequence in source.
-      await store.dispatch({ op: "node.set", id: "crm", field: "tags", value: undefined });
-      expect(findNode(store.getState().doc!.nodes, "crm")).not.toHaveProperty("tags");
-      // Look at **that node's line**, not the whole source: the fixture's view has `match: {tags: [bedrock]}`.
-      expect(nodeLine(store.getState().source, "crm")).not.toContain("tags");
+      await store.dispatch({ op: "node.set", id: "encoder", field: "tags", value: undefined });
+      expect(findNode(store.getState().doc!.nodes, "encoder")).not.toHaveProperty("tags");
+      // Look at **that node's line**, not the whole source: the fixture's view has `match: {tags: [caption]}`.
+      expect(nodeLine(store.getState().source, "encoder")).not.toContain("tags");
       expect(store.getState().diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     });
 
@@ -692,9 +692,9 @@ views: {}
     it("collapse all collapses every node with children, nested too, and returns the number changed", async () => {
       const store = makeStore();
       await store.load(fixtureSource);
-      // cloud, app-server, svcs, crm-server, llm-path: all expanded at first.
+      // cloud, app-server, svcs, encoder-host, live-captions: all expanded at first.
       expect(await store.setAllSessionCollapsed(true)).toBe(5);
-      for (const id of ["cloud", "app-server", "svcs", "crm-server", "llm-path"]) {
+      for (const id of ["cloud", "app-server", "svcs", "encoder-host", "live-captions"]) {
         expect(store.collapseOrigin(id)).toBe("session");
       }
       expect(collapsedOf(store, "cloud")).toBe(true);
@@ -709,11 +709,11 @@ views: {}
     it("expand all also expands what the document or view collapsed", async () => {
       const store = makeStore();
       await store.load(fixtureSource);
-      await store.setActiveView("overview"); // collapse: [llm-path, svcs]
+      await store.setActiveView("overview"); // collapse: [live-captions, svcs]
       expect(collapsedOf(store, "svcs")).toBe(true);
       expect(await store.setAllSessionCollapsed(false)).toBe(2);
       expect(collapsedOf(store, "svcs")).toBe(false);
-      expect(collapsedOf(store, "llm-path")).toBe(false);
+      expect(collapsedOf(store, "live-captions")).toBe(false);
     });
 
     it("returns 0 and does not rebuild the scene when already in that state", async () => {
@@ -768,29 +768,29 @@ views: {}
     await store.load(fixtureSource);
     const rectOf = (id: string) => ({ ...store.getState().scene!.nodes.find((n) => n.id === id)!.rect });
     const box = rectOf("svcs");
-    const kidBefore = rectOf("shop");
+    const kidBefore = rectOf("series");
 
     // top-left handle drag: the origin moves -40,-20 and the size grows by that much
     store.previewNodeResize("svcs", { x: box.x - 40, y: box.y - 20, w: box.w + 40, h: box.h + 20 });
 
     expect(rectOf("svcs")).toMatchObject({ x: box.x - 40, y: box.y - 20 });
-    expect(rectOf("shop")).toMatchObject({ x: kidBefore.x - 40, y: kidBefore.y - 20 });
+    expect(rectOf("series")).toMatchObject({ x: kidBefore.x - 40, y: kidBefore.y - 20 });
     // child sizes unchanged: distributing a size change to descendants is layout's job (after commit)
-    expect(rectOf("shop")).toMatchObject({ w: kidBefore.w, h: kidBefore.h });
+    expect(rectOf("series")).toMatchObject({ w: kidBefore.w, h: kidBefore.h });
   });
 
   describe("source text editing (applySourceEdit, §2.1)", () => {
     it("a valid edit replaces doc and scene and makes 1 history entry", async () => {
       const store = makeStore();
       await store.load(fixtureSource);
-      const edited = fixtureSource.replace("CRM (FastAPI)", "CRM v2");
+      const edited = fixtureSource.replace("Encoder (FFmpeg)", "Encoder v2");
 
       const check = await store.applySourceEdit(edited);
       expect(check.ok).toBe(true);
       const s = store.getState();
       expect(s.source).toBe(edited);
-      expect(findNode(s.doc!.nodes, "crm")?.sublabel).toBe("CRM v2");
-      expect(s.scene?.nodes.find((n) => n.id === "crm")?.sublabel).toBe("CRM v2");
+      expect(findNode(s.doc!.nodes, "encoder")?.sublabel).toBe("Encoder v2");
+      expect(s.scene?.nodes.find((n) => n.id === "encoder")?.sublabel).toBe("Encoder v2");
       expect(s.dirty).toBe(true);
       expect(s.canUndo).toBe(true);
     });
@@ -798,7 +798,7 @@ views: {}
     it("undoing a source edit is a plain undo: unlike reload, no conflict banner", async () => {
       const store = makeStore();
       await store.load(fixtureSource);
-      await store.applySourceEdit(fixtureSource.replace("CRM (FastAPI)", "CRM v2"));
+      await store.applySourceEdit(fixtureSource.replace("Encoder (FFmpeg)", "Encoder v2"));
 
       await store.undo();
       const s = store.getState();
@@ -808,7 +808,7 @@ views: {}
       expect(s.dirty).toBe(false);
 
       await store.redo();
-      expect(store.getState().source).toContain("CRM v2");
+      expect(store.getState().source).toContain("Encoder v2");
     });
 
     // §2.1: on failure the canvas keeps the last valid state. Our implementation is stronger: broken
@@ -850,7 +850,7 @@ views: {}
     it("an edit that changes only comments also becomes dirty and can be saved", async () => {
       const store = makeStore();
       await store.load(fixtureSource);
-      const commented = fixtureSource.replace("# AI service", "# (edited) AI service");
+      const commented = fixtureSource.replace("# Video streaming", "# (edited) Video streaming");
 
       const check = await store.applySourceEdit(commented);
       expect(check.ok).toBe(true);
@@ -868,11 +868,11 @@ views: {}
     it("consecutive source edits merge into one history entry (§7.1)", async () => {
       const store = makeStore();
       await store.load(fixtureSource);
-      await store.applySourceEdit(fixtureSource.replace("CRM (FastAPI)", "CRM v2"));
-      await store.applySourceEdit(fixtureSource.replace("CRM (FastAPI)", "CRM v23"));
-      await store.applySourceEdit(fixtureSource.replace("CRM (FastAPI)", "CRM v234"));
+      await store.applySourceEdit(fixtureSource.replace("Encoder (FFmpeg)", "Encoder v2"));
+      await store.applySourceEdit(fixtureSource.replace("Encoder (FFmpeg)", "Encoder v23"));
+      await store.applySourceEdit(fixtureSource.replace("Encoder (FFmpeg)", "Encoder v234"));
 
-      expect(store.getState().source).toContain("CRM v234");
+      expect(store.getState().source).toContain("Encoder v234");
       await store.undo(); // one undo rewinds the whole burst
       expect(store.getState().source).toBe(fixtureSource);
       expect(store.getState().canUndo).toBe(false);
@@ -889,7 +889,7 @@ views: {}
       store.setEditingCandidate(true); // the user is typing in the panel (not committed yet)
       expect(store.getState().dirty).toBe(true);
 
-      const diskSource = fixtureSource.replace("CRM (FastAPI)", "CRM (agent-edit)");
+      const diskSource = fixtureSource.replace("Encoder (FFmpeg)", "Encoder (agent-edit)");
       await store.externalChange(diskSource);
       const s = store.getState();
       expect(s.conflict).not.toBeNull(); // an auto reload would have given null + replaced source
@@ -912,7 +912,7 @@ views: {}
     const port = new MemoryFilePort("platform.arch.yaml", fixtureSource);
     const store = createEditorStore(port);
     await store.load(fixtureSource);
-    await store.dispatch({ op: "node.set", id: "crm", field: "sublabel", value: "changed-locally" });
+    await store.dispatch({ op: "node.set", id: "encoder", field: "sublabel", value: "changed-locally" });
     expect(store.getState().dirty).toBe(true);
 
     await store.save();
@@ -1109,12 +1109,12 @@ describe("an operation failure is not a document diagnostic (#11)", () => {
     expect(hashValue(failed.doc)).toBe(hashValue(before.doc));
 
     // the next edit succeeds and **the canvas updates**
-    await store.dispatch({ op: "node.set", id: "crm", field: "position", value: { x: 777, y: 333 } });
+    await store.dispatch({ op: "node.set", id: "encoder", field: "position", value: { x: 777, y: 333 } });
     const after = store.getState();
     expect(after.diagnostics.some((d) => d.code === "E999")).toBe(false);
     expect(after.scene).not.toBe(failed.scene); // a new Scene object = recompute ran
-    const crm = after.scene!.nodes.find((n) => n.id === "crm");
-    expect(crm).toBeDefined();
+    const encoder = after.scene!.nodes.find((n) => n.id === "encoder");
+    expect(encoder).toBeDefined();
     expect(hashValue(after.doc)).not.toBe(hashValue(before.doc));
   });
 
@@ -1137,14 +1137,14 @@ describe("an operation failure is not a document diagnostic (#11)", () => {
   it("a failed undo also keeps the stack and does not block the next edit", async () => {
     const store = makeStore();
     await store.load(fixtureSource);
-    await store.dispatch({ op: "node.set", id: "crm", field: "label", value: "O" });
+    await store.dispatch({ op: "node.set", id: "encoder", field: "label", value: "O" });
     await store.dispatch(failing as never);
     expect(store.getState().diagnostics.some((d) => d.code === "E999")).toBe(true);
     // the successful first edit must be undoable
     await store.undo();
     const s = store.getState();
     expect(s.diagnostics.some((d) => d.code === "E999")).toBe(false);
-    expect(s.doc!.nodes.flatMap((n) => n.children ?? []).find((n) => n.id === "crm")?.label)
+    expect(s.doc!.nodes.flatMap((n) => n.children ?? []).find((n) => n.id === "encoder")?.label)
       .not.toBe("O");
   });
 
@@ -1153,7 +1153,7 @@ describe("an operation failure is not a document diagnostic (#11)", () => {
     await store.load(fixtureSource);
     const ok = store.getState().scene;
     // an edge pointing at a missing node = E201 (document error)
-    await store.applySourceEdit(fixtureSource.replace("edges:", "edges:\n  - \"nope -> crm\""));
+    await store.applySourceEdit(fixtureSource.replace("edges:", "edges:\n  - \"nope -> encoder\""));
     const s = store.getState();
     if (s.diagnostics.some((d) => d.severity === "error")) expect(s.scene).toBe(ok);
   });
@@ -1190,7 +1190,7 @@ describe("save validity guard (#55)", () => {
     const port = new MemoryFilePort("f.arch.yaml", fixtureSource);
     const store = createEditorStore(port);
     await store.load(fixtureSource);
-    await store.dispatch({ op: "node.set", id: "crm", field: "label", value: "O" });
+    await store.dispatch({ op: "node.set", id: "encoder", field: "label", value: "O" });
     await store.save();
     expect(await diskOf(port)).toContain("label: O");
     expect(store.getState().dirty).toBe(false);

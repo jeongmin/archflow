@@ -91,15 +91,15 @@ describe("planEdgeCreation: rejections", () => {
 
   it("does not treat siblings or unrelated nodes as ancestors (guards against over-blocking)", async () => {
     const model = modelOf(await loadedStore());
-    expect(planEdgeCreation({ model, from: "svcs", to: "crm", kind: "default" }).ok).toBe(true);
-    expect(planEdgeCreation({ model, from: "user", to: "bedrock", kind: "default" }).ok).toBe(true);
+    expect(planEdgeCreation({ model, from: "svcs", to: "encoder", kind: "default" }).ok).toBe(true);
+    expect(planEdgeCreation({ model, from: "user", to: "caption", kind: "default" }).ok).toBe(true);
   });
 
   it("duplicate: same from/to/kind (no diagnostic, a UI-only rule)", async () => {
-    const r = planEdgeCreation({ model: modelOf(await loadedStore()), from: "nginx", to: "crm", kind: "proxy" });
+    const r = planEdgeCreation({ model: modelOf(await loadedStore()), from: "nginx", to: "encoder", kind: "proxy" });
     expect(!r.ok && r.reason).toBe("duplicate");
     // Why the spec says to block it in the UI: validation does not treat duplicate edges as errors
-    expect(diagnosticsIfApplied("nginx", "crm", "proxy")).toEqual([]);
+    expect(diagnosticsIfApplied("nginx", "encoder", "proxy")).toEqual([]);
   });
 
   it("a kind missing from the document (pairs with E203)", async () => {
@@ -204,16 +204,16 @@ describe("ghostPath", () => {
   it("the ghost over a target node **matches the edge to be committed character for character**", async () => {
     const store = await loadedStore();
     // Pick a pair with no other box in between. The ghost does not avoid obstacles, so for a pair whose
-    // committed edge takes an avoidance path (e.g. `user → rds`, now that `vpn` sits right next to them)
+    // committed edge takes an avoidance path (e.g. `user → rds`, now that `waf` sits right next to them)
     // the two could never be equal.
-    const plan = planEdgeCreation({ model: modelOf(store), from: "vpn", to: "nginx", kind: "default" });
+    const plan = planEdgeCreation({ model: modelOf(store), from: "waf", to: "nginx", kind: "default" });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     await store.dispatch(plan.ops);
     // Compare with the rects after adding the edge, so both see the same state even if auto layout moved
     // positions
-    const ghost = ghostPath(rectOf(store, "vpn"), rectOf(store, "nginx"));
-    const real = store.getState().scene!.edges.find((e) => e.from === "vpn" && e.to === "nginx")!.svgPath;
+    const ghost = ghostPath(rectOf(store, "waf"), rectOf(store, "nginx"));
+    const real = store.getState().scene!.edges.find((e) => e.from === "waf" && e.to === "nginx")!.svgPath;
     expect(ghost).toBe(real);
   });
 

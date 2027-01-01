@@ -45,7 +45,7 @@ describe("GOAL §6 (headless)", () => {
       { op: "node.add", parentId: null, node: { id: "agent-y", label: "Agent Y" } },
       { op: "edge.add", edge: { from: "agent-x", to: "agent-y", kind: "call" } },
       { op: "edge.add", edge: { from: "agent-x", to: "rds", kind: "data" } },
-      { op: "edge.add", edge: { from: "agent-y", to: "crm", kind: "auth" } },
+      { op: "edge.add", edge: { from: "agent-y", to: "encoder", kind: "auth" } },
     ];
     const edited = applyOpsToSource(SRC, ops);
     const model1 = resolve(validate(parse(edited)).doc!);
@@ -79,25 +79,25 @@ describe("GOAL §6 (headless)", () => {
 
   it("§6-4 complexity management: an active view + collapse show in the export", async () => {
     const full = await render(SRC);
-    const bedrock = await render(SRC, { view: "bedrock-view" });
+    const caption = await render(SRC, { view: "caption-view" });
     // switching views changes the resulting SVG (dim/highlight reflected)
-    expect(bedrock.svg).not.toBe(full.svg);
+    expect(caption.svg).not.toBe(full.svg);
 
-    // collapsing llm-path → child (apigw/lambda/bedrock) nodes disappear and lifting/merging happens
+    // collapsing live-captions → child (apigw/lambda/caption) nodes disappear and lifting/merging happens
     const model = resolve(validate(parse(SRC)).doc!);
     const lay = await layout(model);
     const vs: ViewState = {
       activeViewId: null,
-      sessionCollapsed: new Map([["llm-path", true]]),
+      sessionCollapsed: new Map([["live-captions", true]]),
     };
     const scene = compile(model, lay, vs, { router: route });
     const visibleIds = new Set(scene.nodes.filter((n) => !n.hidden).map((n) => n.id));
-    expect(visibleIds.has("llm-path")).toBe(true);
+    expect(visibleIds.has("live-captions")).toBe(true);
     expect(visibleIds.has("apigw")).toBe(false); // collapsed children hidden
-    const collapsedNode = scene.nodes.find((n) => n.id === "llm-path")!;
+    const collapsedNode = scene.nodes.find((n) => n.id === "live-captions")!;
     expect(collapsedNode.collapsed).toBe(true);
-    // lifted edges (svcs->apigw, crm->apigw) merge into llm-path
-    const toLlm = scene.edges.filter((e) => !e.hidden && e.to === "llm-path");
+    // lifted edges (svcs->apigw, encoder->apigw) merge into live-captions
+    const toLlm = scene.edges.filter((e) => !e.hidden && e.to === "live-captions");
     expect(toLlm.length).toBeGreaterThan(0);
     expect(toSvg(scene)).toContain("<svg");
   });

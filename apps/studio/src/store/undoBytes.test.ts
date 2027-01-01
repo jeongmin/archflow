@@ -100,9 +100,9 @@ describe("#74 one op array = one undo (R35), down to the bytes", () => {
   it("deleting and undoing a node subtree also gives the original text", async () => {
     const s = await loaded();
     const r = await roundTrip(s, [
-      { op: "edge.remove", id: "sso->svcs~0" },
+      { op: "edge.remove", id: "signin->svcs~0" },
       { op: "edge.remove", id: "nginx->svcs~0" },
-      { op: "edge.remove", id: "svcs->sso~0" },
+      { op: "edge.remove", id: "svcs->signin~0" },
       { op: "edge.remove", id: "svcs->rds~0" },
       { op: "edge.remove", id: "svcs->apigw~0" },
       { op: "node.remove", id: "svcs" },

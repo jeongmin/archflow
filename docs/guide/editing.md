@@ -175,7 +175,7 @@ what happened. With "Reduce motion" turned on in your system settings, they move
 
 ## 5. Seeing: views, collapse, hide
 
-The **view chips** in the top bar (`All` `Auth` `Bedrock path` …) are perspectives defined by the document. Click one and whatever
+The **view chips** in the top bar (`All` `Auth` `Caption path` …) are perspectives defined by the document. Click one and whatever
 is unrelated is dimmed or hidden. **The file does not change.**
 
 | To do this | How |

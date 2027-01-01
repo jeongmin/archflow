@@ -9,7 +9,7 @@
  */
 export const SCHEMA = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
-  $id: "https://archflow.dev/schema/archflow.schema.json",
+  $id: "https://raw.githubusercontent.com/jeongmin/archflow/main/schema/archflow.schema.json",
   title: "archflow document (v1)",
   type: "object",
   required: ["version", "nodes"],

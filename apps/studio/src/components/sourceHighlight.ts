@@ -29,7 +29,7 @@ export interface LineIndex {
  *
  * `span.end` is an **exclusive** end, and a block node's end points **after** the newline. Used as is,
  * the next line is caught and the highlight **bleeds into the next sibling** (measured: selecting `svcs`
- * also painted the sibling `sso`). Step back one character to get the last line.
+ * also painted the sibling `signin`). Step back one character to get the last line.
  */
 export function highlightLines(spans: readonly SourceSpan[], doc: LineIndex): number[] {
   const out = new Set<number>();

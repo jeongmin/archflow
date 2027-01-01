@@ -595,13 +595,13 @@ nodes:
     layout: { mode: row, gap: 24, padding: 20 }   # auto placement, only the order is managed
     children:
       - { id: nginx, icon: si/nginx, label: nginx, sublabel: Reverse proxy }
-      - { id: portal, icon: si/docker, label: sso, endpoint: /auth/session }
-  - id: crm                        # no position → ELK does the initial placement
+      - { id: portal, icon: si/docker, label: signin, endpoint: /auth/session }
+  - id: encoder                        # no position → ELK does the initial placement
     icon: si/docker
-    label: crm
-    sublabel: CRM (FastAPI)
+    label: encoder
+    sublabel: Encoder (FFmpeg)
 edges:
-  - { from: crm, to: portal, kind: auth }
+  - { from: encoder, to: portal, kind: auth }
 views:
   - { id: auth, label: Auth, include: { kinds: [auth] }, mode: dim }
 ```

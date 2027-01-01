@@ -36,7 +36,7 @@ describe("layout cache (R37: view/session changes do not rerun ELK)", () => {
 
     await store.setActiveView("auth-view");
     await store.setOthersOverride("hide");
-    await store.toggleSessionCollapse("llm-path");
+    await store.toggleSessionCollapse("live-captions");
     expect(realCalls()).toBe(1); // all cache hits: no extra ELK run
 
     await store.dispatch({ op: "node.set", id: "nginx", field: "label", value: "NGINX!" });

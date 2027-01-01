@@ -239,11 +239,11 @@ describe("emits no op for an in-place drop (prevents undo pollution)", () => {
 describe("manual hide is reconciled with the model", () => {
   it("drops hidden nodes that leave the document from the set, leaving no irreversible counter", async () => {
     const store = await loadedStore();
-    await store.toggleHidden("chat");
-    expect(st(store).viewState.hidden?.has("chat")).toBe(true);
+    await store.toggleHidden("clips");
+    expect(st(store).viewState.hidden?.has("clips")).toBe(true);
     // Delete that node from the document: with no outline row, the eye icon cannot revert it
-    await store.dispatch({ op: "node.remove", id: "chat" });
-    expect(st(store).viewState.hidden?.has("chat"), "an orphan id would leave the status bar at `1 hidden` forever").toBe(false);
+    await store.dispatch({ op: "node.remove", id: "clips" });
+    expect(st(store).viewState.hidden?.has("clips"), "an orphan id would leave the status bar at `1 hidden` forever").toBe(false);
     expect(st(store).viewState.hidden?.size).toBe(0);
   });
 
@@ -258,9 +258,9 @@ describe("manual hide is reconciled with the model", () => {
 
   it("does not touch live ids: an unrelated edit must not undo the hide", async () => {
     const store = await loadedStore();
-    await store.toggleHidden("chat");
-    await store.dispatch({ op: "node.set", id: "crm", field: "label", value: "crm2" });
-    expect(st(store).viewState.hidden?.has("chat")).toBe(true);
+    await store.toggleHidden("clips");
+    await store.dispatch({ op: "node.set", id: "encoder", field: "label", value: "crm2" });
+    expect(st(store).viewState.hidden?.has("clips")).toBe(true);
   });
 });
 
@@ -372,7 +372,7 @@ describe("resolveDrop", () => {
 describe("resolveDrop → planReparent → store (full path)", () => {
   it("dragging into a container changes the document accordingly", async () => {
     const store = await loadedStore();
-    const target = resolveDrop({ model: st(store).model, dragId: "nginx", rowId: "llm-path", zone: "into" });
+    const target = resolveDrop({ model: st(store).model, dragId: "nginx", rowId: "live-captions", zone: "into" });
     expect(target).not.toBeNull();
     const plan = planReparent({
       model: st(store).model,
@@ -385,8 +385,8 @@ describe("resolveDrop → planReparent → store (full path)", () => {
     if (!plan.ok) return;
     await store.dispatch(plan.ops);
     const model = st(store).model!;
-    expect(model.nodes.get("nginx")!.parentId).toBe("llm-path");
-    expect(model.nodes.get("llm-path")!.childIds.at(-1)).toBe("nginx");
+    expect(model.nodes.get("nginx")!.parentId).toBe("live-captions");
+    expect(model.nodes.get("live-captions")!.childIds.at(-1)).toBe("nginx");
     expect(st(store).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
@@ -429,7 +429,7 @@ describe("edgeRows", () => {
     const store = await loadedStore();
     const before = edgeRows(st(store).model, st(store).scene);
     expect(before.filter((r) => !r.visible).length).toBe(0);
-    await store.toggleSessionCollapse("llm-path"); // apigw, lambda and bedrock are lifted
+    await store.toggleSessionCollapse("live-captions"); // apigw, lambda and caption are lifted
     const after = edgeRows(st(store).model, st(store).scene);
     expect(after.length).toBe(before.length); // The row count stays the same
     expect(after.filter((r) => !r.visible).length).toBeGreaterThan(0);
@@ -437,16 +437,16 @@ describe("edgeRows", () => {
 
   it("manual hide **lifts an edge to the visible ancestor** when the other end is outside that ancestor", async () => {
     const store = await loadedStore();
-    // `vpn` (top level) → `sso` (app-server ⊂ cloud). Hiding sso lifts it to app-server,
-    // and vpn is outside that, so it is not a containment relation → it survives.
-    await store.toggleHidden("sso");
+    // `waf` (top level) → `signin` (app-server ⊂ cloud). Hiding signin lifts it to app-server,
+    // and waf is outside that, so it is not a containment relation → it survives.
+    await store.toggleHidden("signin");
     const rows = edgeRows(st(store).model, st(store).scene);
-    const fromCircle = rows.filter((r) => r.from === "vpn" && r.to === "sso");
+    const fromCircle = rows.filter((r) => r.from === "waf" && r.to === "signin");
     expect(fromCircle.length).toBeGreaterThan(0);
     expect(fromCircle.every((r) => r.visible)).toBe(true);
-    // It really was lifted: the visible endpoint of the scene edge is not sso
+    // It really was lifted: the visible endpoint of the scene edge is not signin
     const scene = st(store).scene!;
-    for (const r of fromCircle) expect(scene.edges.find((e) => e.id === r.id)?.to).not.toBe("sso");
+    for (const r of fromCircle) expect(scene.edges.find((e) => e.id === r.id)?.to).not.toBe("signin");
   });
 
   it("drops an edge whose lift is a **containment** relation: it would run through its box (R12/E211)", async () => {

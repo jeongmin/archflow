@@ -14,7 +14,7 @@
  * | Direction | Behavior before the fix | Measured |
  * |---|---|---|
  * | free→row | writes only `layout` and **does not remove** child `position` | on `app-server→row` the dead position of `nginx` remains, giving **W303** (`nodes/2/children/0/children/0/position`) |
- * | row→free | only removes `layout` | on `svcs→free`, **`wiki` and `chat` move** ((408,1198)→(48,1302), (588,1198)→(228,1302)): the §4.3 requirement to *"freeze the currently rendered positions as free positions"* is not met |
+ * | row→free | only removes `layout` | on `svcs→free`, **`wishlist` and `clips` move** ((408,1198)→(48,1302), (588,1198)→(228,1302)): the §4.3 requirement to *"freeze the currently rendered positions as free positions"* is not met |
  *
  * The §4.3 **order and gap rules** (row = ascending current x, gap = current average gap) were also
  * missing entirely. So this file owns the policy and both entry points (toolbar, inspector) share it,
@@ -354,8 +354,8 @@ export function planLayoutMode(args: {
          * **Restores the `planGroup` order to the §4.3 order.** That function inserts with `inDocOrder` to
          * keep round-trip bytes (see its comment), but under managed layout the array order is the screen
          * order, so leaving it **flips left and right**. Measured in a real browser: grouping `rds` (x=295)
-         * + `crm-server` (x=383) as a row placed them in document order (crm-server, rds), giving
-         * `crm-server` (x=295) and `rds` (x=399). Unit tests passed because they only checked `created`, the
+         * + `encoder-host` (x=383) as a row placed them in document order (encoder-host, rds), giving
+         * `encoder-host` (x=295) and `rds` (x=399). Unit tests passed because they only checked `created`, the
          * child count and W303.
          */
         ...reorderOps(inDocOrder(m, ids), group.containerId, ordered),

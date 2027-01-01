@@ -4,7 +4,7 @@
  * ## Copies the original `def`, not the resolved model
  *
  * `ResolvedNode.def` is **exactly what is written in the file** (measured: the def of `nginx` has no
- * `variant` and that of `magazine` has no `label`; both are values filled in by inheritance). Using
+ * `variant` and that of `channels` has no `label`; both are values filled in by inheritance). Using
  * the resolved side would write all defaults and `extends` results into the file, violating P5 (do
  * not write defaults). `def.children` is also the original subtree, so **one deep copy brings all
  * descendants**.

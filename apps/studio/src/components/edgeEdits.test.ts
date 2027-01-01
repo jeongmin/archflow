@@ -100,7 +100,7 @@ const MERGED = [
 describe("the facts about merged edges: the premise of this defect", () => {
   it("the fixture has **no** merged edge at all, so a synthetic document is needed", async () => {
     const s = await loaded();
-    for (const view of [null, "overview", "auth-view", "bedrock-view"]) {
+    for (const view of [null, "overview", "auth-view", "caption-view"]) {
       await s.setActiveView(view);
       const merged = S(s).edges.filter((e) => e.sources.length > 1);
       expect(merged, `view=${view}`).toEqual([]);
@@ -168,19 +168,19 @@ describe("edgeTargets: the selection is scene edges, the edit targets are docume
 
   it("is 1:1 without a merge", async () => {
     const s = await loaded();
-    expect(targetsOf(s, ["user->vpn~0"]).map((e) => e.id)).toEqual(["user->vpn~0"]);
+    expect(targetsOf(s, ["user->waf~0"]).map((e) => e.id)).toEqual(["user->waf~0"]);
   });
 
   it("a multi-selection is a union without duplicates", async () => {
     const s = await loaded();
-    const got = targetsOf(s, ["user->vpn~0", "vpn->sso~0"]);
-    expect(got.map((e) => e.id)).toEqual(["user->vpn~0", "vpn->sso~0"]);
+    const got = targetsOf(s, ["user->waf~0", "waf->signin~0"]);
+    expect(got.map((e) => e.id)).toEqual(["user->waf~0", "waf->signin~0"]);
   });
 
   it("ignores node selections and keeps only edges", async () => {
     const s = await loaded();
-    const mixed: SelectionTarget[] = [{ kind: "node", id: "rds" }, { kind: "edge", id: "user->vpn~0" }];
-    expect(edgeTargets({ model: M(s), scene: S(s), targets: mixed }).map((e) => e.id)).toEqual(["user->vpn~0"]);
+    const mixed: SelectionTarget[] = [{ kind: "node", id: "rds" }, { kind: "edge", id: "user->waf~0" }];
+    expect(edgeTargets({ model: M(s), scene: S(s), targets: mixed }).map((e) => e.id)).toEqual(["user->waf~0"]);
   });
 
   it("silently drops stale ids that are not in the scene", async () => {
@@ -192,9 +192,9 @@ describe("edgeTargets: the selection is scene edges, the edit targets are docume
 describe("commonEdgeValue: mixed display", () => {
   it("returns the value when all agree, and mixed when they differ", async () => {
     const s = await loaded();
-    const same = targetsOf(s, ["user->vpn~0", "vpn->sso~0"]); // Both are access
+    const same = targetsOf(s, ["user->waf~0", "waf->signin~0"]); // Both are access
     expect(commonEdgeValue(same, (e) => e.kind, (v) => v)).toEqual({ kind: "same", value: "access" });
-    const mixed = targetsOf(s, ["user->vpn~0", "nginx->svcs~0"]); // access / proxy
+    const mixed = targetsOf(s, ["user->waf~0", "nginx->svcs~0"]); // access / proxy
     expect(commonEdgeValue(mixed, (e) => e.kind, (v) => v)).toEqual({ kind: "mixed" });
   });
 
@@ -213,35 +213,35 @@ describe("planEdgeKind: guards and op count", () => {
 
   it("**rejects a kind missing from the document**: letting it through fails the next load with E203", async () => {
     const s = await loaded();
-    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->vpn~0"), kind: "nosuchkind" });
+    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->waf~0"), kind: "nosuchkind" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toContain("Define it in kinds first");
   });
 
   it("passes silently without the guard (control), and E203 appears", async () => {
     const s = await loaded();
-    await s.dispatch([{ op: "edge.set", id: "user->vpn~0", field: "kind", value: "nosuchkind" }]);
+    await s.dispatch([{ op: "edge.set", id: "user->waf~0", field: "kind", value: "nosuchkind" }]);
     expect(diags(s).filter((d) => d.code === "E203")).toHaveLength(1);
   });
 
   it("rejects when all already have the kind, so no empty banner appears", async () => {
     const s = await loaded();
-    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->vpn~0"), kind: "access" });
+    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->waf~0"), kind: "access" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("same");
   });
 
   it("emits ops **only for the part** that differs", async () => {
     const s = await loaded();
-    // user->vpn=access, nginx->svcs=proxy: changing to data changes both.
-    const both = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->vpn~0", "nginx->svcs~0"), kind: "data" });
+    // user->waf=access, nginx->svcs=proxy: changing to data changes both.
+    const both = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->waf~0", "nginx->svcs~0"), kind: "data" });
     expect(both.ok).toBe(true);
     if (both.ok) expect(both.changedCount).toBe(2);
     // svcs->rds is already data: selecting three and changing to data emits only 2.
     const three = planEdgeKind({
       model: M(s),
       scene: S(s),
-      targets: sel("user->vpn~0", "nginx->svcs~0", "svcs->rds~0"),
+      targets: sel("user->waf~0", "nginx->svcs~0", "svcs->rds~0"),
       kind: "data",
     });
     expect(three.ok).toBe(true);
@@ -270,13 +270,13 @@ describe("planEdgeKind: guards and op count", () => {
 describe("`default` must delete the field, to prevent doc↔source divergence", () => {
   it("choosing `default` removes the kind notation from the EdgeString", async () => {
     const s = await loaded();
-    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->vpn~0"), kind: "default" });
+    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->waf~0"), kind: "default" });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     // The projection folds `default` into `undefined` (field deletion).
     expect(r.ops[0]).toMatchObject({ field: "kind", value: undefined });
     expect(await s.dispatch(r.ops)).toBe(true);
-    expect(s.getState().source).toContain('"user -> vpn"');
+    expect(s.getState().source).toContain('"user -> waf"');
     expect(errors(s)).toEqual([]);
   });
 
@@ -287,7 +287,7 @@ describe("`default` must delete the field, to prevent doc↔source divergence", 
    */
   it("doc and source match even when written as a string: in-place replacement in io removed the divergence", async () => {
     const s = await loaded();
-    await s.dispatch([{ op: "edge.set", id: "user->vpn~0", field: "kind", value: "default" }]);
+    await s.dispatch([{ op: "edge.set", id: "user->waf~0", field: "kind", value: "default" }]);
     const fromSource = validate(parseDocument(s.getState().source).data).doc!;
     const inStore = s.getState().doc!;
     const kindIn = (d: typeof inStore) => (d.edges![0] as { kind?: string }).kind;
@@ -316,18 +316,18 @@ describe("`default` must delete the field, to prevent doc↔source divergence", 
 describe("bytes: how a kind change alters the document", () => {
   it("keeps `#tag`", async () => {
     const s = await loaded();
-    expect(s.getState().source).toContain("call #bedrock");
+    expect(s.getState().source).toContain("call #caption");
     const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("svcs->apigw~0"), kind: "auth" });
     if (!r.ok) throw new Error(r.message);
     await s.dispatch(r.ops);
-    expect(s.getState().source).toContain("auth #bedrock");
+    expect(s.getState().source).toContain("auth #caption");
     expect(errors(s)).toEqual([]);
   });
 
   it("the end-of-line comment survives", async () => {
     const s = await loaded();
     expect(s.getState().source).toContain("# ← a container (row band) as an endpoint");
-    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("sso->svcs~0"), kind: "data" });
+    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("signin->svcs~0"), kind: "data" });
     if (!r.ok) throw new Error(r.message);
     await s.dispatch(r.ops);
     expect(s.getState().source).toContain("# ← a container (row band) as an endpoint");
@@ -336,7 +336,7 @@ describe("bytes: how a kind change alters the document", () => {
   it("derived ids do not change, so the selection survives right after a bulk change", async () => {
     const s = await loaded();
     const before = M(s).edges.map((e) => e.id);
-    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->vpn~0"), kind: "data" });
+    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->waf~0"), kind: "data" });
     if (!r.ok) throw new Error(r.message);
     await s.dispatch(r.ops);
     expect(M(s).edges.map((e) => e.id)).toEqual(before);
@@ -344,12 +344,12 @@ describe("bytes: how a kind change alters the document", () => {
 
   it("undo restores the document", async () => {
     const s = await loaded();
-    const kindBefore = M(s).edges.find((e) => e.id === "user->vpn~0")!.kind;
-    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->vpn~0"), kind: "data" });
+    const kindBefore = M(s).edges.find((e) => e.id === "user->waf~0")!.kind;
+    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->waf~0"), kind: "data" });
     if (!r.ok) throw new Error(r.message);
     await s.dispatch(r.ops);
     await s.undo();
-    expect(M(s).edges.find((e) => e.id === "user->vpn~0")!.kind).toBe(kindBefore);
+    expect(M(s).edges.find((e) => e.id === "user->waf~0")!.kind).toBe(kindBefore);
     expect(errors(s)).toEqual([]);
   });
 });
@@ -357,7 +357,7 @@ describe("bytes: how a kind change alters the document", () => {
 describe("describeEdgeKind: banner sentence", () => {
   it("states the number changed and how to revert it", async () => {
     const s = await loaded();
-    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->vpn~0"), kind: "data" });
+    const r = planEdgeKind({ model: M(s), scene: S(s), targets: sel("user->waf~0"), kind: "data" });
     if (!r.ok) throw new Error(r.message);
     const msg = describeEdgeKind(r);
     expect(msg).toContain("1 edge to data");
@@ -376,7 +376,7 @@ describe("describeEdgeKind: banner sentence", () => {
     const r = planEdgeKind({
       model: M(s),
       scene: S(s),
-      targets: sel("user->vpn~0", "svcs->rds~0"),
+      targets: sel("user->waf~0", "svcs->rds~0"),
       kind: "data",
     });
     if (!r.ok) throw new Error(r.message);
@@ -467,12 +467,12 @@ describe("edge label and tags editing (#85)", () => {
 describe("planEdgeReverse: reversing direction (#85)", () => {
   it("single edge: the selection follows the new derived id, and the fixture bytes keep the `:` column", async () => {
     const s = await loaded();
-    const src = M(s).edges.filter((e) => e.id === "user->vpn~0");
+    const src = M(s).edges.filter((e) => e.id === "user->waf~0");
     const plan = planEdgeReverse(M(s), src)!;
-    expect(plan).toEqual({ ops: [{ op: "edge.reverse", id: "user->vpn~0" }], selectId: "vpn->user~0" });
+    expect(plan).toEqual({ ops: [{ op: "edge.reverse", id: "user->waf~0" }], selectId: "waf->user~0" });
     expect(await s.dispatch(plan.ops)).toBe(true);
     expect(S(s).edges.some((e) => e.id === plan.selectId)).toBe(true);
-    expect(s.getState().source).toContain('  - "vpn -> user          : access"\n');
+    expect(s.getState().source).toContain('  - "waf -> user          : access"\n');
     expect(diags(s)).toEqual([]);
   });
 

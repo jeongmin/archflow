@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../schema/archflow.schema.json
-# AI service platform example: nested containers + row/column bands + views (01-schema §11.2)
+# Video streaming platform example: nested containers + row/column bands + views (01-schema §11.2)
 # R4: EdgeStrings must be quoted / R7: icon is a pack key (aws/rds) / R3: ids are lowercase kebab
 version: 1
 meta:
-  title: AI service platform (example)
+  title: Video streaming platform (example)
   updated: 2026-07-24
 
 defaults:
@@ -13,7 +13,7 @@ kinds:                       # a few of the 7 prototype kinds, all user-defined
   proxy:  {label: Reverse proxy, color: "#9aa3af"}
   auth:   {label: Session auth,     color: "#c0392b", dash: "6 5"}
   data:   {label: DB connection,       color: "#2563eb"}
-  call:   {label: LLM call,      color: "#7c3aed"}
+  call:   {label: Caption call,      color: "#7c3aed"}
   access: {label: User access,   color: "#0d9488"}
 
 variants:
@@ -27,7 +27,7 @@ icons:
 nodes:
   # ── External ──────────────────────────────
   - {id: user,   label: User, variant: external, position: [40, 470]}
-  - {id: vpn, label: VPN, sublabel: Access gateway, variant: external, position: [210, 470]}
+  - {id: waf, label: WAF, sublabel: Edge firewall, variant: external, position: [210, 470]}
 
   # ── AWS production (top-level area box) ──────
   - id: cloud
@@ -41,60 +41,60 @@ nodes:
         children:
           - {id: nginx, label: nginx, sublabel: Reverse proxy, position: [280, 20]}
           - id: svcs                            # ← row band: order only, no positions
-            label: Services (SSO session auth)
+            label: Services (signed-in session)
             variant: band
             layout: {mode: row, gap: 20}
             tags: [svc]
             children:
-              - {id: shop, label: shop web, variant: service}
-              - {id: blog,      variant: service}
-              - {id: wiki,      variant: service}
-              - {id: chat,      variant: service}
-          - id: sso
-            label: sso
-            sublabel: IdP · session check
+              - {id: series, label: series web, variant: service}
+              - {id: channels,      variant: service}
+              - {id: wishlist,      variant: service}
+              - {id: clips,      variant: service}
+          - id: signin
+            label: signin
+            sublabel: Sign-in · plan check
             endpoint: /auth/session
             variant: service
-      - id: crm-server
-        label: crm-1 (EC2)
+      - id: encoder-host
+        label: encoder-1 (EC2)
         variant: ec2
         children:
-          - {id: crm, label: crm, sublabel: CRM (FastAPI), variant: service}
+          - {id: encoder, label: encoder, sublabel: Encoder (FFmpeg), variant: service}
       - {id: rds, label: PostgreSQL, sublabel: Amazon RDS, icon: rds, variant: aws}
-      - id: llm-path
-        label: Bedrock LLM path (AWS managed)
+      - id: live-captions
+        label: Live captions (AWS managed)
         variant: band
         collapsed: false
         layout: {mode: column, gap: 28}         # stacked vertically
         children:
           - {id: apigw,   label: API Gateway, sublabel: API key · quota, variant: aws}
-          - {id: lambda,  label: Lambda, sublabel: Bedrock LLM GW, variant: aws}
-          - {id: bedrock, label: Bedrock, sublabel: LLM, variant: aws}
+          - {id: lambda,  label: Lambda, sublabel: Caption job, variant: aws}
+          - {id: caption, label: Transcribe, sublabel: Speech to text, variant: aws}
 
 edges:
-  - "user -> vpn          : access"
-  - "vpn -> sso           : access"
-  - "sso -> svcs          : access"            # ← a container (row band) as an endpoint
+  - "user -> waf          : access"
+  - "waf -> signin        : access"
+  - "signin -> svcs       : access"            # ← a container (row band) as an endpoint
   - "nginx -> svcs        : proxy"
-  - "nginx -> sso         : proxy"
-  - "nginx -> crm         : proxy"
-  - "svcs -> sso          : auth"
-  - "crm -> sso           : auth"
+  - "nginx -> signin      : proxy"
+  - "nginx -> encoder     : proxy"
+  - "svcs -> signin       : auth"
+  - "encoder -> signin    : auth"
   - "svcs -> rds          : data"
-  - "crm -> rds           : data"
-  - "svcs -> apigw        : call #bedrock"
-  - "crm -> apigw         : call #bedrock"
-  - "apigw -> lambda      : call #bedrock"
-  - "lambda -> bedrock    : call #bedrock"
+  - "encoder -> rds       : data"
+  - "svcs -> apigw        : call #caption"
+  - "encoder -> apigw     : call #caption"
+  - "apigw -> lambda      : call #caption"
+  - "lambda -> caption    : call #caption"
 
 views:
   - {id: auth-view, label: Auth, match: {kinds: [auth]}, default: true}
-  - id: bedrock-view
-    label: Bedrock path
-    match: {tags: [bedrock]}
+  - id: caption-view
+    label: Caption path
+    match: {tags: [caption]}
     focus: highlight
     others: dim
   - id: overview
     label: Overview
     match: {}                                  # focus everything
-    collapse: [llm-path, svcs]                 # saved collapse state: edges are lifted to the container and merged
+    collapse: [live-captions, svcs]                 # saved collapse state: edges are lifted to the container and merged

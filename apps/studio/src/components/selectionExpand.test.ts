@@ -25,16 +25,16 @@ const ids = (r: ExpandResult): string[] => (r.ok ? r.targets.map((t) => t.id) : 
 describe("sameVariantTargets", () => {
   it("picks visible nodes of the same variant in document order", async () => {
     const s = (await loaded()).getState();
-    expect(ids(sameVariantTargets(s.model, s.scene, [node("apigw")]))).toEqual(["rds", "apigw", "lambda", "bedrock"]);
+    expect(ids(sameVariantTargets(s.model, s.scene, [node("apigw")]))).toEqual(["rds", "apigw", "lambda", "caption"]);
   });
 
   it("takes the union of those variants when several nodes are selected", async () => {
     const s = (await loaded()).getState();
-    expect(ids(sameVariantTargets(s.model, s.scene, [node("user"), node("crm-server")]))).toEqual([
+    expect(ids(sameVariantTargets(s.model, s.scene, [node("user"), node("encoder-host")]))).toEqual([
       "user",
-      "vpn",
+      "waf",
       "app-server",
-      "crm-server",
+      "encoder-host",
     ]);
   });
 
@@ -50,7 +50,7 @@ describe("sameVariantTargets", () => {
 
   it("does not pick nodes inside a collapsed container: selection is only what is visible", async () => {
     const store = await loaded();
-    await store.toggleSessionCollapse("llm-path");
+    await store.toggleSessionCollapse("live-captions");
     const s = store.getState();
     expect(ids(sameVariantTargets(s.model, s.scene, [node("rds")]))).toEqual(["rds"]);
   });
@@ -59,37 +59,37 @@ describe("sameVariantTargets", () => {
 describe("sameTagTargets", () => {
   it("picks nodes that have any of the selected nodes' tags", async () => {
     const src = fixtureSource
-      .replace("{id: crm, label: crm,", "{id: crm, tags: [svc, crm], label: crm,")
-      .replace("{id: rds, label: PostgreSQL,", "{id: rds, tags: [crm], label: PostgreSQL,");
+      .replace("{id: encoder, label: encoder,", "{id: encoder, tags: [svc, encoder], label: encoder,")
+      .replace("{id: rds, label: PostgreSQL,", "{id: rds, tags: [encoder], label: PostgreSQL,");
     const s = (await loaded(src)).getState();
-    expect(ids(sameTagTargets(s.model, s.scene, [node("svcs")]))).toEqual(["svcs", "crm"]);
-    expect(ids(sameTagTargets(s.model, s.scene, [node("crm")]))).toEqual(["svcs", "crm", "rds"]);
+    expect(ids(sameTagTargets(s.model, s.scene, [node("svcs")]))).toEqual(["svcs", "encoder"]);
+    expect(ids(sameTagTargets(s.model, s.scene, [node("encoder")]))).toEqual(["svcs", "encoder", "rds"]);
   });
 
   it("rejects with no tags", async () => {
     const s = (await loaded()).getState();
-    expect(ids(sameTagTargets(s.model, s.scene, [node("crm")]))).toEqual(["!The selected nodes have no tags"]);
+    expect(ids(sameTagTargets(s.model, s.scene, [node("encoder")]))).toEqual(["!The selected nodes have no tags"]);
   });
 });
 
 describe("connectedTargets", () => {
   it("keeps the selection first and appends neighbors linked by on-screen edges in document order", async () => {
     const s = (await loaded()).getState();
-    expect(ids(connectedTargets(s.scene, [node("crm")]))).toEqual(["crm", "nginx", "sso", "rds", "apigw"]);
+    expect(ids(connectedTargets(s.scene, [node("encoder")]))).toEqual(["encoder", "nginx", "signin", "rds", "apigw"]);
   });
 
   it("includes both ends when an edge is selected", async () => {
     const s = (await loaded()).getState();
-    const e = s.scene!.edges.find((x) => x.from === "user" && x.to === "vpn")!;
-    expect(ids(connectedTargets(s.scene, [edge(e.id)]))).toEqual(["user", "vpn"]);
+    const e = s.scene!.edges.find((x) => x.from === "user" && x.to === "waf")!;
+    expect(ids(connectedTargets(s.scene, [edge(e.id)]))).toEqual(["user", "waf"]);
   });
 
   it("treats the container as the neighbor for an edge lifted to a collapsed container", async () => {
     const store = await loaded();
-    await store.toggleSessionCollapse("llm-path");
+    await store.toggleSessionCollapse("live-captions");
     const s = store.getState();
-    const r = ids(connectedTargets(s.scene, [node("crm")]));
-    expect(r).toContain("llm-path");
+    const r = ids(connectedTargets(s.scene, [node("encoder")]));
+    expect(r).toContain("live-captions");
     expect(r).not.toContain("apigw");
   });
 

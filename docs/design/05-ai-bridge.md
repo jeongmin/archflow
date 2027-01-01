@@ -89,7 +89,7 @@ kinds:                            # edge kind registry (color/dash from a preset
   access: { label: "User access", color: "#0d9488" }
   auth:   { label: "Session auth", color: "#c0392b", dash: "6 5" }
   data:   { label: "DB connection",  preset: blue }      # preset palette so you need not pick colors
-  call:   { label: "LLM call", preset: purple }
+  call:   { label: "Caption call", preset: purple }
   cicd:   { label: "CI/CD",   preset: green }
 
 nodes:
@@ -112,31 +112,31 @@ nodes:
         variant: band
         layout: { mode: row, gap: 16 }               # 7 services side by side, order = array order
         children:
-          - { id: project_w, label: shop, icon: docker }
-          - { id: blog,  label: blog,  icon: docker }
+          - { id: project_w, label: series, icon: docker }
+          - { id: channels,  label: channels,  icon: docker }
           # ...
       - id: auth_portal
-        label: sso
+        label: signin
         sub: Auth IdP · session verification
         endpoint: /auth/session
 
-  - id: crm-server
-    label: crm-1 (EC2)
+  - id: encoder-host
+    label: encoder-1 (EC2)
     variant: zone
     position: { x: 470, y: 820 }   # coordinates set by the UI. ELK leaves them alone if present (§5)
     children:
-      - { id: crm, label: crm, sub: "CRM (FastAPI)", icon: docker }
+      - { id: encoder, label: encoder, sub: "Encoder (FFmpeg)", icon: docker }
 
 edges:
-  - user -> vpn: access                    # DSL shorthand (§7): the recommended default form
-  - vpn -> auth_portal: access
+  - user -> waf: access                    # DSL shorthand (§7): the recommended default form
+  - waf -> auth_portal: access
   - { from: nginx, to: svcs, kind: proxy }    # object form: when extra fields are needed
-  - svcs -> apigw: call #bedrock              # #tag
+  - svcs -> apigw: call #caption              # #tag
   - gitlab -> runner: cicd | image build      # after | = edge label
 
 views:
   - { id: all, label: All }
-  - { id: bedrock, label: Bedrock path, tags: [bedrock] }
+  - { id: caption, label: Caption path, tags: [caption] }
   - { id: auth, label: Auth, kinds: [auth] }
 ```
 
@@ -274,7 +274,7 @@ Codes are an **immutable contract** (documents, tests and agent prompts refer to
 ```
 arch.yaml:37:9 AF1002 error: edge "/edges/3/from" references unknown node "auth_potal" — did you mean "auth_portal"?
 arch.yaml:12:3 AF1001 error: duplicate id "nginx" (first defined at arch.yaml:8:3)
-arch.yaml:52:5 AF1201 warning: position on "blog" ignored — parent "svcs" uses layout.mode=row
+arch.yaml:52:5 AF1201 warning: position on "channels" ignored — parent "svcs" uses layout.mode=row
 ✖ 2 errors, 1 warning
 ```
 
@@ -375,7 +375,7 @@ Since the file is the source of truth, the MCP server is only **a convenience la
 
 ### 6.3 App side: built-in prompt panel + diff preview
 
-- **Prompt panel**: no LLM calls (the no-key principle stays). It fills templates such as "add a node" or "insert a cache layer behind this group" with the context of the currently selected node (id and structure outline) and **copies to the clipboard** → the user pastes into their own agent. A summary of the §4 contract is appended at the bottom of the template automatically.
+- **Prompt panel**: no Caption calls (the no-key principle stays). It fills templates such as "add a node" or "insert a cache layer behind this group" with the context of the currently selected node (id and structure outline) and **copies to the clipboard** → the user pastes into their own agent. A summary of the §4 contract is appended at the bottom of the template automatically.
 - **Diff preview**: when a file change is detected, a banner summarizes the **structural diff** between the last-good NormalDoc and the new NormalDoc (lists of added/removed/changed nodes and edges, "+3 nodes, +2 edges under svcs"), and new elements are highlighted on the canvas for 2 seconds. There is no approve/reject gate (the file is the source of truth and git is already a safety net), only display.
 
 ---
@@ -391,7 +391,7 @@ edge-dsl := ID ws? arrow ws? ID (":" ws? KIND)? ("#" TAG)* ("|" LABEL)?
 arrow    := "->" | "<-" | "<->"
 ```
 
-Example: `svcs -> apigw: call #bedrock | LLM call`. `<-` desugars by swapping from/to, and `<->` to `bidirectional: true`. When kind is omitted, `defaults.edgeKind` is used (only if declared), otherwise AF1003.
+Example: `svcs -> apigw: call #caption | Caption call`. `<-` desugars by swapping from/to, and `<->` to `bidirectional: true`. When kind is omitted, `defaults.edgeKind` is used (only if declared), otherwise AF1003.
 
 ### 7.2 Trade-offs and verdict
 

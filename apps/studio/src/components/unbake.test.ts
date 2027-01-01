@@ -67,15 +67,15 @@ describe("planUnbake: clear positions and return to auto layout", () => {
     const s = await loaded();
     // Plant positions on the children of `svcs`.
     await s.dispatch([
-      { op: "node.set", id: "shop", field: "position", value: { x: 1, y: 1 } },
-      { op: "node.set", id: "blog", field: "position", value: { x: 2, y: 2 } },
+      { op: "node.set", id: "series", field: "position", value: { x: 1, y: 1 } },
+      { op: "node.set", id: "channels", field: "position", value: { x: 2, y: 2 } },
       { op: "node.set", id: "nginx", field: "position", value: { x: 3, y: 3 } },
     ]);
     const plan = planUnbake({ model: M(s), nodeId: "svcs", scope: "children" });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     const ids = plan.ops.map((o) => (o as { id: string }).id);
-    expect(ids).toEqual(expect.arrayContaining(["shop", "blog"]));
+    expect(ids).toEqual(expect.arrayContaining(["series", "channels"]));
     expect(ids).not.toContain("nginx"); // a child of `app-server`, a sibling of `svcs`
   });
 
@@ -83,7 +83,7 @@ describe("planUnbake: clear positions and return to auto layout", () => {
     const s = await loaded();
     await s.dispatch([
       { op: "node.set", id: "svcs", field: "position", value: { x: 9, y: 9 } },
-      { op: "node.set", id: "blog", field: "position", value: { x: 2, y: 2 } },
+      { op: "node.set", id: "channels", field: "position", value: { x: 2, y: 2 } },
     ]);
     const plan = planUnbake({ model: M(s), nodeId: "svcs", scope: "children" });
     if (!plan.ok) return;

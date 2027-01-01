@@ -165,9 +165,9 @@ function viewOpsFor(model: ResolvedModel, doomed: ReadonlySet<NodeId>): { ops: D
  *
  * | Input | If separate calls are concatenated |
  * |---|---|
- * | `["rds", "crm"]` | The edge between them is deleted **twice** → `E999 No such edge: crm->rds~0` (atomic rejection) |
- * | `["svcs", "blog"]` (ancestor and descendant) | The descendant is already gone → `E999 No such node: blog` (atomic rejection) |
- * | `["llm-path", "svcs"]` | **`view.upsert` passes silently**: both plans rewrite the same view, so **the later one revives an id the earlier one removed**. `applied: true`, yet E205 stays in the document |
+ * | `["rds", "encoder"]` | The edge between them is deleted **twice** → `E999 No such edge: encoder->rds~0` (atomic rejection) |
+ * | `["svcs", "channels"]` (ancestor and descendant) | The descendant is already gone → `E999 No such node: channels` (atomic rejection) |
+ * | `["live-captions", "svcs"]` | **`view.upsert` passes silently**: both plans rewrite the same view, so **the later one revives an id the earlier one removed**. `applied: true`, yet E205 stays in the document |
  *
  * The first two fail loudly, but the third **produces an invalid document while looking successful**:
  * exactly the kind of silence that #54 removed. So view ops must be computed exactly once over the

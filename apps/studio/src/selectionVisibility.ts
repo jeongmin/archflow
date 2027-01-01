@@ -41,7 +41,7 @@ export function ancestorChain(nodes: readonly NodeDef[] | undefined, id: NodeId)
 /**
  * **For lifting at input time only.** Do not `map` it over a set as is: that collapses N→1.
  *
- * Measured (platform fixture `overview` view, `collapse: [llm-path, svcs]`): passing each of the 4
+ * Measured (platform fixture `overview` view, `collapse: [live-captions, svcs]`): passing each of the 4
  * children of `svcs` through it gives stand-ins `[svcs, svcs, svcs, svcs]`, **1 unique**. Mapped over
  * a multiple selection, the user picks four and sees "1 selected". Cleaning up a held selection must
  * be a **filter**, not a lift, and that is `pruneSelection` below.

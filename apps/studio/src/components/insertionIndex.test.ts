@@ -44,10 +44,10 @@ const idxAt = (model: ResolvedModel | null, scene: Scene | null, parentId: strin
 describe("autoInsertionIndex: row (fixture svcs, gap 20)", () => {
   it("splits every boundary between siblings by comparing main axis midpoints", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    // shop/blog/wiki/chat have w=160, gap 20 → midpoints 180 apart. The origin (x of the first child)
+    // series/channels/wishlist/clips have w=160, gap 20 → midpoints 180 apart. The origin (x of the first child)
     // is set by the upper layout, so it is not hard-coded: that spot used to die for no reason every
     // time the engine moved the container.
-    const kids = ["shop", "blog", "wiki", "chat"].map((id) => rectOf(scene, id));
+    const kids = ["series", "channels", "wishlist", "clips"].map((id) => rectOf(scene, id));
     const mids = kids.map(midX);
     const o = kids[0]!.x;
     expect(mids).toEqual([o + 80, o + 260, o + 440, o + 620]);
@@ -62,8 +62,8 @@ describe("autoInsertionIndex: row (fixture svcs, gap 20)", () => {
   it("backlog regression criteria: left of the first child is 0, right of the last is the child count", async () => {
     const { model, scene } = await storeOf(fixtureSource);
     const svcs = rectOf(scene, "svcs");
-    const first = rectOf(scene, "shop");
-    const last = rectOf(scene, "chat");
+    const first = rectOf(scene, "series");
+    const last = rectOf(scene, "clips");
     const y = midY(first);
 
     // Further left than the left edge of the first child (inside the parent padding)
@@ -76,37 +76,37 @@ describe("autoInsertionIndex: row (fixture svcs, gap 20)", () => {
 
   it("exactly on a midpoint goes after that sibling", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const first = rectOf(scene, "shop");
+    const first = rectOf(scene, "series");
     expect(idxAt(model, scene, "svcs", midX(first), midY(first))).toBe(1);
   });
 
   it("ignores the cross axis: dropping on the header strip or padding gives the same index", async () => {
     const { model, scene } = await storeOf(fixtureSource);
     const svcs = rectOf(scene, "svcs");
-    const x = midX(rectOf(scene, "blog")) + 1; // → index 2
-    const child = rectOf(scene, "blog");
+    const x = midX(rectOf(scene, "channels")) + 1; // → index 2
+    const child = rectOf(scene, "channels");
     expect(idxAt(model, scene, "svcs", x, midY(child))).toBe(2);
     expect(idxAt(model, scene, "svcs", x, svcs.y + 2)).toBe(2); // Header strip
     expect(idxAt(model, scene, "svcs", x, svcs.y + svcs.h - 2)).toBe(2); // Bottom padding
   });
 });
 
-describe("autoInsertionIndex: column (fixture llm-path, gap 28)", () => {
+describe("autoInsertionIndex: column (fixture live-captions, gap 28)", () => {
   it("the main axis is y, so wobbling x does not wobble the index", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const kids = ["apigw", "lambda", "bedrock"].map((id) => rectOf(scene, id));
+    const kids = ["apigw", "lambda", "caption"].map((id) => rectOf(scene, id));
     const mids = kids.map(midY);
     // The calculation only holds if monotonically increasing
     expect(mids[0]!).toBeLessThan(mids[1]!);
     expect(mids[1]!).toBeLessThan(mids[2]!);
 
-    const parent = rectOf(scene, "llm-path");
+    const parent = rectOf(scene, "live-captions");
     mids.forEach((m, i) => {
-      expect(idxAt(model, scene, "llm-path", midX(kids[i]!), m - 1)).toBe(i);
-      expect(idxAt(model, scene, "llm-path", midX(kids[i]!), m + 1)).toBe(i + 1);
+      expect(idxAt(model, scene, "live-captions", midX(kids[i]!), m - 1)).toBe(i);
+      expect(idxAt(model, scene, "live-captions", midX(kids[i]!), m + 1)).toBe(i + 1);
       // Pushing x to the parent's left or right end gives the same answer
-      expect(idxAt(model, scene, "llm-path", parent.x + 1, m - 1)).toBe(i);
-      expect(idxAt(model, scene, "llm-path", parent.x + parent.w - 1, m - 1)).toBe(i);
+      expect(idxAt(model, scene, "live-captions", parent.x + 1, m - 1)).toBe(i);
+      expect(idxAt(model, scene, "live-captions", parent.x + parent.w - 1, m - 1)).toBe(i);
     });
   });
 });
@@ -214,7 +214,7 @@ function containerAtIsNullForNaN(): boolean {
 describe("dropPreviewAt: insertion line geometry (#37)", () => {
   it("row: for each index the line stands in the middle of the gap between siblings", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const kids = ["shop", "blog", "wiki", "chat"].map((id) => rectOf(scene, id));
+    const kids = ["series", "channels", "wishlist", "clips"].map((id) => rectOf(scene, id));
     // w=160, gap 20 → sibling x 180 apart. The origin o (x of the first child) is set by the upper
     // layout, so values are relative to it (absolute values broke twice: the 2026-09-17 default
     // adjustment and the 2026-12-20 cross-container edge change).
@@ -226,7 +226,7 @@ describe("dropPreviewAt: insertion line geometry (#37)", () => {
 
     // index 0: **left edge** of the first child
     expect(lineAt(12)).toMatchObject({ axis: "x", pos: o });
-    // index 1: between the right edge of shop (+160) and the left edge of blog (+180) = +170
+    // index 1: between the right edge of series (+160) and the left edge of channels (+180) = +170
     expect(lineAt(112)).toMatchObject({ axis: "x", pos: o + 170 });
     // index 2: between +340 and +360 = +350
     expect(lineAt(312)).toMatchObject({ axis: "x", pos: o + 350 });
@@ -238,7 +238,7 @@ describe("dropPreviewAt: insertion line geometry (#37)", () => {
 
   it("row: the cross axis extent of the line is the siblings' bbox (not the parent content box)", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const kids = ["shop", "blog", "wiki", "chat"].map((id) => rectOf(scene, id));
+    const kids = ["series", "channels", "wishlist", "clips"].map((id) => rectOf(scene, id));
     const top = Math.min(...kids.map((r) => r.y));
     const bottom = Math.max(...kids.map((r) => r.y + r.h));
     const line = dropPreviewAt({ model, scene, point: { x: midX(kids[1]!), y: midY(kids[0]!) } }).line!;
@@ -251,7 +251,7 @@ describe("dropPreviewAt: insertion line geometry (#37)", () => {
 
   it("column: the main axis is y, so it becomes a horizontal bar", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const kids = ["apigw", "lambda", "bedrock"].map((id) => rectOf(scene, id));
+    const kids = ["apigw", "lambda", "caption"].map((id) => rectOf(scene, id));
     const x = midX(kids[0]!);
     const line = dropPreviewAt({ model, scene, point: { x, y: midY(kids[0]!) + 1 } }).line!;
     expect(line.axis).toBe("y");
@@ -303,7 +303,7 @@ describe("dropPreviewAt: insertion line geometry (#37)", () => {
 
   it("the line position comes from **the same row** as the index, so the two cannot disagree", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const kids = ["shop", "blog", "wiki", "chat"].map((id) => rectOf(scene, id));
+    const kids = ["series", "channels", "wishlist", "clips"].map((id) => rectOf(scene, id));
     const y = midY(kids[0]!);
     // Sweep the parent densely and check that index and line.pos agree monotonically.
     // The range runs from end to end inside the siblings' bbox: going outside changes the parent and
@@ -344,7 +344,7 @@ describe("containerAt + excludeSubtree: blocks cycles at the root (§1, #47)", (
 
   it("excludes **descendants** too, since dropping into its own descendant is a cycle", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    // app-server ⊃ svcs ⊃ shop. When dragging app-server, svcs must not be a candidate.
+    // app-server ⊃ svcs ⊃ series. When dragging app-server, svcs must not be a candidate.
     const inner = rectOf(scene, "svcs");
     const center = { x: midX(inner), y: midY(inner) };
     expect(containerAt(scene, model, center)).toBe("svcs"); // Without exclusion, the descendant is caught
@@ -356,9 +356,9 @@ describe("containerAt + excludeSubtree: blocks cycles at the root (§1, #47)", (
 
   it("containers outside the subtree remain candidates", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const llm = rectOf(scene, "llm-path");
-    // When dragging svcs, llm-path (a sibling branch) must remain a candidate
-    expect(containerAt(scene, model, { x: midX(llm), y: midY(llm) }, "svcs")).toBe("llm-path");
+    const captions = rectOf(scene, "live-captions");
+    // When dragging svcs, live-captions (a sibling branch) must remain a candidate
+    expect(containerAt(scene, model, { x: midX(captions), y: midY(captions) }, "svcs")).toBe("live-captions");
   });
 });
 
@@ -370,13 +370,13 @@ describe("dropTargetAt: the §1 drop rules (#47)", () => {
 
   it("keeps the parent while inside its own parent", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    expect(dropTargetAt({ model, scene, nodeId: "shop", center: at(scene, "shop") })).toBe("svcs");
+    expect(dropTargetAt({ model, scene, nodeId: "series", center: at(scene, "series") })).toBe("svcs");
   });
 
   it("goes into a neighbouring container once inside it, with no threshold", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    // Move the centre of shop (child of svcs) into llm-path. svcs and llm-path are not ancestor-related.
-    expect(dropTargetAt({ model, scene, nodeId: "shop", center: at(scene, "llm-path") })).toBe("llm-path");
+    // Move the centre of series (child of svcs) into live-captions. svcs and live-captions are not ancestor-related.
+    expect(dropTargetAt({ model, scene, nodeId: "series", center: at(scene, "live-captions") })).toBe("live-captions");
   });
 
   /**
@@ -385,16 +385,16 @@ describe("dropTargetAt: the §1 drop rules (#47)", () => {
    */
   it("locking the parent suppresses reparenting (§1 'parent lock')", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const center = at(scene, "llm-path");
-    expect(dropTargetAt({ model, scene, nodeId: "shop", center, lockParent: true })).toBe("svcs");
+    const center = at(scene, "live-captions");
+    expect(dropTargetAt({ model, scene, nodeId: "series", center, lockParent: true })).toBe("svcs");
     // With it off, it goes into that container as usual: also locks that the guard is not always true.
-    expect(dropTargetAt({ model, scene, nodeId: "shop", center, lockParent: false })).toBe("llm-path");
+    expect(dropTargetAt({ model, scene, nodeId: "series", center, lockParent: false })).toBe("live-captions");
   });
 
   it("cannot go into its own subtree: cycle blocking", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    // Dragging svcs and dropping it on its own child shop cannot produce svcs
-    const out = dropTargetAt({ model, scene, nodeId: "svcs", center: at(scene, "shop") });
+    // Dragging svcs and dropping it on its own child series cannot produce svcs
+    const out = dropTargetAt({ model, scene, nodeId: "svcs", center: at(scene, "series") });
     expect(out).not.toBe("svcs");
   });
 
@@ -404,14 +404,14 @@ describe("dropTargetAt: the §1 drop rules (#47)", () => {
       const svcs = rectOf(scene, "svcs");
       // 23px outside the left edge of svcs: in the ancestor (app-server) area but under the threshold
       const center = { x: svcs.x - 23, y: midY(svcs) };
-      expect(dropTargetAt({ model, scene, nodeId: "shop", center })).toBe("svcs");
+      expect(dropTargetAt({ model, scene, nodeId: "series", center })).toBe("svcs");
     });
 
     it("escapes when 24px or more past the boundary", async () => {
       const { model, scene } = await storeOf(fixtureSource);
       const svcs = rectOf(scene, "svcs");
       const center = { x: svcs.x - 24, y: midY(svcs) };
-      const out = dropTargetAt({ model, scene, nodeId: "shop", center });
+      const out = dropTargetAt({ model, scene, nodeId: "series", center });
       expect(out).not.toBe("svcs");
       // svcs is inside app-server, so it falls to the ancestor
       expect(out).toBe("app-server");
@@ -421,13 +421,13 @@ describe("dropTargetAt: the §1 drop rules (#47)", () => {
       const { model, scene } = await storeOf(fixtureSource);
       const svcs = rectOf(scene, "svcs");
       const x = midX(svcs);
-      expect(dropTargetAt({ model, scene, nodeId: "shop", center: { x, y: svcs.y - 23 } })).toBe("svcs");
-      expect(dropTargetAt({ model, scene, nodeId: "shop", center: { x, y: svcs.y - 24 } })).not.toBe("svcs");
+      expect(dropTargetAt({ model, scene, nodeId: "series", center: { x, y: svcs.y - 23 } })).toBe("svcs");
+      expect(dropTargetAt({ model, scene, nodeId: "series", center: { x, y: svcs.y - 24 } })).not.toBe("svcs");
     });
 
     it("goes to the top level (null) when very far out", async () => {
       const { model, scene } = await storeOf(fixtureSource);
-      expect(dropTargetAt({ model, scene, nodeId: "shop", center: { x: -9999, y: -9999 } })).toBeNull();
+      expect(dropTargetAt({ model, scene, nodeId: "series", center: { x: -9999, y: -9999 } })).toBeNull();
     });
   });
 });
@@ -438,35 +438,35 @@ describe("insertionAt + exclude: reorder mode (#42)", () => {
 
   it("exclude puts the index in **post-removal** coordinates, ready to pass to node.move", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const chat = rectOf(scene, "chat");
-    // chat before shop: position 0 in the post-removal list [shop, blog, wiki]
+    const clips = rectOf(scene, "clips");
+    // clips before series: position 0 in the post-removal list [series, channels, wishlist]
     const r = insertionAt({
       model,
       scene,
       parentId: "svcs",
-      point: { x: rectOf(scene, "shop").x - 5, y: midY(chat) },
-      exclude: "chat",
+      point: { x: rectOf(scene, "series").x - 5, y: midY(clips) },
+      exclude: "clips",
     })!;
     expect(r.index).toBe(0);
     // Counting without exclude gives 0 for the same point, but the domain differs (4 children)
-    expect(autoInsertionIndex({ model, scene, parentId: "svcs", point: { x: rectOf(scene, "shop").x - 5, y: midY(chat) } })).toBe(0);
-    // Moving backwards separates the two coordinate systems: shop after chat
+    expect(autoInsertionIndex({ model, scene, parentId: "svcs", point: { x: rectOf(scene, "series").x - 5, y: midY(clips) } })).toBe(0);
+    // Moving backwards separates the two coordinate systems: series after clips
     const back = insertionAt({
       model,
       scene,
       parentId: "svcs",
-      point: { x: rectOf(scene, "chat").x + rectOf(scene, "chat").w + 5, y: midY(chat) },
-      exclude: "shop",
+      point: { x: rectOf(scene, "clips").x + rectOf(scene, "clips").w + 5, y: midY(clips) },
+      exclude: "series",
     })!;
     expect(back.index).toBe(3); // Post-removal list length 3 → last
     // Without exclude you get 4: passed to node.move as is, it is clamped and happens to be right, but
     // when moving to the middle it is off by one (the off-by-one the #34 comment warns about)
-    expect(autoInsertionIndex({ model, scene, parentId: "svcs", point: { x: rectOf(scene, "chat").x + rectOf(scene, "chat").w + 5, y: midY(chat) } })).toBe(4);
+    expect(autoInsertionIndex({ model, scene, parentId: "svcs", point: { x: rectOf(scene, "clips").x + rectOf(scene, "clips").w + 5, y: midY(clips) } })).toBe(4);
   });
 
   it("an in-place drag has index === current position, so it can emit no op", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const ids = ["shop", "blog", "wiki", "chat"];
+    const ids = ["series", "channels", "wishlist", "clips"];
     ids.forEach((id, current) => {
       const r = insertionAt({ model, scene, parentId: "svcs", point: centerOf(rectOf(scene, id)), exclude: id })!;
       // Inserting at k of the post-removal list restores the original k: that identity is the basis of the
@@ -477,18 +477,18 @@ describe("insertionAt + exclude: reorder mode (#42)", () => {
 
   it("node.move with the computed index gives the intended order, round trip included", async () => {
     const { store, model, scene } = await storeOf(fixtureSource);
-    // shop between blog and wiki (position 1 of the post-removal [blog, wiki, chat])
-    const gapPoint = { x: (rectOf(scene, "blog").x + rectOf(scene, "blog").w + rectOf(scene, "wiki").x) / 2, y: midY(rectOf(scene, "blog")) };
-    const r = insertionAt({ model, scene, parentId: "svcs", point: gapPoint, exclude: "shop" })!;
+    // series between channels and wishlist (position 1 of the post-removal [channels, wishlist, clips])
+    const gapPoint = { x: (rectOf(scene, "channels").x + rectOf(scene, "channels").w + rectOf(scene, "wishlist").x) / 2, y: midY(rectOf(scene, "channels")) };
+    const r = insertionAt({ model, scene, parentId: "svcs", point: gapPoint, exclude: "series" })!;
     expect(r.index).toBe(1);
 
     const before = store.getState().source;
-    await store.dispatch({ op: "node.move", id: "shop", parentId: "svcs", index: r.index });
+    await store.dispatch({ op: "node.move", id: "series", parentId: "svcs", index: r.index });
     const s = store.getState();
     expect(s.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
-    expect(s.model!.nodes.get("svcs")!.childIds).toEqual(["blog", "shop", "wiki", "chat"]);
+    expect(s.model!.nodes.get("svcs")!.childIds).toEqual(["channels", "series", "wishlist", "clips"]);
     // **No position was written**: a child of an auto parent records order only (the point of #42)
-    expect(s.model!.nodes.get("shop")!.def.position).toBeUndefined();
+    expect(s.model!.nodes.get("series")!.def.position).toBeUndefined();
     // undo restores the bytes (thanks to io moving the text: reserialising would have broken the format)
     await store.undo();
     expect(store.getState().source).toBe(before);
@@ -496,7 +496,7 @@ describe("insertionAt + exclude: reorder mode (#42)", () => {
 
   it("also returns the line, so the insertion line can be drawn while reordering", async () => {
     const { model, scene } = await storeOf(fixtureSource);
-    const r = insertionAt({ model, scene, parentId: "svcs", point: centerOf(rectOf(scene, "wiki")), exclude: "shop" })!;
+    const r = insertionAt({ model, scene, parentId: "svcs", point: centerOf(rectOf(scene, "wishlist")), exclude: "series" })!;
     expect(r.line).not.toBeNull();
     expect(r.line!.axis).toBe("x");
   });
@@ -504,7 +504,7 @@ describe("insertionAt + exclude: reorder mode (#42)", () => {
   it("a child of a free parent is not in reorder mode: null", async () => {
     const { model, scene } = await storeOf(fixtureSource);
     // app-server is free: its children move by coordinates
-    expect(insertionAt({ model, scene, parentId: "app-server", point: { x: 0, y: 0 }, exclude: "crm-server" })).toBeNull();
+    expect(insertionAt({ model, scene, parentId: "app-server", point: { x: 0, y: 0 }, exclude: "encoder-host" })).toBeNull();
   });
 
   it("with no sibling but itself there is nowhere to move: index 0, no line", async () => {
@@ -727,8 +727,8 @@ describe("autoInsertionIndex: contract", () => {
 
   it("counts siblings hidden by a view: layout does not know views, so they keep their slot", async () => {
     const { store, model, scene } = await storeOf(fixtureSource);
-    const before = ["shop", "blog", "wiki", "chat"].map((id) => midX(rectOf(scene, id)));
-    const y = midY(rectOf(scene, "shop"));
+    const before = ["series", "channels", "wishlist", "clips"].map((id) => midX(rectOf(scene, id)));
+    const y = midY(rectOf(scene, "series"));
     const baseline = before.map((m) => idxAt(model, scene, "svcs", m + 1, y));
     expect(baseline).toEqual([1, 2, 3, 4]);
 
@@ -740,7 +740,7 @@ describe("autoInsertionIndex: contract", () => {
     expect(hidden.length).toBeGreaterThan(0); // Premise: they really are hidden
 
     // Even hidden, the document index must be unchanged
-    const after = ["shop", "blog", "wiki", "chat"].map((id) => midX(rectOf(s.scene, id)));
+    const after = ["series", "channels", "wishlist", "clips"].map((id) => midX(rectOf(s.scene, id)));
     expect(after).toEqual(before);
     expect(after.map((m) => idxAt(s.model, s.scene, "svcs", m + 1, y))).toEqual(baseline);
   });

@@ -116,9 +116,9 @@ describe("diagram_render", () => {
   });
 
   it("edge flow: rasterises a static SVG, the same PNG as without animated", async () => {
-    const shop = fs.readFileSync(path.join(REPO, "examples/shop.en.arch.yaml"), "utf8");
-    const animated = shop.replace('color: "#2563eb", width: 2}', 'color: "#2563eb", width: 2, animated: true}');
-    expect(animated).not.toBe(shop);
+    const series = fs.readFileSync(path.join(REPO, "examples/shop.en.arch.yaml"), "utf8");
+    const animated = series.replace('color: "#2563eb", width: 2}', 'color: "#2563eb", width: 2, animated: true}');
+    expect(animated).not.toBe(series);
     const png = async (name: string, text: string) =>
       (await diagramRender({ file: put(name, text) })).content[1];
 
@@ -128,7 +128,7 @@ describe("diagram_render", () => {
     expect(rasterised[0]).toContain("<svg");
     expect(rasterised[0]).not.toContain("af-flow");
     expect(moving).toMatchObject({ type: "image" });
-    expect(moving).toEqual(await png("plain.arch.yaml", shop));
+    expect(moving).toEqual(await png("plain.arch.yaml", series));
   });
 });
 

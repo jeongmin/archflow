@@ -106,7 +106,7 @@ describe("section headers in the real fixture", () => {
     // `# ── External ──` stays in front of user
     const outer = lines.findIndex((l) => l.includes("── External"));
     expect(outer).toBeLessThan(lines.findIndex((l) => l.includes("id: user")));
-    expect(lines.findIndex((l) => l.includes("id: vpn"))).toBeLessThan(newNode);
+    expect(lines.findIndex((l) => l.includes("id: waf"))).toBeLessThan(newNode);
   });
 
   it("inserting before `# ── External ──` (index 0) leaves the header with user", () => {
@@ -196,7 +196,7 @@ describe("removal and move-source keep comments (intentional asymmetry, #52)", (
 
   it("the fixture's section headers justify this: there really are comments that must not be deleted", () => {
     // `# ── External ──` is not a description of `user` but the header of the group below it.
-    const src = ["version: 1", "nodes:", "  # ── External ──", "  - {id: user}", "  - {id: vpn}", ""].join("\n");
+    const src = ["version: 1", "nodes:", "  # ── External ──", "  - {id: user}", "  - {id: waf}", ""].join("\n");
     const out = applyOpsToSource(src, [{ op: "node.remove", id: "user" }]);
     expect(out).toContain("# ── External ──");
   });
@@ -341,7 +341,7 @@ describe("view.upsert edits field by field (#80)", () => {
     // These two used to disappear.
     expect(out).toContain("match: {}                                  # focus everything");
     expect(out).toContain("# saved collapse state");
-    expect(out).toContain("collapse: [llm-path, svcs]"); // not expanded into block style
+    expect(out).toContain("collapse: [live-captions, svcs]"); // not expanded into block style
     expect(out.split("\n")).toHaveLength(src.split("\n").length);
   });
 
@@ -375,7 +375,7 @@ describe("view.upsert edits field by field (#80)", () => {
   });
 
   it("adding and deleting fields also touches only that line", () => {
-    const base = viewsOf(src).find((x) => x.id === "bedrock-view")!;
+    const base = viewsOf(src).find((x) => x.id === "caption-view")!;
     const added = applyOpsToSource(src, [{ op: "view.upsert", view: { ...base, dimOpacity: 0.3 } as never }]);
     expect(added.split("\n")).toHaveLength(src.split("\n").length + 1);
     expect(added).toContain("dimOpacity: 0.3");

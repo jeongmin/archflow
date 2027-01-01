@@ -37,7 +37,7 @@ describe("pipeline: platform AS-IS fixture", () => {
 
     const lay = await layout(model);
     expect(lay.rects.get("nginx")).toBeDefined();
-    expect(lay.rects.get("sso")).toBeDefined();
+    expect(lay.rects.get("signin")).toBeDefined();
 
     const scene = compile(model, lay, emptyView(), { router: route });
     expect(scene.nodes.length).toBeGreaterThan(0);
@@ -77,7 +77,7 @@ describe("GOAL §6-3 headless: AI collaboration simulation", () => {
       { op: "node.add", parentId: null, node: { id: "agent-b", label: "Agent B" } },
       { op: "edge.add", edge: { from: "agent-a", to: "agent-b", kind: "call" } },
       { op: "edge.add", edge: { from: "agent-a", to: "rds", kind: "data" } },
-      { op: "edge.add", edge: { from: "agent-b", to: "crm", kind: "auth" } },
+      { op: "edge.add", edge: { from: "agent-b", to: "encoder", kind: "auth" } },
     ];
     const edited = applyOpsToSource(SRC, ops);
 
@@ -109,24 +109,24 @@ describe("GOAL §6-3 headless: AI collaboration simulation", () => {
 /**
  * **Does the highlight the fixture promises actually turn on?** Regression guard for #83.
  *
- * `bedrock-view` has `focus: highlight`, but the reader only looked at `highlight`, so turning the view
+ * `caption-view` has `focus: highlight`, but the reader only looked at `highlight`, so turning the view
  * on gave **0 highlighted** (the 9 dimmed were fine). The schema allows both names, so there was not
  * even a diagnostic: the shipped document was quietly lying. It is locked **with the fixture**, not a
  * unit test: the essence of this defect is that "it was invisible in synthetic documents and visible
  * only in the real one".
  */
 describe("the fixture's focus: highlight works (#83)", () => {
-  it("turning on bedrock-view gives a nonzero highlighted count", async () => {
+  it("turning on caption-view gives a nonzero highlighted count", async () => {
     const { doc } = validate(parse(SRC));
     const model = resolve(doc!);
-    const view: ViewState = { activeViewId: "bedrock-view", sessionCollapsed: new Map() };
+    const view: ViewState = { activeViewId: "caption-view", sessionCollapsed: new Map() };
     const scene = compile(model, await layout(model, view), view, { router: route });
     const hi = scene.nodes.filter((n) => n.highlighted).map((n) => n.id);
     const dim = scene.nodes.filter((n) => n.dimmed).length;
     expect(hi.length).toBeGreaterThan(0);
     expect(dim).toBeGreaterThan(0); // dim is the axis that already worked: confirm it did not die along with it
-    // the highlight targets are the paths tagged bedrock.
-    expect(hi).toContain("bedrock");
+    // the highlight targets are the paths tagged caption.
+    expect(hi).toContain("caption");
   });
 
   it("the fixtures use no deprecated names: W305 count is 0", () => {
@@ -219,9 +219,9 @@ describe("horizontal overflow: delegated to textLength (§8, #48)", () => {
     const model = resolve(doc!);
     const svg = toSvg(compile(model, await layout(model), VS, { router: route }));
     const fitted = [...svg.matchAll(/textLength="([\d.]+)"[^>]*>([^<]*)</g)].map((m) => m[2]);
-    expect(fitted).toEqual(["Bedrock LLM path (AWS managed)"]);
+    expect(fitted).toEqual(["Live captions (AWS managed)"]);
     // **Not clipped**: the full text is there
-    expect(svg).toContain("Bedrock LLM path (AWS managed)");
+    expect(svg).toContain("Live captions (AWS managed)");
   });
 
   it("other labels are left alone: short text is not stretched", async () => {

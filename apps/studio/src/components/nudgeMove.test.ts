@@ -53,7 +53,7 @@ describe("free parent: writes positions", () => {
   });
 
   it("moves all together when several are selected, like alignment", async () => {
-    const plan = await planOf(nodes("user", "vpn"), "right");
+    const plan = await planOf(nodes("user", "waf"), "right");
     expect(plan.ops).toHaveLength(2);
     expect(plan.skipped).toBe(0);
   });
@@ -62,23 +62,23 @@ describe("free parent: writes positions", () => {
 describe("auto parent: moves the order", () => {
   it("in a row, → is index +1", async () => {
     const { model } = await storeOf();
-    const src = model!.nodes.get("blog")!;
-    const plan = await planOf(nodes("blog"), "right");
-    expect(plan.ops).toEqual([{ op: "node.move", id: "blog", parentId: "svcs", index: src.orderIndex + 1 }]);
+    const src = model!.nodes.get("channels")!;
+    const plan = await planOf(nodes("channels"), "right");
+    expect(plan.ops).toEqual([{ op: "node.move", id: "channels", parentId: "svcs", index: src.orderIndex + 1 }]);
     expect(plan.wrotePosition).toBe(false); // No position was written, so no bake either
     expect(plan.reordered).toBe(1);
   });
 
   it("in a row, ← is index −1", async () => {
     const { model } = await storeOf();
-    const src = model!.nodes.get("blog")!;
-    const plan = await planOf(nodes("blog"), "left");
+    const src = model!.nodes.get("channels")!;
+    const plan = await planOf(nodes("channels"), "left");
     expect((plan.ops[0] as { index: number }).index).toBe(src.orderIndex - 1);
   });
 
   it("**the cross axis (↑↓) of a row does nothing**: the result must not disagree with the direction", async () => {
     for (const dir of ["up", "down"] as const) {
-      const plan = await planOf(nodes("blog"), dir);
+      const plan = await planOf(nodes("channels"), dir);
       expect(plan.ops, dir).toEqual([]);
       expect(plan.skipped, dir).toBe(1);
       expect(plan.block, dir).toBe("cross-axis");
@@ -87,16 +87,16 @@ describe("auto parent: moves the order", () => {
   });
 
   it("does not go past either end of the list", async () => {
-    const first = await planOf(nodes("shop"), "left"); // orderIndex 0
+    const first = await planOf(nodes("series"), "left"); // orderIndex 0
     expect(first.ops).toEqual([]);
     expect(describeNudge(first)).toBe("This is the end of the list");
-    const last = await planOf(nodes("chat"), "right"); // Last
+    const last = await planOf(nodes("clips"), "right"); // Last
     expect(last.ops).toEqual([]);
     expect(last.block).toBe("list-end");
   });
 
   it("order moves are **single selection only**: with several, skips and states the reason", async () => {
-    const plan = await planOf(nodes("blog", "wiki"), "right");
+    const plan = await planOf(nodes("channels", "wishlist"), "right");
     expect(plan.ops).toEqual([]);
     expect(plan.skipped).toBe(2);
     expect(plan.block).toBe("multi-auto");
@@ -106,7 +106,7 @@ describe("auto parent: moves the order", () => {
 
 describe("guards", () => {
   it("skips edge selections", async () => {
-    const plan = await planOf([{ kind: "edge", id: "user->vpn~0" }], "right");
+    const plan = await planOf([{ kind: "edge", id: "user->waf~0" }], "right");
     expect(plan.ops).toEqual([]);
     expect(plan.skipped).toBe(1);
     expect(describeNudge(plan)).toContain("select a node");
@@ -154,7 +154,7 @@ describe("is the result really a valid document", () => {
     const st = store.getState();
     const before = st.model!.nodes.get("svcs")!.childIds;
     const plan = planNudge({
-      model: st.model, scene: st.scene, targets: nodes("blog"), dir: "right", step: 1,
+      model: st.model, scene: st.scene, targets: nodes("channels"), dir: "right", step: 1,
       writable: st.writableNodes, toRelativeIn: (p, a) => store.toRelativePositionIn(p, a),
     });
     expect(await store.dispatch([...plan.ops])).toBe(true);
@@ -184,17 +184,17 @@ describe("merged repeats: times", () => {
   });
 
   it("moves times slots in a row", async () => {
-    const plan = await plan3("blog", "right", 2); // 1 → 3
-    expect(plan.ops).toEqual([{ op: "node.move", id: "blog", parentId: "svcs", index: 3 }]);
+    const plan = await plan3("channels", "right", 2); // 1 → 3
+    expect(plan.ops).toEqual([{ op: "node.move", id: "channels", parentId: "svcs", index: 3 }]);
   });
 
   it("stops at the end when steps overshoot: repeats do not leak out of the list", async () => {
-    const plan = await plan3("blog", "right", 9);
+    const plan = await plan3("channels", "right", 9);
     expect((plan.ops[0] as { index: number }).index).toBe(3); // Last slot
   });
 
   it("does nothing if already at the end, however large times is", async () => {
-    const plan = await plan3("chat", "right", 5);
+    const plan = await plan3("clips", "right", 5);
     expect(plan.ops).toEqual([]);
     expect(plan.block).toBe("list-end");
   });

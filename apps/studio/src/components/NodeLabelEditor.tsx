@@ -20,7 +20,7 @@
  * differences that "work in the inspector but not in in-place editing".
  *
  * `blur` being **commit rather than cancel** matches the measured record in the spec: §2.2 says
- * *"after editing a label, clicking the `crm` line without Enter **commits** and the selection
+ * *"after editing a label, clicking the `encoder` line without Enter **commits** and the selection
  * follows"*.
  *
  * This input handles `Esc` **as its own**, because the #77 chain yields to editing surfaces

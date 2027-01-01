@@ -1,43 +1,43 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`diagram_read > outline snapshot: fixtures/platform.arch.yaml 1`] = `
-"# platform.arch.yaml — "AI service platform (example)"
+"# platform.arch.yaml — "Video streaming platform (example)"
 nodes (18):
 user  "User"  [external]  (placed by hand)
-vpn  "VPN"  [external]  (placed by hand)
+waf  "WAF"  [external]  (placed by hand)
 cloud  "AWS production"  [band]
   app-server  "App server (EC2)"  [ec2]
     nginx  "nginx"  (placed by hand)
-    svcs  "Services (SSO session auth)"  [band]
-      shop  "shop web"  [service]
-      blog  [service]
-      wiki  [service]
-      chat  [service]
-    sso  "sso"  [service]
-  crm-server  "crm-1 (EC2)"  [ec2]
-    crm  "crm"  [service]
+    svcs  "Services (signed-in session)"  [band]
+      series  "series web"  [service]
+      channels  [service]
+      wishlist  [service]
+      clips  [service]
+    signin  "signin"  [service]
+  encoder-host  "encoder-1 (EC2)"  [ec2]
+    encoder  "encoder"  [service]
   rds  "PostgreSQL"  [aws]
-  llm-path  "Bedrock LLM path (AWS managed)"  [band]
+  live-captions  "Live captions (AWS managed)"  [band]
     apigw  "API Gateway"  [aws]
     lambda  "Lambda"  [aws]
-    bedrock  "Bedrock"  [aws]
+    caption  "Transcribe"  [aws]
 edges (14):
-"user -> vpn          : access"
-"vpn -> sso           : access"
-"sso -> svcs          : access"
+"user -> waf          : access"
+"waf -> signin        : access"
+"signin -> svcs       : access"
 "nginx -> svcs        : proxy"
-"nginx -> sso         : proxy"
-"nginx -> crm         : proxy"
-"svcs -> sso          : auth"
-"crm -> sso           : auth"
+"nginx -> signin      : proxy"
+"nginx -> encoder     : proxy"
+"svcs -> signin       : auth"
+"encoder -> signin    : auth"
 "svcs -> rds          : data"
-"crm -> rds           : data"
-"svcs -> apigw        : call #bedrock"
-"crm -> apigw         : call #bedrock"
-"apigw -> lambda      : call #bedrock"
-"lambda -> bedrock    : call #bedrock"
+"encoder -> rds       : data"
+"svcs -> apigw        : call #caption"
+"encoder -> apigw     : call #caption"
+"apigw -> lambda      : call #caption"
+"lambda -> caption    : call #caption"
 kinds: proxy, auth, data, call, access
 variants: ec2, service, aws
-views: auth-view (default), bedrock-view, overview
+views: auth-view (default), caption-view, overview
 "
 `;

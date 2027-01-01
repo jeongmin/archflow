@@ -2,9 +2,9 @@
 
 English | [한국어](README.ko.md)
 
-**Lay it out like draw.io. Maintain it like code.**
+**Diagrams you and your AI agent edit together.**
 
-Archflow draws architecture and flow diagrams from a single YAML file. You describe the boxes and how they connect, and the engine places them. When an AI agent draws the diagram, `archflow check` finds crossings and overlaps and tells the agent how to fix them. Positions you set by hand in the editor are protected from AI edits, so you and an agent can take turns on the same file without undoing each other's work.
+Archflow keeps an architecture or flow diagram in a single YAML file that you and an AI agent can take turns editing without undoing each other's work. You describe the boxes and how they connect, and the engine places them. When an agent draws the diagram, `archflow check` finds crossings and overlaps and tells the agent how to fix them. Positions you set by hand in the editor are protected from AI edits.
 
 ![Online store order flow: customer requests pass through the API gateway and order service, then on to billing, data storage, and async notifications](docs/assets/readme/shop.en.png)
 
@@ -131,6 +131,7 @@ Use `children` to put boxes in a group, `kinds` to define line types (color, das
 - **Move:** drag a box and only that box moves. The first drag also pins its neighbors. A single `Mod+Z` undoes both, and `Back to auto layout` in the inspector returns to the engine's layout.
 - **Connect and arrange:** drag from a dot on a box's edge to draw a line. The toolbar has align, distribute, and spacing tools, and switches between row, column, and grid layouts.
 - **Edit the source:** open the source panel with `Mod+\`. Changes to the YAML appear on the canvas, and selecting something on the canvas highlights its lines.
+- **Find anything:** press `Mod+K` for the command palette. Type a command name to run it, `@` to jump to a box, or `:` to switch views.
 - **Work alongside an agent:** when an agent changes the file, the editor reloads it. If that conflicts with your unsaved edits, you can keep the version on disk, keep yours, or take the structure from disk and the positions from yours.
 
 All gestures and shortcuts are in [`docs/guide/editing.md`](docs/guide/editing.md).

@@ -24,9 +24,9 @@
  * ## Merging **does not happen** in the fixture
  *
  * The merge key in `compileEdges` requires all three of `${visFrom} ${visTo} ${kind}` to match
- * (measured). No view of the fixture has any merge: in `overview` (`collapse: [llm-path, svcs]`) the
+ * (measured). No view of the fixture has any merge: in `overview` (`collapse: [live-captions, svcs]`) the
  * scene edges drop from 14 to 12, but those two **became self-loops and were discarded**
- * (`apigw->lambda` and `lambda->bedrock` are both lifted to `llm-path`), not merged. So testing this
+ * (`apigw->lambda` and `lambda->caption` are both lifted to `live-captions`), not merged. So testing this
  * defect needs a **synthetic document**: one more case of what this session kept running into, "the
  * fixture never exercised the condition, so the golden stayed silent".
  *

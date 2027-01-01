@@ -3,7 +3,7 @@
  *
  * Canvas clicks can only pick what is visible, so this invariant came for free, but the source caret
  * can also sit on the definition of a collapsed descendant or a hidden node and break it (measured:
- * in the overview view, clicking the line of `shop`, a descendant of the collapsed `svcs`, showed "1
+ * in the overview view, clicking the line of `series`, a descendant of the collapsed `svcs`, showed "1
  * node selected" in the status bar with no ring, inspector or handles).
  */
 import { describe, expect, it } from "vitest";
@@ -34,7 +34,7 @@ async function loadedStore() {
 describe("ancestorChain", () => {
   it("returns ancestors from the nearest parent up to the root", async () => {
     const { doc } = (await loadedStore()).getState();
-    expect(ancestorChain(doc!.nodes, "shop")).toEqual(["svcs", "app-server", "cloud"]);
+    expect(ancestorChain(doc!.nodes, "series")).toEqual(["svcs", "app-server", "cloud"]);
   });
 
   it("a top-level node gives an empty array, and so does a missing id", async () => {
@@ -47,16 +47,16 @@ describe("ancestorChain", () => {
 describe("visibleTarget", () => {
   it("a visible node passes through as is", async () => {
     const { doc, scene } = (await loadedStore()).getState();
-    expect(visibleTarget(doc, scene, { kind: "node", id: "crm" })).toEqual({ kind: "node", id: "crm" });
+    expect(visibleTarget(doc, scene, { kind: "node", id: "encoder" })).toEqual({ kind: "node", id: "encoder" });
   });
 
   it("a descendant of a collapsed container is replaced by that container", async () => {
     const store = await loadedStore();
-    await store.setActiveView("overview"); // collapse: [llm-path, svcs]
+    await store.setActiveView("overview"); // collapse: [live-captions, svcs]
     const { doc, scene } = store.getState();
-    // premise: shop is not on the canvas in this view
-    expect(scene!.nodes.some((n) => n.id === "shop" && !n.hidden)).toBe(false);
-    expect(visibleTarget(doc, scene, { kind: "node", id: "shop" })).toEqual({ kind: "node", id: "svcs" });
+    // premise: series is not on the canvas in this view
+    expect(scene!.nodes.some((n) => n.id === "series" && !n.hidden)).toBe(false);
+    expect(visibleTarget(doc, scene, { kind: "node", id: "series" })).toEqual({ kind: "node", id: "svcs" });
   });
 
   it("climbs several levels too: the nearest visible ancestor", async () => {
@@ -64,17 +64,17 @@ describe("visibleTarget", () => {
     await store.toggleSessionCollapse("app-server"); // collapse the parent of svcs → svcs is not visible either
     const { doc, scene } = store.getState();
     expect(scene!.nodes.some((n) => n.id === "svcs" && !n.hidden)).toBe(false);
-    expect(visibleTarget(doc, scene, { kind: "node", id: "shop" })).toEqual({ kind: "node", id: "app-server" });
+    expect(visibleTarget(doc, scene, { kind: "node", id: "series" })).toEqual({ kind: "node", id: "app-server" });
   });
 
   // An edge that is only lifted **keeps its original id** (measured: in the overview view
-  // `svcs->apigw~0` stays and only from/to change to `svcs->llm-path`), so it is found directly and
+  // `svcs->apigw~0` stays and only from/to change to `svcs->live-captions`), so it is found directly and
   // needs no substitution.
   it("a lifted edge keeps its id and passes through directly", async () => {
     const store = await loadedStore();
-    await store.setActiveView("overview"); // collapse: [llm-path, svcs]
+    await store.setActiveView("overview"); // collapse: [live-captions, svcs]
     const { doc, scene } = store.getState();
-    const promoted = scene!.edges.find((e) => e.to === "llm-path")!;
+    const promoted = scene!.edges.find((e) => e.to === "live-captions")!;
     expect(promoted.id).toBe("svcs->apigw~0"); // its name from before lifting
     expect(visibleTarget(doc, scene, { kind: "edge", id: promoted.id })).toEqual({
       kind: "edge",
@@ -117,7 +117,7 @@ describe("visibleTarget", () => {
     const store = await loadedStore();
     await store.setActiveView("overview");
     const { doc, scene } = store.getState();
-    const inner = "apigw->lambda~0"; // inside llm-path: disappears when collapsed
+    const inner = "apigw->lambda~0"; // inside live-captions: disappears when collapsed
     expect(scene!.edges.some((e) => e.id === inner || e.sources.includes(inner))).toBe(false);
     expect(visibleTarget(doc, scene, { kind: "edge", id: inner })).toBeNull();
   });
@@ -127,7 +127,7 @@ describe("visibleTarget", () => {
     expect(visibleTarget(doc, scene, { kind: "node", id: "ghost" })).toBeNull();
     expect(visibleTarget(doc, scene, { kind: "edge", id: "ghost->nope~0" })).toBeNull();
     expect(visibleTarget(doc, scene, null)).toBeNull();
-    expect(visibleTarget(doc, null, { kind: "node", id: "crm" })).toBeNull();
+    expect(visibleTarget(doc, null, { kind: "node", id: "encoder" })).toBeNull();
   });
 });
 
@@ -144,9 +144,9 @@ const edgeT = (id: string): SelectionTarget => ({ kind: "edge", id });
 describe("pruneSelection: a filter, not a lift", () => {
   it("the four children of a collapsed container filter down to **0** (lifting would give 1)", async () => {
     const store = await loadedStore();
-    await store.setActiveView("overview"); // collapse: [llm-path, svcs]
+    await store.setActiveView("overview"); // collapse: [live-captions, svcs]
     const { scene, doc } = store.getState();
-    const kids = [nodeT("shop"), nodeT("blog"), nodeT("wiki"), nodeT("chat")];
+    const kids = [nodeT("series"), nodeT("channels"), nodeT("wishlist"), nodeT("clips")];
 
     const promoted = kids.map((k) => visibleTarget(doc, scene, k));
     expect(new Set(promoted.map((p) => p?.id)).size).toBe(1);
@@ -158,30 +158,30 @@ describe("pruneSelection: a filter, not a lift", () => {
   it("keeps only visible ones and **preserves order**", async () => {
     const store = await loadedStore();
     const kept = pruneSelection(store.getState().scene, [
-      nodeT("crm"),
+      nodeT("encoder"),
       nodeT("nope"),
       nodeT("rds"),
       nodeT("nginx"),
     ]);
-    expect(nodeIdsOf(kept)).toEqual(["crm", "rds", "nginx"]);
+    expect(nodeIdsOf(kept)).toEqual(["encoder", "rds", "nginx"]);
   });
 
   it("counts the same target once even if passed twice", async () => {
     const store = await loadedStore();
-    expect(pruneSelection(store.getState().scene, [nodeT("crm"), nodeT("crm")])).toEqual([nodeT("crm")]);
+    expect(pruneSelection(store.getState().scene, [nodeT("encoder"), nodeT("encoder")])).toEqual([nodeT("encoder")]);
   });
 
   it("mixed nodes and edges are each judged against their own list", async () => {
     const store = await loadedStore();
     const scene = store.getState().scene!;
     const anEdge = scene.edges.find((e) => !e.hidden)!.id;
-    const kept = pruneSelection(scene, [nodeT("crm"), edgeT(anEdge), edgeT("nope->nope~0")]);
-    expect(nodeIdsOf(kept)).toEqual(["crm"]);
+    const kept = pruneSelection(scene, [nodeT("encoder"), edgeT(anEdge), edgeT("nope->nope~0")]);
+    expect(nodeIdsOf(kept)).toEqual(["encoder"]);
     expect(edgeIdsOf(kept)).toEqual([anEdge]);
   });
 
   it("nothing is selected without a scene", () => {
-    expect(pruneSelection(null, [nodeT("crm")])).toEqual([]);
+    expect(pruneSelection(null, [nodeT("encoder")])).toEqual([]);
   });
 
   it("**edges are guarded too**: previously only edges were unguarded", async () => {

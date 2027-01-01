@@ -356,19 +356,19 @@ describe("describeDeletion", () => {
 describe("leaves no session override behind after a deletion (#54)", () => {
   it("drops the sessionCollapsed entry of a deleted node, and undo does not revive it", async () => {
     const store = await loaded();
-    await store.toggleSessionCollapse("llm-path");
-    expect(store.getState().viewState.sessionCollapsed.has("llm-path")).toBe(true);
+    await store.toggleSessionCollapse("live-captions");
+    expect(store.getState().viewState.sessionCollapsed.has("live-captions")).toBe(true);
 
-    const plan = planNodeDeletion({ model: modelOf(store), scene: sceneOf(store), nodeId: "llm-path" });
+    const plan = planNodeDeletion({ model: modelOf(store), scene: sceneOf(store), nodeId: "live-captions" });
     if (!plan.ok) return;
     await store.dispatch(plan.ops);
     expect(reErrors(store)).toEqual([]);
-    expect(store.getState().viewState.sessionCollapsed.has("llm-path")).toBe(false);
+    expect(store.getState().viewState.sessionCollapsed.has("live-captions")).toBe(false);
 
     await store.undo();
-    expect(store.getState().model!.nodes.has("llm-path")).toBe(true);
+    expect(store.getState().model!.nodes.has("live-captions")).toBe(true);
     // The node comes back but the session value does not: the document value wins.
-    expect(store.getState().viewState.sessionCollapsed.has("llm-path")).toBe(false);
+    expect(store.getState().viewState.sessionCollapsed.has("live-captions")).toBe(false);
   });
 });
 
@@ -388,13 +388,13 @@ describe("planDeletion: union over a multi-selection", () => {
 
     // Concatenating separate calls overlaps: that is today's trap.
     const a = planNodeDeletion({ model, scene, nodeId: "rds" });
-    const b = planNodeDeletion({ model, scene, nodeId: "crm" });
+    const b = planNodeDeletion({ model, scene, nodeId: "encoder" });
     expect(a.ok && b.ok).toBe(true);
     if (!a.ok || !b.ok) return;
     const naiveEdges = [...a.removedEdges, ...b.removedEdges];
     expect(naiveEdges.length).toBeGreaterThan(new Set(naiveEdges).size); // The duplicate really exists.
 
-    const plan = planDeletion({ model, scene, nodeIds: ["rds", "crm"], edgeIds: [] });
+    const plan = planDeletion({ model, scene, nodeIds: ["rds", "encoder"], edgeIds: [] });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     expect(plan.removedEdges.length).toBe(new Set(plan.removedEdges).size);
@@ -408,14 +408,14 @@ describe("planDeletion: union over a multi-selection", () => {
     const plan = planDeletion({
       model: modelOf(store),
       scene: sceneOf(store),
-      nodeIds: ["svcs", "blog"],
+      nodeIds: ["svcs", "channels"],
       edgeIds: [],
     });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     const removes = plan.ops.filter((o) => o.op === "node.remove").map((o) => (o as { id: string }).id);
-    expect(removes).toEqual(["svcs"]); // blog is a descendant, so it gets no op of its own.
-    expect(plan.removedNodes).toContain("blog");
+    expect(removes).toEqual(["svcs"]); // channels is a descendant, so it gets no op of its own.
+    expect(plan.removedNodes).toContain("channels");
 
     expect(await store.dispatch(plan.ops)).toBe(true);
     expect(reErrors(store)).toEqual([]);
@@ -428,9 +428,9 @@ describe("planDeletion: union over a multi-selection", () => {
 
     // The collapse list of the `overview` view holds both.
     const overview = model.views.find((v) => v.id === "overview");
-    expect(overview?.collapse).toEqual(expect.arrayContaining(["llm-path", "svcs"]));
+    expect(overview?.collapse).toEqual(expect.arrayContaining(["live-captions", "svcs"]));
 
-    const plan = planDeletion({ model, scene, nodeIds: ["llm-path", "svcs"], edgeIds: [] });
+    const plan = planDeletion({ model, scene, nodeIds: ["live-captions", "svcs"], edgeIds: [] });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     const upserts = plan.ops.filter((o) => o.op === "view.upsert");
@@ -448,11 +448,11 @@ describe("planDeletion: union over a multi-selection", () => {
   it("accepts a mixed selection of nodes and edges", async () => {
     const store = await loaded();
     const model = modelOf(store);
-    const otherEdge = model.edges.find((e) => e.from !== "crm" && e.to !== "crm")!;
+    const otherEdge = model.edges.find((e) => e.from !== "encoder" && e.to !== "encoder")!;
     const plan = planDeletion({
       model,
       scene: sceneOf(store),
-      nodeIds: ["crm"],
+      nodeIds: ["encoder"],
       edgeIds: [otherEdge.id],
     });
     expect(plan.ok).toBe(true);
@@ -468,11 +468,11 @@ describe("planDeletion: union over a multi-selection", () => {
   it("emits an explicitly selected edge only once when the node cascade already includes it", async () => {
     const store = await loaded();
     const model = modelOf(store);
-    const touching = model.edges.find((e) => e.from === "crm" || e.to === "crm")!;
+    const touching = model.edges.find((e) => e.from === "encoder" || e.to === "encoder")!;
     const plan = planDeletion({
       model,
       scene: sceneOf(store),
-      nodeIds: ["crm"],
+      nodeIds: ["encoder"],
       edgeIds: [touching.id],
     });
     expect(plan.ok).toBe(true);
@@ -551,7 +551,7 @@ describe("planDeletion: union over a multi-selection", () => {
     const store = await loaded();
     const model = modelOf(store);
     const scene = sceneOf(store);
-    expect(planDeletion({ model, scene, nodeIds: ["crm", "nope"], edgeIds: [] }).ok).toBe(false);
+    expect(planDeletion({ model, scene, nodeIds: ["encoder", "nope"], edgeIds: [] }).ok).toBe(false);
     expect(planDeletion({ model, scene, nodeIds: [], edgeIds: ["a->b~9"] }).ok).toBe(false);
   });
 });

@@ -190,7 +190,7 @@ Grammar (EBNF approximation): `edge = id ws arrow ws id [ws ":" ws kind] {ws "#"
 | `color` | `Color` | | `theme.edgeColor` (`#6b7280`) | Line color |
 | `dash` | `Dash` | | `"solid"` | Dash pattern |
 | `width` | number | | `1.5` | Line width px |
-| `arrowStart` | `"none" \| "arrow" \| "triangle" \| "diamond" \| "vpn"` | | `"none"` | Start marker |
+| `arrowStart` | `"none" \| "arrow" \| "triangle" \| "diamond" \| "waf"` | | `"none"` | Start marker |
 | `arrowEnd` | 〃 | | `"arrow"` | End marker |
 | `routing` | `"orthogonal" \| "straight" \| "bezier"` | | `defaults.edge.routing` | Default routing |
 | `animated` | boolean | | `false` | Dots travel along the edge, from → to. The line keeps its colour, width and dash. Output rules: [[06-export]] §4 |
@@ -591,12 +591,12 @@ edges:
 
 No positions or sizes at all → ELK layered (direction RIGHT) on the top-level free container (canvas) assigns the ranks user→…→db and places them. Icons are searched by autoById, such as `./icons/user.svg` (W301 if missing, rendered as a text card). **A finished diagram "with only the relationships defined mechanically" in 28 lines.**
 
-### 11.2 (b) platform production network excerpt — nested containers + row band + views
+### 11.2 (b) streaming platform excerpt — nested containers + row band + views
 
 ```yaml
 version: 1
 meta:
-  title: AI service production network (example)
+  title: Video streaming platform (example)
   updated: 2026-07-24
 
 defaults:
@@ -606,7 +606,7 @@ kinds:                       # excerpt of the prototype's 7 kinds: all user-defi
   proxy:  {label: Reverse proxy,  color: "#9aa3af"}
   auth:   {label: Session auth,   color: "#c0392b", dash: "6 5"}
   data:   {label: DB connection,  color: "#2563eb"}
-  call:   {label: LLM call,       color: "#7c3aed"}
+  call:   {label: Caption call,       color: "#7c3aed"}
   cicd:   {label: CI/CD,          color: "#059669"}
   access: {label: User access,    color: "#0d9488"}
 
@@ -622,7 +622,7 @@ icons:
 nodes:
   # ── External ──────────────────────────
   - {id: user,   label: User, variant: external, position: [40, 470]}
-  - {id: vpn, label: VPN, sublabel: Access gateway, variant: external, position: [210, 470]}
+  - {id: waf, label: WAF, sublabel: Edge firewall, variant: external, position: [210, 470]}
 
   # ── AWS production (top-level region box) ──────
   - id: cloud
@@ -636,66 +636,66 @@ nodes:
         children:
           - {id: nginx, label: nginx, sublabel: Reverse proxy, position: [280, 20]}
           - id: svcs                            # ← row band: manages order only, no positions
-            label: Services (SSO session auth integration)
+            label: Services (signed-in session)
             variant: band
             layout: {mode: row, gap: 20}
             tags: [svc]
             children:
-              - {id: shop, label: shop, variant: service}
-              - {id: blog,  variant: service}
-              - {id: wiki,     variant: service}
-              - {id: chat,       variant: service}
-          - id: sso
-            label: sso
-            sublabel: Auth IdP · session verification
+              - {id: series, label: series, variant: service}
+              - {id: channels,  variant: service}
+              - {id: wishlist,     variant: service}
+              - {id: clips,       variant: service}
+          - id: signin
+            label: signin
+            sublabel: Sign-in · plan check
             endpoint: /auth/session
             variant: service
-      - id: crm-server
-        label: crm-1 (EC2)
+      - id: encoder-host
+        label: encoder-1 (EC2)
         variant: ec2
         children:
-          - {id: crm, label: crm, sublabel: CRM (FastAPI), variant: service}
+          - {id: encoder, label: encoder, sublabel: Encoder (FFmpeg), variant: service}
       - {id: rds, label: PostgreSQL, sublabel: Amazon RDS, icon: rds, variant: aws}
-      - id: llm-path
-        label: Bedrock LLM path (AWS managed)
+      - id: live-captions
+        label: Live captions (AWS managed)
         variant: band
         collapsed: false
         layout: {mode: column, gap: 28}         # automatic vertical stacking
         children:
           - {id: apigw,   label: API Gateway, sublabel: API Key · quota, variant: aws}
-          - {id: lambda,  label: Lambda, sublabel: Private LLM GW, variant: aws}
-          - {id: bedrock, label: Bedrock, sublabel: LLM, variant: aws}
+          - {id: lambda,  label: Lambda, sublabel: Caption job, variant: aws}
+          - {id: caption, label: Transcribe, sublabel: Speech to text, variant: aws}
 
 edges:
-  - user -> vpn       : access
-  - vpn -> sso  : access
-  - sso -> svcs    : access            # ← a container (row band) is the endpoint
+  - user -> waf          : access
+  - waf -> signin        : access
+  - signin -> svcs       : access            # ← a container (row band) is the endpoint
   - nginx -> svcs        : proxy
-  - nginx -> sso   : proxy
-  - nginx -> crm        : proxy
-  - svcs -> sso    : auth
-  - crm -> sso    : auth
+  - nginx -> signin      : proxy
+  - nginx -> encoder     : proxy
+  - svcs -> signin       : auth
+  - encoder -> signin    : auth
   - svcs -> rds          : data
-  - crm -> rds          : data
-  - svcs -> apigw        : call #bedrock
-  - crm -> apigw        : call #bedrock
-  - apigw -> lambda      : call #bedrock
-  - lambda -> bedrock    : call #bedrock
+  - encoder -> rds       : data
+  - svcs -> apigw        : call #caption
+  - encoder -> apigw     : call #caption
+  - apigw -> lambda      : call #caption
+  - lambda -> caption    : call #caption
 
 views:
   - {id: auth-view, label: Auth, match: {kinds: [auth]}, default: true}
-  - id: bedrock-view
-    label: Bedrock path
-    match: {tags: [bedrock]}
+  - id: caption-view
+    label: Caption path
+    match: {tags: [caption]}
     focus: highlight
     others: dim
   - id: overview
     label: Bird's-eye view
     match: {}                                  # everything in focus
-    collapse: [llm-path, svcs]                 # saved collapse state: edges are lifted to the containers and merged
+    collapse: [live-captions, svcs]                 # saved collapse state: edges are lifted to the containers and merged
 ```
 
-Demo points: only `nginx` has a manual position (parent-relative), the rest are auto-laid out / in the `svcs` row band the array order is the placement / the container `svcs` is an edge endpoint / when `llm-path` is collapsed in the `overview` view, `svcs -> apigw`, `crm -> apigw` etc. are lifted to the `llm-path` box and identical (from,to,kind) are merged.
+Demo points: only `nginx` has a manual position (parent-relative), the rest are auto-laid out / in the `svcs` row band the array order is the placement / the container `svcs` is an edge endpoint / when `live-captions` is collapsed in the `overview` view, `svcs -> apigw`, `encoder -> apigw` etc. are lifted to the `live-captions` box and identical (from,to,kind) are merged.
 
 ---
 

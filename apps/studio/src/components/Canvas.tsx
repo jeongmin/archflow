@@ -179,7 +179,7 @@ function runLayoutAnimation(root: HTMLElement, plan: AnimationPlan): void {
         timing,
       );
     }
-    // Container boxes change in size, not place (measured: `aws-prod` 1036x776 → 1640x400).
+    // Container boxes change in size, not place (measured: `cloud` 1036x776 → 1640x400).
     if (m.resized) {
       el.animate(
         [
@@ -934,7 +934,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
        * does not add a `selected` key at all (checked), so the value is always `undefined`. The intent was
        * right and only the implementation was dead, and while the clicked node was the selected node, RF's
        * internal value happened to match ours and hid the symptom. Once the click rule of #61 separated the
-       * two (click = `magazine`, selection = `aws-prod`), **two rings** showed (measured in a real browser).
+       * two (click = `channels`, selection = `cloud`), **two rings** showed (measured in a real browser).
        * Changed to `!== false` to cover `undefined` too.
        */
       if (!selectedNodes.has(n.id)) return n.selected === false ? n : { ...n, selected: false };
@@ -1311,9 +1311,9 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
        * RF attaches its own `onKeyDown` to a focused node and **changes its internal selection directly** on
        * `Enter`/`Space`/`Escape` (`index.js:2283`, `:2349`). We inject `selected`, so the only chance to
        * revert that change is when our state changes, but when **our state is already empty**, as when
-       * leaving a context, no reverting render happens at all. Measured: after Alt+clicking `magazine` inside
+       * leaving a context, no reverting render happens at all. Measured: after Alt+clicking `channels` inside
        * a context and pressing `Esc` twice, the status bar says "No selection" while **the ring stayed** on
-       * `magazine`.
+       * `channels`.
        *
        * `nodesFocusable={false}` also removes `tabIndex=0` (same line). All 18 fixture nodes were tab stops,
        * so the fight between §3.1 `Tab` (sibling cycling) and browser focus movement disappears too.
@@ -1522,7 +1522,7 @@ function MultiSelectFrame({
         content is painted **under all nodes**. The toolbar happened not to be covered only because it floats
         in empty space above the selection bbox, and it showed the moment the `Layout ▾` dropdown expanded
         over nodes: clicking where `getBoundingClientRect` pointed **was eaten by the node behind** (measured:
-        `llm-path` was selected instead of the menu item). Raise it above the leaf band (1000+).
+        `live-captions` was selected instead of the menu item). Raise it above the leaf band (1000+).
       */}
       <div
         data-testid="align-toolbar"

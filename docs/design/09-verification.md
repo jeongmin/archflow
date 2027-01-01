@@ -105,7 +105,7 @@ summary: Post-implementation verification contract: L0–L5 gates, DoD commands 
    b. auto reload → assert that the new nodes are placed by ELK
    c. assert that **all existing node coordinates are byte-unchanged** (R36: "AI cannot touch what a person placed")
    d. simulate a UI drag → save → assert the YAML diff is one position ("a person does not break the structure AI made")
-4. **Complexity management**: SVG export with view `bedrock` active + `llm` collapsed → golden matches (partial export applied)
+4. **Complexity management**: SVG export with view `caption` active + `live-captions` collapsed → golden matches (partial export applied)
 5. **3 outputs**: generate SVG, PNG and standalone HTML; open the standalone with Playwright and assert view switching and pan/zoom work
 6. **Lossless round trip**: reparse the file that went through 3-a to d → passes the schema + assert comments are preserved
 

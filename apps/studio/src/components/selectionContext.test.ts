@@ -5,13 +5,13 @@
  * synthetic documents would leave nobody guarding the result on a real document (= what the user
  * experiences). Fixture tree:
  *
- *   root ─ user · vpn · cloud
- *          cloud ─ app-server · crm-server · rds · llm-path
- *                     app-server ─ nginx · svcs · sso
- *                               svcs ─ shop · blog · wiki · chat   (row band)
+ *   root ─ user · waf · cloud
+ *          cloud ─ app-server · encoder-host · rds · live-captions
+ *                     app-server ─ nginx · svcs · signin
+ *                               svcs ─ series · channels · wishlist · clips   (row band)
  *
- * So the situation in the §3.1 example really exists: clicking `blog` at the root selects
- * **`cloud`**, not `blog` (lifted to the direct child).
+ * So the situation in the §3.1 example really exists: clicking `channels` at the root selects
+ * **`cloud`**, not `channels` (lifted to the direct child).
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
@@ -63,15 +63,15 @@ const ids = (ts: readonly SelectionTarget[]): string[] => ts.map((t) => t.id);
 
 describe("directChildren: direct children of the context", () => {
   it("the root context is the three top-level nodes", () => {
-    expect(directChildren(scene, null).map((n) => n.id)).toEqual(["user", "vpn", "cloud"]);
+    expect(directChildren(scene, null).map((n) => n.id)).toEqual(["user", "waf", "cloud"]);
   });
 
   it("a container gives only its own children, not descendants", () => {
-    expect(directChildren(scene, "app-server").map((n) => n.id)).toEqual(["nginx", "svcs", "sso"]);
+    expect(directChildren(scene, "app-server").map((n) => n.id)).toEqual(["nginx", "svcs", "signin"]);
   });
 
   it("children of a row band keep document order: Tab depends on this order (§3.1)", () => {
-    expect(directChildren(scene, "svcs").map((n) => n.id)).toEqual(["shop", "blog", "wiki", "chat"]);
+    expect(directChildren(scene, "svcs").map((n) => n.id)).toEqual(["series", "channels", "wishlist", "clips"]);
   });
 
   it("a leaf has no children", () => {
@@ -84,36 +84,36 @@ describe("directChildren: direct children of the context", () => {
 });
 
 describe("§3.1 click rule: lifts up to the direct children of the context", () => {
-  it("clicking blog at the root selects cloud: the example from the spec", () => {
-    const r = resolveClick({ scene, contextId: null, hit: node("blog") });
+  it("clicking channels at the root selects cloud: the example from the spec", () => {
+    const r = resolveClick({ scene, contextId: null, hit: node("channels") });
     expect(r.target).toEqual(node("cloud"));
     expect(r.contextId).toBeNull();
     expect(r.contextChanged).toBe(false);
   });
 
   it("clicking a top-level node at the root keeps it: nowhere to lift", () => {
-    expect(resolveClick({ scene, contextId: null, hit: node("vpn") }).target).toEqual(node("vpn"));
+    expect(resolveClick({ scene, contextId: null, hit: node("waf") }).target).toEqual(node("waf"));
   });
 
-  it("clicking blog inside app-server selects svcs: up only one level", () => {
-    const r = resolveClick({ scene, contextId: "app-server", hit: node("blog") });
+  it("clicking channels inside app-server selects svcs: up only one level", () => {
+    const r = resolveClick({ scene, contextId: "app-server", hit: node("channels") });
     expect(r.target).toEqual(node("svcs"));
     expect(r.contextChanged).toBe(false);
   });
 
-  it("clicking blog inside svcs selects blog: a direct child", () => {
-    expect(resolveClick({ scene, contextId: "svcs", hit: node("blog") }).target).toEqual(node("blog"));
+  it("clicking channels inside svcs selects channels: a direct child", () => {
+    expect(resolveClick({ scene, contextId: "svcs", hit: node("channels") }).target).toEqual(node("channels"));
   });
 
   it("Alt+click (deep) ignores the context and returns the hit itself: R42", () => {
-    const r = resolveClick({ scene, contextId: null, hit: node("blog"), deep: true });
-    expect(r.target).toEqual(node("blog"));
+    const r = resolveClick({ scene, contextId: null, hit: node("channels"), deep: true });
+    expect(r.target).toEqual(node("channels"));
     expect(r.contextId).toBeNull(); // The context does not move
     expect(r.contextChanged).toBe(false);
   });
 
   it("an edge click touches neither context nor target", () => {
-    const hit: SelectionTarget = { kind: "edge", id: "user->vpn~0" };
+    const hit: SelectionTarget = { kind: "edge", id: "user->waf~0" };
     const r = resolveClick({ scene, contextId: "svcs", hit });
     expect(r.target).toEqual(hit);
     expect(r.contextId).toBe("svcs");
@@ -143,9 +143,9 @@ describe("§3.3 click outside the context: switches automatically to that elemen
   });
 
   it("clicking something far away goes to its parent: not one level at a time", () => {
-    const r = resolveClick({ scene, contextId: "svcs", hit: node("bedrock") });
-    expect(r.contextId).toBe("llm-path");
-    expect(r.target).toEqual(node("bedrock"));
+    const r = resolveClick({ scene, contextId: "svcs", hit: node("caption") });
+    expect(r.contextId).toBe("live-captions");
+    expect(r.target).toEqual(node("caption"));
   });
 
   it("clicking a top-level node returns to the root", () => {
@@ -157,7 +157,7 @@ describe("§3.3 click outside the context: switches automatically to that elemen
 
 describe("hoistToContext / isInContext", () => {
   it("the root context holds everything visible as descendants", () => {
-    expect(isInContext(scene, null, "blog")).toBe(true);
+    expect(isInContext(scene, null, "channels")).toBe(true);
     expect(isInContext(scene, null, "cloud")).toBe(true);
   });
 
@@ -175,8 +175,8 @@ describe("hoistToContext / isInContext", () => {
   });
 
   it("lifts several levels at once", () => {
-    expect(hoistToContext(scene, null, "bedrock")).toBe("cloud");
-    expect(hoistToContext(scene, "cloud", "bedrock")).toBe("llm-path");
+    expect(hoistToContext(scene, null, "caption")).toBe("cloud");
+    expect(hoistToContext(scene, "cloud", "caption")).toBe("live-captions");
   });
 });
 
@@ -237,7 +237,7 @@ describe("§3.1 double click = enter one level + select the child under the curs
     const steps: Array<string | null> = [];
     let ctx: ContextId = null;
     for (let i = 0; i < 3; i++) {
-      const p = planContextEntry({ scene, contextId: ctx, hitId: "blog" });
+      const p = planContextEntry({ scene, contextId: ctx, hitId: "channels" });
       if (!p.ok) break;
       ctx = p.contextId;
       steps.push(ctx);
@@ -254,16 +254,16 @@ describe("§3.1 double click = enter one level + select the child under the curs
   });
 
   it("rejects double clicking a leaf: the place for label editing (#66)", () => {
-    const p = planContextEntry({ scene, contextId: "svcs", hitId: "blog" });
+    const p = planContextEntry({ scene, contextId: "svcs", hitId: "channels" });
     expect(p.ok).toBe(false);
     if (p.ok) return;
     expect(p.reason).toBe("leaf");
   });
 
   it("double clicking outside the context moves the scope, then enters one level from there", () => {
-    // Double click bedrock (child of llm-path) inside svcs → the click rule moves to llm-path,
-    // and in that scope bedrock is a leaf so entry is rejected (the click already handled selection).
-    const p = planContextEntry({ scene, contextId: "svcs", hitId: "bedrock" });
+    // Double click caption (child of live-captions) inside svcs → the click rule moves to live-captions,
+    // and in that scope caption is a leaf so entry is rejected (the click already handled selection).
+    const p = planContextEntry({ scene, contextId: "svcs", hitId: "caption" });
     expect(p.ok).toBe(false);
     if (p.ok) return;
     expect(p.reason).toBe("leaf");
@@ -271,13 +271,13 @@ describe("§3.1 double click = enter one level + select the child under the curs
 
   it("double clicking a container outside the context enters that container", () => {
     const p = planContextEntry({ scene, contextId: "svcs", hitId: "apigw" });
-    // apigw is a leaf of llm-path → the click rule moves to llm-path and apigw is rejected as a leaf.
+    // apigw is a leaf of live-captions → the click rule moves to live-captions and apigw is rejected as a leaf.
     expect(p.ok).toBe(false);
-    // Double clicking llm-path itself, on the other hand, enters it.
-    const q = planContextEntry({ scene, contextId: "svcs", hitId: "llm-path" });
+    // Double clicking live-captions itself, on the other hand, enters it.
+    const q = planContextEntry({ scene, contextId: "svcs", hitId: "live-captions" });
     expect(q.ok).toBe(true);
     if (!q.ok) return;
-    expect(q.contextId).toBe("llm-path");
+    expect(q.contextId).toBe("live-captions");
   });
 });
 
@@ -364,25 +364,25 @@ describe("§3.1 Tab / Shift+Tab: cycles siblings within the context", () => {
   const sel = (id?: string): SelectionTarget[] => (id === undefined ? [] : [node(id)]);
 
   it("starts from the first sibling with no selection", () => {
-    expect(cycleSibling(scene, "svcs", sel(), 1)).toBe("shop");
+    expect(cycleSibling(scene, "svcs", sel(), 1)).toBe("series");
   });
 
   it("Shift+Tab starts from the last sibling", () => {
-    expect(cycleSibling(scene, "svcs", sel(), -1)).toBe("chat");
+    expect(cycleSibling(scene, "svcs", sel(), -1)).toBe("clips");
   });
 
   it("next in document order", () => {
-    expect(cycleSibling(scene, "svcs", sel("shop"), 1)).toBe("blog");
-    expect(cycleSibling(scene, "svcs", sel("blog"), 1)).toBe("wiki");
+    expect(cycleSibling(scene, "svcs", sel("series"), 1)).toBe("channels");
+    expect(cycleSibling(scene, "svcs", sel("channels"), 1)).toBe("wishlist");
   });
 
   it("wraps around at the end", () => {
-    expect(cycleSibling(scene, "svcs", sel("chat"), 1)).toBe("shop");
-    expect(cycleSibling(scene, "svcs", sel("shop"), -1)).toBe("chat");
+    expect(cycleSibling(scene, "svcs", sel("clips"), 1)).toBe("series");
+    expect(cycleSibling(scene, "svcs", sel("series"), -1)).toBe("clips");
   });
 
   it("picks a new anchor if the selection is outside the context, so the first Tab is not a no-op", () => {
-    expect(cycleSibling(scene, "svcs", sel("nginx"), 1)).toBe("shop");
+    expect(cycleSibling(scene, "svcs", sel("nginx"), 1)).toBe("series");
   });
 
   it("null when there are no siblings", () => {
@@ -392,18 +392,18 @@ describe("§3.1 Tab / Shift+Tab: cycles siblings within the context", () => {
 
 describe("§3.1 Mod+A and rubber band: they follow the context", () => {
   it("Mod+A takes all direct children", () => {
-    expect(ids(selectAllInContext(scene, "svcs"))).toEqual(["shop", "blog", "wiki", "chat"]);
-    expect(ids(selectAllInContext(scene, null))).toEqual(["user", "vpn", "cloud"]);
+    expect(ids(selectAllInContext(scene, "svcs"))).toEqual(["series", "channels", "wishlist", "clips"]);
+    expect(ids(selectAllInContext(scene, null))).toEqual(["user", "waf", "cloud"]);
   });
 
   it("the rubber band is a **filter**: lifting would collapse N→1", () => {
-    const rf = [node("shop"), node("blog"), node("nginx"), node("cloud")];
-    expect(ids(filterToContext(scene, "svcs", rf))).toEqual(["shop", "blog"]);
+    const rf = [node("series"), node("channels"), node("nginx"), node("cloud")];
+    expect(ids(filterToContext(scene, "svcs", rf))).toEqual(["series", "channels"]);
   });
 
   it("edges pass the filter: §3.1 allows mixed selection and edges have no context", () => {
-    const rf: SelectionTarget[] = [node("nginx"), { kind: "edge", id: "user->vpn~0" }];
-    expect(filterToContext(scene, "svcs", rf)).toEqual([{ kind: "edge", id: "user->vpn~0" }]);
+    const rf: SelectionTarget[] = [node("nginx"), { kind: "edge", id: "user->waf~0" }];
+    expect(filterToContext(scene, "svcs", rf)).toEqual([{ kind: "edge", id: "user->waf~0" }]);
   });
 });
 
@@ -411,16 +411,16 @@ describe("#78 rovingTabIndex: the canvas has a single tab stop", () => {
   const sel = (...ids: string[]): SelectionTarget[] => ids.map(node);
 
   it("the first sibling with no selection: entering the canvas starts there", () => {
-    expect(rovingTabIndex(scene, "svcs", [])).toBe("shop");
+    expect(rovingTabIndex(scene, "svcs", [])).toBe("series");
     expect(rovingTabIndex(scene, null, [])).toBe("user");
   });
 
   it("the selected direct child becomes that one", () => {
-    expect(rovingTabIndex(scene, "svcs", sel("wiki"))).toBe("wiki");
+    expect(rovingTabIndex(scene, "svcs", sel("wishlist"))).toBe("wishlist");
   });
 
   it("**must match the `cycleSibling` anchor**: otherwise Tab sends focus and selection apart", () => {
-    for (const s of [[], sel("blog"), sel("nginx"), sel("chat", "wiki")]) {
+    for (const s of [[], sel("channels"), sel("nginx"), sel("clips", "wishlist")]) {
       const roving = rovingTabIndex(scene, "svcs", s);
       const next = cycleSibling(scene, "svcs", s, 1);
       const ids = directChildren(scene, "svcs").map((n) => n.id);
@@ -432,7 +432,7 @@ describe("#78 rovingTabIndex: the canvas has a single tab stop", () => {
   });
 
   it("falls back to the first sibling if the selection is outside the context: not a tab target", () => {
-    expect(rovingTabIndex(scene, "svcs", sel("nginx"))).toBe("shop");
+    expect(rovingTabIndex(scene, "svcs", sel("nginx"))).toBe("series");
   });
 
   it("a scope without children has no tab stop", () => {

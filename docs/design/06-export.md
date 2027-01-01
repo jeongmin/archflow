@@ -343,9 +343,9 @@ querystring syntax after `#`. **Only read-only view state** is encoded (document
 | Key | Value | Example | Meaning |
 |---|---|---|---|
 | `view` | view id | `#view=auth` | view filter |
-| `collapsed` | comma list | `collapsed=ec2,llm` | collapsed containers |
+| `collapsed` | comma list | `collapsed=ec2,captions` | collapsed containers |
 | `hidden` | comma list | `hidden=gitlab1` | hidden |
-| `focus` | node id | `focus=crm` | focus (dim all but neighbors) + auto zoom |
+| `focus` | node id | `focus=encoder` | focus (dim all but neighbors) + auto zoom |
 | `theme` | `light\|dark\|print\|auto` | `theme=dark` | theme |
 | `z` | `fit` or `x,y,scale` | `z=fit` / `z=120,80,1.5` | camera |
 | `dim` | `dim\|hide` | `dim=hide` | handling of elements that fail the filter |
@@ -360,7 +360,7 @@ querystring syntax after `#`. **Only read-only view state** is encoded (document
         width="100%" height="600" loading="lazy" sandbox="allow-scripts"></iframe>
 ```
 
-- standalone HTML makes no external requests, so `sandbox="allow-scripts"` alone is enough: it can be inserted as is into the HTML macro of a team wiki (Confluence etc.).
+- standalone HTML makes no external requests, so `sandbox="allow-scripts"` alone is enough: it can be inserted as is into the HTML macro of a team wishlist (Confluence etc.).
 - With `theme=auto`, `prefers-color-scheme` is matched inside the iframe.
 - Phase 2: `postMessage` API, the `{type:"af:set", state:{view:"auth"}}` / `{type:"af:ready", views:[…]}` handshake. Only the spec is reserved; not implemented in v1.
 
@@ -396,7 +396,7 @@ order inside compile(doc, view):
 | PNG of only the selected canvas area | `view.scope.nodeIds = selected nodes`, `dimmedMode:"hide"` |
 | The whole picture "with the auth view on" | `view.viewId:"auth"`, `dimmedMode:"dim"` (the rest stays dimmed: the same picture as the prototype view filter) |
 | Deployment flow with the ec2 group collapsed | `view.viewId:"deploy"`, `collapsed:["ec2"]` |
-| Partial diagram centered on a node | `view.focus:"crm"` + `scope` = focus neighbors expanded automatically (the editor UI computes them and passes nodeIds) |
+| Partial diagram centered on a node | `view.focus:"encoder"` + `scope` = focus neighbors expanded automatically (the editor UI computes them and passes nodeIds) |
 
 **Boundary edge rule**: edges with only one end in scope are excluded in v1. A "stub mode" (cut at the scope boundary, with an arrow + label naming the other node) is reserved for Phase 2: only the `SceneEdge.stub?: {label}` field is defined in Scene ahead of time.
 

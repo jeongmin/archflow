@@ -104,28 +104,28 @@ describe("planLayoutAnimation: a real conversion (platform, cloud free→row)", 
       "app-server",
       "nginx",
       "svcs",
-      "shop",
-      "blog",
-      "wiki",
-      "chat",
-      "sso",
-      "crm-server",
-      "crm",
-      "llm-path",
+      "series",
+      "channels",
+      "wishlist",
+      "clips",
+      "signin",
+      "encoder-host",
+      "encoder",
+      "live-captions",
       "apigw",
       "lambda",
-      "bedrock",
+      "caption",
     ]);
-    // Grandchildren and great-grandchildren are all in: 4 children of `svcs`, 3 of `llm-path`.
-    expect(moved).toContain("blog");
-    expect(moved).toContain("bedrock");
+    // Grandchildren and great-grandchildren are all in: 4 children of `svcs`, 3 of `live-captions`.
+    expect(moved).toContain("channels");
+    expect(moved).toContain("caption");
   });
 
   it("nothing outside the container moves: 'the whole document flows' was not reproduced", async () => {
     const s = await loaded();
     const { before, after } = await convert(s, ["cloud"], "row");
     const ids = new Set(planLayoutAnimation({ before, after }).moves.map((m) => m.id));
-    for (const outside of ["user", "vpn"]) expect(ids.has(outside)).toBe(false);
+    for (const outside of ["user", "waf"]) expect(ids.has(outside)).toBe(false);
     expect(before.get("user")).toEqual(after.nodes.find((n) => n.id === "user")!.rect);
   });
 
@@ -180,8 +180,8 @@ describe("planLayoutAnimation: a real conversion (platform, cloud free→row)", 
       const e = after.edges.find((x) => x.id === id)!;
       expect(movedIds.has(e.from) || movedIds.has(e.to)).toBe(true);
     }
-    // An edge with both ends in place does not misalign: `user->vpn` is that case.
-    expect(plan.fadeEdgeIds).not.toContain("user->vpn~0");
+    // An edge with both ends in place does not misalign: `user->waf` is that case.
+    expect(plan.fadeEdgeIds).not.toContain("user->waf~0");
   });
 });
 

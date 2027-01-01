@@ -34,7 +34,7 @@ describe("isAutoParent", () => {
   it("row/column/grid are auto; free, unspecified and top level are not", async () => {
     const model = modelOf(await loadedStore());
     expect(isAutoParent(model, "svcs")).toBe(true); // row
-    expect(isAutoParent(model, "llm-path")).toBe(true); // column
+    expect(isAutoParent(model, "live-captions")).toBe(true); // column
     expect(isAutoParent(model, null)).toBe(false); // Top level: ELK respects positions
     expect(isAutoParent(model, "cloud")).toBe(false); // free
   });
@@ -57,8 +57,8 @@ describe("planReparent: auto parent", () => {
   it("creates no removal op if there is no position: an empty op must not touch the source", async () => {
     const store = await loadedStore();
     const first = modelOf(store)!.nodes.get("svcs")!.childIds[0]!;
-    const r = planReparent({ model: modelOf(store), nodeId: first, parentId: "llm-path", index: 0, toRelativeIn: relIn(store) });
-    expect(r.ok && r.ops).toEqual([{ op: "node.move", id: first, parentId: "llm-path", index: 0 }]);
+    const r = planReparent({ model: modelOf(store), nodeId: first, parentId: "live-captions", index: 0, toRelativeIn: relIn(store) });
+    expect(r.ok && r.ops).toEqual([{ op: "node.move", id: first, parentId: "live-captions", index: 0 }]);
   });
 
   it("writes no position to an auto parent even when given `anchor`", async () => {
@@ -116,10 +116,10 @@ describe("planReparent: free parent and top level", () => {
 
   it("the top level is not auto: positions are kept", async () => {
     const store = await loadedStore();
-    const a = rectOf(store, "crm");
+    const a = rectOf(store, "encoder");
     const r = planReparent({
       model: modelOf(store),
-      nodeId: "crm",
+      nodeId: "encoder",
       parentId: null,
       anchor: { x: a.x, y: a.y },
       toRelativeIn: relIn(store),
@@ -247,16 +247,16 @@ describe("planReparent: containment edges (E211/R12)", () => {
   });
 
   it("checks the edges of descendants taken along too", async () => {
-    // `apigw` inside `llm-path` has `svcs -> apigw` → moving llm-path into svcs makes containment.
+    // `apigw` inside `live-captions` has `svcs -> apigw` → moving live-captions into svcs makes containment.
     const store = await loadedStore();
-    const r = planReparent({ model: modelOf(store), nodeId: "llm-path", parentId: "svcs", toRelativeIn: relIn(store) });
+    const r = planReparent({ model: modelOf(store), nodeId: "live-captions", parentId: "svcs", toRelativeIn: relIn(store) });
     expect(!r.ok && r.reason).toBe("hierarchy");
   });
 
   it("does not reject for edges **inside** the subtree, since their relation is unchanged", async () => {
-    // Both ends of `apigw -> lambda` inside llm-path move, so their relation stays the same.
+    // Both ends of `apigw -> lambda` inside live-captions move, so their relation stays the same.
     const store = await loadedStore();
-    const r = planReparent({ model: modelOf(store), nodeId: "llm-path", parentId: null, toRelativeIn: relIn(store) });
+    const r = planReparent({ model: modelOf(store), nodeId: "live-captions", parentId: null, toRelativeIn: relIn(store) });
     expect(r.ok).toBe(true);
   });
 

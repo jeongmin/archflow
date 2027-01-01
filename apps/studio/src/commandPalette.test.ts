@@ -47,13 +47,13 @@ const titles = (sections: ReturnType<typeof rankCommands>): string[][] =>
 describe("parseInput", () => {
   it("picks the mode from the prefix", () => {
     expect(parseInput("정렬")).toEqual({ mode: "command", query: "정렬" });
-    expect(parseInput("@crm")).toEqual({ mode: "node", query: "crm" });
-    expect(parseInput("@ crm")).toEqual({ mode: "node", query: "crm" });
+    expect(parseInput("@encoder")).toEqual({ mode: "node", query: "encoder" });
+    expect(parseInput("@ encoder")).toEqual({ mode: "node", query: "encoder" });
     expect(parseInput(":인증")).toEqual({ mode: "view", query: "인증" });
   });
 
   it("treats `#` as no prefix: there is no filter bar, so it goes to command search", () => {
-    expect(parseInput("#bedrock")).toEqual({ mode: "command", query: "#bedrock" });
+    expect(parseInput("#caption")).toEqual({ mode: "command", query: "#caption" });
   });
 
   it("treats a prefix in the middle as ordinary text", () => {
@@ -108,7 +108,7 @@ describe("rankCommands", () => {
 describe("searchNodes", () => {
   it("keeps document order for an empty query", async () => {
     const s = (await loaded()).getState();
-    expect(searchNodes(s.model, s.scene, "").slice(0, 3).map((h) => h.id)).toEqual(["user", "vpn", "cloud"]);
+    expect(searchNodes(s.model, s.scene, "").slice(0, 3).map((h) => h.id)).toEqual(["user", "waf", "cloud"]);
   });
 
   it("ranks the label above the id, per the field weights of §5.4", async () => {
@@ -119,27 +119,27 @@ describe("searchNodes", () => {
 
   it("reports the field and value when a non-label field matches", async () => {
     const s = (await loaded()).getState();
-    const bySub = searchNodes(s.model, s.scene, "FastAPI")[0];
-    expect(bySub).toMatchObject({ id: "crm", field: "sublabel", matched: "CRM (FastAPI)", indices: [] });
+    const bySub = searchNodes(s.model, s.scene, "FFmpeg")[0];
+    expect(bySub).toMatchObject({ id: "encoder", field: "sublabel", matched: "Encoder (FFmpeg)", indices: [] });
     const byEndpoint = searchNodes(s.model, s.scene, "/auth/sess")[0];
-    expect(byEndpoint).toMatchObject({ id: "sso", field: "endpoint" });
+    expect(byEndpoint).toMatchObject({ id: "signin", field: "endpoint" });
     const byTag = searchNodes(s.model, s.scene, "svc").find((h) => h.id === "svcs");
     expect(byTag?.field).not.toBe("tag"); // id `svcs` outweighs tag `svc`
   });
 
   it("joins the parent path with labels", async () => {
     const s = (await loaded()).getState();
-    const chat = searchNodes(s.model, s.scene, "chat")[0]!;
-    expect(chat.parentPath).toBe("AWS production › App server (EC2) › Services (SSO session auth)");
+    const clips = searchNodes(s.model, s.scene, "clips")[0]!;
+    expect(clips.parentPath).toBe("AWS production › App server (EC2) › Services (signed-in session)");
     expect(searchNodes(s.model, s.scene, "User")[0]!.parentPath).toBe("");
   });
 
   it("finds nodes inside a collapsed container too, and marks them not visible", async () => {
     const store = await loaded();
-    await store.toggleSessionCollapse("llm-path");
+    await store.toggleSessionCollapse("live-captions");
     const s = store.getState();
     expect(searchNodes(s.model, s.scene, "lambda")[0]).toMatchObject({ id: "lambda", hidden: true });
-    expect(searchNodes(s.model, s.scene, "crm")[0]).toMatchObject({ id: "crm", hidden: false });
+    expect(searchNodes(s.model, s.scene, "encoder")[0]).toMatchObject({ id: "encoder", hidden: false });
   });
 
   it("returns an empty list without a document", () => {
@@ -154,14 +154,14 @@ describe("searchViews", () => {
     expect(hits.map((h) => [h.id, h.label, h.active])).toEqual([
       [null, "All", false],
       ["auth-view", "Auth", true],
-      ["bedrock-view", "Bedrock path", false],
+      ["caption-view", "Caption path", false],
       ["overview", "Overview", false],
     ]);
   });
 
   it("finds by label or id", async () => {
     const s = (await loaded()).getState();
-    expect(searchViews(s.model, null, "bedrock").map((h) => h.id)).toEqual(["bedrock-view"]);
+    expect(searchViews(s.model, null, "caption").map((h) => h.id)).toEqual(["caption-view"]);
     expect(searchViews(s.model, null, "overview").map((h) => h.id)).toEqual(["overview"]);
     // Hangul initial consonants work on view labels too.
     const views = s.model!.views.map((v) => (v.id === "overview" ? { ...v, label: "조감도" } : v));

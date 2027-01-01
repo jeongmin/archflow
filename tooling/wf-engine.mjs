@@ -185,7 +185,7 @@ Scene → output files. Pure string generation without a renderer.
 
 Required exports:
 - function toSvg(scene: Scene, opts?: { theme?; padding?; fontEmbed?: boolean }): string
-  - node rectangles (radius/fill/stroke/opacity), header strip, label/sublabel text, icon slot (<text> or a placeholder when icon is set), edge svgPath + markers (arrow/triangle/diamond/vpn) + labels, and dimmed (opacity), hidden (left out), highlighted (bold/ring). ×N badge when mergedCount>1. +N child-count badge when collapsed.
+  - node rectangles (radius/fill/stroke/opacity), header strip, label/sublabel text, icon slot (<text> or a placeholder when icon is set), edge svgPath + markers (arrow/triangle/diamond/waf) + labels, and dimmed (opacity), hidden (left out), highlighted (bold/ring). ×N badge when mergedCount>1. +N child-count badge when collapsed.
   - viewBox = scene.bounds + padding. self-contained (0 external references).
 - function toStandaloneHtml(scene: Scene, opts?): string
   - A single HTML file. Scene JSON embedded (R30) + inline SVG. 0 external requests (CSP-safe). Simple inline pan/zoom JS (wheel + drag). If opts.sourceYaml is set, the YAML source goes alongside in <script type="text/plain">.

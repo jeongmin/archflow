@@ -114,7 +114,7 @@ describe("layoutModeScope: the very enablement check of the toolbar and inspecto
 
   it("a selection of two or more takes the group path", async () => {
     const s = await loaded();
-    const r = layoutModeScope({ model: M(s), scene: S(s), targets: sel("rds", "crm-server"), target: "row" });
+    const r = layoutModeScope({ model: M(s), scene: S(s), targets: sel("rds", "encoder-host"), target: "row" });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.kind).toBe("group");
   });
@@ -133,14 +133,14 @@ describe("layoutModeScope: the very enablement check of the toolbar and inspecto
 
   it("rejects multi-selection → free, as a new group is already free (that is Mod+G's job)", async () => {
     const s = await loaded();
-    const r = layoutModeScope({ model: M(s), scene: S(s), targets: sel("rds", "crm-server"), target: "free" });
+    const r = layoutModeScope({ model: M(s), scene: S(s), targets: sel("rds", "encoder-host"), target: "free" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("group");
   });
 
   it("rejects a collapsed container: child rects are preset cards, so order and gap cannot be read", async () => {
-    // The stock fixture has **no container collapsed by default** (`llm-path` says `collapsed: false`, and
-    // `collapse: [llm-path, svcs]` belongs to the non-default `overview` view): make the condition directly.
+    // The stock fixture has **no container collapsed by default** (`live-captions` says `collapsed: false`, and
+    // `collapse: [live-captions, svcs]` belongs to the non-default `overview` view): make the condition directly.
     const s = await loaded(
       [
         "version: 1",
@@ -189,13 +189,13 @@ describe("conversion rules (§4.3:571)", () => {
   it("recovers **the median of positive gaps** even in a 2D layout, where the mean is negative", async () => {
     const s = await loaded();
     // The three children of `app-server` are two-dimensional: the svcs band spreads wide under nginx, so
-    // the adjacent gaps in x order (svcs → nginx → sso) are [negative, positive]. The mean is negative and
-    // the positive median is the nginx → sso gap.
+    // the adjacent gaps in x order (svcs → nginx → signin) are [negative, positive]. The mean is negative and
+    // the positive median is the nginx → signin gap.
     const r = rects(s);
     const svcs = r.get("svcs")!;
     const nginx = r.get("nginx")!;
-    const portal = r.get("sso")!;
-    const gaps = [nginx.x - (svcs.x + svcs.w), portal.x - (nginx.x + nginx.w)];
+    const signin = r.get("signin")!;
+    const gaps = [nginx.x - (svcs.x + svcs.w), signin.x - (nginx.x + nginx.w)];
     // Premise: the mean must be negative for this test to prove "the mean cannot be used".
     expect(gaps[0]! + gaps[1]!).toBeLessThan(0);
     expect(gaps[1]!).toBeGreaterThan(0);
@@ -370,10 +370,10 @@ describe("reverse conversion (→ free): freezes the current rendered positions 
         return b !== undefined && (b.x !== r.x || b.y !== r.y);
       })
       .map(([id]) => id);
-    // ELK places the children again (wiki and chat go to the next line), and the resized `svcs` moves
-    // **even the sibling `sso`**. Cross-container edges feed into the upper layout, so the shake spreads
+    // ELK places the children again (wishlist and clips go to the next line), and the resized `svcs` moves
+    // **even the sibling `signin`**. Cross-container edges feed into the upper layout, so the shake spreads
     // beyond: only the nodes this control must show are asserted, not the whole set.
-    expect(moved).toEqual(expect.arrayContaining(["sso", "wiki", "chat"]));
+    expect(moved).toEqual(expect.arrayContaining(["signin", "wishlist", "clips"]));
   });
 
   it("**removes only the `mode` key**, since gap and padding take effect in free too", async () => {
@@ -532,7 +532,7 @@ describe("round-trip bytes: the only oracle that catches failures the diagnostic
 describe("group path: a multi-selection is grouped first (§4.3:570)", () => {
   it("groups and then sets the mode on that group", async () => {
     const s = await loaded();
-    const p = await apply(s, ["rds", "crm-server"], "row");
+    const p = await apply(s, ["rds", "encoder-host"], "row");
     expect(p.created).toBe(true);
     const g = M(s).nodes.get(p.containerId);
     expect(g).toBeDefined();
@@ -547,7 +547,7 @@ describe("group path: a multi-selection is grouped first (§4.3:570)", () => {
    * `planGroup` inserts children with `inDocOrder` to keep round-trip bytes, but in a managed layout the
    * array order is the screen order, so left as is, left and right swap. In the fixture (inside
    * `app-server`) the document order is `nginx` → `svcs` while the screen x order is `svcs` → `nginx`, so
-   * this group is exactly the counterexample. (Before 2026-12-20, `crm-server` and `rds` were the
+   * this group is exactly the counterexample. (Before 2026-12-20, `encoder-host` and `rds` were the
    * counterexample: it dissolved when cross-container edges started to affect layout.)
    */
   it("the child order of the group is **ascending x** (not document order)", async () => {
@@ -566,7 +566,7 @@ describe("group path: a multi-selection is grouped first (§4.3:570)", () => {
 
   it("leaves no dead positions on the group's children", async () => {
     const s = await loaded();
-    const p = await apply(s, ["rds", "crm-server"], "row");
+    const p = await apply(s, ["rds", "encoder-host"], "row");
     for (const id of M(s).nodes.get(p.containerId)!.childIds) {
       expect(M(s).nodes.get(id)!.def.position, `${id} still has a dead position`).toBeUndefined();
     }
@@ -575,7 +575,7 @@ describe("group path: a multi-selection is grouped first (§4.3:570)", () => {
 
   it("rejects when the parent uses managed layout: inherits the guard of `groupScope`", async () => {
     const s = await loaded();
-    const p = plan(s, ["blog", "wiki"], "row");
+    const p = plan(s, ["channels", "wishlist"], "row");
     expect(p.ok).toBe(false);
     if (!p.ok) expect(p.reason).toBe("managed");
   });

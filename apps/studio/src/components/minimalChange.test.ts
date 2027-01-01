@@ -20,11 +20,11 @@ describe("minimalChange", () => {
   });
 
   it("a single substitution points only at that spot", () => {
-    const a = "version: 1\nlabel: crm\nvariant: service\n";
-    const b = "version: 1\nlabel: CRM\nvariant: service\n";
+    const a = "version: 1\nlabel: encoder\nvariant: service\n";
+    const b = "version: 1\nlabel: FFMPEG\nvariant: service\n";
     const c = minimalChange(a, b)!;
-    expect(a.slice(c.from, c.to)).toBe("crm");
-    expect(c.insert).toBe("CRM");
+    expect(a.slice(c.from, c.to)).toBe("encoder");
+    expect(c.insert).toBe("FFMPEG");
     expect(apply(a, c)).toBe(b);
   });
 

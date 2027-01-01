@@ -95,8 +95,8 @@ describe("containerAt", () => {
   it("does not treat a leaf as a drop target: it did not declare children", async () => {
     const store = await loadedStore();
     const s = store.getState();
-    const crm = s.scene!.nodes.find((n) => n.id === "crm")!;
-    expect(containerAt(s.scene, s.model, centerOf(crm.rect))).not.toBe("crm");
+    const encoder = s.scene!.nodes.find((n) => n.id === "encoder")!;
+    expect(containerAt(s.scene, s.model, centerOf(encoder.rect))).not.toBe("encoder");
   });
 });
 
@@ -148,10 +148,10 @@ describe("palette item → node.add", () => {
   it("reflects the drop location on an auto layout (row) parent in the children order", async () => {
     const store = await loadedStore();
     const { model, scene } = store.getState();
-    // Between the midpoints of blog and wiki → index 2. No absolute x is hardcoded: the parent layout
+    // Between the midpoints of channels and wishlist → index 2. No absolute x is hardcoded: the parent layout
     // decides the svcs origin.
-    const mag = rectOf(store, "blog");
-    const lin = rectOf(store, "wiki");
+    const mag = rectOf(store, "channels");
+    const lin = rectOf(store, "wishlist");
     const plan = planNodeCreation({
       model,
       scene,
@@ -170,22 +170,22 @@ describe("palette item → node.add", () => {
     expect(s.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     // The document order (source of truth) was inserted at that spot
     expect(s.model!.nodes.get("svcs")!.childIds).toEqual([
-      "shop",
-      "blog",
+      "series",
+      "channels",
       plan.id,
-      "wiki",
-      "chat",
+      "wishlist",
+      "clips",
     ]);
-    // The layout rearranged in that order too: right of blog, left of wiki
+    // The layout rearranged in that order too: right of channels, left of wishlist
     const made = s.scene!.nodes.find((n) => n.id === plan.id)!.rect;
-    expect(made.x).toBeGreaterThan(s.scene!.nodes.find((n) => n.id === "blog")!.rect.x);
-    expect(made.x).toBeLessThan(s.scene!.nodes.find((n) => n.id === "wiki")!.rect.x);
+    expect(made.x).toBeGreaterThan(s.scene!.nodes.find((n) => n.id === "channels")!.rect.x);
+    expect(made.x).toBeLessThan(s.scene!.nodes.find((n) => n.id === "wishlist")!.rect.x);
   });
 
   it("really inserts at the front too: index 0 is not lost as an omission", async () => {
     const store = await loadedStore();
     const { model, scene } = store.getState();
-    const first = rectOf(store, "shop");
+    const first = rectOf(store, "series");
     const plan = planNodeCreation({
       model,
       scene,

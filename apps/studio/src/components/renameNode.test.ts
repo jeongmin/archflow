@@ -101,8 +101,8 @@ describe("references follow when applied: the value of this edit", () => {
 
     // All 3 edge string lines point to the new name (reference rewrite in io `renameNode`).
     expect(after.source).toContain('"web-proxy -> svcs');
-    expect(after.source).toContain('"web-proxy -> sso');
-    expect(after.source).toContain('"web-proxy -> crm');
+    expect(after.source).toContain('"web-proxy -> signin');
+    expect(after.source).toContain('"web-proxy -> encoder');
     expect(after.source).not.toContain('"nginx ->');
     expect(after.model!.edges.filter((e) => e.from === "web-proxy")).toHaveLength(3);
 

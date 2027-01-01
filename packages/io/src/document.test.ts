@@ -175,7 +175,7 @@ describe("applyOpsToSource: position preservation (minimal-invasive)", () => {
     const out = applyOpsToSource(src, [{ op: "node.set", id: "nginx", field: "position", value: { x: 1, y: 2 } }]);
     expect(out).toContain("# ── External ──────────────────────────────");
     expect(out).toContain("- {id: user,   label: User, variant: external, position: [40, 470]}");
-    expect(out).toContain('"svcs -> apigw        : call #bedrock"');
+    expect(out).toContain('"svcs -> apigw        : call #caption"');
   });
 });
 
@@ -855,7 +855,7 @@ describe("applyOpsToSource: semantic equivalence per op (against core.applyOps)"
 
   it("node.set position", () => {
     const { a, b } = semanticHashes(src, base, [
-      { op: "node.set", id: "crm", field: "position", value: { x: 12, y: 34 } },
+      { op: "node.set", id: "encoder", field: "position", value: { x: 12, y: 34 } },
     ]);
     expect(a).toBe(b);
   });
@@ -876,8 +876,8 @@ describe("applyOpsToSource: semantic equivalence per op (against core.applyOps)"
 
   // #34 (drop into an auto-layout container = insertion index) is the first real use of `index`.
   // Until then this file verified only append, so **the mid-sequence insertion path had never been
-  // checked for doc↔source equivalence**. `svcs` is a block sequence with 4 children (shop, blog,
-  // wiki, chat) written as flow maps.
+  // checked for doc↔source equivalence**. `svcs` is a block sequence with 4 children (series, channels,
+  // wishlist, clips) written as flow maps.
   describe("node.add index: mid-sequence insertion is doc↔source equivalent too", () => {
     for (const index of [0, 1, 2, 3, 4]) {
       it(`index=${index}`, () => {
@@ -901,14 +901,14 @@ describe("applyOpsToSource: semantic equivalence per op (against core.applyOps)"
 
   it("edge.add (with kind)", () => {
     const { a, b } = semanticHashes(src, base, [
-      { op: "edge.add", edge: { from: "crm", to: "rds", kind: "data" } },
+      { op: "edge.add", edge: { from: "encoder", to: "rds", kind: "data" } },
     ]);
     expect(a).toBe(b);
   });
 
   it("edge.add (with tag: quoted, so safe under R4)", () => {
     const { a, b, out } = semanticHashes(src, base, [
-      { op: "edge.add", edge: { from: "nginx", to: "rds", kind: "call", tags: ["bedrock"] } },
+      { op: "edge.add", edge: { from: "nginx", to: "rds", kind: "call", tags: ["caption"] } },
     ]);
     expect(a).toBe(b);
     expect(detectUnquotedEdgeTag(out)).toHaveLength(0);
@@ -920,7 +920,7 @@ describe("applyOpsToSource: semantic equivalence per op (against core.applyOps)"
   });
 
   it("node.remove (container subtree)", () => {
-    const { a, b } = semanticHashes(src, base, [{ op: "node.remove", id: "crm-server" }]);
+    const { a, b } = semanticHashes(src, base, [{ op: "node.remove", id: "encoder-host" }]);
     expect(a).toBe(b);
   });
 
@@ -940,13 +940,13 @@ describe("applyOpsToSource: semantic equivalence per op (against core.applyOps)"
   });
 
   it("edge.remove (derived id)", () => {
-    const { a, b } = semanticHashes(src, base, [{ op: "edge.remove", id: "nginx->crm~0" }]);
+    const { a, b } = semanticHashes(src, base, [{ op: "edge.remove", id: "nginx->encoder~0" }]);
     expect(a).toBe(b);
   });
 
   it("edge.set (string edge → promoted to object, then label)", () => {
     const { a, b } = semanticHashes(src, base, [
-      { op: "edge.set", id: "user->vpn~0", field: "label", value: "Access" },
+      { op: "edge.set", id: "user->waf~0", field: "label", value: "Access" },
     ]);
     expect(a).toBe(b);
   });
@@ -975,7 +975,7 @@ describe("applyOpsToSource: semantic equivalence per op (against core.applyOps)"
       { op: "node.add", parentId: null, node: { id: "gw", label: "Gateway" } },
       { op: "node.set", id: "gw", field: "position", value: { x: 100, y: 200 } },
       { op: "edge.add", edge: { from: "gw", to: "rds", kind: "data" } },
-      { op: "node.remove", id: "bedrock" },
+      { op: "node.remove", id: "caption" },
     ]);
     expect(a).toBe(b);
   });
@@ -1071,7 +1071,7 @@ describe("applyOpsToSource: equivalence property (fast-check)", () => {
     const ops: DocPatchOp[] = [
       { op: "node.add", parentId: null, node: { id: "cov1", label: "Cov" } },
       { op: "node.set", id: "cov1", field: "position", value: { x: 7, y: 8 } },
-      { op: "edge.add", edge: { from: "cov1", to: "crm", kind: "data" } },
+      { op: "edge.add", edge: { from: "cov1", to: "encoder", kind: "data" } },
       { op: "node.remove", id: "rds" },
     ];
     const { a, b } = semanticHashes(src, base, ops);
@@ -1095,9 +1095,9 @@ describe("edge.set preserves EdgeString alignment (#60)", () => {
   it("changing a single kind does not scatter the columns", () => {
     const before = colonColumns(src);
     expect(new Set(before).size, "this test only means something if the fixture aligns its columns").toBe(1);
-    const out = applyOpsToSource(src, [{ op: "edge.set", id: "user->vpn~0", field: "kind", value: "data" }]);
+    const out = applyOpsToSource(src, [{ op: "edge.set", id: "user->waf~0", field: "kind", value: "data" }]);
     expect(colonColumns(out)).toEqual(before);
-    expect(out).toContain('"user -> vpn          : data"');
+    expect(out).toContain('"user -> waf          : data"');
   });
 
   it("a **bulk change of 14** does not scatter the columns either: the real scenario #60 creates", () => {
@@ -1116,13 +1116,13 @@ describe("edge.set preserves EdgeString alignment (#60)", () => {
 
   it("`#tag` and end-of-line comments survive", () => {
     const out = applyOpsToSource(src, [{ op: "edge.set", id: "svcs->apigw~0", field: "kind", value: "auth" }]);
-    expect(out).toContain(": auth #bedrock");
+    expect(out).toContain(": auth #caption");
     expect(out).toContain("# ← a container (row band) as an endpoint");
   });
 
   it("**undo restores the bytes exactly**: the re-serialization path lost 72 bytes", () => {
     const doc = baseDoc(src);
-    const ops: DocPatchOp[] = [{ op: "edge.set", id: "user->vpn~0", field: "kind", value: "data" }];
+    const ops: DocPatchOp[] = [{ op: "edge.set", id: "user->waf~0", field: "kind", value: "data" }];
     const fwd = applyOps(doc, ops);
     const mid = applyOpsToSource(src, ops);
     expect(mid).not.toBe(src);
@@ -1173,7 +1173,7 @@ describe("edge.set preserves EdgeString alignment (#60)", () => {
       "",
     ].join("\n");
     expect(reparseValid(plain).edges![0]!.label).toBe("label");
-    // Only a **`#` after a space** becomes a YAML comment (`shop#item`, with no space, is not one). The
+    // Only a **`#` after a space** becomes a YAML comment (`series#item`, with no space, is not one). The
     // in-place replacement would be swallowed by the comment, so fall back and write a quoted string.
     const out = applyOpsToSource(plain, [{ op: "edge.set", id: "a->b~0", field: "label", value: "has #hash" }]);
     const after = reparseValid(out);
@@ -1181,8 +1181,8 @@ describe("edge.set preserves EdgeString alignment (#60)", () => {
   });
 
   it("removing the kind canonicalizes: the colon disappears, so alignment cannot be preserved", () => {
-    const out = applyOpsToSource(src, [{ op: "edge.set", id: "user->vpn~0", field: "kind", value: undefined }]);
-    expect(out).toContain('"user -> vpn"');
+    const out = applyOpsToSource(src, [{ op: "edge.set", id: "user->waf~0", field: "kind", value: undefined }]);
+    expect(out).toContain('"user -> waf"');
     expect(reparseValid(out).edges![0]!.kind).toBeUndefined();
   });
 });

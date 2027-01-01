@@ -11,7 +11,7 @@
  *
  * **Measured** (platform, `cloud` free→row, 435px pane with the source panel open): the converted
  * result is 138% of the pane width, so **6** of the 18 nodes **disappear from the screen entirely**
- * (`crm-server`, `crm`, `llm-path`, `apigw`, `lambda`, `bedrock`). #73 left this behavior and did not
+ * (`encoder-host`, `encoder`, `live-captions`, `apigw`, `lambda`, `caption`). #73 left this behavior and did not
  * touch the camera because §4.3 does not require it; what is needed is not a conversion-only
  * exception but these three commands.
  *

@@ -6,7 +6,7 @@
  *
  * RF nodes are placed with an inline `transform: translate(x,y)`, so one line of
  * `transition: transform 200ms` looks sufficient. Actually applied, **only 4 of the 14 that moved in one
- * conversion animated** (`platform`, `cloud` free→row: only `llm-path`, `apigw`, `lambda`, `bedrock`
+ * conversion animated** (`platform`, `cloud` free→row: only `live-captions`, `apigw`, `lambda`, `caption`
  * showed up in `getAnimations()` and the other 10 teleported). Writing transform to the same elements
  * directly from a script catches all 18, so the problem is not the elements but **the order in which
  * styles are flushed during the React commit**: this repo already has an effect that runs

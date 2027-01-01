@@ -449,7 +449,7 @@ describe("a value diff changes only values across all fixtures", () => {
   it("other shorthand nodes that were not touched stay completely unchanged", () => {
     const out = applyOpsToSource(fixture, [{ op: "node.set", id: "nginx", field: "position", value: { x: 300, y: 40 } }]);
     expect(out).toContain("position: [40, 470]"); // user
-    expect(out).toContain("position: [210, 470]"); // vpn
+    expect(out).toContain("position: [210, 470]"); // waf
   });
 });
 

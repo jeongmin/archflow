@@ -15,8 +15,8 @@ describe("parseEdgeString", () => {
     expect(ok("a -> b : http")).toEqual({ from: "a", to: "b", kind: "http" });
   });
   it("kind + tags + label", () => {
-    expect(ok("svcs -> apigw : call #bedrock #x | LLM call")).toEqual({
-      from: "svcs", to: "apigw", kind: "call", tags: ["bedrock", "x"], label: "LLM call",
+    expect(ok("svcs -> apigw : call #caption #x | Caption call")).toEqual({
+      from: "svcs", to: "apigw", kind: "call", tags: ["caption", "x"], label: "Caption call",
     });
   });
   it("bidirectional normalizes arrowStart", () => {
@@ -32,7 +32,7 @@ describe("parseEdgeString", () => {
 
 describe("serializeEdgeString roundtrip", () => {
   it("reproduces canonical form", () => {
-    for (const s of ["a -> b", "a -> b : http", "svcs -> apigw : call #bedrock | LLM call", "a <-> b : sync"]) {
+    for (const s of ["a -> b", "a -> b : http", "svcs -> apigw : call #caption | Caption call", "a <-> b : sync"]) {
       expect(serializeEdgeString(ok(s))).toBe(s);
     }
   });
@@ -51,7 +51,7 @@ describe("edgeStringFieldSpan: a minimal span that preserves source spacing", ()
 
   it("**leaves alignment spaces as they are**, the reason this function exists", () => {
     expect(apply("user -> circle       : access", "kind", "data")).toBe("user -> circle       : data");
-    expect(apply("svcs -> apigw        : call #bedrock", "kind", "auth")).toBe("svcs -> apigw        : auth #bedrock");
+    expect(apply("svcs -> apigw        : call #caption", "kind", "auth")).toBe("svcs -> apigw        : auth #caption");
   });
 
   it("stays accurate with no spaces or many spaces around delimiters", () => {

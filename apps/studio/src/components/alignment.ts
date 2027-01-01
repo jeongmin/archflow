@@ -11,7 +11,7 @@
  * is itself dangerous**: a free container passes only its **unpositioned** children to ELK
  * (`layout.ts` `placeFree`) and seeds positioned siblings as obstacles. So pinning one sibling
  * changes the ELK input graph and **rearranges all the rest**. Measured: baking one of the four
- * siblings in `cloud` **exactly where it already is** moves the unselected `llm-path` by
+ * siblings in `cloud` **exactly where it already is** moves the unselected `live-captions` by
  * `(-392, +792)px`. Even an alignment that changes no coordinate by 1px breaks the picture.
  *
  * The fix is to **bake all related nodes before aligning**, and the scope of that is the easiest part
@@ -23,7 +23,7 @@
  * |---|---|
  * | none | `app-server (604,-388)` + all its descendants |
  * | only the parent's free siblings | **still** `app-server (604,-388)` |
- * | + the parent itself | `llm-path (0, 2808)` |
+ * | + the parent itself | `live-captions (0, 2808)` |
  * | **+ all free siblings at every ancestor level** | **(none)** |
  *
  * Bake itself is lossless and idempotent (0 moves · 0 diagnostics · 0 source round-trip changes · 0
@@ -418,7 +418,7 @@ export function describeAlign(plan: AlignPlan): string {
  * | 3 in `app-server` | **both rejected** (-160 / -32) | possible |
  * | 3 at the platform root | **both rejected** (-160 / -18) | possible |
  *
- * So **distribution cannot be used in any free group of the fixtures** (`svcs` and `llm-path` have
+ * So **distribution cannot be used in any free group of the fixtures** (`svcs` and `live-captions` have
  * positive gaps but are managed layouts, rejected as `managed`). The distribution buttons of §4.2 are
  * effectively empty, and this is their only remedy.
  *

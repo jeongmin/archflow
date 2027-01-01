@@ -95,14 +95,14 @@ describe("groupScope: four of the five guards", () => {
 
   it("rejects inside a row/column parent, where absolute child positions cannot be kept", async () => {
     const s = await loaded();
-    const r = groupScope({ model: M(s), scene: S(s), targets: sel("blog", "wiki") });
+    const r = groupScope({ model: M(s), scene: S(s), targets: sel("channels", "wishlist") });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toBe("managed");
   });
 
   it("free siblings pass", async () => {
     const s = await loaded();
-    const r = groupScope({ model: M(s), scene: S(s), targets: sel("rds", "crm-server") });
+    const r = groupScope({ model: M(s), scene: S(s), targets: sel("rds", "encoder-host") });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.parentId).toBe("cloud");
   });
@@ -111,7 +111,7 @@ describe("groupScope: four of the five guards", () => {
 describe("planGroup: byte preservation is the contract", () => {
   it("comments and flow notation stay **exactly as in the source**", async () => {
     const s = await loaded();
-    const p = group(s, ["svcs", "sso"]);
+    const p = group(s, ["svcs", "signin"]);
     expect(p.ok).toBe(true);
     if (!p.ok) return;
     expect(await s.dispatch(p.ops)).toBe(true);
@@ -140,7 +140,7 @@ describe("planGroup: byte preservation is the contract", () => {
   it("keeps children's absolute positions: 0px displacement", async () => {
     const s = await loaded();
     const before = rects(s);
-    const p = group(s, ["rds", "crm-server"]);
+    const p = group(s, ["rds", "encoder-host"]);
     if (!p.ok) throw new Error("plan failed");
     expect(await s.dispatch(p.ops)).toBe(true);
     const after = rects(s);
@@ -154,7 +154,7 @@ describe("planGroup: byte preservation is the contract", () => {
   it("undo restores the original **bytes**", async () => {
     const s = await loaded();
     const src = s.getState().source;
-    const p = group(s, ["rds", "crm-server"]);
+    const p = group(s, ["rds", "encoder-host"]);
     if (!p.ok) throw new Error("plan failed");
     await s.dispatch(p.ops);
     expect(s.getState().source).not.toBe(src);
@@ -166,10 +166,10 @@ describe("planGroup: byte preservation is the contract", () => {
   it("op list shape: the only structural op is `node.wrap`, and ids are in document order (#67)", async () => {
     const s = await loaded();
     // Deliberately given in **reverse order**: the planner must sort into document order.
-    const p = group(s, ["llm-path", "rds"]);
+    const p = group(s, ["live-captions", "rds"]);
     if (!p.ok) throw new Error("plan failed");
     const structural = p.ops.filter((o) => o.op !== "node.set");
-    expect(structural).toEqual([{ op: "node.wrap", ids: ["rds", "llm-path"], container: { id: p.containerId, label: "Group" } }]);
+    expect(structural).toEqual([{ op: "node.wrap", ids: ["rds", "live-captions"], container: { id: p.containerId, label: "Group" } }]);
     // The container goes where the first selected item was.
     const rdsIdx = M(s).nodes.get("rds")!.orderIndex;
     expect(await s.dispatch(p.ops)).toBe(true);
@@ -263,7 +263,7 @@ describe("planUngroup", () => {
     expect(p.promotedCount).toBe(4);
     expect(await s.dispatch(p.ops)).toBe(true);
     expect(M(s).nodes.has("svcs")).toBe(false);
-    expect(M(s).nodes.get("blog")?.parentId).toBe("app-server");
+    expect(M(s).nodes.get("channels")?.parentId).toBe("app-server");
     expect(reErrors(s)).toEqual([]);
   });
 
@@ -280,17 +280,17 @@ describe("planUngroup", () => {
     // The stock fixture passes by coincidence: a variant with one more edge on a child is needed.
     const src = fixture.replace(
       '  - "svcs -> rds          : data"',
-      '  - "svcs -> rds          : data"\n  - "shop -> rds     : data"',
+      '  - "svcs -> rds          : data"\n  - "series -> rds     : data"',
     );
     expect(src).not.toBe(fixture);
     const s = await loaded(src);
     const p = ungroup(s, "svcs");
     if (!p.ok) throw new Error("plan failed");
-    // shop **moves up** to the grandparent, so that edge must survive.
-    expect(p.removedEdges).not.toContain("shop->rds~0");
+    // series **moves up** to the grandparent, so that edge must survive.
+    expect(p.removedEdges).not.toContain("series->rds~0");
     await s.dispatch(p.ops);
     expect(reErrors(s)).toEqual([]);
-    expect(s.getState().source).toContain("shop -> rds");
+    expect(s.getState().source).toContain("series -> rds");
   });
 
   it("rejects a container without children and a leaf", async () => {

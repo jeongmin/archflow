@@ -76,15 +76,15 @@ describe("buildCommands", () => {
   });
 
   it("uses the same alignment check as the toolbar: two free nodes with the same parent enable it", async () => {
-    const { cmds } = await envFor([node("user"), node("vpn")]);
+    const { cmds } = await envFor([node("user"), node("waf")]);
     expect(cmds.find((c) => c.id === "align.left")!.disabled).toBeNull();
     // Children inside a row container cannot use positions: the toolbar blocks with the same message.
-    const inRow = await envFor([node("blog"), node("wiki")]);
+    const inRow = await envFor([node("channels"), node("wishlist")]);
     expect(inRow.cmds.find((c) => c.id === "align.left")!.disabled).not.toBeNull();
   });
 
   it("gives even spacing an argument step and pre-fills the suggested gap", async () => {
-    const { cmds, calls } = await envFor([node("user"), node("vpn")]);
+    const { cmds, calls } = await envFor([node("user"), node("waf")]);
     const h = cmds.find((c) => c.id === "spacing.h")!;
     expect(h.disabled).toBeNull();
     expect(h.arg?.initial).toMatch(/^\d+$/);
@@ -117,12 +117,12 @@ describe("buildCommands", () => {
   });
 
   it("blocks collapse and ungroup for a single leaf, and enables select parent", async () => {
-    const { cmds, calls } = await envFor([node("crm")]);
+    const { cmds, calls } = await envFor([node("encoder")]);
     const by = (id: string) => cmds.find((c) => c.id === id)!;
     expect(by("collapse.toggle").disabled).toBe("Select a node that has children");
     expect(by("group.ungroup").disabled).toBe("Select a node that has children");
     by("select.parent").run();
-    expect(calls).toEqual([["selectParent", "crm-server"]]);
+    expect(calls).toEqual([["selectParent", "encoder-host"]]);
   });
 
   it("blocks select parent for a top-level node", async () => {
@@ -133,7 +133,7 @@ describe("buildCommands", () => {
   it("passes the computed targets straight through for select all connected nodes", async () => {
     const { cmds, calls } = await envFor([node("user")]);
     cmds.find((c) => c.id === "select.connected")!.run();
-    expect(calls).toEqual([["selectTargets", [node("user"), node("vpn")]]]);
+    expect(calls).toEqual([["selectTargets", [node("user"), node("waf")]]]);
   });
 
   it("switches the palette mode for view switching and go to node", async () => {

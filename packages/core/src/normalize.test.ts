@@ -6,8 +6,8 @@ import {
 
 describe("id", () => {
   it("accepts kebab lowercase [R3]", () => {
-    expect(isValidId("sso")).toBe(true);
-    expect(isValidId("crm-server")).toBe(true);
+    expect(isValidId("signin")).toBe(true);
+    expect(isValidId("encoder-host")).toBe(true);
   });
   it("rejects uppercase / leading digit / bad chars", () => {
     expect(isValidId("AiPortal")).toBe(false);
@@ -84,7 +84,7 @@ describe("levenshtein / suggest (did-you-mean)", () => {
     expect(levenshtein("auth_potal", "auth_portal")).toBe(1);
   });
   it("suggests close candidates sorted", () => {
-    expect(suggest("nginx2", ["nginx", "sso", "crm"])).toEqual(["nginx"]);
+    expect(suggest("nginx2", ["nginx", "signin", "encoder"])).toEqual(["nginx"]);
     expect(suggest("sublable", ["sublabel", "label", "notes"])).toEqual(["sublabel"]);
   });
 });
