@@ -3,7 +3,7 @@
  * the SVG, and includes the YAML source alongside in <script type="text/plain"> for re-extraction.
  * Inlines a library-free pan/zoom (wheel + drag).
  */
-import type { Scene, ThemeDef } from "@archflow/core";
+import { paletteFor, type Scene } from "@archflow/core";
 import { toSvg, type SvgOptions } from "./svg.js";
 import { escAttr, escText, jsonForScript, mergeTheme, textForScript } from "./util.js";
 
@@ -28,7 +28,8 @@ svg.addEventListener('pointerup',end);svg.addEventListener('pointerleave',end);
 })();`;
 
 export function toStandaloneHtml(scene: Scene, opts: HtmlOptions = {}): string {
-  const theme = mergeTheme(opts.theme);
+  const theme = mergeTheme(scene, opts.theme);
+  const viewer = paletteFor(theme.mode).viewer;
   const title = opts.title ?? "archflow diagram";
   const svg = toSvg(scene, opts);
   const sceneJson = jsonForScript(JSON.stringify(scene));
@@ -46,8 +47,8 @@ export function toStandaloneHtml(scene: Scene, opts: HtmlOptions = {}): string {
     `#af-stage{position:fixed;inset:0;overflow:hidden;}\n` +
     `#af-stage svg{width:100%;height:100%;display:block;cursor:grab;touch-action:none;}\n` +
     `.af-toolbar{position:fixed;top:8px;left:8px;z-index:2;font:12px/1.4 system-ui,sans-serif;` +
-    `color:#334155;background:rgba(255,255,255,0.85);padding:4px 10px;border-radius:6px;` +
-    `box-shadow:0 1px 4px rgba(0,0,0,0.15);}\n` +
+    `color:${viewer.text};background:${viewer.background};padding:4px 10px;border-radius:6px;` +
+    `box-shadow:${viewer.shadow};}\n` +
     `</style>\n</head>\n<body>\n` +
     `<div class="af-toolbar">${escText(title)} · wheel: zoom · drag: pan</div>\n` +
     `<div id="af-stage">${svg}</div>\n` +
@@ -65,6 +66,3 @@ export function extractSceneJson(html: string): string | null {
   if (!m || m[1] == null) return null;
   return m[1].replace(/\\u003c/g, "<");
 }
-
-// re-export types (convenience for callers passing a ThemeDef in options)
-export type { ThemeDef };

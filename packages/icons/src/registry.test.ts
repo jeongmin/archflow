@@ -20,7 +20,17 @@ describe("@archflow/icons registry", () => {
     expect(uri.startsWith("data:image/svg+xml;base64,")).toBe(true);
     expect(uri).not.toMatch(/https?:\/\//);
   });
+  it("only the icons drawn in dark ink have a variant for dark mode", () => {
+    const changed = iconKeys().filter((k) => getIconDataUri(k, "dark") !== getIconDataUri(k));
+    // Among the unchanged: the AWS icons (CC BY-ND) and the brand colors.
+    expect(changed).toEqual(["anthropic", "user"]);
+    const svg = (mode: "light" | "dark") => atob(getIconDataUri("user", mode)!.split(",")[1]!);
+    expect(svg("light")).toBe(getIconSvg("user"));
+    expect(svg("dark").replace(/#[0-9a-f]{6}/g, "#475569")).toBe(getIconSvg("user"));
+    expect(svg("dark")).not.toContain("#475569");
+  });
   it("an unregistered key is undefined", () => {
+    expect(getIconDataUri("no-such-icon", "dark")).toBeUndefined();
     expect(getIconSvg("no-such-icon")).toBeUndefined();
     expect(getIconDataUri(undefined)).toBeUndefined();
   });

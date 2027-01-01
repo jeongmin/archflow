@@ -6,4 +6,4 @@ export { render } from "./render.js";
 export type { RenderResult } from "./render.js";
 export { runCheck } from "./check.js";
 export type { CheckResult } from "./check.js";
-export { svgToPng } from "./png.js";
+export { svgToPng, pngBackground } from "./png.js";

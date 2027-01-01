@@ -24,7 +24,7 @@ Every tool's `file` must be an **absolute path** ending in `.arch.yaml`. Relativ
 | Tool | Input | What it does |
 |---|---|---|
 | `diagram_read` | `file`, `format?` = `outline` (default) · `yaml` · `normalized` | Reads the structure. outline shows a tree with one line per node, one line per edge (the source EdgeString) and only the names of kinds, variants and views, so it uses the fewest tokens. Coordinate values are not included; nodes are only marked `(placed by hand)` |
-| `diagram_render` | `file`, `view?`, `image?` (default true) | Runs validation → auto layout → W4xx layout diagnostics and returns the diagnostics and statistics as JSON plus a **PNG image**. If there are validation errors, only diagnostics come back, with no image |
+| `diagram_render` | `file`, `view?`, `image?` (default true), `theme?` = `light` · `dark` (default: the document's `theme.mode`) | Runs validation → auto layout → W4xx layout diagnostics and returns the diagnostics and statistics as JSON plus a **PNG image**. If there are validation errors, only diagnostics come back, with no image |
 | `diagram_write` | `file`, `yaml`, `create?` | Writes the full YAML text. For new diagrams or large structural changes. `create: true` is for new files only (rejected if the file exists); omitted, it only overwrites an existing file (rejected if there is none) |
 | `diagram_patch` | `file`, `ops: DocPatchOp[]` | Applies a list of ops to the source text with minimal intrusion (comments, key order and quotes are preserved). For local edits that need reference cleanup, such as deleting, moving or renaming nodes |
 

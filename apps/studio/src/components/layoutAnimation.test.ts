@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_THEME } from "@archflow/core";
 import type { NodeDef, ResolvedModel, Scene, Vec2 } from "@archflow/core";
 import { MemoryFilePort } from "@archflow/io";
 import { contentOffset, resolveOptions, toLayoutOptions } from "@archflow/layout";
@@ -72,6 +73,7 @@ function scene(nodes: { id: string; r: Placement; hidden?: boolean }[], edges: {
     edges: edges.map((e) => ({ id: e.id, from: e.from, to: e.to, hidden: e.hidden === true }) as unknown as Scene["edges"][number]),
     bounds: { x: 0, y: 0, w: 0, h: 0 },
     revision: 1,
+    theme: DEFAULT_THEME,
   };
 }
 

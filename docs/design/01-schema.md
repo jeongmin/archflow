@@ -327,12 +327,15 @@ With `others: hide`: non-focused nodes are hidden → hiding a container hides a
 
 | Field | Type | Default |
 |------|------|--------|
-| `background` | `Color` | `"#f8fafc"` |
+| `mode` | `"light"` \| `"dark"` | `"light"` |
+| `background` | `Color` | `"#f7f8fa"` |
 | `font` | string | system stack |
 | `fontSize` | number | `13` |
 | `edgeColor` | `Color` | `"#566275"` |
-| `dimOpacity` | number | `0.15` |
-| `selectionColor` | `Color` | `"#3b82f6"` |
+| `dimOpacity` | number | `0.15`, in dark mode `0.3` |
+| `selectionColor` | `Color` | `"#2563eb"` |
+
+The colors of a document are light-theme colors in both modes. `mode: dark` converts all of them, these included, when the Scene is compiled (04-architecture §1.8).
 
 ---
 

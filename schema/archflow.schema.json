@@ -632,6 +632,12 @@
     "themeDef": {
       "type": "object",
       "properties": {
+        "mode": {
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
         "background": {
           "$ref": "#/$defs/color"
         },

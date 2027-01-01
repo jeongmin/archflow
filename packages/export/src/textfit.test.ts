@@ -13,6 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { toSvg } from "./svg.js";
 import { estimateTextWidth } from "./util.js";
+import { DEFAULT_THEME } from "@archflow/core";
 import type { Scene, SceneNode, StyleOverride, HeaderDef } from "@archflow/core";
 
 /** Same shape as the builder in `export.test.ts`: fills in all of the frozen types. */
@@ -58,6 +59,7 @@ const scene = (n: SceneNode): Scene => ({
   edges: [],
   bounds: { x: 0, y: 0, w: 400, h: 200 },
   revision: 1,
+  theme: DEFAULT_THEME,
 });
 
 const fits = (svg: string): string[] => [...svg.matchAll(/textLength="([\d.]+)"/g)].map((m) => m[1]!);

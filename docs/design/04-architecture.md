@@ -389,6 +389,54 @@ export function renderStandaloneHtml(opts: {
 
 SVG is **generated directly from the layout+routing results**, not from a DOM screenshot. The screen renderer and export consume the same `RenderFrame`, so visual equivalence is guaranteed structurally, and golden tests (string comparison) become possible.
 
+### 1.8 Theme and dark mode
+
+**The theme travels with the picture.** `resolve` fills the defaults in (`ResolvedModel.theme`, colors as written) and `compile` puts the
+theme to draw with on the Scene (`Scene.theme`). A renderer needs nothing but the Scene. Before 2027-01-01 the Scene had no theme, and
+`background`, `font`, `dimOpacity` and `selectionColor` of a document never reached a renderer.
+
+**`theme.mode` is the document's choice**, like its background: the picture goes into documents and slides, whatever theme the app has.
+The chrome tokens (`tokens.ts`) and the theme setting of the studio are independent of it.
+
+**Colors are converted, not picked.** A document holds light-theme colors only. `core/scheme.ts` converts each one by its role, in OKLCH:
+the hue stays, the lightness is remapped, the chroma is capped and then lowered until the color fits sRGB. An inversion would not do,
+because the roles need different things:
+
+| Role | Rule |
+|---|---|
+| Floor (`theme.background`) | Neutral: `#0d1117`, the page color of a dark GitHub README, so an exported picture has no frame there. Tinted (chroma from 0.01): the same lightness, the hue of the document, chroma 0.02 to 0.035, so the contrast of what lies on it does not depend on the tint |
+| Surface (`fill`) | Depth is lightness: a white box is at 0.295, a group 0.06 below it, the floor below both. Next to a colored outline a neutral fill takes a little of that hue |
+| Outline (`stroke`) | A gray one is lifted for 3:1 against what is behind the box, a color is softened |
+| Header band (`headerFill`) | In a group with a colored outline that color, deep |
+| Text (`textColor`, `subColor`) | Keeps the order of emphasis upside down and stops short of white. In a group with a colored outline a pale tint of it. Text lighter than its fill stays light (below) |
+| Line (edge color, `edgeColor`, `selectionColor`) | Lighter, not more vivid: a saturated line vibrates on a dark floor |
+
+- **A fill equal to the background becomes the dark floor** (`external`: a hole in its group). Not on a white background: there every box has
+  the color of the canvas and still is a box.
+- **It runs at the end of `compile`.** A container is a group or, collapsed, a card, and only compile knows which. And it must run after the
+  geometry: bundling compares edge styles, and two line colors can have the same dark counterpart. For the same reason `lintScene`
+  compares the styles as written, so a document has the same diagnostics in both modes.
+- **A node is converted as a whole or not at all.** The document may hold any string as a color. If one of the five colors of a node cannot
+  be read, all five stay as written and W411 reports it: converting the rest could put light text on a light fill. `nodeMode` tells a
+  renderer about such a node, whose icon must be the one for light mode too.
+- **What renderers add themselves comes from `paletteFor(mode)`**: label tag, shadows, icon placeholder, sheen, halo of the highlight ring,
+  badges, the toolbar of the HTML file. The two renderers used to keep such values as literals of their own.
+- Icons drawn in one dark ink (`user`, `anthropic`) have a light variant in the icon registry. It is generated from the same file with the text
+  rule, not made by a CSS filter, which the PNG rasterizer does not have. AWS icons are never changed (CC BY-ND).
+- **Measured** on every view and every collapsed container of the repository's documents (38 pictures), lowest contrast light → dark: node text
+  5.30 → 5.52, edge labels 5.21 → 6.24, lines on the canvas 2.40 → 4.80, lines on the lightest box 2.18 → 3.52, outlines of
+  boxes 1.83 → 3.43.
+- **Limit: a collapsed container** keeps the pale outline of a group on its card, 1.28 in light and 1.84 in dark. Its fill and its badge
+  tell it apart.
+- **Text lighter than its fill stays light.** The text rule turns dark text on a light fill over. White text on a solid fill is already light on
+  dark, and turned over it was a mid gray: white on `#2563eb` came out at 2.29, on `#475569` at 2.54, on `#dc2626` at 2.50. So where the
+  label is lighter than what it stands on (the header band in a group, else the fill, by luminance and as written), it becomes a
+  neutral ink at lightness 0.93 and the sublabel one at 0.85: 6.75, 7.48 and 7.36 for the label, 5.25, 5.82 and 5.73 for the sublabel.
+  The sublabel sits closer to the label than in other boxes, because the lightest converted fill is at 0.45. Over all fills the lowest
+  is 5.84 for the label and 4.54 for the sublabel.
+- **Limit: a translucent fill** is judged over the canvas, not over the group around the box, which the conversion of one node does not
+  know. White text on a box without a fill is kept light either way; a mid-tone text there, inside a dark group, is turned over.
+
 ---
 
 ## 2. Dependency direction rules

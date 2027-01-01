@@ -2479,3 +2479,24 @@ The two renderers laid the content of a leaf out on their own: the canvas put th
 | Sizes | `ContainerNode.tsx`, `FloatingEdge.tsx` | Container titles and edge labels use the text size of the export (13px). They were 16px and 10px |
 
 This supersedes the 2026 decision to clip leaf labels on the canvas (backlog #48): a clipped label hid text that the exported picture showed. Container titles are still clipped with an ellipsis on the canvas and squeezed in the export.
+
+## 2027-01-01 — Dark mode of the document: theme plumbing and color conversion
+
+`theme:` reached only half of the pipeline: `resolve` used three of its fields, and nobody passed the rest to a renderer, so a document with `background: "#000000"` got a black `external` box on the default light canvas. The theme now travels on the Scene, and `theme.mode: dark` converts every color of the picture. The rule, the reasons and the measurements are in 04-architecture §1.8.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Theme on the Scene | `ResolvedModel.theme`, `Scene.theme`, `mergeTheme` in export `util.ts` | Scene colors are final. `opts.theme` still overrides single values, but not `mode` |
+| Color rule | `packages/core/src/scheme.ts` | OKLCH, one function per role. Approved as a mockup: `docs/specs/mockup-diagram-theme-dark-v4.html` |
+| Text lighter than its fill | `LIGHT_INK` in `scheme.ts` | Added to the approved rule: it stays light. Turned over, white on `#2563eb` had a contrast of 2.29, now 6.75 |
+| Conversion | `compile.ts` `inMode` | The last step: geometry, routing and labels do not see it |
+| Colors of the renderers | `paletteFor`, `nodeSheen`, `nodeMode`, `edgeLabelColors(line, tag)` | The light values are the literals the renderers already have |
+| W411 | `packages/scene/src/lint.ts` | A color dark mode cannot read. Line diagnostics compare styles as written, so they are the same in both modes |
+| Icons | `tooling/gen-icons.mjs`, `getIconDataUri(key, mode)` | Light variants of `user` and `anthropic`. The generator now runs with `tsx` |
+| Mode override | `withThemeMode(doc, mode)` | For rendering a light document dark, and the reverse, without editing the file |
+| Regression test | `packages/cli/src/darkMode.test.ts` | Every fixture, example and scenario, in every view and with each container collapsed: WCAG contrast, and nothing but colors differs from light |
+
+The SVG of a document without `theme:` did not change by a byte. Its standalone HTML did, by the `theme` in the embedded Scene JSON. A document that sets `theme.fontSize` is now exported at that size, labels included, which closes the difference noted under "Edge labels keep clear".
+
+> [!note] Remaining
+> `view.dimOpacity` is in the schema but still not read by any renderer.

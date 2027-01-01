@@ -22,7 +22,7 @@ import { validate, plural } from "@archflow/core";
 import type { Diagnostic, DocPatchOp } from "@archflow/core";
 import { applyOpsToSourceReported, checkSource, readEolInfo, restoreEol, toLf } from "@archflow/io";
 import type { EolInfo, SourceIssue } from "@archflow/io";
-import { runCheck, svgToPng } from "@archflow/cli";
+import { runCheck, svgToPng, pngBackground } from "@archflow/cli";
 import { guardCoordinates } from "./guard.js";
 import type { GuardViolation } from "./guard.js";
 import { expandOps } from "./expand.js";
@@ -121,6 +121,10 @@ export const renderInput = {
   file: fileArg,
   view: z.string().optional().describe("Id of the view to render. Omit for the default view (or everything if there is none)"),
   image: z.boolean().optional().describe("Whether to return a PNG image as well. Default true"),
+  theme: z
+    .enum(["light", "dark"])
+    .optional()
+    .describe("Renders in this mode instead of the theme.mode of the document; the file is not changed. Omit to follow the document"),
 };
 
 export const writeInput = {
@@ -298,7 +302,10 @@ export async function diagramRender(args: RenderArgs): Promise<ToolResult> {
   const r = readExisting(args.file);
   if ("error" in r) return r.error;
   const source = toLf(r.raw);
-  const result = await runCheck(source, { view: args.view ?? null });
+  const result = await runCheck(source, {
+    view: args.view ?? null,
+    ...(args.theme ? { theme: args.theme } : {}),
+  });
   const errors = result.diagnostics.filter((d) => d.severity === "error").length;
   const summary = {
     file: args.file,
@@ -314,7 +321,7 @@ export async function diagramRender(args: RenderArgs): Promise<ToolResult> {
     const b = result.stats?.bounds;
     const longest = b === undefined ? 0 : Math.max(b.w, b.h);
     const scale = longest > 0 ? Math.min(PNG_MAX_SCALE, PNG_MAX_EDGE / longest) : PNG_MAX_SCALE;
-    const png = await svgToPng(result.svg, { scale });
+    const png = await svgToPng(result.svg, { scale, background: pngBackground(result.scene!.theme) });
     content.push({ type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" });
   }
   return { content };

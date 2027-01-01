@@ -1,7 +1,8 @@
 /** Headless SVG → PNG (resvg). Lets an AI look at the render result without a browser. */
 import { existsSync } from "node:fs";
 import { Resvg, type ResvgRenderOptions } from "@resvg/resvg-js";
-import { DEFAULT_THEME } from "@archflow/core";
+import { DARK_FLOOR, DEFAULT_THEME, parseColorAlpha } from "@archflow/core";
+import type { ResolvedTheme } from "@archflow/core";
 
 /** Same as the default of export PNG (`packages/export/src/png.ts`). */
 const PNG_SCALE = 2;
@@ -29,6 +30,15 @@ function fontOptions(): ResvgRenderOptions["font"] {
         defaultFontFamily: process.platform === "darwin" ? "Apple SD Gothic Neo" : "Noto Sans CJK KR",
       };
   return fontChoice;
+}
+
+/**
+ * What goes under the SVG of a Scene: its theme background. One that is not opaque (`transparent`, or a
+ * color that cannot be read) gives the default floor of the mode, on which the ink of the drawing reads.
+ */
+export function pngBackground(theme: Pick<ResolvedTheme, "mode" | "background">): string {
+  if (parseColorAlpha(theme.background)?.alpha === 1) return theme.background;
+  return theme.mode === "dark" ? DARK_FLOOR : DEFAULT_THEME.background;
 }
 
 /** A transparent PNG is hard for an AI to read, so fill the background with the theme background. */

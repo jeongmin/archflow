@@ -7,7 +7,9 @@
  * compatMode: avoids marker rendering bugs in Office, Illustrator and the like, and keeps
  * determinism).
  */
-import type { Scene, SceneNode, SceneEdge, Vec2, ArrowMarker, ThemeDef } from "@archflow/core";
+import type {
+  Scene, SceneNode, SceneEdge, Vec2, ArrowMarker, ResolvedTheme, DiagramPalette, Sheen, ThemeMode,
+} from "@archflow/core";
 // core owns the header band height: it **must equal** what layout reserved (#40).
 import {
   EDGE_ARROW,
@@ -15,7 +17,6 @@ import {
   EDGE_LABEL_TAG,
   HEADER_LINE_H,
   MARKER_SHAPES,
-  NODE_SHADOW,
   SUBLABEL_EXTRA_H,
   cylinderCapRadius,
   cylinderOutlinePath,
@@ -28,7 +29,10 @@ import {
   isInvisible,
   leafContent,
   nodeIcon,
+  nodeMode,
   nodeShadow,
+  nodeSheen,
+  paletteFor,
   textOverflows,
   trimEdgePath,
 } from "@archflow/core";
@@ -44,11 +48,12 @@ import {
   num,
   mergeTheme,
   dashArray,
+  type ThemeOverride,
 } from "./util.js";
 
 export interface SvgOptions {
-  /** Theme token overrides (partial). Unspecified fields come from DEFAULT_THEME */
-  theme?: ThemeDef;
+  /** Overrides of the scene's theme, drawn as they are. Unspecified fields come from the document */
+  theme?: ThemeOverride;
   /** Outer padding of the viewBox. Default 24 */
   padding?: number;
   /**
@@ -74,7 +79,7 @@ const FLOW_CSS = [
   `@media print,(prefers-reduced-motion:reduce){.${EDGE_FLOW.name}{animation:none}}`,
 ].join("\n");
 
-type ShadowLevel = keyof typeof NODE_SHADOW;
+type ShadowLevel = keyof DiagramPalette["nodeShadow"];
 
 const shadowId = (level: ShadowLevel): string => `af-shadow-${level}`;
 
@@ -83,8 +88,8 @@ const shadowId = (level: ShadowLevel): string => `af-shadow-${level}`;
  * because `feDropShadow` is newer and unknown to some editors. The region is in percent of the box, with
  * room for the blur (three deviations) even around a small one.
  */
-function shadowFilter(level: ShadowLevel): string {
-  const s = NODE_SHADOW[level];
+function shadowFilter(level: ShadowLevel, palette: DiagramPalette): string {
+  const s = palette.nodeShadow[level];
   return (
     `<filter id="${shadowId(level)}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">` +
     `<feGaussianBlur in="SourceAlpha" stdDeviation="${num(s.blur)}"/>` +
@@ -96,12 +101,27 @@ function shadowFilter(level: ShadowLevel): string {
   );
 }
 
+const SHEEN_ID = "af-sheen";
+
+/** One gradient for every box with a sheen: in `objectBoundingBox` units it fits each of them. */
+function sheenGradient(s: Sheen): string {
+  return (
+    `<linearGradient id="${SHEEN_ID}" x1="0" y1="0" x2="0" y2="1">` +
+    // Not through `num`: two decimals would round the approved opacity (0.085) up.
+    `<stop offset="0" stop-color="${escAttr(s.color)}" stop-opacity="${s.opacity}"/>` +
+    `<stop offset="${num(s.end)}" stop-color="${escAttr(s.color)}" stop-opacity="0"/>` +
+    `</linearGradient>`
+  );
+}
+
 /** A paint attribute value. `transparent` is CSS only: SVG 1.1 readers may fall back to black. */
 const paint = (color: string): string => (isInvisible(color) ? "none" : escAttr(color));
 
 /** Renders a Scene to a self-contained SVG string */
 export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
-  const theme = mergeTheme(opts.theme);
+  const theme = mergeTheme(scene, opts.theme);
+  // The colors the renderer adds itself. Those of the Scene are final and drawn as they are.
+  const palette = paletteFor(theme.mode);
   const pad = opts.padding ?? DEFAULT_PADDING;
   const b = scene.bounds;
 
@@ -112,15 +132,19 @@ export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
 
   // Nodes to render in parent→child order (scene.nodes is already topological). hidden excluded.
   const drawnNodes = scene.nodes.filter((n) => !n.hidden);
-  const nodeSvg = drawnNodes.map((n) => renderNode(n, theme)).join("");
+  const nodeSvg = drawnNodes.map((n) => renderNode(n, theme, palette)).join("");
 
   const used = new Set(drawnNodes.map(nodeShadow));
-  const filters = (Object.keys(NODE_SHADOW) as ShadowLevel[]).filter((l) => used.has(l)).map(shadowFilter);
-  const defs = filters.length > 0 ? `<defs>${filters.join("")}</defs>` : "";
+  const filters = (Object.keys(palette.nodeShadow) as ShadowLevel[])
+    .filter((l) => used.has(l))
+    .map((l) => shadowFilter(l, palette));
+  const sheen = drawnNodes.map((n) => nodeSheen(n, theme)).find((s) => s !== null);
+  const definitions = filters.join("") + (sheen ? sheenGradient(sheen) : "");
+  const defs = definitions ? `<defs>${definitions}</defs>` : "";
 
   const motion = opts.motion ?? false;
   const drawnEdges = scene.edges.filter((e) => !e.hidden);
-  const edgeSvg = drawnEdges.map((e) => renderEdge(e, theme, motion)).join("");
+  const edgeSvg = drawnEdges.map((e) => renderEdge(e, theme, palette, motion)).join("");
 
   const fontStyle = opts.fontEmbed
     ? `<style>text{font-family:${escText(theme.font)};}</style>`
@@ -137,7 +161,7 @@ export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
     flowStyle +
     defs +
     `<rect class="af-bg" x="${num(vbX)}" y="${num(vbY)}" ` +
-    `width="${num(vbW)}" height="${num(vbH)}" fill="${escAttr(theme.background)}"/>` +
+    `width="${num(vbW)}" height="${num(vbH)}" fill="${paint(theme.background)}"/>` +
     `<g class="af-viewport">` +
     `<g class="af-nodes">${nodeSvg}</g>` +
     `<g class="af-edges">${edgeSvg}</g>` +
@@ -168,42 +192,52 @@ export function topRoundedPath(x: number, y: number, w: number, h: number, r: nu
   );
 }
 
-function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
+function renderNode(n: SceneNode, theme: ResolvedTheme, palette: DiagramPalette): string {
   const { rect: r, style: st } = n;
   const op = n.dimmed ? theme.dimOpacity : st.opacity;
   const cylinder = isCylinder(n);
   const parts: string[] = [];
 
-  // highlight ring (behind the body)
+  // highlight ring (behind the body), over its wider halo where the mode has one
   if (n.highlighted) {
     const off = 3;
-    parts.push(
+    const ring = (cls: string, stroke: string): string =>
       (cylinder
-        ? `<path class="af-ring" d="${cylinderOutlinePath(r, off)}" fill="none" `
-        : `<rect class="af-ring" x="${num(r.x - off)}" y="${num(r.y - off)}" ` +
+        ? `<path class="${cls}" d="${cylinderOutlinePath(r, off)}" fill="none" `
+        : `<rect class="${cls}" x="${num(r.x - off)}" y="${num(r.y - off)}" ` +
           `width="${num(r.w + off * 2)}" height="${num(r.h + off * 2)}" ` +
           `rx="${num(st.radius + off)}" fill="none" `) +
-        `stroke="${escAttr(theme.selectionColor)}" stroke-width="2"/>`,
-    );
+      `stroke="${escAttr(theme.selectionColor)}" ${stroke}/>`;
+    const halo = palette.ringHalo;
+    if (halo) {
+      parts.push(ring("af-ring-halo", `stroke-width="${num(halo.width)}" stroke-opacity="${num(halo.opacity)}"`));
+    }
+    parts.push(ring("af-ring", `stroke-width="2"`));
   }
 
   // body
   const strokeW = st.strokeWidth + (n.highlighted ? 1 : 0);
   const dash = dashArray(st.strokeDash);
   const shadow = nodeShadow(n);
+  const box = (cls: string): string =>
+    cylinder
+      ? `<path class="${cls}" d="${cylinderPath(r)}" `
+      : `<rect class="${cls}" x="${num(r.x)}" y="${num(r.y)}" ` +
+        `width="${num(r.w)}" height="${num(r.h)}" rx="${num(st.radius)}" `;
   parts.push(
-    (cylinder
-      ? `<path class="af-box" d="${cylinderPath(r)}" `
-      : `<rect class="af-box" x="${num(r.x)}" y="${num(r.y)}" ` +
-        `width="${num(r.w)}" height="${num(r.h)}" rx="${num(st.radius)}" `) +
+    box("af-box") +
       `fill="${paint(st.fill)}" stroke="${paint(st.stroke)}" ` +
       `stroke-width="${num(strokeW)}"` +
       (dash ? ` stroke-dasharray="${dash}"` : "") +
       (shadow ? ` filter="url(#${shadowId(shadow)})"` : "") +
       `/>`,
   );
+  // Light from above, in the shape of the box: over its fill, under its header, text and icon.
+  if (nodeSheen(n, theme)) parts.push(`${box("af-sheen")}fill="url(#${SHEEN_ID})"/>`);
 
   const icon = nodeIcon(n);
+  // A node whose colors could not be converted stays light in a dark drawing, and takes light icons.
+  const mode = nodeMode(n, theme);
   const insideHeader =
     n.isContainer && !!n.header && n.header.show && n.header.place === "inside";
   const outsideHeader =
@@ -231,7 +265,7 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
     if (icon) {
       // Align the icon with the **first line**: centering on the band misaligns it when there is a sublabel.
       const iy = r.y + (HEADER_LINE_H - ICON_SIZE) / 2;
-      parts.push(renderIcon(icon, r.x + 6, iy));
+      parts.push(renderIcon(icon, r.x + 6, iy, mode));
       tx = r.x + 6 + ICON_SIZE + 6;
     }
     parts.push(
@@ -259,7 +293,7 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
   } else {
     // Leaf (or a container without a header): the geometry the canvas draws too.
     const content = leafContent(n, theme.fontSize);
-    if (icon && content.icon) parts.push(renderIcon(icon, content.icon.x, content.icon.y));
+    if (icon && content.icon) parts.push(renderIcon(icon, content.icon.x, content.icon.y, mode));
     for (const l of content.lines) {
       parts.push(text(l.text, l.x, l.y, "middle", l.color, l.size, l.weight, l.maxWidth));
     }
@@ -267,15 +301,15 @@ function renderNode(n: SceneNode, theme: Required<ThemeDef>): string {
 
   // collapsed → +N child count badge
   if (n.collapsed) {
-    parts.push(badge(`+${n.childCount ?? 0}`, r.x + r.w - 6, r.y + 6, "end", theme));
+    parts.push(badge(`+${n.childCount ?? 0}`, r.x + r.w - 6, r.y + 6, "end", theme, palette));
   }
 
   const opAttr = op !== 1 ? ` opacity="${num(op)}"` : "";
   return `<g class="af-node" data-id="${escAttr(n.id)}"${opAttr}>${parts.join("")}</g>`;
 }
 
-function renderIcon(icon: string, x: number, y: number): string {
-  const dataUri = getIconDataUri(icon);
+function renderIcon(icon: string, x: number, y: number, mode: ThemeMode): string {
+  const dataUri = getIconDataUri(icon, mode);
   if (dataUri) {
     // Embed the real pack icon (official AWS etc.) as an inline data URI: 0 external requests (R30).
     return (
@@ -286,12 +320,13 @@ function renderIcon(icon: string, x: number, y: number): string {
   }
   // unregistered icon: 2-letter fallback placeholder (W301 territory)
   const label = icon.replace(/^.*\//, "").slice(0, 2).toUpperCase();
+  const colors = paletteFor(mode).iconPlaceholder;
   return (
     `<g class="af-icon" data-icon="${escAttr(icon)}">` +
     `<rect x="${num(x)}" y="${num(y)}" width="${num(ICON_SIZE)}" height="${num(ICON_SIZE)}" ` +
-    `rx="3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.5"/>` +
+    `rx="3" fill="${colors.fill}" stroke="${colors.stroke}" stroke-width="0.5"/>` +
     `<text x="${num(x + ICON_SIZE / 2)}" y="${num(y + ICON_SIZE / 2 + 3)}" ` +
-    `text-anchor="middle" font-size="9" fill="#475569">${escText(label)}</text>` +
+    `text-anchor="middle" font-size="9" fill="${colors.text}">${escText(label)}</text>` +
     `</g>`
   );
 }
@@ -363,7 +398,8 @@ function badge(
   x: number,
   y: number,
   anchor: "start" | "end",
-  theme: Required<ThemeDef>,
+  theme: ResolvedTheme,
+  palette: DiagramPalette,
 ): string {
   const w = 12 + label.length * 7;
   const bx = anchor === "end" ? x - w : x;
@@ -372,14 +408,14 @@ function badge(
     `<rect x="${num(bx)}" y="${num(y)}" width="${num(w)}" height="16" rx="8" ` +
     `fill="${escAttr(theme.selectionColor)}"/>` +
     `<text x="${num(bx + w / 2)}" y="${num(y + 12)}" text-anchor="middle" ` +
-    `fill="#ffffff" font-size="10" font-weight="600">${escText(label)}</text>` +
+    `fill="${palette.badgeText}" font-size="10" font-weight="600">${escText(label)}</text>` +
     `</g>`
   );
 }
 
 // ── Edges ────────────────────────────────────────────────────────
 
-function renderEdge(e: SceneEdge, theme: Required<ThemeDef>, motion: boolean): string {
+function renderEdge(e: SceneEdge, theme: ResolvedTheme, palette: DiagramPalette, motion: boolean): string {
   const st = e.style;
   const op = e.dimmed ? theme.dimOpacity : 1;
   const width = st.width + (e.highlighted ? 1.5 : 0);
@@ -423,10 +459,10 @@ function renderEdge(e: SceneEdge, theme: Required<ThemeDef>, motion: boolean): s
   if (anchorPt) {
     const box = edgeLabelRect(e, theme.fontSize);
     if (e.label && box) {
-      const tag = edgeLabelColors(st.color);
+      const tag = edgeLabelColors(st.color, palette.edgeLabel);
       parts.push(
         `<rect class="af-edge-label-bg" x="${num(box.x)}" y="${num(box.y)}" width="${num(box.w)}" ` +
-          `height="${num(box.h)}" rx="${num(box.h / 2)}" fill="${EDGE_LABEL_TAG.fill}" ` +
+          `height="${num(box.h)}" rx="${num(box.h / 2)}" fill="${palette.edgeLabel.fill}" ` +
           `stroke="${tag.border}" stroke-width="1"/>`,
       );
       const baseline = anchorPt.y + theme.fontSize * 0.3;
@@ -436,7 +472,7 @@ function renderEdge(e: SceneEdge, theme: Required<ThemeDef>, motion: boolean): s
     }
     if (e.mergedCount > 1) {
       const by = e.label ? anchorPt.y + theme.fontSize + 4 : anchorPt.y - 8;
-      parts.push(badge(`×${e.mergedCount}`, anchorPt.x, by, "start", theme));
+      parts.push(badge(`×${e.mergedCount}`, anchorPt.x, by, "start", theme, palette));
     }
   }
 

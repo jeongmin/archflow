@@ -1,5 +1,5 @@
 /**
- * Layout quality diagnostics `lintScene` (W401~W410): spec `docs/specs/ai-feedback-loop.md` §3.
+ * Layout quality diagnostics `lintScene` (W401~W411): spec `docs/specs/ai-feedback-loop.md` §3.
  *
  * Looks only at the settled Scene and warns about "ugly pictures". A pure function: the same input
  * gives the same array in the same order (sorted by code → path → message). The judgment must use
@@ -8,7 +8,7 @@
  * export `svg.ts` `renderEdge` as is.
  */
 import type { Diagnostic, EdgeId, NodeId, Rect, ResolvedModel, Scene, SceneEdge, SceneNode, Vec2 } from "@archflow/core";
-import { NODE_PAD, edgeLabelRect, estimateTextWidth } from "@archflow/core";
+import { NODE_PAD, edgeLabelRect, estimateTextWidth, isReadableColor, unreadableColors } from "@archflow/core";
 import { countCrossings, inset, overlapArea, pathsOverlap, segmentEntersRect, segments } from "./geometry.js";
 import { STRIKE_INSET } from "./labels.js";
 import { sharedTrunk, straighten, withoutTail } from "./trunk.js";
@@ -37,7 +37,8 @@ export interface LintContext {
   fontSize: number;
   /**
    * The resolved model. With it, W408, which looks at the row/column order written in the document, is
-   * emitted: the Scene keeps no layout mode.
+   * emitted: the Scene keeps no layout mode. W411 also needs it for the colors of the theme itself, and
+   * in dark mode the line diagnostics compare the styles as written, like bundling does.
    */
   model?: ResolvedModel;
 }
@@ -59,7 +60,7 @@ export function lintScene(scene: Scene, ctx: LintContext): Diagnostic[] {
 
   const nodes = scene.nodes.filter((n) => !n.hidden);
   const leaves = nodes.filter(isLeafBox);
-  const edges = scene.edges.filter((e) => !e.hidden);
+  const edges = asWritten(scene.edges.filter((e) => !e.hidden), ctx.model);
   // A merged edge is already one in the Scene: only the path is taken from the first source edge.
   const pathOfEdge = (e: SceneEdge) => ctx.edgePath(e.sources[0] ?? e.id);
 
@@ -69,6 +70,7 @@ export function lintScene(scene: Scene, ctx: LintContext): Diagnostic[] {
   lintEdgeLabels(edges, leaves, fs, pathOfEdge, out);
   lintLabelStrikes(edges, fs, pathOfEdge, out);
   lintLineOverlap(edges, pathOfEdge, out);
+  if (scene.theme.mode === "dark") lintDarkColors(nodes, edges, pathOfEdge, ctx, out);
   for (const e of edges) {
     if (!e.label?.trim()) {
       out.push(
@@ -350,6 +352,50 @@ function lintLineOverlap(
         TRY_SIDES,
       ),
     );
+  }
+}
+
+// ── W411 colors dark mode cannot convert ─────────────────────────────────
+
+/** The edges in the styles of the document. Two line colors can have the same dark counterpart. */
+function asWritten(edges: readonly SceneEdge[], model: ResolvedModel | undefined): readonly SceneEdge[] {
+  if (model?.theme.mode !== "dark") return edges;
+  const styles = new Map(model.edges.map((e) => [e.id, e.style]));
+  return edges.map((e) => ({ ...e, style: styles.get(e.id) ?? e.style }));
+}
+
+/**
+ * What `compile` left as written in dark mode, because the color is a name, `hsl()`, `var()` or the like.
+ * A color that was converted can be read, so the Scene shows which ones were not.
+ */
+function lintDarkColors(
+  nodes: readonly SceneNode[],
+  edges: readonly SceneEdge[],
+  pathOfEdge: (e: SceneEdge) => (string | number)[],
+  ctx: LintContext,
+  out: Diagnostic[],
+): void {
+  const hint = "Write the color as #rrggbb or rgb()";
+  for (const n of nodes) {
+    const bad = unreadableColors(n.style);
+    if (bad.length === 0) continue;
+    const colors = bad.map((k) => `${k} "${n.style[k]}"`).join(", ");
+    const message = `Dark mode cannot convert ${colors} of node ${n.id}, so the whole node keeps its light colors`;
+    out.push(warn("W411", message, ctx.nodePath(n.id), hint));
+  }
+  const theme = ctx.model?.theme;
+  for (const e of edges) {
+    const { color } = e.style;
+    // Reported once, on the theme.
+    if (isReadableColor(color) || color === theme?.edgeColor) continue;
+    const message = `Dark mode cannot convert the color "${color}" of edge ${edgeName(e)}, so the line keeps it`;
+    out.push(warn("W411", message, pathOfEdge(e), hint));
+  }
+  if (!theme) return;
+  for (const k of ["background", "edgeColor", "selectionColor"] as const) {
+    if (isReadableColor(theme[k])) continue;
+    const effect = k === "background" ? "the default dark background is used" : "it stays as written";
+    out.push(warn("W411", `Dark mode cannot convert theme.${k} "${theme[k]}", so ${effect}`, ["theme", k], hint));
   }
 }
 

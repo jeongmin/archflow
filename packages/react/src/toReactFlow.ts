@@ -11,6 +11,7 @@ import type {
   Vec2,
   Side,
   KindDef,
+  ResolvedTheme,
 } from "@archflow/core";
 import type { Node as RFNode, Edge as RFEdge } from "@xyflow/react";
 
@@ -23,9 +24,14 @@ export type ArchEdgeType = "floating";
  * RF node data: carries the whole SceneNode as is (label/sublabel/style/rect/collapsed/dimmed/
  * hidden/highlighted/header/icon/endpoint/childCount included). compile fills `childCount` for the
  * +N badge from the document (the component decides whether to render it).
+ *
+ * `theme` is `Scene.theme`, the one the exporter draws with. The node and edge colors are already in
+ * its mode; the components read from it what a Scene does not carry per element (font, dim opacity,
+ * ring color) and pick their own additions with `paletteFor(theme.mode)`.
  */
 export type ArchNodeData = SceneNode &
   Record<string, unknown> & {
+    theme: ResolvedTheme;
     /**
      * Resize handle hint: **the adapter does not compute it**. Whether to give handles and what the
      * lower bound is depend on whether the document has `size` and on the R16 children bbox, which
@@ -57,6 +63,7 @@ export interface ArchEdgeData extends Record<string, unknown> {
   svgPath: string;
   points: readonly Vec2[];
   style: Required<KindDef>;
+  theme: ResolvedTheme;
   label?: string;
   labelAnchor?: Vec2;
   sourceSide: Side;
@@ -103,7 +110,7 @@ export function toReactFlow(scene: Scene): ToReactFlowResult {
 
   const nodes: ArchNode[] = scene.nodes.map((n) => {
     const depth = depthOf.get(n.id) ?? 0;
-    const data: ArchNodeData = { ...n };
+    const data: ArchNodeData = { ...n, theme: scene.theme };
     return {
       id: n.id,
       type: n.isContainer ? "container" : "leaf",
@@ -131,6 +138,7 @@ export function toReactFlow(scene: Scene): ToReactFlowResult {
       svgPath: e.svgPath,
       points: e.points,
       style: e.style,
+      theme: scene.theme,
       label: e.label,
       labelAnchor: e.labelAnchor,
       sourceSide: e.sourceSide,

@@ -250,7 +250,7 @@ You can also do this from the CLI:
 ```bash
 npm run cli -- validate my.arch.yaml
 npm run cli -- fmt my.arch.yaml --write
-npm run cli -- export my.arch.yaml --svg out.svg --html out.html
+npm run cli -- export my.arch.yaml --svg out.svg --html out.html   # --theme dark|light overrides theme.mode
 ```
 
 **When an AI agent edits the same file**: the editor detects the file change and reloads it automatically.

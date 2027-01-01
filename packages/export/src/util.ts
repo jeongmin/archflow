@@ -2,8 +2,8 @@
  * Shared export utilities: deterministic string serialization helpers. No DOM, random number or
  * timestamp dependency.
  */
-import type { ThemeDef } from "@archflow/core";
-import { DEFAULT_THEME, normalizeDash } from "@archflow/core";
+import type { ResolvedTheme, Scene, ThemeDef } from "@archflow/core";
+import { normalizeDash } from "@archflow/core";
 
 // core owns the width estimate, padding and icon size: automatic width (resolve) and lint share them.
 export { estimateTextWidth, NODE_PAD, ICON_SIZE } from "@archflow/core";
@@ -43,9 +43,16 @@ export function num(x: number): string {
   return String(Object.is(r, -0) ? 0 : r);
 }
 
-/** Merge theme overrides on top of the default theme */
-export function mergeTheme(theme?: ThemeDef): Required<ThemeDef> {
-  return { ...DEFAULT_THEME, ...(theme ?? {}) };
+/**
+ * Theme of the picture on top of what the document says. The values are drawn as they are, never
+ * converted, and the mode is not among them: the nodes and edges of a Scene are already in its mode, so
+ * another one would leave half of the picture behind (`withThemeMode` in core switches the document).
+ */
+export type ThemeOverride = Omit<ThemeDef, "mode">;
+
+/** The theme of the scene, with the overrides of the caller on top */
+export function mergeTheme(scene: Scene, override?: ThemeOverride): ResolvedTheme {
+  return { ...scene.theme, ...override, mode: scene.theme.mode };
 }
 
 /** SVG stroke-dasharray string ("" means solid) */

@@ -19,6 +19,7 @@ import type {
   Rect,
   ResolvedModel,
   Scene,
+  ThemeMode,
   Vec2,
   ViewDef,
   ViewState,
@@ -53,6 +54,7 @@ import { route } from "@archflow/routing";
 import { toReactFlow, type ToReactFlowResult } from "@archflow/react";
 import * as YAML from "yaml";
 import { isPinnedAutoSize, withPinnedSizes } from "./pinnedSize.js";
+import { withThemeModeInSource } from "../themeMode.js";
 
 export type ConflictResolution = "disk" | "mine" | "coords";
 
@@ -222,6 +224,12 @@ export interface EditorStore {
    * cannot be opened.
    */
   applySourceEdit(source: string): Promise<SourceCheck>;
+  /**
+   * Sets `theme.mode: dark` in the document, or removes the key for light: one undo entry, comments
+   * kept. There is no patch op for the theme, so it is an edit of the source ([[themeMode]]). Returns
+   * false and marks `opError` when the source cannot be edited that way.
+   */
+  setThemeMode(mode: ThemeMode): Promise<boolean>;
   /**
    * Reports whether the source panel has an uncommitted candidate (editor ≠ store). It is added into the
    * dirty check so an external file change does **not overwrite typing with a silent auto reload** (§2.3:
@@ -861,6 +869,24 @@ class EditorStoreImpl implements EditorStore {
     this.redoStack = [];
     await this.recompute();
     return check;
+  }
+
+  async setThemeMode(mode: ThemeMode): Promise<boolean> {
+    this.opError = null;
+    const edit = withThemeModeInSource(this.source, mode);
+    if (!edit.ok) {
+      this.opError = { kind: "patch", diag: { code: "E999", severity: "error", message: edit.message, path: ["theme"] } };
+      this.notify();
+      return false;
+    }
+    if (edit.source === this.source) return true;
+    this.undoStack.push({ kind: "source", forwardSource: edit.source, backwardSource: this.source });
+    // A command is its own undo step: typing that follows does not merge into it.
+    this.lastSourceEditAt = 0;
+    this.redoStack = [];
+    this.ingestSource(edit.source);
+    await this.recompute();
+    return true;
   }
 
   setEditingCandidate(active: boolean): void {

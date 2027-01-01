@@ -3,19 +3,20 @@
  * settles everything). There is no jsdom, so rendering is not unit tested (by design).
  */
 import { memo } from "react";
-import { ACCENT, isCylinder } from "@archflow/core";
+import { ACCENT, isCylinder, nodeSheen } from "@archflow/core";
 import type { NodeProps } from "@xyflow/react";
 import type { ArchNode } from "../toReactFlow.js";
-import { borderWidth, boxShadow } from "../nodeLook.js";
+import { borderWidth, boxBackground, boxShadow } from "../nodeLook.js";
 import { CylinderBody, cylinderRootStyle } from "./CylinderBody.js";
 import { LeafContent, leafContentOf, squeezedText } from "./LeafContent.js";
 import { LeafOutline } from "./LeafOutline.js";
+import { HighlightRing } from "./HighlightRing.js";
 import { FloatingHandles } from "./handles.js";
 import { NodeResizeHandles } from "./resizer.js";
 
 function LeafNodeImpl({ data, selected }: NodeProps<ArchNode>) {
-  const { style, dimmed, resize } = data;
-  const opacity = dimmed ? Math.min(style.opacity, 0.4) : style.opacity;
+  const { style, theme, dimmed, resize } = data;
+  const opacity = dimmed ? theme.dimOpacity : style.opacity;
   const cylinder = isCylinder(data);
   const content = leafContentOf(data);
 
@@ -28,12 +29,13 @@ function LeafNodeImpl({ data, selected }: NodeProps<ArchNode>) {
         width: "100%",
         height: "100%",
         boxSizing: "border-box",
-        background: style.fill,
+        background: boxBackground(style.fill, nodeSheen(data, theme)),
         // Only reserves the room: LeafOutline draws the line.
         border: `${borderWidth(data)}px solid transparent`,
         borderRadius: style.radius,
-        boxShadow: boxShadow(data),
+        boxShadow: boxShadow(data, theme.mode),
         opacity,
+        fontFamily: theme.font,
         color: style.textColor,
         overflow: "hidden",
         // Selection ring (03-ux §3.2): an outline does not affect layout, so the card size stays stable even
@@ -46,6 +48,7 @@ function LeafNodeImpl({ data, selected }: NodeProps<ArchNode>) {
         ...(cylinder ? cylinderRootStyle() : undefined),
       }}
     >
+      <HighlightRing data={data} />
       {cylinder ? <CylinderBody data={data} selected={selected === true} /> : <LeafOutline data={data} />}
       <FloatingHandles />
       <NodeResizeHandles resize={resize} selected={selected} />

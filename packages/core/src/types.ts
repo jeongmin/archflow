@@ -234,7 +234,15 @@ export interface IconConfig {
   autoById?: boolean; // default true
 }
 
+/** Color mode of the drawing: a choice of the document, not of the app that shows it. */
+export type ThemeMode = "light" | "dark";
+
 export interface ThemeDef {
+  /**
+   * Default `light`. The colors in a document are always light-theme colors: `dark` converts each one
+   * by the role it plays ([[scheme]]).
+   */
+  mode?: ThemeMode;
   background?: Color;
   font?: string;
   fontSize?: number;
@@ -242,6 +250,8 @@ export interface ThemeDef {
   dimOpacity?: number;
   selectionColor?: Color;
 }
+/** A theme with every default filled in. */
+export type ResolvedTheme = Required<ThemeDef>;
 
 // ══════════════════════════════════════════════════════════════════
 // 2. Resolved model (derived, immutable): [R27] IR stage 1
@@ -256,8 +266,10 @@ export interface ResolvedModel {
   kinds: ReadonlyMap<string, Required<KindDef>>;
   /** Whether to merge incoming edges (`defaults.edge.bundle`, default true). */
   edgeBundle: boolean;
-  /** Text size of the document (`theme.fontSize` or the default): the room an edge label takes. */
+  /** `theme.fontSize`, the room an edge label takes. Kept apart because layout passes need only this. */
   fontSize: number;
+  /** The theme with its defaults, its colors **as written** in the document, also in dark mode. */
+  theme: ResolvedTheme;
 }
 export interface ResolvedNode {
   id: NodeId;
@@ -441,6 +453,11 @@ export interface Scene {
   edges: readonly SceneEdge[];
   bounds: Rect;
   revision: number;
+  /**
+   * The theme to draw with. Like the colors of the nodes and edges it is final: in dark mode everything
+   * here is already converted, so a renderer needs nothing but the scene, and must not convert again.
+   */
+  theme: ResolvedTheme;
 }
 
 // ══════════════════════════════════════════════════════════════════

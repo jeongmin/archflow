@@ -1,5 +1,5 @@
 import { type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ACCENT, ELEVATION, INK, LINE, STATE, SURFACE } from "@archflow/core";
+import { ACCENT, ELEVATION, INK, LINE, STATE, SURFACE, darkLine } from "@archflow/core";
 import type { SelectionTarget } from "../selectionVisibility.js";
 import { AlignGrid } from "./AlignGrid.js";
 import type { AlignOp } from "./alignment.js";
@@ -46,6 +46,7 @@ import { gridStep } from "../settings.js";
 import { GUIDE_THRESHOLD, guideSiblings, planResizeGuides, planSmartGuides, type GuidePlan } from "./smartGuides.js";
 import { anchoredViewport, zoomFactor, zoomModeOf } from "./zoom.js";
 import { effectiveTheme, getTheme, subscribeTheme } from "../theme.js";
+import { canvasFloor } from "../canvasFloor.js";
 import type { CanvasApiRef } from "../canvasApi.js";
 import type { EditorSnapshot, EditorStore } from "../store/editorStore.js";
 
@@ -269,10 +270,10 @@ interface CanvasProps {
 
 function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAlign, onGroup, onPickLayoutMode, onEvenSpacing, onPaletteDrop, canvasApiRef, connect, onConnectSource, onConnectDragStart, onConnectDragEnd, onCycleKind, contextId, onEnterContext, onJumpContext, onCommitMove, onCommitReparent, onCommitResize, onStaleDrag, onDuplicateDrag, editingLabelId, onBeginLabelEdit, onCommitLabel, onCancelLabel }: CanvasProps) {
   const rf = useReactFlow();
-  // Pass the app theme to RF, resolving `system` first: RF's `colorMode` also accepts system, but if it
-  // resolves differently from ours, our chrome and RF's chrome could end up in different themes.
+  // The canvas follows the diagram and not the app theme ([[canvasFloor]]). The app theme counts only
+  // while the document gives no floor of its own, so its changes still have to re-render.
   useSyncExternalStore(subscribeTheme, getTheme);
-  const colorMode = effectiveTheme();
+  const floor = canvasFloor(snapshot.scene?.theme.background, effectiveTheme());
   const flowStore = useStoreApi();
   // Pane width, for the minimap collapse decision (`MINIMAP_MIN_PANE` below). RF keeps the value, so a
   // re-render comes only when actually needed.
@@ -1389,17 +1390,12 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       minZoom={ZOOM_MIN}
       maxZoom={ZOOM_MAX}
       /**
-       * Dark mode for RF's **own chrome** (Controls, MiniMap, Background, Panel).
-       *
-       * Our tokens cannot reach them: those components color themselves with RF's internal CSS variables
-       * (`--xy-*`). RF v12 swaps the whole ramp via `colorMode`, so **the library's own mechanism** is used
-       * (measured: without it, going dark leaves the minimap and zoom controls as white blocks).
-       *
-       * Nodes and edges are unaffected: our custom components draw with the **document theme**, which stays
-       * independent of the app theme (the diagram is an export artifact, header comment of `DARK` in
-       * [[tokens]]).
+       * RF's **own chrome** (Controls, MiniMap, Background, selection rectangle) colors itself with its
+       * internal variables (`--xy-*`), which `colorMode` swaps. It gets the tone of the floor, like our
+       * tokens in `floor.style`.
        */
-      colorMode={colorMode}
+      colorMode={floor.tone}
+      style={floor.style}
       proOptions={{ hideAttribution: true }}
     >
       <Background gap={22} />
@@ -1438,7 +1434,10 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
         the canvas**, not the window width: even in a 1920px window the same happens with palette, source and
         inspector all open.
       */}
-      {paneWidth >= MINIMAP_MIN_PANE && <MiniMap pannable />}
+      {paneWidth >= MINIMAP_MIN_PANE && (
+        // On a dark floor the panel of the minimap has about the color of the floor: give it an edge.
+        <MiniMap pannable style={floor.tone === "dark" ? { border: `1px solid ${LINE.border}` } : undefined} />
+      )}
       <Controls />
       {/* §1.4 top-left overlay: context breadcrumb (#61). A `Panel`, so fixed regardless of pan and zoom. */}
       <Panel position="top-left">
@@ -1865,7 +1864,9 @@ function ConnectOverlay({
       : null;
   const targetRect = rectOf(target);
   const t = Math.max(2, 2 / zoom);
-  const kindColor = (connect === null ? undefined : model?.kinds.get(connect.kind)?.color) ?? ACCENT.base;
+  // `model.kinds` holds the colors as written; those of the Scene are already converted.
+  const written = connect === null ? undefined : model?.kinds.get(connect.kind)?.color;
+  const kindColor = written === undefined ? ACCENT.base : scene?.theme.mode === "dark" ? darkLine(written) : written;
   // Over a valid target, route to its rect so the ghost matches the committed path.
   const endpoint: Rect | Vec2 | null = attempt?.ok === true && targetRect !== null ? targetRect : cursor;
   const d = source !== null && endpoint !== null ? ghostPath(source, endpoint) : null;

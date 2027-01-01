@@ -21,6 +21,8 @@ archflow check path/to/diagram.arch.yaml --json --png /tmp/diagram.png
 
 - `archflow` runs from any directory (`bin/archflow`, linked into `~/.local/bin`). Inside the repository,
   `npm run cli -- check …` does the same.
+- `--theme dark|light` on `check` and `export` (and `theme` on `diagram_render`) draws the other mode without editing
+  the file. Without it the picture follows `theme.mode`.
 - **Open the PNG as an image.** W4xx only catches computable defects (overflow, run-through, crossing, overlap). Reading
   order and crowding can only be judged by looking at the picture.
 - For a quick syntax-only check, `archflow validate <file> [--json] [--strict]` (no layout, synchronous).
@@ -133,12 +135,15 @@ node          id* · label · sublabel · variant · icon · endpoint · tags ·
 edge          from* · to* · id · kind · tags · label · fromSide · toSide · waypoints · routing · style · meta
 view          id* · label · default · match · others · focus · highlight · dimOpacity · flow · collapse · expand · notes
 layout        mode(free|row|column|grid) · gap · padding · align · justify · cols
+theme         mode(light|dark) · background · font · fontSize · edgeColor · dimOpacity · selectionColor
 ```
 
 - **id pattern**: `^[a-z][a-z0-9_-]{0,63}$`: starts with a lowercase letter; lowercase, digits, `_`, `-`. Globally unique.
 - **`view.id: all` is reserved** (`E207`). `all` is the implicit view of everything.
 - **Ancestor↔descendant edges are forbidden** (`E211`): in a containment relationship there is no defined place to draw the line.
 - `grid` mode needs `cols`.
+- **Colors are always light-theme colors**, also under `theme: {mode: dark}`: dark mode converts every one. Do not write dark
+  counterparts yourself, and write colors as `#rrggbb` or `rgb()`/`rgba()` (`W411`).
 
 ---
 
@@ -188,6 +193,7 @@ The values are preserved but do not appear on screen or in export (`W309`):
 | `W408` | Because of row/column order, an edge skips over a sibling and creates a crossing: the hint suggests an order to change or releasing `mode` |
 | `W409` | A line runs through the label of another edge |
 | `W410` | Two lines run on top of each other along a straight stretch (the shared trunk of lines bundled into one target does not count) |
+| `W411` | `theme.mode: dark` cannot convert a color (a name, `hsl()`, `var()`): the node or line keeps its light colors |
 
 ---
 

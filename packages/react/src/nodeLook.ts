@@ -1,9 +1,9 @@
 /**
- * CSS values for what the two renderers must draw alike on a box: shadows and the highlight ring.
+ * CSS values for what the two renderers must draw alike on a box: shadows, sheen and the highlight ring.
  * Pure functions, because node components are not render tested.
  */
-import { NODE_SHADOW, isInvisible, nodeShadow } from "@archflow/core";
-import type { SceneNode } from "@archflow/core";
+import { nodeShadow, paletteFor } from "@archflow/core";
+import type { ResolvedTheme, SceneNode, Sheen, ThemeMode } from "@archflow/core";
 
 type Box = Pick<SceneNode, "isContainer" | "style" | "highlighted">;
 
@@ -12,37 +12,47 @@ export function borderWidth(n: Box): number {
   return n.style.strokeWidth + (n.highlighted ? 1.5 : 0);
 }
 
-/**
- * Color of the highlight ring. A leaf uses its own outline. Containers use their title color: their
- * default outline is too pale to signal anything, and a band has none.
- */
-export function ringColor(n: Box): string {
-  return n.isContainer || isInvisible(n.style.stroke) ? n.style.textColor : n.style.stroke;
+/** The highlight ring of the exporter: its line runs `offset` outside the box. */
+export const HIGHLIGHT_RING = { offset: 3, width: 2 } as const;
+
+/** One stroke along the ring. */
+export interface RingStroke {
+  color: string;
+  width: number;
+  opacity: number;
 }
 
-/** Share of the ring color that shows. Applied outside the color, which can be any CSS color. */
-export const RING_ALPHA = 0.33;
-export const RING_WIDTH = 3;
+/** The strokes of the highlight ring, the one underneath first: a mode with a halo has two. */
+export function ringStrokes(theme: Pick<ResolvedTheme, "mode" | "selectionColor">): RingStroke[] {
+  const { ringHalo } = paletteFor(theme.mode);
+  const color = theme.selectionColor;
+  const ring = { color, width: HIGHLIGHT_RING.width, opacity: 1 };
+  return ringHalo ? [{ color, ...ringHalo }, ring] : [ring];
+}
 
-/** `box-shadow` of a rectangular box: the highlight ring on top of the shadow. */
-export function boxShadow(n: Box): string | undefined {
+/** `box-shadow` of a rectangular box. */
+export function boxShadow(n: Box, mode: ThemeMode): string | undefined {
   const level = nodeShadow(n);
-  const layers: string[] = [];
-  if (n.highlighted) {
-    layers.push(`0 0 0 ${RING_WIDTH}px color-mix(in srgb, ${ringColor(n)} ${RING_ALPHA * 100}%, transparent)`);
-  }
-  if (level) {
-    const s = NODE_SHADOW[level];
-    // A box-shadow blur radius is twice the standard deviation.
-    layers.push(`0 ${s.dy}px ${s.blur * 2}px rgba(${s.rgb},${s.opacity})`);
-  }
-  return layers.length > 0 ? layers.join(", ") : undefined;
+  if (!level) return undefined;
+  const s = paletteFor(mode).nodeShadow[level];
+  // A box-shadow blur radius is twice the standard deviation.
+  return `0 ${s.dy}px ${s.blur * 2}px rgba(${s.rgb},${s.opacity})`;
 }
 
 /** The same shadow as a `filter`, for a body drawn as an SVG path. */
-export function dropShadow(n: Box): string | undefined {
+export function dropShadow(n: Box, mode: ThemeMode): string | undefined {
   const level = nodeShadow(n);
   if (!level) return undefined;
-  const s = NODE_SHADOW[level];
+  const s = paletteFor(mode).nodeShadow[level];
   return `drop-shadow(0 ${s.dy}px ${s.blur}px rgba(${s.rgb},${s.opacity}))`;
+}
+
+/**
+ * `background` of a rectangular box: its fill, under the sheen if it has one. The gradient is measured on
+ * the border box, which is the box of the node, and clipped to its corners.
+ */
+export function boxBackground(fill: string, sheen: Sheen | null): string {
+  if (!sheen) return fill;
+  const from = `color-mix(in srgb, ${sheen.color} ${Math.round(sheen.opacity * 1000) / 10}%, transparent)`;
+  return `linear-gradient(to bottom, ${from}, transparent ${sheen.end * 100}%) border-box, ${fill}`;
 }

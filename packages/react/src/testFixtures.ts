@@ -3,6 +3,7 @@
  * compile() of @archflow/scene, so pure functions such as toReactFlow are tested independently.
  * (The file name has no .test., so vitest does not collect it as a suite: helpers only.)
  */
+import { DEFAULT_THEME } from "@archflow/core";
 import type { Scene, SceneNode, SceneEdge, KindDef, Rect } from "@archflow/core";
 
 export function makeStyle(over: Partial<SceneNode["style"]> = {}): SceneNode["style"] {
@@ -78,5 +79,6 @@ export function makeScene(nodes: SceneNode[], edges: SceneEdge[] = [], bounds?: 
     edges,
     bounds: bounds ?? { x: 0, y: 0, w: 400, h: 400 },
     revision: 0,
+    theme: DEFAULT_THEME,
   };
 }

@@ -264,6 +264,13 @@ Converting text to outlines (paths) is **not recommended**: no search or editing
 
 `toStandaloneHtml` passes `motion` on to `toSvg`.
 
+> [!note] Implementation status (2027-01-01): dark mode
+> The Scene carries final colors, and the renderer adds its own from `paletteFor(scene.theme.mode)`: label tags, shadows,
+> icon placeholders, badge text and the controls of the HTML viewer. Dark mode also draws a sheen (one `linearGradient`,
+> laid over opaque leaf boxes in their own shape) and a halo under the highlight ring: plain SVG, no CSS filters, so that
+> browsers and resvg agree. `--theme light|dark` of `export` and `check`, and `theme` of the MCP `diagram_render`, apply
+> `withThemeMode` between validation and resolution. The headless PNG stands on the theme background.
+
 ### 4.2 PNG (`export/png.ts`)
 
 **PNG is always static.** A raster cannot move, and dots frozen into it would read as a different line style.
@@ -464,6 +471,10 @@ icons/
 | `false` (AWS etc.) | original as is | **original as is + a light background chip** (rounded rect) for contrast | original as is (assumes color printing) + only the background chip in black and white |
 
 So that there is no code path at all that modifies recolor-forbidden icons, the recolor function checks `allowRecolor` and returns the original.
+
+> [!note] Implementation status (2027-01-01)
+> Only icons drawn in one dark ink get a dark mode variant, generated into the registry (`tooling/gen-icons.mjs`). AWS icons are PNGs with a
+> plate of their own, so they need no chip and are never touched. The color conversion is described in 04-architecture §1.8.
 
 ### 7.4 License notices
 

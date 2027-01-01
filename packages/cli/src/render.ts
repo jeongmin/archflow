@@ -1,6 +1,6 @@
 /** Headless render pipeline, shared by CLI export and the GOAL harness. */
-import { validate, resolve } from "@archflow/core";
-import type { ArchDoc, Diagnostic, ResolvedModel, Scene, ViewState } from "@archflow/core";
+import { validate, resolve, withThemeMode } from "@archflow/core";
+import type { ArchDoc, Diagnostic, ResolvedModel, Scene, ThemeMode, ViewState } from "@archflow/core";
 import { layout, toLayoutOptions } from "@archflow/layout";
 import { route } from "@archflow/routing";
 import { compile } from "@archflow/scene";
@@ -33,16 +33,20 @@ function viewStateFor(activeViewId: string | null): ViewState {
  * draws the SVG once more).
  * `motion: false` makes the SVG and the HTML static too (`export --no-motion`), for a target that should
  * not move, such as a slide or a document that is read as a still.
+ * `theme` draws the document in that mode instead of its own `theme.mode` (`export --theme`).
  */
 export async function render(
   source: string,
-  opts: { view?: string | null; sourceYaml?: boolean; html?: boolean; motion?: boolean } = {},
+  opts: {
+    view?: string | null; sourceYaml?: boolean; html?: boolean; motion?: boolean; theme?: ThemeMode;
+  } = {},
 ): Promise<RenderResult> {
   const parsed = parseSource(source);
   if ("error" in parsed) return { diagnostics: [parsed.error] };
-  const { doc, diagnostics } = validate(parsed.data);
-  if (!doc || diagnostics.some((d) => d.severity === "error")) return { diagnostics };
+  const { doc: written, diagnostics } = validate(parsed.data);
+  if (!written || diagnostics.some((d) => d.severity === "error")) return { diagnostics };
 
+  const doc = opts.theme ? withThemeMode(written, opts.theme) : written;
   const model = resolve(doc);
   const lay = await layout(model, toLayoutOptions(doc.defaults?.layout));
   const scene = compile(model, lay, viewStateFor(opts.view ?? null), { router: route });

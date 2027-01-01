@@ -14,6 +14,7 @@ const rasterised = vi.hoisted((): string[] => []);
 vi.mock("./png.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./png.js")>();
   return {
+    ...actual,
     svgToPng: (...args: Parameters<typeof actual.svgToPng>) => {
       rasterised.push(args[0]);
       return actual.svgToPng(...args);

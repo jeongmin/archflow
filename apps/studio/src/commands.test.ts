@@ -47,6 +47,14 @@ async function envFor(selection: readonly SelectionTarget[], extra: Partial<Comm
 const node = (id: string): SelectionTarget => ({ kind: "node", id });
 
 describe("buildCommands", () => {
+  it("offers the colors of the diagram, marking those of the document", async () => {
+    const { cmds, calls } = await envFor([], { theme: "dark" });
+    const diagram = cmds.filter((c) => c.id.startsWith("diagram."));
+    expect(diagram.map((c) => [c.id, c.state])).toEqual([["diagram.light", "Current"], ["diagram.dark", undefined]]);
+    diagram[1]!.run();
+    expect(calls).toEqual([["setDiagramMode", "dark"]]);
+  });
+
   it("has no duplicate ids, and every group is one of the §6 groups", async () => {
     const { cmds } = await envFor([]);
     expect(new Set(cmds.map((c) => c.id)).size).toBe(cmds.length);

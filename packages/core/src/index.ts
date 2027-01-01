@@ -18,6 +18,8 @@ export * from "./shape.js";
 export * from "./leafContent.js";
 // Label tag colors derived from the line color, shared by export and canvas.
 export * from "./color.js";
+// Dark mode: the color conversion, and the colors renderers add themselves, per mode.
+export * from "./scheme.js";
 // Arrowhead shapes and the shortened line under them, shared by export and canvas.
 export * from "./marker.js";
 export * from "./hash.js";

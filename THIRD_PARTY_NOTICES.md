@@ -19,4 +19,6 @@ The `anthropic`, `claude`, `docker`, `gitlab`, `metabase` and `nginx` icons in `
 come from [Simple Icons](https://simpleicons.org/). The Simple Icons SVGs are distributed under [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md),
 but the trademarks each logo represents belong to their respective owners. Follow each owner's brand guidelines when using a trademark.
 
+`packages/icons/src/registry.generated.ts` also contains a light variant of `anthropic` for dark mode, which differs only in its fill color.
+
 The `circle` and `user` icons are shapes drawn by Archflow and are under the MIT License.

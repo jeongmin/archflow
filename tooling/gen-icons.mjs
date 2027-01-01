@@ -1,10 +1,12 @@
 // gen-icons: packages/icons/assets/**.{svg,png} → src/registry.generated.ts (inline SVG + data URI).
 // PNGs are carried only as their bytes in a data URI (AWS icons are CC BY-ND, so they are not altered).
 // Icons are inlined as a module to stay browser safe (no fs dependency, like core).
-// Run: node tooling/gen-icons.mjs
+// An SVG drawn only in dark inks also gets a light variant for dark mode, colored by core's text rule.
+// Run: npx tsx tooling/gen-icons.mjs   (tsx, because the color rule is core's TypeScript)
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, sep } from "node:path";
+import { contrast, darkText } from "../packages/core/src/index.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assetsDir = join(root, "packages/icons/assets");
@@ -19,6 +21,16 @@ function walk(dir) {
   return out;
 }
 
+const toDataUri = (svg) => "data:image/svg+xml;base64," + Buffer.from(svg, "utf8").toString("base64");
+
+/** Every color of the icon is dark: it reads on a white box (7:1) because it is ink, not a brand color. */
+const HEX = /#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi;
+function darkVariant(svg) {
+  const inks = svg.match(HEX) ?? [];
+  if (inks.length === 0 || !inks.every((c) => contrast(c, "#ffffff") >= 7)) return null;
+  return toDataUri(svg.replace(HEX, darkText));
+}
+
 const files = walk(assetsDir).sort();
 const entries = files.map((f) => {
   const key = relative(assetsDir, f).split(sep).join("/").replace(/\.(svg|png)$/, ""); // aws/rds, docker …
@@ -26,8 +38,7 @@ const entries = files.map((f) => {
     return { key, svg: null, dataUri: "data:image/png;base64," + readFileSync(f).toString("base64") };
   }
   const svg = readFileSync(f, "utf8").trim();
-  const dataUri = "data:image/svg+xml;base64," + Buffer.from(svg, "utf8").toString("base64");
-  return { key, svg, dataUri };
+  return { key, svg, dataUri: toDataUri(svg), dark: darkVariant(svg) };
 });
 
 const body =
@@ -38,8 +49,12 @@ const body =
   "\n};\n\n" +
   "export const ICON_DATA_URIS: Record<string, string> = {\n" +
   entries.map((e) => `  ${JSON.stringify(e.key)}: ${JSON.stringify(e.dataUri)},`).join("\n") +
+  "\n};\n\n" +
+  "/** Light variants for dark mode, only of the icons drawn in dark ink. */\n" +
+  "export const ICON_DARK_DATA_URIS: Record<string, string> = {\n" +
+  entries.filter((e) => e.dark).map((e) => `  ${JSON.stringify(e.key)}: ${JSON.stringify(e.dark)},`).join("\n") +
   "\n};\n";
 
 const outPath = join(root, "packages/icons/src/registry.generated.ts");
 writeFileSync(outPath, body, "utf8");
-console.log(`wrote ${outPath} — ${entries.length} icons: ${entries.map((e) => e.key).join(", ")}`);
+console.log(`wrote ${outPath} — ${entries.length} icons: ${entries.map((e) => e.key).join(", ")}; dark variants: ${entries.filter((e) => e.dark).map((e) => e.key).join(", ")}`);

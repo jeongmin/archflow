@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { DEFAULT_THEME, LIGHT, cylinderCapRadius, cylinderOutlinePath, cylinderPath, edgeLabelColors } from "@archflow/core";
+import {
+  DARK_FLOOR, DEFAULT_THEME, LIGHT, cylinderCapRadius, cylinderOutlinePath, cylinderPath, edgeLabelColors, paletteFor,
+} from "@archflow/core";
+import { getIconDataUri } from "@archflow/icons";
 import type {
   Scene,
   SceneNode,
@@ -117,6 +120,7 @@ describe("the header band rounds only its top two corners", () => {
     edges: [],
     bounds: { x: 0, y: 0, w: 300, h: 200 },
     revision: 1,
+    theme: DEFAULT_THEME,
   });
 
   it("is drawn with `path`, not `rect`: rx applies to all four corners", () => {
@@ -156,6 +160,7 @@ describe("container sublabel: the band matches what layout reserves and the text
     edges: [],
     bounds: { x: 0, y: 0, w: 300, h: 200 },
     revision: 1,
+    theme: DEFAULT_THEME,
   });
 
   /**
@@ -272,7 +277,7 @@ function buildScene(): Scene {
     }),
   ];
 
-  return { nodes, edges, bounds: { x: 0, y: 0, w: 720, h: 224 }, revision: 1 };
+  return { nodes, edges, bounds: { x: 0, y: 0, w: 720, h: 224 }, revision: 1, theme: DEFAULT_THEME };
 }
 
 // assert no external references (self-contained): xmlns namespaces excluded
@@ -340,6 +345,15 @@ describe("toSvg", () => {
     expect(svg).toContain('class="af-ring"');
     expect(svg).toContain(`stroke="${LIGHT.accent.base}"`);
     expect(svg).toContain(`stroke="${DEFAULT_THEME.selectionColor}"`); // the document theme has the same value
+  });
+
+  it("the theme comes from the scene, and the caller can override it", () => {
+    const scene: Scene = { ...buildScene(), theme: { ...DEFAULT_THEME, background: "#123456", dimOpacity: 0.4 } };
+    expect(toSvg(scene)).toContain('fill="#123456"/><g class="af-viewport">');
+    expect(toStandaloneHtml(scene)).toContain("background:#123456;");
+    const svg = toSvg(scene, { theme: { background: "#654321" } });
+    expect(svg).toContain('fill="#654321"/><g class="af-viewport">');
+    expect(svg).toContain('opacity="0.4"');
   });
 
   it("an icon draws its icon slot", () => {
@@ -556,7 +570,7 @@ describe("toSvg: shadows and invisible paint", () => {
   const rect = { x: 0, y: 0, w: 160, h: 84 };
   const at = (id: string, over: Partial<SceneNode["style"]>, rest: Partial<SceneNode> = {}): SceneNode =>
     node({ id, rect, style: { ...mkStyle(), ...over }, ...rest });
-  const svgOf = (...nodes: SceneNode[]): string => toSvg({ nodes, edges: [], bounds: rect, revision: 0 });
+  const svgOf = (...nodes: SceneNode[]): string => toSvg({ nodes, edges: [], bounds: rect, revision: 0, theme: DEFAULT_THEME });
   const count = (s: string, part: string): number => s.split(part).length - 1;
 
   it("defines one filter per level, however many boxes use it", () => {
@@ -596,6 +610,7 @@ describe("toSvg: cylinder", () => {
       edges: [],
       bounds: rect,
       revision: 0,
+      theme: DEFAULT_THEME,
     });
   const textY = (svg: string, s: string): number => Number(svg.match(new RegExp(`y="([-\\d.]+)"[^>]*>${s}<`))![1]);
 
@@ -711,5 +726,88 @@ describe("the line stops inside its arrowheads", () => {
   it("leaves a line without markers as the router drew it", () => {
     expect(line(svgOf({}, { arrowEnd: "none", dash: "dashed" }))).toContain('d="M0 0 L100 0"');
     expect(line(svgOf({}, { arrowEnd: "none", dash: "dashed" }))).not.toContain("dashoffset");
+  });
+});
+
+describe("toSvg: what a dark drawing adds", () => {
+  const palette = paletteFor("dark");
+  const dark: Scene["theme"] = { ...DEFAULT_THEME, mode: "dark", background: DARK_FLOOR, selectionColor: "#6cb0ff" };
+  const rect = { x: 0, y: 0, w: 160, h: 84 };
+  const style = (over: Partial<Required<StyleOverride>> = {}): Required<StyleOverride> =>
+    mkStyle({ fill: "#272d36", stroke: "#687280", headerFill: "#353d49", textColor: "#dee5ee", subColor: "#9ea4ad", ...over });
+  const at = (id: string, over: Partial<SceneNode> = {}): SceneNode => node({ id, rect, style: style(), ...over });
+  const draw = (nodes: SceneNode[], edges: SceneEdge[] = [], theme = dark): string =>
+    toSvg({ nodes, edges, bounds: rect, revision: 0, theme });
+  const group = (svg: string, id: string): string =>
+    svg.match(new RegExp(`<g class="af-node" data-id="${id}"[^>]*>.*?(?=<g class="af-node"|</g><g class="af-edges")`))![0];
+
+  it("puts a sheen on opaque leaf boxes and collapsed containers only", () => {
+    const svg = draw([
+      at("leaf"),
+      at("card", { isContainer: true, collapsed: true }),
+      at("open", { isContainer: true }),
+      at("glass", { style: style({ fill: "rgba(25,30,39,0.66)" }) }),
+      at("hole", { style: style({ fill: DARK_FLOOR }) }),
+    ]);
+    expect(svg).toContain(`<linearGradient id="af-sheen" x1="0" y1="0" x2="0" y2="1">`);
+    expect(svg).toContain('stop-opacity="0.085"');
+    expect(svg.split('class="af-sheen"')).toHaveLength(3);
+    for (const id of ["leaf", "card"]) {
+      // Right above the box, in its shape, and under the text.
+      expect(group(svg, id)).toMatch(
+        /class="af-box"[^>]*\/><rect class="af-sheen" x="0" y="0" width="160" height="84" rx="8" fill="url\(#af-sheen\)"\/>.*<text /,
+      );
+    }
+    for (const id of ["open", "glass", "hole"]) expect(group(svg, id)).not.toContain("af-sheen");
+  });
+
+  it("follows the silhouette of a cylinder", () => {
+    const svg = draw([at("db", { style: style({ shape: "cylinder" }) })]);
+    expect(svg).toContain(`<path class="af-sheen" d="${cylinderPath(rect)}" fill="url(#af-sheen)"/>`);
+  });
+
+  it("draws a halo under the highlight ring", () => {
+    const svg = draw([at("hot", { highlighted: true })]);
+    expect(svg).toMatch(/<rect class="af-ring-halo"[^>]* stroke="#6cb0ff" stroke-width="7" stroke-opacity="0.2"\/><rect class="af-ring"[^>]* stroke="#6cb0ff" stroke-width="2"\/>/);
+  });
+
+  it("takes shadows, label tags and badge text from the dark palette", () => {
+    const line = edge({ id: "e", from: "a", to: "b", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], label: "calls", mergedCount: 2 });
+    const card = { isContainer: true, collapsed: true, childCount: 3 };
+    const svg = draw([at("a", card), at("b", { style: style({ shadow: true }) })], [line]);
+    const tag = edgeLabelColors(line.style.color, palette.edgeLabel);
+    expect(svg).toContain(`flood-color="rgb(${palette.nodeShadow.raised.rgb})"`);
+    expect(svg).toContain(`fill="${palette.edgeLabel.fill}" stroke="${tag.border}"`);
+    expect(svg).toContain(`fill="${tag.text}"`);
+    expect(svg).toContain(`fill="${palette.badgeText}" font-size="10" font-weight="600">+3<`);
+    expect(svg).toContain(`fill="${palette.badgeText}" font-size="10" font-weight="600">×2<`);
+  });
+
+  it("gives a node that stayed light its light icons and placeholder", () => {
+    const light = style({ fill: "red" });
+    const svg = draw([
+      at("dark", { icon: "user" }),
+      at("light", { icon: "user", style: light }),
+      at("unknown", { icon: "nope" }),
+      at("left", { icon: "nope", style: light }),
+    ]);
+    expect(group(svg, "dark")).toContain(getIconDataUri("user", "dark")!);
+    expect(group(svg, "light")).toContain(getIconDataUri("user", "light")!);
+    expect(group(svg, "unknown")).toContain(`fill="${palette.iconPlaceholder.fill}"`);
+    expect(group(svg, "left")).toContain(`fill="${paletteFor("light").iconPlaceholder.fill}"`);
+    expect(group(svg, "light")).not.toContain("af-sheen");
+  });
+
+  it("adds none of it to a light drawing", () => {
+    const svg = draw([at("hot", { highlighted: true })], [], DEFAULT_THEME);
+    expect(svg).not.toMatch(/af-sheen|af-ring-halo|linearGradient/);
+  });
+
+  it("the HTML viewer takes the colors of the mode", () => {
+    const html = toStandaloneHtml({ ...buildScene(), theme: dark });
+    const { viewer } = palette;
+    expect(html).toContain(`html,body{margin:0;height:100%;background:${DARK_FLOOR};}`);
+    expect(html).toContain(`color:${viewer.text};background:${viewer.background};`);
+    expect(html).toContain(`box-shadow:${viewer.shadow};`);
   });
 });

@@ -6,21 +6,18 @@
 import { memo } from "react";
 import {
   ACCENT,
-  DEFAULT_THEME,
   EDGE_FLOW,
   EDGE_LABEL_PAD_X,
   EDGE_LABEL_PAD_Y,
   EDGE_LABEL_TAG,
   edgeLabelColors,
+  paletteFor,
   trimEdgePath,
   type ArrowMarker,
 } from "@archflow/core";
 import { BaseEdge, EdgeLabelRenderer, EdgeText, type EdgeProps } from "@xyflow/react";
 import type { ArchEdge } from "../toReactFlow.js";
 import { dashArrayFor, markerIdFor, markerShape, midpointOf } from "../edgeMarker.js";
-
-/** Half the height of the exported tag. SVG clamps it on a shorter rectangle, so the ends stay round. */
-const LABEL_RADIUS = (DEFAULT_THEME.fontSize + EDGE_LABEL_PAD_Y * 2) / 2;
 
 /** One `<marker>` def. `auto-start-reverse` lets the same def serve either end of the line. */
 function Marker({ id, kind, color }: { id: string; kind: Exclude<ArrowMarker, "none">; color: string }) {
@@ -53,13 +50,14 @@ function Marker({ id, kind, color }: { id: string; kind: Exclude<ArrowMarker, "n
 function FloatingEdgeImpl({ id, data, style, markerEnd: markerEndProp, selected }: EdgeProps<ArchEdge>) {
   if (!data) return null;
 
-  const { svgPath, style: kindStyle, label, labelAnchor, points, mergedCount, dimmed, highlighted, flows } = data;
-  const opacity = dimmed && !selected ? 0.35 : 1;
+  const { svgPath, style: kindStyle, theme, label, labelAnchor, points, mergedCount, dimmed, highlighted, flows } = data;
+  const opacity = dimmed && !selected ? theme.dimOpacity : 1;
+  const palette = paletteFor(theme.mode);
   const width = highlighted || selected ? kindStyle.width + 1 : kindStyle.width;
   const { arrowStart, arrowEnd, color } = kindStyle;
   const startId = arrowStart === "none" ? undefined : markerIdFor(id, arrowStart);
   const endId = arrowEnd === "none" ? undefined : markerIdFor(id, arrowEnd);
-  const tag = edgeLabelColors(color);
+  const tag = edgeLabelColors(color, palette.edgeLabel);
   const line = trimEdgePath(svgPath, kindStyle, width);
   const anchor = labelAnchor ?? midpointOf(points);
 
@@ -131,10 +129,11 @@ function FloatingEdgeImpl({ id, data, style, markerEnd: markerEndProp, selected 
             y={anchor.y}
             label={label}
             // The size the exporter draws and label placement reserves: the default of RF is 10px.
-            labelStyle={{ fill: tag.text, fontWeight: EDGE_LABEL_TAG.fontWeight, fontSize: DEFAULT_THEME.fontSize }}
-            labelBgStyle={{ fill: EDGE_LABEL_TAG.fill, stroke: tag.border, strokeWidth: 1 }}
+            labelStyle={{ fill: tag.text, fontWeight: EDGE_LABEL_TAG.fontWeight, fontSize: theme.fontSize, fontFamily: theme.font }}
+            labelBgStyle={{ fill: palette.edgeLabel.fill, stroke: tag.border, strokeWidth: 1 }}
             labelBgPadding={[EDGE_LABEL_PAD_X, EDGE_LABEL_PAD_Y]}
-            labelBgBorderRadius={LABEL_RADIUS}
+            // Half the height of the exported tag. SVG clamps it on a shorter rectangle, so the ends stay round.
+            labelBgBorderRadius={(theme.fontSize + EDGE_LABEL_PAD_Y * 2) / 2}
           />
         )}
       </g>
@@ -147,10 +146,12 @@ function FloatingEdgeImpl({ id, data, style, markerEnd: markerEndProp, selected 
               pointerEvents: "none",
               transform: `translate(-50%, -50%) translate(${anchor.x}px, ${anchor.y + (label ? 16 : 0)}px)`,
               fontSize: 10,
+              fontFamily: theme.font,
+              opacity,
               padding: "1px 5px",
               borderRadius: 8,
-              background: "rgba(0,0,0,0.55)",
-              color: "#fff",
+              background: palette.canvasBadge.fill,
+              color: palette.canvasBadge.text,
             }}
           >
             ×{mergedCount}

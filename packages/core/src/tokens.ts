@@ -201,11 +201,12 @@ export const LIGHT: ChromeTokens = {
  * - In the state ramps the `bg`/`text` relationship flips: backgrounds are desaturated and dark, text
  *   is bright.
  *
- * ## The document theme is not touched
+ * ## The document theme is independent
  *
- * `DEFAULT_THEME` (diagram content) stays light. A diagram is an output the user exports into
- * documents and presentations, and the document decides its background (YAML `theme:`). Only the app
- * chrome turns dark: Figma and draw.io do not change canvas content with the app theme either.
+ * This ramp never reaches the diagram content. A diagram is an output the user exports into documents
+ * and presentations, so whether it is dark is the document's own choice (YAML `theme.mode`), and its
+ * dark colors are derived from its light ones ([[scheme]]), not taken from here. Only the app chrome
+ * follows the app theme: Figma and draw.io do not change canvas content with the app theme either.
  */
 export const DARK: ChromeTokens = {
   surface: {

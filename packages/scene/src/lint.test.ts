@@ -14,7 +14,7 @@ import type {
   StyleOverride,
   Vec2,
 } from "@archflow/core";
-import { EDGE_LABEL_PAD_X, EDGE_LABEL_PAD_Y, edgeLabelRect, estimateTextWidth } from "@archflow/core";
+import { DEFAULT_THEME, EDGE_LABEL_PAD_X, EDGE_LABEL_PAD_Y, edgeLabelRect, estimateTextWidth } from "@archflow/core";
 import {
   lintScene,
   comparePaths,
@@ -109,6 +109,7 @@ const scene = (nodes: SceneNode[], edges: SceneEdge[] = []): Scene => ({
   edges,
   bounds: R(0, 0, 1000, 1000),
   revision: 1,
+  theme: DEFAULT_THEME,
 });
 
 const ctx: LintContext = {
@@ -632,6 +633,55 @@ describe("lintScene: common contract", () => {
   });
 });
 
+// ── W411 ─────────────────────────────────────────────────────────
+
+describe("W411: colors dark mode cannot convert", () => {
+  const doc = (mode: "light" | "dark", extra: Partial<ArchDoc> = {}): ArchDoc => ({
+    version: 1,
+    nodes: [{ id: "a", style: { fill: "red", subColor: "hsl(0 0% 50%)" } }, { id: "b", style: { stroke: "transparent" } }],
+    edges: [{ from: "a", to: "b", label: "x", style: { color: "navy" } }, { from: "b", to: "a", label: "y" }],
+    theme: { mode },
+    ...extra,
+  });
+  const lintDoc = (d: ArchDoc) => {
+    const model = resolve(d);
+    const rects = new Map(d.nodes.map((n, i) => [n.id, R(i * 400, 0, 160, 84)]));
+    const lay: LayoutResult = { rects, contentBounds: R(0, 0, 800, 84), autoPositioned: [] };
+    const s = compile(model, lay, { activeViewId: null, sessionCollapsed: new Map() }, { router: straightRouter });
+    return lintScene(s, { ...ctx, model });
+  };
+
+  it("names the color, and says what is drawn instead", () => {
+    const ds = only(lintDoc(doc("dark")), "W411");
+    expect(ds.map((d) => [d.path, d.message])).toEqual([
+      [["edges", "a->b~0"], 'Dark mode cannot convert the color "navy" of edge a -> b, so the line keeps it'],
+      [["nodes", "a"], 'Dark mode cannot convert fill "red", subColor "hsl(0 0% 50%)" of node a, so the whole node keeps its light colors'],
+    ]);
+  });
+
+  it("says nothing in light mode", () => {
+    expect(only(lintDoc(doc("light")), "W411")).toEqual([]);
+  });
+
+  it("reports a color of the theme once, not on every line that uses it", () => {
+    const theme = { mode: "dark", edgeColor: "navy", background: "white", selectionColor: "#2563eb" } as const;
+    const ds = only(lintDoc(doc("dark", { theme, nodes: [{ id: "a", variant: "external" }, { id: "b" }] })), "W411");
+    expect(ds.map((d) => d.path)).toEqual([["theme", "background"], ["theme", "edgeColor"]]);
+  });
+
+  it("two line colors with one dark counterpart stay two lines for W410", () => {
+    const edges = [
+      { from: "a", to: "b", label: "x", style: { color: "#334155" } },
+      { from: "a", to: "b", label: "y", style: { color: "#1e293b" } },
+    ].map((e, i) => ({ ...e, id: `e${i}`, kind: `k${i}` }));
+    const kinds = { k0: { label: "k" }, k1: { label: "k" } };
+    const codes = (mode: "light" | "dark") =>
+      lintDoc(doc(mode, { nodes: [{ id: "a" }, { id: "b" }], kinds, edges })).map((d) => d.code);
+    expect(codes("light")).toContain("W410");
+    expect(codes("dark")).toEqual(codes("light"));
+  });
+});
+
 // ── Smoke: a Scene made by compile ─────────────────────────────────
 // The real YAML → layout(ELK) → routing pipeline involves packages scene does not depend on, so it is
 // not run here. It only checks that lint runs without exceptions on the output of resolve →
@@ -667,7 +717,7 @@ describe("lintScene: smoke test on a compile-produced Scene", () => {
     const s = compile(model, layout, { activeViewId: null, sessionCollapsed: new Map() }, { router: straightRouter });
     const ds = lintScene(s, { nodePath: () => [], edgePath: () => [], fontSize: 13 });
     expect(Array.isArray(ds)).toBe(true);
-    expect(ds.every((d) => d.severity === "warning" && /^W4(0[1-9]|10)$/.test(d.code))).toBe(true);
+    expect(ds.every((d) => d.severity === "warning" && /^W4(0[1-9]|1[01])$/.test(d.code))).toBe(true);
     expect(only(ds, "W405")).toHaveLength(1);
   });
 });

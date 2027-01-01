@@ -7,7 +7,7 @@
  * why this is a separate step. The CLI and MCP (`diagram_render`) share this function.
  */
 import { DEFAULT_THEME } from "@archflow/core";
-import type { Diagnostic, Rect, Scene } from "@archflow/core";
+import type { Diagnostic, Rect, Scene, ThemeMode } from "@archflow/core";
 import { lintScene } from "@archflow/scene";
 import { exitCodeFor } from "./format-diagnostics.js";
 import { buildPathIndex } from "./paths.js";
@@ -28,10 +28,10 @@ export interface CheckResult {
 
 export async function runCheck(
   source: string,
-  opts: { strict?: boolean; view?: string | null } = {},
+  opts: { strict?: boolean; view?: string | null; theme?: ThemeMode } = {},
 ): Promise<CheckResult> {
   const view = opts.view ?? null;
-  const r = await render(source, { view, html: false });
+  const r = await render(source, { view, html: false, ...(opts.theme ? { theme: opts.theme } : {}) });
   if (!r.scene || !r.doc || !r.model) {
     return { diagnostics: r.diagnostics, exitCode: exitCodeFor(r.diagnostics, opts.strict) };
   }

@@ -108,3 +108,39 @@ describe("runCheck: line defects of the comparison scenario", () => {
     expect(codes).not.toContain("W409");
   });
 });
+
+describe("the theme of the document", () => {
+  const doc = (theme: string) => `version: 1
+theme: ${theme}
+nodes: [{id: a}, {id: ext, variant: external}]
+edges: ["a -> ext | call"]
+views: [{id: v, match: {nodes: [a]}, focus: highlight}]
+`;
+  const svgOf = async (theme: string) => (await render(doc(theme), { view: "v" })).svg!;
+  const background = (svg: string) => svg.match(/class="af-bg"[^>]* fill="([^"]*)"/)![1];
+
+  it("reaches the picture: every field of it, not only what the boxes use", async () => {
+    const svg = await svgOf('{background: "#000000", font: Georgia, fontSize: 15, dimOpacity: 0.4, selectionColor: "#123456"}');
+    expect(background(svg)).toBe("#000000");
+    expect(svg).toContain('font-family="Georgia" font-size="15"');
+    expect(svg).toMatch(/class="af-node" data-id="ext" opacity="0.4"/);
+    expect(svg).toContain('class="af-ring"');
+    expect(svg).toContain('stroke="#123456" stroke-width="2"');
+  });
+
+  it("dark mode darkens the canvas and the boxes together", async () => {
+    const svg = await svgOf("{mode: dark}");
+    expect(background(svg)).toBe("#0d1117");
+    expect(svg).toContain('fill="#272d36"');
+    expect(svg).not.toMatch(/class="af-box"[^>]* fill="#ffffff"/);
+  });
+
+  it("a transparent background is written as none, which every SVG reader knows", async () => {
+    expect(background(await svgOf("{background: transparent}"))).toBe("none");
+  });
+
+  it("an unknown mode is E103", async () => {
+    const { diagnostics } = runValidate(doc("{mode: night}"));
+    expect(diagnostics.map((d) => [d.code, d.path])).toEqual([["E103", ["theme", "mode"]]]);
+  });
+});

@@ -5,15 +5,16 @@
 import { describe, expect, it } from "vitest";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { EDGE_FLOW } from "@archflow/core";
+import { DEFAULT_THEME, EDGE_FLOW, drawnTheme, edgeLabelColors, paletteFor, themeDefaults } from "@archflow/core";
+import type { ResolvedTheme } from "@archflow/core";
 import { FloatingEdge } from "./components/FloatingEdge.js";
 import { toReactFlow } from "./toReactFlow.js";
 import { makeEdge, makeScene, KIND_STYLE } from "./testFixtures.js";
 
 type Over = Parameters<typeof makeEdge>[0];
 
-function render(over: Partial<Over> = {}, selected = false): string {
-  const scene = makeScene([], [makeEdge({ id: "e1", from: "a", to: "b", ...over })]);
+function render(over: Partial<Over> = {}, selected = false, theme: ResolvedTheme = DEFAULT_THEME): string {
+  const scene = { ...makeScene([], [makeEdge({ id: "e1", from: "a", to: "b", ...over })]), theme };
   const { data } = toReactFlow(scene).edges[0]!;
   const props = { id: "e1", data, selected } as unknown as ComponentProps<typeof FloatingEdge>;
   return renderToStaticMarkup(createElement("svg", null, createElement(FloatingEdge, props)));
@@ -92,8 +93,23 @@ describe("FloatingEdge: label tag", () => {
     expect(svg).toContain('rx="9.5"');
   });
 
-  it("dims with its line", () => {
-    expect(render({ label: "calls", dimmed: true })).toContain('<g opacity="0.35">');
+  it("dims with its line, by as much as the document says", () => {
+    expect(render({ label: "calls", dimmed: true })).toContain(`<g opacity="${DEFAULT_THEME.dimOpacity}">`);
+    expect(render({ dimmed: true }, false, { ...DEFAULT_THEME, dimOpacity: 0.5 })).toContain('<g opacity="0.5">');
+  });
+
+  it("is drawn in the size and the font of the document", () => {
+    const svg = render({ label: "calls" }, false, { ...DEFAULT_THEME, fontSize: 17, font: "monospace" });
+    expect(svg).toContain("font-size:17px;font-family:monospace");
+    expect(svg).toContain('rx="11.5"');
+  });
+
+  it("is a dark tag in a dark document", () => {
+    const palette = paletteFor("dark").edgeLabel;
+    const tag = edgeLabelColors(KIND_STYLE.color, palette);
+    const svg = render({ label: "calls" }, false, drawnTheme(themeDefaults("dark")));
+    expect(svg).toContain(`fill:${palette.fill};stroke:${tag.border}`);
+    expect(svg).toContain(`fill:${tag.text}`);
   });
 });
 

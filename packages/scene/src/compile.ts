@@ -8,13 +8,15 @@ import type {
   ViewState,
   ViewDef,
   Scene,
+  SceneEdge,
+  SceneNode,
   RouteFn,
   NodeId,
   Vec2,
   Rect,
 } from "@archflow/core";
 // Outside header band height: coordinates, render and bounds use the same function (#40).
-import { edgeLabelRect, headerHeight } from "@archflow/core";
+import { darkLine, drawnStyle, drawnTheme, edgeLabelRect, headerHeight } from "@archflow/core";
 import { straightRouter } from "./router.js";
 import { computeCollapsed, computeCollapseHidden, computeManualHidden } from "./collapse.js";
 import { computeProjection } from "./projection.js";
@@ -137,7 +139,21 @@ export function compile(
   }
   const bounds = unionRect(visRects, edgePoints);
 
-  return { nodes, edges, bounds, revision: 0 };
+  return { ...inMode(model, nodes, edges), bounds, revision: 0, theme: drawnTheme(model.theme) };
+}
+
+/**
+ * The colors of the document's color mode. This is the last step because nothing before it may depend on
+ * it: bundling compares edge styles, and two colors can have the same dark counterpart. It belongs here
+ * because only compile knows which containers are drawn as groups and which as cards.
+ */
+function inMode(model: ResolvedModel, nodes: SceneNode[], edges: SceneEdge[]): Pick<Scene, "nodes" | "edges"> {
+  const { theme } = model;
+  if (theme.mode !== "dark") return { nodes, edges };
+  return {
+    nodes: nodes.map((n) => ({ ...n, style: drawnStyle(n.style, n.isContainer && !n.collapsed, theme) })),
+    edges: edges.map((e) => ({ ...e, style: { ...e.style, color: darkLine(e.style.color) } })),
+  };
 }
 
 function resolveActiveView(model: ResolvedModel, activeViewId: string | null): ViewDef | null {

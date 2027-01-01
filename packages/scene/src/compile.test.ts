@@ -690,3 +690,47 @@ describe("compile: shape", () => {
     expect(nodeById(scene, "db").rect).toEqual(rects.db);
   });
 });
+
+describe("compile: theme and color mode", () => {
+  const doc = (theme: ArchDoc["theme"]): ArchDoc => ({
+    version: 1,
+    theme,
+    nodes: [
+      { id: "g", variant: "container", children: [{ id: "a" }, { id: "named", style: { textColor: "black" } }] },
+      { id: "ext", variant: "external" },
+    ],
+    edges: [{ from: "a", to: "ext" }],
+  });
+  const rects = { g: R(0, 0, 500, 200), a: R(20, 50, 160, 84), named: R(220, 50, 160, 84), ext: R(700, 50, 160, 84) };
+  const sceneOf = (theme: ArchDoc["theme"], collapsed: NodeId[] = []) =>
+    compile(resolve(doc(theme)), layoutOf(rects), viewState({ sessionCollapsed: new Map(collapsed.map((id) => [id, true])) }), {
+      router: straightRouter,
+    });
+
+  it("the Scene carries the whole theme of the document", () => {
+    const theme = { background: "#000000", font: "Georgia", fontSize: 15, edgeColor: "#111111", dimOpacity: 0.4, selectionColor: "#222222" };
+    const scene = sceneOf(theme);
+    expect(scene.theme).toEqual({ mode: "light", ...theme });
+    expect(nodeById(scene, "ext").style.fill).toBe("#000000");
+  });
+
+  it("dark mode converts nodes, edges and theme, and an external box stays the color of the canvas", () => {
+    const scene = sceneOf({ mode: "dark" });
+    expect(scene.theme).toMatchObject({ mode: "dark", background: "#0d1117", dimOpacity: 0.3, selectionColor: "#6cb0ff" });
+    expect(nodeById(scene, "ext").style.fill).toBe(scene.theme.background);
+    expect(nodeById(scene, "a").style.fill).toBe("#272d36");
+    expect(scene.edges[0]!.style.color).toBe(scene.theme.edgeColor);
+  });
+
+  it("a collapsed container is a card: lighter than the same one drawn as a group", () => {
+    const fill = (collapsed: NodeId[]) => nodeById(sceneOf({ mode: "dark" }, collapsed), "g").style.fill;
+    expect(fill([])).toBe("rgba(25,30,39,0.66)");
+    expect(fill(["g"])).toBe("rgba(39,45,54,0.66)");
+  });
+
+  it("a node with a named color keeps all of its light colors, and only that node", () => {
+    const [light, dark] = [sceneOf({}), sceneOf({ mode: "dark" })];
+    expect(nodeById(dark, "named").style).toEqual(nodeById(light, "named").style);
+    expect(nodeById(dark, "a").style).not.toEqual(nodeById(light, "a").style);
+  });
+});

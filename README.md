@@ -28,7 +28,7 @@ edges:
 |---|---|
 | **No coordinates to write** | Describe the relationships and the ELK engine does the layout. Boxes inside a group are placed with their connections outside the group in mind, so lines between groups tangle less. |
 | **Lines and labels stay readable** | Lines that would run on top of each other are drawn apart, and a label that would cover a box or be struck through by another line moves to a free spot next to its own line. |
-| **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, label overlaps, and lines on top of each other as diagnostic codes (W401–W410), each with a hint. It can also render a PNG, so the agent can look at the result and revise. |
+| **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, label overlaps, and lines on top of each other as diagnostic codes (W401–W411), each with a hint. It can also render a PNG, so the agent can look at the result and revise. |
 | **Your layout stays yours** | Drag a box in the editor and only that box moves; its neighbors are pinned in place. The MCP editing tools reject any edit that changes or invents coordinates. |
 | **One document, many views** | Define `views` such as "Payment path" or "Async processing" to highlight one part of the diagram and dim the rest. |
 | **Lines that show direction** | Mark a line type `animated: true`, or a view `flow: true`, and dots travel along those lines in the editor, the SVG and the HTML. PNG, print and "reduce motion" keep the plain line. |
@@ -97,7 +97,7 @@ Link `bin/archflow` into a directory on your PATH to run it from anywhere. Insid
 ln -s "$PWD/bin/archflow" ~/.local/bin/archflow
 
 archflow check  my.arch.yaml --json --png out.png              # validate, lay out, diagnose, render PNG
-archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work; --no-motion for stills)
+archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work; --no-motion for stills; --theme dark|light)
 archflow fmt    my.arch.yaml --write                           # format, keeping comments
 archflow validate my.arch.yaml                                 # check the document without laying it out
 ```
@@ -151,6 +151,7 @@ All gestures and shortcuts are in [`docs/guide/editing.md`](docs/guide/editing.m
 | `W408` | A fixed row or column order forces lines around the groups in between, causing crossings |
 | `W409` | A line runs through another line's label, so the label is hard to read |
 | `W410` | Two lines run on top of each other, so you cannot tell which goes where |
+| `W411` | Dark mode cannot convert a color, so the box or line keeps its light colors |
 
 Each diagnostic comes with a hint and a path to the relevant part of the document. Errors (`E`) and the remaining warnings are listed in [`AGENTS.md`](AGENTS.md).
 

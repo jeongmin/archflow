@@ -1755,6 +1755,10 @@ export function App() {
     revealSource: () => setPanelOpen("source", true),
     setSettings,
     setTheme,
+    setDiagramMode: (mode) =>
+      void store.setThemeMode(mode).then((applied) => {
+        if (applied) announce(`Diagram colors: ${mode}`);
+      }),
     showShortcuts: () => setShortcutsOpen(true),
     switchMode: (prefix) => openPalette(prefix),
   };

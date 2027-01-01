@@ -56,7 +56,7 @@ export async function toPng(scene: Scene, opts: PngOptions = {}): Promise<Uint8A
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not get a 2D context");
     if (opts.background === "theme") {
-      ctx.fillStyle = mergeTheme(opts.theme).background;
+      ctx.fillStyle = mergeTheme(scene, opts.theme).background;
       ctx.fillRect(0, 0, w, h);
     }
     ctx.drawImage(img, 0, 0, w, h);

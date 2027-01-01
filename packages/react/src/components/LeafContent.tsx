@@ -3,13 +3,13 @@
  * (`leafContent`), which are the ones the exporter uses. HTML text laid out by flexbox put the label on
  * the left next to its icon and cut a long one off, so the canvas and the exported picture differed.
  */
-import { DEFAULT_THEME, ICON_SIZE, leafContent, nodeIcon, textOverflows, type LeafContent as Content } from "@archflow/core";
+import { ICON_SIZE, leafContent, nodeIcon, nodeMode, paletteFor, textOverflows, type LeafContent as Content } from "@archflow/core";
 import { getIconDataUri } from "@archflow/icons";
 import type { ArchNodeData } from "../toReactFlow.js";
 
-/** The content in the coordinates of the box itself. The exporter ignores `theme.fontSize` too. */
+/** The content in the coordinates of the box itself, at the label size of the document. */
 export function leafContentOf(data: ArchNodeData): Content {
-  return leafContent({ ...data, rect: { x: 0, y: 0, w: data.rect.w, h: data.rect.h } }, DEFAULT_THEME.fontSize);
+  return leafContent({ ...data, rect: { x: 0, y: 0, w: data.rect.w, h: data.rect.h } }, data.theme.fontSize);
 }
 
 /** The lines that do not fit and are squeezed: the text of the tooltip, which shows them in full. */
@@ -20,7 +20,10 @@ export function squeezedText(content: Content): string | undefined {
 
 export function LeafContent({ data, content }: { data: ArchNodeData; content: Content }) {
   const icon = nodeIcon(data);
-  const uri = icon ? getIconDataUri(icon) : undefined;
+  // A box dark mode could not convert stays light, and so does what stands on it.
+  const mode = nodeMode(data, data.theme);
+  const uri = icon ? getIconDataUri(icon, mode) : undefined;
+  const placeholder = paletteFor(mode).iconPlaceholder;
   return (
     <svg
       className="af-leaf-content"
@@ -41,8 +44,8 @@ export function LeafContent({ data, content }: { data: ArchNodeData; content: Co
               width={ICON_SIZE}
               height={ICON_SIZE}
               rx={3}
-              fill="#e2e8f0"
-              stroke="#94a3b8"
+              fill={placeholder.fill}
+              stroke={placeholder.stroke}
               strokeWidth={0.5}
             />
             <text
@@ -50,7 +53,7 @@ export function LeafContent({ data, content }: { data: ArchNodeData; content: Co
               y={content.icon.y + ICON_SIZE / 2 + 3}
               textAnchor="middle"
               fontSize={9}
-              fill="#475569"
+              fill={placeholder.text}
             >
               {icon.replace(/^.*\//, "").slice(0, 2).toUpperCase()}
             </text>

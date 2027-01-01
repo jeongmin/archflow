@@ -19,7 +19,7 @@
  * Execution is delegated to App via `CommandActions`. This file only reads state to produce the
  * **list and the checks**.
  */
-import type { ResolvedModel, Scene, ThemeName } from "@archflow/core";
+import type { ResolvedModel, Scene, ThemeMode, ThemeName } from "@archflow/core";
 import type { CameraCommand } from "./camera.js";
 import type { PaletteCommand } from "./commandPalette.js";
 import type { PanelName, PanelState } from "./panels.js";
@@ -61,6 +61,8 @@ export interface CommandActions {
   revealSource(): void;
   setSettings(patch: Partial<Settings>): void;
   setTheme(name: ThemeName): void;
+  /** The colors of the diagram (`theme.mode` of the document), not of the app. */
+  setDiagramMode(mode: ThemeMode): void;
   showShortcuts(): void;
   /** Switches to `@` or `:` mode without closing the palette. */
   switchMode(prefix: "@" | ":"): void;
@@ -386,6 +388,19 @@ export function buildCommands(env: CommandEnv): PaletteCommand[] {
       keywords: ["theme", name, name === "dark" ? "dark mode" : name === "light" ? "light mode" : "os"],
       ...(env.theme === name ? { state: "Current" } : {}),
       run: () => act.setTheme(name),
+    });
+  }
+
+  // The picture itself, as exported. The app theme above is only the workbench around it.
+  for (const mode of ["light", "dark"] as const) {
+    add({
+      id: `diagram.${mode}`,
+      group: "View",
+      title: `Diagram colors: ${THEME_LABEL[mode]}`,
+      keywords: ["diagram theme", `${mode} diagram`, "theme.mode", "export colors"],
+      disabled: noDoc,
+      ...(scene?.theme.mode === mode ? { state: "Current" } : {}),
+      run: () => act.setDiagramMode(mode),
     });
   }
 

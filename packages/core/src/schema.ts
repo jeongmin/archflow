@@ -210,6 +210,7 @@ export const SCHEMA = {
     themeDef: {
       type: "object",
       properties: {
+        mode: { enum: ["light", "dark"] },
         background: { $ref: "#/$defs/color" },
         font: { type: "string" },
         fontSize: { type: "number" },

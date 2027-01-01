@@ -9,10 +9,11 @@ import type { NodeProps } from "@xyflow/react";
 import type { ArchNode } from "../toReactFlow.js";
 import { pointerEventsFor } from "../hitModel.js";
 import { headerFlexAxes } from "../headerLayout.js";
-import { borderWidth, boxShadow } from "../nodeLook.js";
-import { ACCENT, DEFAULT_THEME, HEADER_LINE_H, headerHeight } from "@archflow/core";
+import { borderWidth, boxBackground, boxShadow } from "../nodeLook.js";
+import { ACCENT, HEADER_LINE_H, headerHeight, nodeSheen, paletteFor } from "@archflow/core";
 import { FloatingHandles } from "./handles.js";
 import { NodeResizeHandles } from "./resizer.js";
+import { HighlightRing } from "./HighlightRing.js";
 
 /** The value recommended by the spike (≈8px ring). */
 const BORDER_WIDTH = 8;
@@ -40,7 +41,8 @@ const clip: React.CSSProperties = {
 };
 
 function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
-  const { style, label, sublabel, header, collapsed, childCount, dimmed, resize, resizeHint } = data;
+  const { style, theme, label, sublabel, header, collapsed, childCount, dimmed, resize, resizeHint } = data;
+  const badge = paletteFor(theme.mode).canvasBadge;
   const showHeader = header !== undefined && header.show !== false;
   /**
    * With `place: "outside"` the header **takes no space inside the box** (R14). layout already computes
@@ -49,7 +51,7 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
    * container). It is drawn above the box.
    */
   const outside = header?.place === "outside";
-  const opacity = dimmed ? Math.min(style.opacity, 0.35) : style.opacity;
+  const opacity = dimmed ? theme.dimOpacity : style.opacity;
   // A pure function owns the axis mapping: changing direction swaps the roles of the main and cross
   // axes, and writing that by hand in the component went wrong in #40 (`header.align` died for row).
   const axes = headerFlexAxes(header?.align ?? "start", sublabel !== undefined);
@@ -74,8 +76,10 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
         position: "relative",
         pointerEvents: "none", // Root: the empty inner area has no DOM, so it naturally passes through to the pane
         opacity,
+        fontFamily: theme.font,
       }}
     >
+      <HighlightRing data={data} />
       <FloatingHandles />
       {/* Corners only: side grips would overlap the border ring (the drag grip). */}
       <NodeResizeHandles resize={resize} selected={selected} cornersOnly />
@@ -88,11 +92,12 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
           position: "absolute",
           inset: 0,
           pointerEvents: pointerEventsFor("border"),
-          background: style.fill,
+          // A collapsed container is a card, and has the sheen of one.
+          background: boxBackground(style.fill, nodeSheen(data, theme)),
           border: `${inset}px solid ${style.stroke}`,
           borderRadius: style.radius,
           boxSizing: "border-box",
-          boxShadow: boxShadow(data), // Only the highlight ring: containers cast no shadow
+          boxShadow: boxShadow(data, theme.mode),
           // Selection ring (03-ux §3.1). Containers put it on the border frame: the root is
           // pointer-events:none so the empty inside passes through to the pane, and the ring also looks
           // natural in the same place as the frame.
@@ -141,8 +146,8 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
             // defense and this is the last.
             overflow: "hidden",
             padding: "0 10px",
-            // The sizes and colors of the exporter, which ignores `theme.fontSize` too.
-            fontSize: DEFAULT_THEME.fontSize,
+            // The sizes and colors of the exporter.
+            fontSize: theme.fontSize,
             fontWeight: 600,
             color: style.textColor,
             background: style.headerFill,
@@ -178,7 +183,7 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
                 ...clip,
                 lineHeight: 1,
                 fontWeight: 400,
-                fontSize: DEFAULT_THEME.fontSize - 2,
+                fontSize: theme.fontSize - 2,
                 color: style.subColor,
                 textAlign: axes.textAlign,
               }}
@@ -202,8 +207,8 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
             lineHeight: 1,
             padding: "2px 6px",
             borderRadius: 8,
-            background: "rgba(0,0,0,0.55)",
-            color: "#fff",
+            background: badge.fill,
+            color: badge.text,
           }}
         >
           +{childCount}

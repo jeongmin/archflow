@@ -342,6 +342,39 @@ or that another line would cross, moves along its line, or right beside it. If t
 is narrower than the label, it goes just above or below them; a shorter label or a larger `layerSpacing`
 (or `gap` in a container) brings it back onto the line. There is no key for the position of a label.
 
+### Theme: colors and text of the whole picture
+
+```yaml
+theme:
+  mode: dark                 # light (default) | dark
+  background: "#f7f8fa"      # the canvas; external boxes take the same color
+  edgeColor: "#566275"       # lines whose kind sets no color
+  selectionColor: "#2563eb"  # ring of highlighted boxes, and count badges
+  dimOpacity: 0.15           # what a view dims (0.3 in dark mode)
+  fontSize: 13
+  font: Inter, sans-serif
+```
+
+The values above are the defaults, except `mode` and `font`. Every field is optional.
+
+`mode: dark` draws the whole picture on a dark background. **Keep writing light-theme colors**: each color
+in the document, and each default, is converted by the role it plays (background, box, outline, header,
+text, line). The hue stays, so a red line is still red. There is no separate dark color to set, and
+switching the mode back gives the light picture unchanged. The size and place of everything stay the same.
+The mode belongs to the document: the `Light / Dark / System` setting of the editor does not change it.
+To render the other mode once, without editing the file, pass `--theme dark` or `--theme light` to
+`archflow export` or `archflow check`, or `theme` to the MCP tool `diagram_render`:
+
+```bash
+archflow export my.arch.yaml --png dark.png --theme dark
+```
+
+The conversion reads hex and `rgb()`/`rgba()`. A box with any other color (`red`, `hsl()`, `var()`) is
+left in its light colors as a whole, a line keeps its color, and `check` reports `W411`.
+
+Text that is lighter than its box, such as white on `#2563eb`, stays light in dark mode. All other text
+turns from dark to light.
+
 ---
 
 ## 8. Icons
@@ -404,6 +437,7 @@ Ones you will run into often:
 | `W303` | A child of `row`/`column`/`grid` has a position | Delete the position; it is ignored anyway |
 | `W304` | `layout`/`header` on a box without children, or `shape: cylinder` on one with children | Delete it; it has no effect there |
 | `W308` | Waypoints on an auto-placed node | Give the node a `position` or delete the waypoints |
+| `W411` | Dark mode cannot convert a color | Write it as `#rrggbb` or `rgb()` |
 
 For the full list, see [`AGENTS.md` §6](../../AGENTS.md) or [`01-schema.md` §8.3](../design/01-schema.md).
 

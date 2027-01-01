@@ -115,6 +115,17 @@ describe("diagram_render", () => {
     expect(body(r).errors).toBeGreaterThan(0);
   });
 
+  it("theme: renders the other mode of the document, and leaves the file as it is", async () => {
+    const source = 'version: 1\nnodes:\n  - {id: a}\n';
+    const file = put("light.arch.yaml", source);
+    rasterised.length = 0;
+    await diagramRender({ file });
+    await diagramRender({ file, theme: "dark" });
+    expect(rasterised[0]).not.toContain("#0d1117");
+    expect(rasterised[1]).toContain('fill="#0d1117"');
+    expect(fs.readFileSync(file, "utf8")).toBe(source);
+  });
+
   it("edge flow: rasterises a static SVG, the same PNG as without animated", async () => {
     const series = fs.readFileSync(path.join(REPO, "examples/shop.en.arch.yaml"), "utf8");
     const animated = series.replace('color: "#2563eb", width: 2}', 'color: "#2563eb", width: 2, animated: true}');

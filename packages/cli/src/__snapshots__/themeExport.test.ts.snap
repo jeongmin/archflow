@@ -1,0 +1,393 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden SVG of dark mode > evals/compare/scenario/trade.arch.yaml, view null 1`] = `
+"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 1648 632" width="1648" height="632" font-family="Inter, Pretendard, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Malgun Gothic&quot;, &quot;Apple SD Gothic Neo&quot;, sans-serif" font-size="13">
+<defs>
+<filter id="af-shadow-resting" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+<feGaussianBlur in="SourceAlpha" stdDeviation="2.7"/>
+<feOffset dx="0" dy="2" result="blur"/>
+<feFlood flood-color="rgb(0,0,0)" flood-opacity="0.45"/>
+<feComposite in2="blur" operator="in" result="shadow"/>
+<feMerge>
+<feMergeNode in="shadow"/>
+<feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<linearGradient id="af-sheen" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#ffffff" stop-opacity="0.085"/>
+<stop offset="0.65" stop-color="#ffffff" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<rect class="af-bg" x="-24" y="-24" width="1648" height="632" fill="#0d1117"/>
+<g class="af-viewport">
+<g class="af-nodes">
+<g class="af-node" data-id="flow">
+<rect class="af-box" x="0" y="0" width="1600" height="584" rx="10" fill="rgba(19,25,33,0.42)" stroke="none" stroke-width="1.5"/>
+<text x="10" y="18.55" text-anchor="start" fill="#a1a7af" font-size="13" font-weight="600">Order flow</text>
+</g>
+<g class="af-node" data-id="clients">
+<rect class="af-box" x="24" y="52" width="208" height="276" rx="10" fill="rgba(25,30,39,0.66)" stroke="#3a4350" stroke-width="1"/>
+<text x="34" y="70.55" text-anchor="start" fill="#c5cbd4" font-size="13" font-weight="600">Clients</text>
+</g>
+<g class="af-node" data-id="android">
+<rect class="af-box" x="48" y="104" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="48" y="104" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<text x="128" y="150.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Android app</text>
+</g>
+<g class="af-node" data-id="desktop">
+<rect class="af-box" x="48" y="220" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="48" y="220" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<text x="128" y="266.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Desktop app</text>
+</g>
+<g class="af-node" data-id="server">
+<rect class="af-box" x="296" y="52" width="736" height="328" rx="10" fill="rgba(25,30,39,0.66)" stroke="#3a4350" stroke-width="1"/>
+<text x="306" y="70.55" text-anchor="start" fill="#c5cbd4" font-size="13" font-weight="600">Order server</text>
+<text x="306" y="91.9" text-anchor="start" fill="#9ea4ad" font-size="11" font-weight="600">Ktor</text>
+</g>
+<g class="af-node" data-id="gateway">
+<rect class="af-box" x="320" y="120" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="320" y="120" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<text x="400" y="166.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">API gateway</text>
+</g>
+<g class="af-node" data-id="order">
+<rect class="af-box" x="584" y="120" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="584" y="120" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<text x="664" y="166.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Order service</text>
+</g>
+<g class="af-node" data-id="risk">
+<rect class="af-box" x="848" y="198" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="848" y="198" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<text x="928" y="244.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Risk check</text>
+</g>
+<g class="af-node" data-id="sync">
+<rect class="af-box" x="584" y="272" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="584" y="272" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<text x="664" y="318.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Position sync</text>
+</g>
+<g class="af-node" data-id="data">
+<rect class="af-box" x="1096" y="52" width="208" height="276" rx="10" fill="rgba(25,30,39,0.66)" stroke="#3a4350" stroke-width="1"/>
+<text x="1106" y="70.55" text-anchor="start" fill="#c5cbd4" font-size="13" font-weight="600">Data</text>
+</g>
+<g class="af-node" data-id="pg">
+<path class="af-box" d="M1120 113.24A80 9.24 0 0 1 1280 113.24V178.76A80 9.24 0 0 1 1120 178.76ZM1280 113.24A80 9.24 0 0 1 1120 113.24" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<path class="af-sheen" d="M1120 113.24A80 9.24 0 0 1 1280 113.24V178.76A80 9.24 0 0 1 1120 178.76ZM1280 113.24A80 9.24 0 0 1 1120 113.24" fill="url(#af-sheen)"/>
+<text x="1200" y="159.79" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">PostgreSQL</text>
+</g>
+<g class="af-node" data-id="redis">
+<path class="af-box" d="M1120 229.24A80 9.24 0 0 1 1280 229.24V294.76A80 9.24 0 0 1 1120 294.76ZM1280 229.24A80 9.24 0 0 1 1120 229.24" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<path class="af-sheen" d="M1120 229.24A80 9.24 0 0 1 1280 229.24V294.76A80 9.24 0 0 1 1120 294.76ZM1280 229.24A80 9.24 0 0 1 1120 229.24" fill="url(#af-sheen)"/>
+<text x="1200" y="275.79" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Redis cache</text>
+</g>
+<g class="af-node" data-id="ext">
+<rect class="af-box" x="1368" y="52" width="208" height="508" rx="10" fill="rgba(25,30,39,0.66)" stroke="#3a4350" stroke-width="1"/>
+<text x="1378" y="70.55" text-anchor="start" fill="#c5cbd4" font-size="13" font-weight="600">External services</text>
+</g>
+<g class="af-node" data-id="auth">
+<rect class="af-box" x="1392" y="104" width="160" height="84" rx="9" fill="#0d1117" stroke="#687280" stroke-width="1.25" stroke-dasharray="6 5"/>
+<text x="1472" y="150.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Firebase Auth</text>
+</g>
+<g class="af-node" data-id="rest">
+<rect class="af-box" x="1392" y="220" width="160" height="84" rx="9" fill="#0d1117" stroke="#687280" stroke-width="1.25" stroke-dasharray="6 5"/>
+<text x="1472" y="266.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Bybit REST</text>
+</g>
+<g class="af-node" data-id="ws">
+<rect class="af-box" x="1392" y="336" width="160" height="84" rx="9" fill="#0d1117" stroke="#687280" stroke-width="1.25" stroke-dasharray="6 5"/>
+<text x="1472" y="382.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Bybit WebSocket</text>
+</g>
+<g class="af-node" data-id="tg">
+<rect class="af-box" x="1392" y="452" width="160" height="84" rx="9" fill="#0d1117" stroke="#687280" stroke-width="1.25" stroke-dasharray="6 5"/>
+<text x="1472" y="498.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Telegram alerts</text>
+</g>
+</g>
+<g class="af-edges">
+<g class="af-edge" data-id="android-&gt;gateway~0">
+<path class="af-path" d="M209.203 150.706L228 150.706L260.706 150.706Q264 150.706 264 154L264 154Q264 157.294 267.294 157.294L300 157.294L318.797 157.294" fill="none" stroke="#81abff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M309.5,162.09 L320,157.29 L309.5,152.49 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<path class="af-marker" d="M218.5,145.91 L208,150.71 L218.5,155.51 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="208.93" y="97.71" width="166.15" height="19" rx="9.5" fill="#191e27" stroke="#455982" stroke-width="1"/>
+<text x="292" y="111.11" text-anchor="middle" fill="#97bafc" font-size="13" font-weight="500">Place order · refresh</text>
+</g>
+<g class="af-edge" data-id="desktop-&gt;gateway~0">
+<path class="af-path" d="M209.203 232.588L228 232.588L250 232.588Q264 232.588 264 218.588L264 205.412Q264 191.412 278 191.412L300 191.412L318.797 191.412" fill="none" stroke="#81abff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M309.5,196.21 L320,191.41 L309.5,186.61 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<path class="af-marker" d="M218.5,227.79 L208,232.59 L218.5,237.39 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="208.93" y="238.59" width="166.15" height="19" rx="9.5" fill="#191e27" stroke="#455982" stroke-width="1"/>
+<text x="292" y="251.99" text-anchor="middle" fill="#97bafc" font-size="13" font-weight="500">Place order · refresh</text>
+</g>
+<g class="af-edge" data-id="gateway-&gt;auth~0">
+<path class="af-path" d="M480 160.806L566 160.806Q572 160.806 572 154.806L572 46Q572 40 578 40L1310 40Q1316 40 1316 46L1316 141.194Q1316 147.194 1322 147.194L1390.797 147.194" fill="none" stroke="#81abff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M1381.5,151.99 L1392,147.19 L1381.5,142.39 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="878.29" y="30.5" width="101.8" height="19" rx="9.5" fill="#191e27" stroke="#455982" stroke-width="1"/>
+<text x="929.19" y="43.9" text-anchor="middle" fill="#97bafc" font-size="13" font-weight="500">Verify token</text>
+</g>
+<g class="af-edge" data-id="gateway-&gt;order~0">
+<path class="af-path" d="M480 172.806L582.797 172.806" fill="none" stroke="#81abff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M573.5,177.61 L584,172.81 L573.5,168.01 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="498.98" y="163.31" width="66.05" height="19" rx="9.5" fill="#191e27" stroke="#455982" stroke-width="1"/>
+<text x="532" y="176.71" text-anchor="middle" fill="#97bafc" font-size="13" font-weight="500">Forward</text>
+</g>
+<g class="af-edge" data-id="order-&gt;risk~0">
+<path class="af-path" d="M744 185.636L764 185.636L782 185.636Q796 185.636 796 199.636L796 202.364Q796 216.364 810 216.364L828 216.364L846.797 216.364" fill="none" stroke="#81abff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M837.5,221.16 L848,216.36 L837.5,211.56 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="727.1" y="222.36" width="101.8" height="19" rx="9.5" fill="#191e27" stroke="#455982" stroke-width="1"/>
+<text x="778" y="235.76" text-anchor="middle" fill="#97bafc" font-size="13" font-weight="500">Check limits</text>
+</g>
+<g class="af-edge" data-id="risk-&gt;redis~0">
+<path class="af-path" d="M1008 246.471L1028 246.471L1059.471 246.471Q1064 246.471 1064 251L1064 251Q1064 255.529 1068.529 255.529L1100 255.529L1118.797 255.529" fill="none" stroke="#81abff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M1109.5,260.33 L1120,255.53 L1109.5,250.73 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="1101.1" y="198.53" width="101.8" height="19" rx="9.5" fill="#191e27" stroke="#455982" stroke-width="1"/>
+<text x="1152" y="211.93" text-anchor="middle" fill="#97bafc" font-size="13" font-weight="500">Read balance</text>
+</g>
+<g class="af-edge" data-id="order-&gt;rest~0">
+<path class="af-path" d="M744 176L1078 176Q1084 176 1084 182L1084 334Q1084 340 1090 340L1310 340Q1316 340 1316 334L1316 258.099Q1316 252.099 1322 252.099L1390.797 252.099" fill="none" stroke="#81abff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M1381.5,256.9 L1392,252.1 L1381.5,247.3 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="1093.1" y="330.5" width="101.8" height="19" rx="9.5" fill="#191e27" stroke="#455982" stroke-width="1"/>
+<text x="1144" y="343.9" text-anchor="middle" fill="#97bafc" font-size="13" font-weight="500">Market order</text>
+</g>
+<g class="af-edge" data-id="order-&gt;pg~0">
+<path class="af-path" d="M744 159.612L764 159.612L926.388 159.612Q932 159.612 932 154L932 154Q932 148.388 937.612 148.388L1100 148.388L1118.797 148.388" fill="none" stroke="#81abff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M1109.5,153.19 L1120,148.39 L1109.5,143.59 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="902.55" y="144.5" width="58.9" height="19" rx="9.5" fill="#191e27" stroke="#455982" stroke-width="1"/>
+<text x="932" y="157.9" text-anchor="middle" fill="#97bafc" font-size="13" font-weight="500">Record</text>
+</g>
+<g class="af-edge" data-id="ws-&gt;sync~0">
+<path class="af-path" d="M1392 371.663L1372 371.663L1082 371.663Q1068 371.663 1068 357.663L1068 334.337Q1068 320.337 1054 320.337L764 320.337L744.902 320.337" fill="none" stroke="#808995" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path class="af-marker" d="M754.5,315.54 L744,320.34 L754.5,325.14 Z" fill="#808995" stroke="#808995" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="1074.25" y="362.16" width="87.5" height="19" rx="9.5" fill="#191e27" stroke="#444b55" stroke-width="1"/>
+<text x="1118" y="375.56" text-anchor="middle" fill="#969faa" font-size="13" font-weight="500">Fill event</text>
+</g>
+<g class="af-edge" data-id="sync-&gt;redis~0">
+<path class="af-path" d="M744 306.239L1014 306.239Q1020 306.239 1020 300.239L1020 275.761Q1020 269.761 1026 269.761L1119.098 269.761" fill="none" stroke="#808995" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path class="af-marker" d="M1109.5,274.56 L1120,269.76 L1109.5,264.96 Z" fill="#808995" stroke="#808995" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="920.79" y="296.74" width="58.9" height="19" rx="9.5" fill="#191e27" stroke="#444b55" stroke-width="1"/>
+<text x="950.24" y="310.14" text-anchor="middle" fill="#969faa" font-size="13" font-weight="500">Update</text>
+</g>
+<g class="af-edge" data-id="sync-&gt;pg~0">
+<path class="af-path" d="M744 288.925L830 288.925Q836 288.925 836 282.925L836 171.901Q836 165.901 842 165.901L1119.098 165.901" fill="none" stroke="#808995" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path class="af-marker" d="M1109.5,170.7 L1120,165.9 L1109.5,161.1 Z" fill="#808995" stroke="#808995" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="799.4" y="177.91" width="73.2" height="19" rx="9.5" fill="#191e27" stroke="#444b55" stroke-width="1"/>
+<text x="836" y="191.31" text-anchor="middle" fill="#969faa" font-size="13" font-weight="500">Log fill</text>
+</g>
+<g class="af-edge" data-id="sync-&gt;tg~0">
+<path class="af-path" d="M744 332.337L1042 332.337Q1056 332.337 1056 346.337L1056 462.178Q1056 476.178 1070 476.178L1391.098 476.178" fill="none" stroke="#808995" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path class="af-marker" d="M1381.5,480.98 L1392,476.18 L1381.5,471.38 Z" fill="#808995" stroke="#808995" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="1005.1" y="394.76" width="101.8" height="19" rx="9.5" fill="#191e27" stroke="#444b55" stroke-width="1"/>
+<text x="1056" y="408.16" text-anchor="middle" fill="#969faa" font-size="13" font-weight="500">Fill message</text>
+</g>
+<g class="af-edge" data-id="sync-&gt;gateway~0">
+<path class="af-path" d="M591.053 272L591.053 252L591.053 245Q591.053 238 584.053 238L479.947 238Q472.947 238 472.947 231L472.947 224L472.947 204.902" fill="none" stroke="#808995" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path class="af-marker" d="M477.75,214.5 L472.95,204 L468.15,214.5 Z" fill="#808995" stroke="#808995" stroke-width="1" stroke-linejoin="round"/>
+<rect class="af-edge-label-bg" x="491.83" y="228.5" width="80.35" height="19" rx="9.5" fill="#191e27" stroke="#444b55" stroke-width="1"/>
+<text x="532" y="241.9" text-anchor="middle" fill="#969faa" font-size="13" font-weight="500">Live push</text>
+</g>
+</g>
+</g>
+</svg>"
+`;
+
+exports[`golden SVG of dark mode > fixtures/platform.arch.yaml, view caption-view 1`] = `
+"<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 170 2332 656" width="2332" height="656" font-family="Inter, Pretendard, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Malgun Gothic&quot;, &quot;Apple SD Gothic Neo&quot;, sans-serif" font-size="13">
+<defs>
+<filter id="af-shadow-resting" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+<feGaussianBlur in="SourceAlpha" stdDeviation="2.7"/>
+<feOffset dx="0" dy="2" result="blur"/>
+<feFlood flood-color="rgb(0,0,0)" flood-opacity="0.45"/>
+<feComposite in2="blur" operator="in" result="shadow"/>
+<feMerge>
+<feMergeNode in="shadow"/>
+<feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<linearGradient id="af-sheen" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#ffffff" stop-opacity="0.085"/>
+<stop offset="0.65" stop-color="#ffffff" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<rect class="af-bg" x="16" y="170" width="2332" height="656" fill="#0d1117"/>
+<g class="af-viewport">
+<g class="af-nodes">
+<g class="af-node" data-id="user" opacity="0.3">
+<rect class="af-box" x="40" y="470" width="160" height="84" rx="9" fill="#0d1117" stroke="#687280" stroke-width="1.25" stroke-dasharray="6 5"/>
+<image class="af-icon" data-icon="user" x="48" y="478" width="18" height="18" href="data:image/svg+xml;base64,…"/>
+<text x="120" y="516.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">User</text>
+</g>
+<g class="af-node" data-id="waf" opacity="0.3">
+<rect class="af-box" x="210" y="470" width="160" height="84" rx="9" fill="#0d1117" stroke="#687280" stroke-width="1.25" stroke-dasharray="6 5"/>
+<g class="af-icon" data-icon="waf">
+<rect x="218" y="478" width="18" height="18" rx="3" fill="#283241" stroke="#4a566a" stroke-width="0.5"/>
+<text x="227" y="490" text-anchor="middle" font-size="9" fill="#c5cedb">WA</text>
+</g>
+<text x="290" y="510.05" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">WAF</text>
+<text x="290" y="525.65" text-anchor="middle" fill="#9ea4ad" font-size="11">Edge firewall</text>
+</g>
+<g class="af-node" data-id="cloud">
+<rect class="af-box" x="474" y="222" width="1850" height="580" rx="10" fill="rgba(19,25,33,0.42)" stroke="none" stroke-width="1.5"/>
+<text x="474" y="216" text-anchor="start" fill="#a1a7af" font-size="13" font-weight="600">AWS production</text>
+</g>
+<g class="af-node" data-id="app-server">
+<rect class="af-box" x="498" y="280" width="1178" height="404" rx="10" fill="rgba(40,27,13,0.66)" stroke="#faab3f" stroke-width="1.5"/>
+<path class="af-header" d="M498.75 290A9.25 9.25 0 0 1 508 280.75H1666A9.25 9.25 0 0 1 1675.25 290V308H498.75Z" fill="#513103"/>
+<text x="508" y="298.55" text-anchor="start" fill="#f9d3a9" font-size="13" font-weight="600">App server (EC2)</text>
+</g>
+<g class="af-node" data-id="nginx" opacity="0.3">
+<rect class="af-box" x="802" y="352" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="802" y="352" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="nginx" x="810" y="360" width="18" height="18" href="data:image/svg+xml;base64,…"/>
+<text x="882" y="392.05" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">nginx</text>
+<text x="882" y="407.65" text-anchor="middle" fill="#9ea4ad" font-size="11">Reverse proxy</text>
+</g>
+<g class="af-node" data-id="svcs">
+<rect class="af-ring-halo" x="637" y="497" width="754" height="166" rx="13" fill="none" stroke="#6cb0ff" stroke-width="7" stroke-opacity="0.2"/>
+<rect class="af-ring" x="637" y="497" width="754" height="166" rx="13" fill="none" stroke="#6cb0ff" stroke-width="2"/>
+<rect class="af-box" x="640" y="500" width="748" height="160" rx="10" fill="rgba(19,25,33,0.42)" stroke="none" stroke-width="2.5"/>
+<text x="650" y="518.55" text-anchor="start" fill="#a1a7af" font-size="13" font-weight="600">Services (signed-in session)</text>
+</g>
+<g class="af-node" data-id="series" opacity="0.3">
+<rect class="af-box" x="664" y="552" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="664" y="552" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="docker" x="672" y="560" width="18" height="18" href="data:image/svg+xml;base64,…"/>
+<text x="744" y="598.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">series web</text>
+</g>
+<g class="af-node" data-id="channels" opacity="0.3">
+<rect class="af-box" x="844" y="552" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="844" y="552" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="docker" x="852" y="560" width="18" height="18" href="data:image/svg+xml;base64,…"/>
+<text x="924" y="598.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">channels</text>
+</g>
+<g class="af-node" data-id="wishlist" opacity="0.3">
+<rect class="af-box" x="1024" y="552" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="1024" y="552" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="docker" x="1032" y="560" width="18" height="18" href="data:image/svg+xml;base64,…"/>
+<text x="1104" y="598.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">wishlist</text>
+</g>
+<g class="af-node" data-id="clips" opacity="0.3">
+<rect class="af-box" x="1204" y="552" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="1204" y="552" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="docker" x="1212" y="560" width="18" height="18" href="data:image/svg+xml;base64,…"/>
+<text x="1284" y="598.55" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">clips</text>
+</g>
+<g class="af-node" data-id="signin" opacity="0.3">
+<rect class="af-box" x="1492" y="332" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="1.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="1492" y="332" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="docker" x="1500" y="340" width="18" height="18" href="data:image/svg+xml;base64,…"/>
+<text x="1572" y="372.05" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">signin</text>
+<text x="1572" y="387.65" text-anchor="middle" fill="#9ea4ad" font-size="11">Sign-in · plan check</text>
+<text x="1572" y="410" text-anchor="middle" fill="#9ea4ad" font-size="10">/auth/session</text>
+</g>
+<g class="af-node" data-id="encoder-host">
+<rect class="af-box" x="1780" y="415" width="208" height="160" rx="10" fill="rgba(40,27,13,0.66)" stroke="#faab3f" stroke-width="1.5"/>
+<path class="af-header" d="M1780.75 425A9.25 9.25 0 0 1 1790 415.75H1978A9.25 9.25 0 0 1 1987.25 425V443H1780.75Z" fill="#513103"/>
+<text x="1790" y="433.55" text-anchor="start" fill="#f9d3a9" font-size="13" font-weight="600">encoder-1 (EC2)</text>
+</g>
+<g class="af-node" data-id="encoder">
+<rect class="af-ring-halo" x="1801" y="464" width="166" height="90" rx="12" fill="none" stroke="#6cb0ff" stroke-width="7" stroke-opacity="0.2"/>
+<rect class="af-ring" x="1801" y="464" width="166" height="90" rx="12" fill="none" stroke="#6cb0ff" stroke-width="2"/>
+<rect class="af-box" x="1804" y="467" width="160" height="84" rx="9" fill="#272d36" stroke="#687280" stroke-width="2.25" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="1804" y="467" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="docker" x="1812" y="475" width="18" height="18" href="data:image/svg+xml;base64,…"/>
+<text x="1884" y="507.05" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">encoder</text>
+<text x="1884" y="522.65" text-anchor="middle" fill="#9ea4ad" font-size="11">Encoder (FFmpeg)</text>
+</g>
+<g class="af-node" data-id="rds" opacity="0.3">
+<rect class="af-box" x="2092" y="246" width="160" height="84" rx="9" fill="#352a20" stroke="#fba953" stroke-width="1.5" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="2092" y="246" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="aws/rds" x="2100" y="254" width="18" height="18" href="data:image/png;base64,…"/>
+<text x="2172" y="286.05" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">PostgreSQL</text>
+<text x="2172" y="301.65" text-anchor="middle" fill="#9ea4ad" font-size="11">Amazon RDS</text>
+</g>
+<g class="af-node" data-id="live-captions">
+<rect class="af-box" x="2092" y="394" width="208" height="384" rx="10" fill="rgba(19,25,33,0.42)" stroke="none" stroke-width="1.5"/>
+<text x="2102" y="412.55" text-anchor="start" fill="#a1a7af" font-size="13" font-weight="600" textLength="188" lengthAdjust="spacingAndGlyphs">Live captions (AWS managed)</text>
+</g>
+<g class="af-node" data-id="apigw">
+<rect class="af-ring-halo" x="2113" y="443" width="166" height="90" rx="12" fill="none" stroke="#6cb0ff" stroke-width="7" stroke-opacity="0.2"/>
+<rect class="af-ring" x="2113" y="443" width="166" height="90" rx="12" fill="none" stroke="#6cb0ff" stroke-width="2"/>
+<rect class="af-box" x="2116" y="446" width="160" height="84" rx="9" fill="#352a20" stroke="#fba953" stroke-width="2.5" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="2116" y="446" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="aws/apigw" x="2124" y="454" width="18" height="18" href="data:image/png;base64,…"/>
+<text x="2196" y="486.05" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">API Gateway</text>
+<text x="2196" y="501.65" text-anchor="middle" fill="#9ea4ad" font-size="11">API key · quota</text>
+</g>
+<g class="af-node" data-id="lambda">
+<rect class="af-ring-halo" x="2113" y="555" width="166" height="90" rx="12" fill="none" stroke="#6cb0ff" stroke-width="7" stroke-opacity="0.2"/>
+<rect class="af-ring" x="2113" y="555" width="166" height="90" rx="12" fill="none" stroke="#6cb0ff" stroke-width="2"/>
+<rect class="af-box" x="2116" y="558" width="160" height="84" rx="9" fill="#352a20" stroke="#fba953" stroke-width="2.5" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="2116" y="558" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<image class="af-icon" data-icon="aws/lambda" x="2124" y="566" width="18" height="18" href="data:image/png;base64,…"/>
+<text x="2196" y="598.05" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Lambda</text>
+<text x="2196" y="613.65" text-anchor="middle" fill="#9ea4ad" font-size="11">Caption job</text>
+</g>
+<g class="af-node" data-id="caption">
+<rect class="af-ring-halo" x="2113" y="667" width="166" height="90" rx="12" fill="none" stroke="#6cb0ff" stroke-width="7" stroke-opacity="0.2"/>
+<rect class="af-ring" x="2113" y="667" width="166" height="90" rx="12" fill="none" stroke="#6cb0ff" stroke-width="2"/>
+<rect class="af-box" x="2116" y="670" width="160" height="84" rx="9" fill="#352a20" stroke="#fba953" stroke-width="2.5" filter="url(#af-shadow-resting)"/>
+<rect class="af-sheen" x="2116" y="670" width="160" height="84" rx="9" fill="url(#af-sheen)"/>
+<g class="af-icon" data-icon="caption">
+<rect x="2124" y="678" width="18" height="18" rx="3" fill="#283241" stroke="#4a566a" stroke-width="0.5"/>
+<text x="2133" y="690" text-anchor="middle" font-size="9" fill="#c5cedb">CA</text>
+</g>
+<text x="2196" y="710.05" text-anchor="middle" fill="#dee5ee" font-size="13" font-weight="600">Transcribe</text>
+<text x="2196" y="725.65" text-anchor="middle" fill="#9ea4ad" font-size="11">Speech to text</text>
+</g>
+</g>
+<g class="af-edges">
+<g class="af-edge" data-id="user-&gt;waf~0" opacity="0.3">
+<path class="af-path" d="M200 512L209.098 512" fill="none" stroke="#65d4c6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M199.5,516.8 L210,512 L199.5,507.2 Z" fill="#65d4c6" stroke="#65d4c6" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="waf-&gt;signin~0" opacity="0.3">
+<path class="af-path" d="M370 503.388L622 503.388Q628 503.388 628 497.388L628 454Q628 448 634 448L1394 448Q1400 448 1400 442L1400 388.612Q1400 382.612 1406 382.612L1491.098 382.612" fill="none" stroke="#65d4c6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M1481.5,387.41 L1492,382.61 L1481.5,377.81 Z" fill="#65d4c6" stroke="#65d4c6" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="signin-&gt;svcs~0" opacity="0.3">
+<path class="af-path" d="M1492 403.534L1472 403.534L1244.699 403.534Q1230.699 403.534 1230.699 417.534L1230.699 480L1230.699 499.098" fill="none" stroke="#65d4c6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M1225.9,489.5 L1230.7,500 L1235.5,489.5 Z" fill="#65d4c6" stroke="#65d4c6" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="nginx-&gt;svcs~0" opacity="0.3">
+<path class="af-path" d="M911.806 436L911.806 456L911.806 462Q911.806 468 917.806 468L951.226 468Q957.226 468 957.226 474L957.226 480L957.226 499.098" fill="none" stroke="#78818e" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M952.43,489.5 L957.23,500 L962.03,489.5 Z" fill="#78818e" stroke="#78818e" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="nginx-&gt;signin~0" opacity="0.3">
+<path class="af-path" d="M962 391.681L1216.465 391.681Q1227 391.681 1227 381.146L1227 381.146Q1227 370.612 1237.535 370.612L1491.098 370.612" fill="none" stroke="#78818e" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M1481.5,375.41 L1492,370.61 L1481.5,365.81 Z" fill="#78818e" stroke="#78818e" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="nginx-&gt;encoder~0" opacity="0.3">
+<path class="af-path" d="M962 415.534L1369 415.534Q1383 415.534 1383 429.534L1383 474Q1383 488 1397 488L1803.098 488" fill="none" stroke="#78818e" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M1793.5,492.8 L1804,488 L1793.5,483.2 Z" fill="#78818e" stroke="#78818e" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="svcs-&gt;signin~0" opacity="0.3">
+<path class="af-path" d="M1014 500L1014 480L1014 475.25Q1014 470.5 1018.75 470.5L1567.25 470.5Q1572 470.5 1572 465.75L1572 461L1572 441L1572 416.902" fill="none" stroke="#f38a7a" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path class="af-marker" d="M1576.8,426.5 L1572,416 L1567.2,426.5 Z" fill="#f38a7a" stroke="#f38a7a" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="encoder-&gt;signin~0" opacity="0.3">
+<path class="af-path" d="M1884 467L1884 455L1884 454.5Q1884 454 1883.5 454L1572.5 454Q1572 454 1572 453.5L1572 453L1572 441L1572 416.902" fill="none" stroke="#f38a7a" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<path class="af-marker" d="M1576.8,426.5 L1572,416 L1567.2,426.5 Z" fill="#f38a7a" stroke="#f38a7a" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="svcs-&gt;rds~0" opacity="0.3">
+<path class="af-path" d="M1388 509.592L1762 509.592Q1768 509.592 1768 503.592L1768 388Q1768 382 1774 382L2166 382Q2172 382 2172 376L2172 362L2172 330.902" fill="none" stroke="#81abff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M2176.8,340.5 L2172,330 L2167.2,340.5 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="encoder-&gt;rds~0" opacity="0.3">
+<path class="af-path" d="M1964 468.167L2074 468.167Q2080 468.167 2080 462.167L2080 388Q2080 382 2086 382L2166 382Q2172 382 2172 376L2172 362L2172 330.902" fill="none" stroke="#81abff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M2176.8,340.5 L2172,330 L2167.2,340.5 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="svcs-&gt;apigw~0">
+<path class="af-path" d="M1388 550.89L1762 550.89Q1768 550.89 1768 556.89L1768 581Q1768 587 1774 587L2074 587Q2080 587 2080 581L2080 500.227Q2080 494.227 2086 494.227L2113.294 494.227" fill="none" stroke="#af9bf6" stroke-width="3.25" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M2105.5,499.03 L2116,494.23 L2105.5,489.43 Z" fill="#af9bf6" stroke="#af9bf6" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="encoder-&gt;apigw~0">
+<path class="af-path" d="M1964 503.615L2029.306 503.615Q2040 503.615 2040 492.921L2040 492.921Q2040 482.227 2050.694 482.227L2113.294 482.227" fill="none" stroke="#af9bf6" stroke-width="3.25" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M2105.5,487.03 L2116,482.23 L2105.5,477.43 Z" fill="#af9bf6" stroke="#af9bf6" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="apigw-&gt;lambda~0">
+<path class="af-path" d="M2196 530L2196 555.294" fill="none" stroke="#af9bf6" stroke-width="3.25" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M2191.2,547.5 L2196,558 L2200.8,547.5 Z" fill="#af9bf6" stroke="#af9bf6" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<g class="af-edge" data-id="lambda-&gt;caption~0">
+<path class="af-path" d="M2196 642L2196 667.294" fill="none" stroke="#af9bf6" stroke-width="3.25" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="af-marker" d="M2191.2,659.5 L2196,670 L2200.8,659.5 Z" fill="#af9bf6" stroke="#af9bf6" stroke-width="1" stroke-linejoin="round"/>
+</g>
+</g>
+</g>
+</svg>"
+`;

@@ -1,4 +1,4 @@
-import type { Defaults, KindDef, VariantDef, ThemeDef } from "./types.js";
+import type { Defaults, KindDef, ResolvedTheme, VariantDef } from "./types.js";
 import { LIGHT } from "./tokens.js";
 
 /** [R3] Node/view id pattern */
@@ -24,7 +24,8 @@ export const ID_RE = /^[a-z][a-z0-9_-]{0,63}$/;
  * > deprecation cycle because it is a document field (same procedure as #83). This time only the
  * > value was corrected, and the rename went to the backlog.
  */
-export const DEFAULT_THEME: Required<ThemeDef> = {
+export const DEFAULT_THEME: ResolvedTheme = {
+  mode: "light",
   background: LIGHT.surface.canvas,
   font: LIGHT.font.ui,
   fontSize: 13,
@@ -118,7 +119,7 @@ export const CUSTOM_OUTLINE_WIDTH = 1.5;
  * `shadow: false` on everything that is ground or recedes: it matters when a leaf uses the variant, such
  * as a container that has no children yet.
  */
-export function builtinVariants(theme: Pick<Required<ThemeDef>, "background">): Record<string, VariantDef> {
+export function builtinVariants(theme: Pick<ResolvedTheme, "background">): Record<string, VariantDef> {
   return {
     default: {},
     container: { fill: "rgba(255,255,255,0.66)", stroke: CONTAINER_OUTLINE.stroke, shadow: false },
