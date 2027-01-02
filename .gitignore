@@ -8,6 +8,11 @@ build/
 out/
 *.tsbuildinfo
 
+# copied into the npm package by packages/archflow/build.mjs
+packages/archflow/LICENSE
+packages/archflow/THIRD_PARTY_NOTICES.md
+packages/archflow/licenses/
+
 # test / coverage
 coverage/
 .vitest/

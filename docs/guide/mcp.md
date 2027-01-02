@@ -1,10 +1,10 @@
 ---
 tags: [project/archflow, category/guide, type/manual, feature/ai-bridge, feature/ai-bridge/feedback-loop]
 created: 2026-12-06
-updated: 2027-01-01
+updated: 2027-01-02
 status: active
 type: guide
-summary: How to use the archflow MCP server (@archflow/mcp): the four tools diagram_read, render, write and patch, registering with Claude Code and Claude Desktop, and the cases the coordinate guard rejects
+summary: How to use the archflow MCP server (@anitoy/archflow on npm): the four tools diagram_read, render, write and patch, registering with Claude Code and Claude Desktop, and the cases the coordinate guard rejects
 ---
 
 # archflow MCP server
@@ -88,14 +88,15 @@ The server `instructions` summarize the editing loop, the ban on coordinates and
 
 ## 2. Registration
 
+The server is part of the npm package `@anitoy/archflow` and talks over stdio. `archflow mcp` and `archflow-mcp` start the same server.
+
 ### Claude Code
 
 ```bash
-claude mcp add --scope user archflow -- /path/to/archflow/bin/archflow-mcp
+claude mcp add --scope user archflow -- npx -y @anitoy/archflow mcp
 ```
 
-`bin/archflow-mcp` finds the repository from its own real path and starts `packages/mcp/src/server.ts` with `node_modules/.bin/tsx`. You can run it from any directory.
-To start it directly from the repository, run `npx tsx packages/mcp/src/server.ts` (stdout is reserved for JSON-RPC).
+After `npm i -g @anitoy/archflow`, the command can be `archflow-mcp` instead of `npx -y @anitoy/archflow mcp`.
 
 ### Claude Desktop
 
@@ -105,14 +106,25 @@ To start it directly from the repository, run `npx tsx packages/mcp/src/server.t
 {
   "mcpServers": {
     "archflow": {
-      "command": "/path/to/archflow/bin/archflow-mcp",
-      "args": []
+      "command": "npx",
+      "args": ["-y", "@anitoy/archflow", "mcp"]
     }
   }
 }
 ```
 
 Save, then restart Claude Desktop.
+
+### From a clone of the repository
+
+To run the server from source, register `bin/archflow-mcp` instead:
+
+```bash
+claude mcp add --scope user archflow -- /path/to/archflow/bin/archflow-mcp
+```
+
+`bin/archflow-mcp` finds the repository from its own real path and starts `packages/mcp/src/server.ts` with `node_modules/.bin/tsx`. You can run it from any directory.
+To start it directly from the repository, run `npx tsx packages/mcp/src/server.ts` (stdout is reserved for JSON-RPC).
 
 > [!tip] If the image does not show up
 > `diagram_render` returns the PNG as `image` content. The scale (2x by default) is reduced so that the long side does not exceed 2400px.

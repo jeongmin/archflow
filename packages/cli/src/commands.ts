@@ -88,13 +88,19 @@ function table(rows: readonly (readonly [string, string])[]): string {
   return rows.map(([left, right]) => `  ${left.padEnd(width)}  ${right}`).join("\n");
 }
 
-export function helpText(command?: CommandSpec): string {
+/** A command that the program around the CLI adds and runs itself (`mcp` in the published package). */
+export interface HostCommand {
+  name: string;
+  summary: string;
+}
+
+export function helpText(command?: CommandSpec, host: readonly HostCommand[] = []): string {
   if (!command) {
     return [
       "Usage: archflow <command> <file> [flags]",
       "",
       "Commands:",
-      table(COMMANDS.map((c) => [c.name, c.summary])),
+      table([...COMMANDS, ...host].map((c) => [c.name, c.summary])),
       "",
       "Help of a command: archflow <command> --help",
       "Version:           archflow --version",
@@ -126,7 +132,7 @@ export type Parsed =
 
 const isHelp = (a: string | undefined): boolean => a === "--help" || a === "-h";
 
-export function parseArgs(argv: readonly string[]): Parsed {
+export function parseArgs(argv: readonly string[], host: readonly HostCommand[] = []): Parsed {
   const [name, ...rest] = argv;
   const find = (n: string | undefined) => COMMANDS.find((c) => c.name === n);
   if (isHelp(name) || name === "help") {
@@ -137,7 +143,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
   const command = find(name);
   if (!command) {
     const unknown = name === undefined ? "" : `Unknown command "${name}"\n`;
-    return { kind: "error", message: `${unknown}Commands: ${COMMANDS.map((c) => c.name).join(" | ")} (see archflow --help)` };
+    return { kind: "error", message: `${unknown}Commands: ${[...COMMANDS, ...host].map((c) => c.name).join(" | ")} (see archflow --help)` };
   }
   if (rest.some(isHelp)) return { kind: "help", command };
 

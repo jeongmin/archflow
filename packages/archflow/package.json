@@ -1,0 +1,43 @@
+{
+  "name": "@anitoy/archflow",
+  "version": "0.1.0",
+  "description": "Diagrams from YAML that lay themselves out: write only the relationships. CLI and MCP server for people and AI agents.",
+  "keywords": ["diagram", "architecture-diagram", "flowchart", "yaml", "diagram-as-code", "auto-layout", "cli", "mcp", "model-context-protocol", "ai-agents"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeongmin/archflow.git",
+    "directory": "packages/archflow"
+  },
+  "homepage": "https://github.com/jeongmin/archflow#readme",
+  "bugs": "https://github.com/jeongmin/archflow/issues",
+  "type": "module",
+  "bin": {
+    "archflow": "dist/archflow.js",
+    "archflow-mcp": "dist/archflow-mcp.js"
+  },
+  "files": [
+    "dist",
+    "licenses",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "@xyflow/system": "^0.0.79",
+    "ajv": "^8.17.1",
+    "elkjs": "^0.12.0",
+    "yaml": "^2.9.0",
+    "zod": "^4.6.7"
+  }
+}

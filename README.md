@@ -83,29 +83,18 @@ Views change what you see, not the diagram's structure. You can build an overvie
 
 ## Getting started
 
-You need Node.js 20 or later. The editor opens and saves local files directly, which requires a Chromium-based browser such as Chrome or Edge.
-
-```bash
-git clone https://github.com/jeongmin/archflow.git
-cd archflow
-npm install
-```
-
-### Editor
-
-Start the dev server, then open the address shown in the terminal (`http://localhost:5173` by default) in Chrome or Edge. Click `Open file` in the top bar to open an `.arch.yaml` file, and press `Mod+S` to save. `Mod` is Cmd on macOS and Ctrl elsewhere.
-
-```bash
-npm run dev
-```
+You need Node.js 20 or later.
 
 ### CLI
 
-Link `bin/archflow` into a directory on your PATH to run it from anywhere. Inside the repository, `npm run cli --` runs the same commands.
+The CLI and the MCP server are on npm as [`@anitoy/archflow`](https://www.npmjs.com/package/@anitoy/archflow), so you do not need to clone anything.
 
 ```bash
-ln -s "$PWD/bin/archflow" ~/.local/bin/archflow
+npx @anitoy/archflow check my.arch.yaml      # run without installing
+npm i -g @anitoy/archflow                    # or install the archflow and archflow-mcp commands
+```
 
+```bash
 archflow check  my.arch.yaml --json --png out.png              # validate, lay out, diagnose, render PNG
 archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work; --no-motion for stills; --theme dark|light)
 archflow fmt    my.arch.yaml --write                           # format, keeping comments
@@ -121,10 +110,30 @@ An unknown flag or view is an error rather than ignored, and a diagnostic that r
 Register the server with Claude Code:
 
 ```bash
-claude mcp add --scope user archflow -- "$PWD/bin/archflow-mcp"
+claude mcp add --scope user archflow -- npx -y @anitoy/archflow mcp
 ```
 
 This adds four tools: `diagram_read`, `diagram_render` (diagnostics and PNG), `diagram_write` (whole document), and `diagram_patch` (partial edits). Both write tools return the diagnostics of the result, so `diagram_render` is needed only to look at the picture. See [`docs/guide/mcp.md`](docs/guide/mcp.md) for Claude Desktop setup and details on each tool.
+
+### Editor and development
+
+The editor is not part of the npm package; run it from a clone. It opens and saves local files directly, which requires a Chromium-based browser such as Chrome or Edge.
+
+```bash
+git clone https://github.com/jeongmin/archflow.git
+cd archflow
+npm install
+npm run dev
+```
+
+Open the address shown in the terminal (`http://localhost:5173` by default) in Chrome or Edge. Click `Open file` in the top bar to open an `.arch.yaml` file, and press `Mod+S` to save. `Mod` is Cmd on macOS and Ctrl elsewhere.
+
+In a clone, `npm run cli --` runs the CLI from source. To use your clone as the `archflow` command, link `bin/archflow` into a directory on your PATH, and register `bin/archflow-mcp` as the MCP server:
+
+```bash
+ln -s "$PWD/bin/archflow" ~/.local/bin/archflow
+claude mcp add --scope user archflow -- "$PWD/bin/archflow-mcp"
+```
 
 ## The smallest useful document
 
@@ -180,12 +189,13 @@ Each diagnostic comes with a hint and a path to the relevant part of the documen
 
 ## Development
 
-Archflow is an npm workspaces monorepo. The engine (`core`, `io`, `layout`, `routing`, `scene`, and `export` under `packages/`) is tested without a browser. The editor is in `apps/studio`, the CLI in `packages/cli`, and the MCP server in `packages/mcp`.
+Archflow is an npm workspaces monorepo. The engine (`core`, `io`, `layout`, `routing`, `scene`, and `export` under `packages/`) is tested without a browser. The editor is in `apps/studio`, the CLI in `packages/cli`, and the MCP server in `packages/mcp`. `packages/archflow` bundles the last two into the npm package.
 
 ```bash
 npm run verify          # type check, unit tests, contract checks
 npm run verify:build    # build the editor
 npm run eval:corpus     # compare diagnostic counts for the example diagrams against the baseline
+npm run verify:pack     # pack the npm package, install it elsewhere and run it (needs the network)
 ```
 
 If you change the layout engine, run `npm run eval:corpus` to make sure crossings and overlaps have not increased.

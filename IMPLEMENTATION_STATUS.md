@@ -2517,3 +2517,24 @@ Agents write a diagram, check it and fix it in a loop, and parts of that loop ga
 | Tests | `cli/src/usability.test.ts`, `mcp/src/tools.test.ts` | |
 
 Writing `fixtures/platform.arch.yaml` through the tool took a median of 4 ms before and now takes about 40 ms (the layout); the first call of a process also starts the layout engine.
+
+## 2027-01-02 — One npm package: `@anitoy/archflow`
+
+The CLI and the MCP server could only be used from a clone: every workspace package is private, the commands were TypeScript run with `tsx`, and the server read its resources from the repository root. `packages/archflow` is now one publishable package that holds both. Nothing has been published yet.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Build | `packages/archflow/build.mjs` | esbuild bundles the internal packages into ESM for Node 20. Third-party packages stay in `dependencies`; the build fails when that list and the imports of the bundle differ |
+| Commands | `packages/archflow/src/archflow.ts` | `archflow`, `archflow-mcp`, and `archflow mcp` so that `npx -y @anitoy/archflow mcp` registers the server. The dispatch is here because the MCP package depends on the CLI package |
+| CLI entry | `packages/cli/src/run.ts` | `runCli`, shared by `cli.ts` (source) and the package. The package adds `mcp` to the help |
+| Version and documents | `packages/cli/src/release.ts` | The version is that of `packages/archflow/package.json` in both modes. The three MCP resources are copied to `dist/docs/` |
+| Notices | `THIRD_PARTY_NOTICES.md`, `licenses/aws-icons-LICENSE` | The bundle carries the icons. Both are copied in by the build |
+| Check | `tooling/verify-pack.mjs` (`npm run verify:pack`) | Packs, installs into a temporary directory and runs the commands and both ways to start the server. SVG output must be byte-identical to the export from source. Needs the network, so it is not part of `verify` |
+
+The editor is not in the package. A change to `AGENTS.md`, `docs/guide/yaml.md` or the schema reaches users of the package with the next release.
+
+### Releasing a new version
+
+1. Set `version` in `packages/archflow/package.json`, then run `npm install` so that `package-lock.json` follows.
+2. `npm run verify` and `npm run verify:pack`.
+3. `cd packages/archflow && npm publish` (`prepack` builds again, and `publishConfig` makes the scoped package public).

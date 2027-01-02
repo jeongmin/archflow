@@ -83,25 +83,16 @@ views:
 
 ## 시작하기
 
-Node.js 20 이상이 필요합니다. 에디터는 로컬 파일을 직접 열고 저장하기 위해 Chromium 계열 브라우저(Chrome, Edge)에서 동작합니다.
+Node.js 20 이상이 필요합니다.
+
+**CLI.** CLI와 MCP 서버는 npm에 [`@anitoy/archflow`](https://www.npmjs.com/package/@anitoy/archflow)로 올라가 있어 저장소를 받지 않아도 됩니다.
 
 ```bash
-git clone https://github.com/jeongmin/archflow.git
-cd archflow
-npm install
+npx @anitoy/archflow check my.arch.yaml      # 설치하지 않고 실행
+npm i -g @anitoy/archflow                    # 또는 archflow, archflow-mcp 명령을 설치
 ```
 
-**에디터.** 아래 명령으로 띄운 뒤, 터미널에 뜨는 주소(기본 `http://localhost:5173`)를 Chrome이나 Edge 창에서 엽니다. 상단의 `Open file`로 내 `.arch.yaml`을 열고 `Mod+S`로 저장합니다.
-
 ```bash
-npm run dev
-```
-
-**CLI.** `bin/archflow`를 PATH에 링크하면 어디서나 `archflow`로 실행합니다. 저장소 안에서는 `npm run cli --`로도 같은 명령을 씁니다.
-
-```bash
-ln -s "$PWD/bin/archflow" ~/.local/bin/archflow
-
 archflow check  my.arch.yaml --json --png out.png              # 검증 + 자동 배치 + 진단 + PNG
 archflow export my.arch.yaml --svg out.svg --html out.html     # 내보내기 (--png, --view 도 가능, 정지 화면은 --no-motion, 밝기 전환은 --theme dark|light)
 archflow fmt    my.arch.yaml --write                           # 주석을 보존하며 정리
@@ -115,6 +106,24 @@ archflow check --help                                          # 명령의 플�
 **AI 에이전트(MCP).** Claude Code에서는 아래 한 줄로 등록합니다. 읽기(`diagram_read`), 진단과 PNG(`diagram_render`), 전문 쓰기(`diagram_write`), 부분 편집(`diagram_patch`) 네 도구가 생깁니다. 쓰기 도구 둘은 결과의 진단까지 돌려주므로, `diagram_render`는 그림을 직접 볼 때 호출하면 됩니다. Claude 데스크톱 등록과 도구별 동작은 [`docs/guide/mcp.md`](docs/guide/mcp.md)에 있습니다.
 
 ```bash
+claude mcp add --scope user archflow -- npx -y @anitoy/archflow mcp
+```
+
+**에디터와 개발.** 에디터는 npm 패키지에 들어 있지 않으므로 저장소를 받아 실행합니다. 로컬 파일을 직접 열고 저장하기 위해 Chromium 계열 브라우저(Chrome, Edge)에서 동작합니다.
+
+```bash
+git clone https://github.com/jeongmin/archflow.git
+cd archflow
+npm install
+npm run dev
+```
+
+터미널에 뜨는 주소(기본 `http://localhost:5173`)를 Chrome이나 Edge 창에서 열고, 상단의 `Open file`로 내 `.arch.yaml`을 연 뒤 `Mod+S`로 저장합니다.
+
+받은 저장소에서는 `npm run cli --`가 소스의 CLI를 실행합니다. 이 저장소의 코드를 `archflow` 명령으로 쓰려면 `bin/archflow`를 PATH에 링크하고, MCP 서버로는 `bin/archflow-mcp`를 등록합니다.
+
+```bash
+ln -s "$PWD/bin/archflow" ~/.local/bin/archflow
 claude mcp add --scope user archflow -- "$PWD/bin/archflow-mcp"
 ```
 
@@ -178,6 +187,7 @@ npm workspaces 모노레포입니다. 엔진(`packages/core`, `io`, `layout`, `r
 npm run verify          # 타입 검사 + 단위 테스트 + 계약 검사
 npm run verify:build    # 에디터 빌드
 npm run eval:corpus     # 실제 다이어그램 모음의 진단 수를 기준선과 비교
+npm run verify:pack     # npm 패키지를 만들어 저장소 밖에 설치하고 실행 (네트워크 필요)
 ```
 
 레이아웃 엔진을 바꿀 때는 `npm run eval:corpus`로 교차·겹침 수가 늘지 않았는지 확인합니다.

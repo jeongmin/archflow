@@ -3,9 +3,9 @@
  * (spec ai-feedback-loop §6). The stdio entry point is `server.ts`. They are split so that tests
  * can create a server without starting it.
  */
-import * as fs from "node:fs";
-import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { readDoc, version } from "@archflow/cli";
+import type { DocFile } from "@archflow/cli";
 import {
   diagramPatch,
   diagramRead,
@@ -17,9 +17,6 @@ import {
   writeInput,
 } from "./tools.js";
 import type { DocPatchOp } from "@archflow/core";
-
-/** Repository root: this file is `packages/mcp/src/mcp.ts`. */
-const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 /**
  * Server instructions: a summary of AGENTS.md §0 (edit loop), §1 (no positions) and the EdgeString
@@ -64,7 +61,7 @@ An edge id is its explicit id, or from->to~n (the nth edge of the same pair, fro
 interface DocResource {
   name: string;
   uri: string;
-  rel: string;
+  rel: DocFile;
   mimeType: string;
   description: string;
 }
@@ -94,7 +91,7 @@ const RESOURCES: DocResource[] = [
 ];
 
 export function createServer(): McpServer {
-  const server = new McpServer({ name: "archflow", version: "0.0.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "archflow", version: version() }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     "diagram_read",
@@ -135,7 +132,7 @@ export function createServer(): McpServer {
 
   for (const r of RESOURCES) {
     server.registerResource(r.name, r.uri, { mimeType: r.mimeType, description: r.description }, async (uri) => ({
-      contents: [{ uri: uri.href, mimeType: r.mimeType, text: fs.readFileSync(`${REPO_ROOT}${r.rel}`, "utf8") }],
+      contents: [{ uri: uri.href, mimeType: r.mimeType, text: readDoc(r.rel) }],
     }));
   }
   return server;

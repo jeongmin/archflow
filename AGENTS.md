@@ -19,8 +19,8 @@ archflow check path/to/diagram.arch.yaml --json --png /tmp/diagram.png
 # 3) Repeat 1)~2) until errors (E) are 0 and the remaining W4xx are only intended ones
 ```
 
-- `archflow` runs from any directory (`bin/archflow`, linked into `~/.local/bin`). Inside the repository,
-  `npm run cli -- check …` does the same.
+- `archflow` comes from the npm package: `npm i -g @anitoy/archflow`, or `npx @anitoy/archflow check …` without
+  installing. In a clone of the Archflow repository, `npm run cli -- check …` runs the same CLI from source.
 - `--theme dark|light` on `check` and `export` (and `theme` on `diagram_render`) draws the other mode without editing
   the file. Without it the picture follows `theme.mode`.
 - `-` as the file reads stdin (`validate`, `check`, `export`, `fmt`). An unknown flag, an unknown `--view` or a
@@ -30,7 +30,8 @@ archflow check path/to/diagram.arch.yaml --json --png /tmp/diagram.png
 - For a quick syntax-only check, `archflow validate <file> [--json] [--strict]` (no layout, synchronous).
 - If the MCP server is connected, the loop is: edit with `diagram_write` or `diagram_patch`, read the diagnostics
   that come back with the result (validation and W4xx), and call `diagram_render` when you need to look at the
-  picture or check one view ([`docs/guide/mcp.md`](docs/guide/mcp.md)).
+  picture or check one view ([`docs/guide/mcp.md`](docs/guide/mcp.md)). `archflow mcp` (or `archflow-mcp`) starts
+  the server.
 
 Each diagnostic in the `--json` output is `{ code, severity, message, path, hint? }`. `path` is a
 JSON pointer path from the document root (array indices refer to **the source arrays**). The code list is in §6 below. **Fix W4xx by following
