@@ -509,3 +509,32 @@ describe("layoutFingerprint", () => {
     expect(d).not.toBe(a);
   });
 });
+
+describe("layout: a diamond's partners line up with its corners", () => {
+  const flow = (direction: "RIGHT" | "DOWN", edges: string[]) =>
+    layout(
+      build({
+        version: 1,
+        nodes: [{ id: "start" }, { id: "q", variant: "decision" }, { id: "yes" }, { id: "no" }],
+        edges,
+      }),
+      resolveOptions({ direction }),
+    );
+  const mid = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
+  it("one answer goes on straight, in both directions of flow", async () => {
+    const edges = ["start -> q", "q -> yes | Yes", "q -> no | No"];
+    const right = (await flow("RIGHT", edges)).rects;
+    const at = (id: string) => mid(right.get(id)!);
+    expect(at("start").y).toBe(at("q").y);
+    expect([at("yes").y, at("no").y]).toContain(at("q").y);
+    const down = (await flow("DOWN", edges)).rects;
+    expect(mid(down.get("start")!).x).toBe(mid(down.get("q")!).x);
+    expect([mid(down.get("yes")!).x, mid(down.get("no")!).x]).toContain(mid(down.get("q")!).x);
+  });
+
+  it("a line back does not move the boxes", async () => {
+    const there = ["start -> q", "q -> yes | Yes", "q -> no | No"];
+    expect(sortedRects(await flow("RIGHT", [...there, "no -> q | Again"]))).toEqual(sortedRects(await flow("RIGHT", there)));
+  });
+});

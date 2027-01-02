@@ -69,7 +69,7 @@ export const SCHEMA = {
       type: "object",
       properties: {
         extends: { type: "string" },
-        shape: { enum: ["rect", "cylinder"] },
+        shape: { enum: ["rect", "cylinder", "diamond"] },
         fill: { $ref: "#/$defs/color" },
         stroke: { $ref: "#/$defs/color" },
         strokeWidth: { type: "number" },

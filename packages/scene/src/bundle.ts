@@ -54,6 +54,10 @@ export interface BundleCandidate {
   source: Rect;
   target: Rect;
   sourceSideHint: SideHint;
+  /** The corner this line must enter by, when the target is a diamond. */
+  targetSide?: Side;
+  /** An end is a corner of a diamond (`RouteInput.aroundEnds`). */
+  aroundEnds?: boolean;
   /** Path drawn per edge. On a tie between start boxes, the entry side follows this path's side. */
   route: RouteOutput;
   /** Boxes this line must avoid (the caller has removed both ends and their ancestors/descendants). */
@@ -155,7 +159,7 @@ const SIDES: readonly Side[] = ["top", "bottom", "left", "right"];
 function pickSide(idx: readonly number[], cands: readonly BundleCandidate[]): { side: Side; members: number[] } | null {
   let best: { side: Side; members: number[]; already: number } | null = null;
   for (const side of SIDES) {
-    const members = idx.filter((i) => gapBeyond(cands[i]!.source, cands[i]!.target, side) >= BUNDLE_JUNCTION_MIN * 2);
+    const members = idx.filter((i) => (cands[i]!.targetSide ?? side) === side && gapBeyond(cands[i]!.source, cands[i]!.target, side) >= BUNDLE_JUNCTION_MIN * 2);
     if (members.length < 2) continue;
     const already = members.filter((i) => cands[i]!.route.targetSide === side).length;
     if (best === null || members.length > best.members.length ||
@@ -272,6 +276,7 @@ function rerouteThroughJunction(
     targetSideHint: side,
     routing: "orthogonal",
     obstacles: [...c.obstacles, target],
+    aroundEnds: c.aroundEnds,
   });
   const bp = branch.points;
   const end = bp[bp.length - 1];
@@ -314,7 +319,7 @@ function gapBeyond(src: Rect, tgt: Rect, side: Side): number {
   }
 }
 
-function sideMidpoint(r: Rect, side: Side): Vec2 {
+export function sideMidpoint(r: Rect, side: Side): Vec2 {
   switch (side) {
     case "top":
       return { x: r.x + r.w / 2, y: r.y };

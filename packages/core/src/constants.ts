@@ -113,7 +113,7 @@ export const CONTAINER_OUTLINE = { stroke: "#cfd7e3", strokeWidth: 1 } as const;
 export const CUSTOM_OUTLINE_WIDTH = 1.5;
 
 /**
- * The 5 built-in variants (can be overridden). A function of the theme because an external system takes
+ * The 6 built-in variants (can be overridden). A function of the theme because an external system takes
  * the color of the canvas, which the document can set.
  *
  * `shadow: false` on everything that is ground or recedes: it matters when a leaf uses the variant, such
@@ -127,6 +127,8 @@ export function builtinVariants(theme: Pick<ResolvedTheme, "background">): Recor
     band: { fill: "rgba(226,232,244,0.42)", stroke: "transparent", textColor: "#55617a", shadow: false },
     external: { fill: theme.background, strokeDash: "dashed", shadow: false },
     storage: { shape: "cylinder" },
+    // Larger than a plain box: half of the rect is outside the diamond.
+    decision: { shape: "diamond", defaultSize: { w: 196, h: 112 } },
   };
 }
 

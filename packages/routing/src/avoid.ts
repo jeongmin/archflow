@@ -144,6 +144,11 @@ interface AvoidInput {
   obstacles: readonly Rect[];
   /** Paths with [[pathCost]] at or above this are not sought (null): ends the search early. */
   costLimit?: number;
+  /**
+   * The line may turn at the entry point to come in. Without it the search must already move along the
+   * entry axis there, so a side that points away from everything is never reached.
+   */
+  turnAtEnd?: boolean;
 }
 
 /** The exit point [[AVOID_MARGIN]] out from the side's attach point. */
@@ -276,7 +281,8 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
   g.set(startState, 0);
   push(startState, h(sIx, sIy));
 
-  const goalState = stateId(idOf(eIx, eIy), eAxis);
+  const goalNode = idOf(eIx, eIy);
+  const goalState = stateId(goalNode, eAxis);
   const closed = new Set<number>();
 
   while (open.length > 0) {
@@ -292,6 +298,12 @@ export function orthogonalAvoidPath(input: AvoidInput): Vec2[] | null {
     const iy = Math.floor(node / W);
     const gCur = g.get(cur)!;
 
+    const turned = gCur + BEND_PENALTY;
+    if (input.turnAtEnd && node === goalNode && turned < Math.min(limit, g.get(goalState) ?? Infinity)) {
+      g.set(goalState, turned);
+      cameFrom.set(goalState, cur);
+      push(goalState, turned);
+    }
     // Move one step (to the next candidate coordinate) among the 4-direction neighbors.
     const steps: [number, number, number][] = [
       [ix + 1, iy, AXIS_X],

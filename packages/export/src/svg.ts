@@ -18,20 +18,19 @@ import {
   HEADER_LINE_H,
   MARKER_SHAPES,
   SUBLABEL_EXTRA_H,
-  cylinderCapRadius,
-  cylinderOutlinePath,
-  cylinderPath,
+  bodyPath,
+  drawnShape,
   headerHeight,
   edgeLabelAnchor,
   edgeLabelColors,
   edgeLabelRect,
-  isCylinder,
   isInvisible,
   leafContent,
   nodeIcon,
   nodeMode,
   nodeShadow,
   nodeSheen,
+  outlinePath,
   paletteFor,
   textOverflows,
   trimEdgePath,
@@ -197,15 +196,16 @@ export function topRoundedPath(x: number, y: number, w: number, h: number, r: nu
 function renderNode(n: SceneNode, theme: ResolvedTheme, palette: DiagramPalette): string {
   const { rect: r, style: st } = n;
   const op = n.dimmed ? theme.dimOpacity : st.opacity;
-  const cylinder = isCylinder(n);
+  const shape = drawnShape(n);
   const parts: string[] = [];
 
   // highlight ring (behind the body), over its wider halo where the mode has one
   if (n.highlighted) {
     const off = 3;
+    const path = outlinePath(shape, r, off);
     const ring = (cls: string, stroke: string): string =>
-      (cylinder
-        ? `<path class="${cls}" d="${cylinderOutlinePath(r, off)}" fill="none" `
+      (path !== null
+        ? `<path class="${cls}" d="${path}" fill="none" `
         : `<rect class="${cls}" x="${num(r.x - off)}" y="${num(r.y - off)}" ` +
           `width="${num(r.w + off * 2)}" height="${num(r.h + off * 2)}" ` +
           `rx="${num(st.radius + off)}" fill="none" `) +
@@ -221,9 +221,10 @@ function renderNode(n: SceneNode, theme: ResolvedTheme, palette: DiagramPalette)
   const strokeW = st.strokeWidth + (n.highlighted ? 1 : 0);
   const dash = dashArray(st.strokeDash);
   const shadow = nodeShadow(n);
+  const path = bodyPath(shape, r);
   const box = (cls: string): string =>
-    cylinder
-      ? `<path class="${cls}" d="${cylinderPath(r)}" `
+    path !== null
+      ? `<path class="${cls}" d="${path}" `
       : `<rect class="${cls}" x="${num(r.x)}" y="${num(r.y)}" ` +
         `width="${num(r.w)}" height="${num(r.h)}" rx="${num(st.radius)}" `;
   parts.push(

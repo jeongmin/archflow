@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cylinderCapRadius, cylinderOutlinePath, cylinderPath } from "./shape.js";
+import { bodyPath, cylinderCapRadius, cylinderOutlinePath, cylinderPath, diamondPath, outlinePath } from "./shape.js";
 
 describe("cylinderCapRadius", () => {
   it("is shallow at the default size and keeps its proportions when the box grows", () => {
@@ -26,5 +26,43 @@ describe("cylinder paths", () => {
   it("outset moves every side by the same distance", () => {
     // Top apex = 31 - 14 = 17, three above the rect.
     expect(cylinderOutlinePath(box, 3)).toBe("M7 31A103 14 0 0 1 213 31V109A103 14 0 0 1 7 109Z");
+  });
+});
+
+describe("diamondPath", () => {
+  const box = { x: 0, y: 0, w: 196, h: 112 };
+  /** The middle of each rounded corner: a quadratic curve passes halfway between its point and its ends. */
+  const corners = (d: string): [number, number][] =>
+    [...d.matchAll(/([-\d.]+) ([-\d.]+)Q([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)/g)].map((m) => {
+      const [x0, y0, x1, y1, x2, y2] = m.slice(1).map(Number) as [number, number, number, number, number, number];
+      return [(x0 + 2 * x1 + x2) / 4, (y0 + 2 * y1 + y2) / 4];
+    });
+  const near = (got: [number, number][], want: [number, number][]): void => {
+    expect(got).toHaveLength(4);
+    got.forEach((p, i) => p.forEach((v, k) => expect(Math.abs(v - want[i]![k]!)).toBeLessThan(0.02)));
+  };
+
+  it("touches the middle of each side of the box, where arrowheads end", () => {
+    near(corners(diamondPath(box)), [[98, 0], [196, 56], [98, 112], [0, 56]]);
+    near(corners(diamondPath({ x: 10, y: 20, w: 60, h: 60 })), [[40, 20], [70, 50], [40, 80], [10, 50]]);
+  });
+
+  it("`outset` moves the sides out evenly", () => {
+    /** Distance of the upper right side from the center. */
+    const side = (d: string): number => {
+      const [, x1, y1, x2, y2] = /Q\S+ \S+ (\S+) ([^L]+)L(\S+) ([^Q]+)Q/.exec(d)!.map(Number) as number[];
+      return Math.abs((x2! - x1!) * (y1! - 56) - (x1! - 98) * (y2! - y1!)) / Math.hypot(x2! - x1!, y2! - y1!);
+    };
+    const at = side(diamondPath(box));
+    expect(side(diamondPath(box, 3))).toBeCloseTo(at + 3, 1);
+    expect(side(diamondPath(box, -2))).toBeCloseTo(at - 2, 1);
+  });
+
+  it("is the body and the outline of the shape, and a rectangle has neither", () => {
+    expect(bodyPath("diamond", box)).toBe(diamondPath(box));
+    expect(outlinePath("diamond", box, 3)).toBe(diamondPath(box, 3));
+    expect(bodyPath("rect", box)).toBeNull();
+    expect(bodyPath("cylinder", box)).toBe(cylinderPath(box));
+    expect(outlinePath("cylinder", box)).toBe(cylinderOutlinePath(box));
   });
 });

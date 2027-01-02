@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DEFAULT_THEME, drawnTheme, paletteFor, themeDefaults } from "@archflow/core";
+import { DEFAULT_THEME, diamondPath, drawnTheme, paletteFor, themeDefaults } from "@archflow/core";
 import type { SceneNode, ResolvedTheme } from "@archflow/core";
 import { getIconDataUri } from "@archflow/icons";
 import { LeafContent, leafContentOf } from "./components/LeafContent.js";
@@ -56,5 +56,10 @@ describe("HighlightRing", () => {
 
   it("follows the outline of a cylinder", () => {
     expect(ring(data({ highlighted: true, style: makeStyle({ shape: "cylinder" }) }))).toContain("<path ");
+  });
+
+  it("follows the outline of a diamond", () => {
+    const d = data({ highlighted: true, style: makeStyle({ shape: "diamond" }) });
+    expect(ring(d)).toContain(`d="${diamondPath({ x: 0, y: 0, w: d.rect.w, h: d.rect.h }, 3)}"`);
   });
 });

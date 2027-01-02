@@ -28,6 +28,12 @@ export interface RouteInput {
    * and waypoints are a manual route that takes precedence over avoidance.
    */
   obstacles?: readonly Rect[];
+  /**
+   * An end is a corner of a diamond. Its side hint then says where the line **must** attach, so there is
+   * no other side to fall back to, and the router keeps the line off the two boxes it joins as well.
+   * Consumed only by orthogonal. Omitted = literally identical to the previous behavior.
+   */
+  aroundEnds?: boolean;
 }
 
 export interface RouteOutput {

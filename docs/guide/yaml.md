@@ -278,7 +278,7 @@ variants:
   aws:     {stroke: "#ff9900"}
 ```
 
-There are five built-in variants:
+There are six built-in variants:
 
 | Name | Use |
 |---|---|
@@ -287,6 +287,7 @@ There are five built-in variants:
 | `band` | Faint tint without an outline: marks out an area |
 | `external` | External system: dashed border, filled with the canvas color, no shadow |
 | `storage` | Cylinder: database, cache, or other storage |
+| `decision` | Diamond: a question in a flow, with one line out per answer |
 
 Inherit with `extends` (a cycle is `E210`). Available keys: `fill` `stroke` `strokeWidth` `strokeDash`
 `radius` `textColor` `subColor` `headerFill` `opacity` `shadow` `icon` `defaultSize` `shape`.
@@ -297,9 +298,34 @@ Inherit with `extends` (a cycle is `E210`). Available keys: `fill` `stroke` `str
 Boxes have a soft shadow. `shadow: true` makes it stronger and `shadow: false` removes it. Containers
 never have one.
 
-`shape` is `rect` (default) or `cylinder`. It changes only how the box is drawn: size, placement and
-lines stay the same. A cylinder ignores `radius`. A node with `children` is always a rectangle, so
-`shape: cylinder` there reports `W304`.
+`shape` is `rect` (default), `cylinder` or `diamond`. The last two ignore `radius`. A node with
+`children` is always a rectangle, so another shape there reports `W304`. A cylinder changes only how
+the box is drawn: size, placement and lines stay the same.
+
+### Decisions
+
+```yaml
+nodes:
+  - {id: in-time, label: Within 30 days?, variant: decision}
+edges:
+  - "in-time -> refund | Yes"
+  - "in-time -> reject | No"
+```
+
+A diamond has less room for text than a box, and its lines can only end at its corners. So two things
+differ from the other shapes:
+
+- **Text** sits in the middle. A label that does not fit on one line takes two, broken at a space. If that
+  is not enough, a diamond without a size of its own gets wider, up to 320px. What still does not fit is
+  squeezed and reported as `W401`. A `sublabel` and an `endpoint` go below the label and an icon above it,
+  all in the same small space: one of them is usually the limit.
+- **Lines** meet the diamond at its top, right, bottom or left corner. Each outgoing line gets its own
+  corner and the incoming one another, as long as there are free corners. Beyond that, incoming lines are
+  the first to share a corner, then outgoing ones. Answers that share a corner start as one line, which
+  `W410` reports: with more than three answers, split the question.
+
+`fromSide` and `toSide` pick a corner by hand. The same goes for `straight` and `bezier` lines, lines with
+`waypoints` and nodes you placed yourself: every line ends at a corner.
 
 ---
 
@@ -491,7 +517,7 @@ Ones you will run into often:
 | `E203` | An undeclared kind is used | Add it to `kinds:` |
 | `E211` | An ancestor is connected to its descendant | Delete that edge or move one end outside |
 | `W303` | A child of `row`/`column`/`grid` has a position | Delete the position; it is ignored anyway |
-| `W304` | `layout`/`header` on a box without children, or `shape: cylinder` on one with children | Delete it; it has no effect there |
+| `W304` | `layout`/`header` on a box without children, or `shape: cylinder` or `diamond` on one with children | Delete it; it has no effect there |
 | `W308` | Waypoints on an auto-placed node | Give the node a `position` or delete the waypoints |
 | `W409` | A line runs through a label or a container title | Another `fromSide`/`toSide` for one of the edges; for a title also `header: {align: end}` |
 | `W411` | Dark mode cannot convert a color | Write it as `#rrggbb` or `rgb()` |

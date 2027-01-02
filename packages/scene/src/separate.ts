@@ -112,6 +112,9 @@ export interface LineContext {
   frames: readonly Rect[];
   /** Length (px) at the target end that stays in place: the trunk the line shares with its bundle. */
   trunk?: number;
+  /** Ends on a corner of a diamond: a line that slides along the side would leave the shape. */
+  sourceFixed?: boolean;
+  targetFixed?: boolean;
 }
 
 /** A text on the canvas that lines should not run through. */
@@ -374,6 +377,7 @@ function lanesFor(
   placed: readonly Seg[],
   { struck }: Texts,
 ): number[] {
+  if ((i === 0 && ctx.sourceFixed) || (i === n - 1 && ctx.targetFixed)) return [s.at];
   let min = -Infinity;
   let max = Infinity;
   const attach = (r: Rect): void => {

@@ -24,7 +24,7 @@ import type {
   NodeDef,
   LayoutMode,
 } from "@archflow/core";
-import { normalizeVec2, normalizeSize } from "@archflow/core";
+import { isDiamond, normalizeVec2, normalizeSize } from "@archflow/core";
 import { resolveOptions, type LayoutOptions } from "./options.js";
 import { runElk, type ElkChild, type ElkEdgeIn } from "./elk.js";
 // The coordinate system (header band height, padding, content-box origin) is owned by `boxmodel.ts`;
@@ -481,7 +481,10 @@ export async function layout(
       if (auto.length > 0) {
         const autoIdSet = new Set(auto.map((c) => c.id));
         const outside = containerId === null ? null : outsideGhosts(containerId, autoIdSet, hints);
-        const elkChildren = auto.map((c) => ({ id: c.id, w: c.size.w, h: c.size.h }));
+        const elkChildren = auto.map((c): ElkChild => {
+          const { isContainer, effectiveStyle: style } = node(c.id);
+          return { id: c.id, w: c.size.w, h: c.size.h, ...(isDiamond({ isContainer, style }) ? { corners: true } : {}) };
+        });
         const edges = edgesAmong(autoIdSet);
         let elkPos: Map<NodeId, Vec2>;
         if (outside !== null && outside.partners.size > 0) {

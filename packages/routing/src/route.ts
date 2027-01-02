@@ -171,6 +171,7 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
    *    a vanishing line is the worst failure (it must stay connected somehow).
    */
   const obstacles = input.obstacles ?? [];
+  if (input.aroundEnds) return routeAroundEnds(input, { sourcePoint, targetPoint, sourceSide, targetSide }, base);
   if (obstacles.length === 0 || pathClear(base.points, obstacles)) return base;
   const avoided = avoidRoute(input, { sourcePoint, targetPoint, sourceSide, targetSide }, obstacles);
   if (avoided === null) return base;
@@ -187,6 +188,54 @@ export const routeOrthogonal: RouteFn = (input: RouteInput): RouteOutput => {
     cornerRadius: AVOID_MARGIN / 2,
   };
 };
+
+/**
+ * A line with an end on a corner of a diamond (`RouteInput.aroundEnds`). The side is given and may point
+ * away from the other box, which the smoothstep path does not notice: it then runs through its own box.
+ */
+function routeAroundEnds(input: RouteInput, at: Attachment, base: RouteOutput): RouteOutput {
+  const { sourcePoint: s, targetPoint: t, sourceSide, targetSide } = at;
+  const obstacles = [...(input.obstacles ?? []), input.source, input.target];
+  const acrossS = sourceSide === "left" || sourceSide === "right";
+  const acrossT = targetSide === "left" || targetSide === "right";
+  const drawn = (points: Vec2[], radius: number): RouteOutput => ({
+    points,
+    svgPath: roundedOrthogonalPath(points, radius),
+    sourceSide,
+    targetSide,
+    labelAnchor: polylineMidpoint(points),
+    cornerRadius: radius,
+  });
+
+  if (acrossS !== acrossT) {
+    // One bend is enough wherever both stubs have room for it. The smoothstep path wants 20px for each, and
+    // doubles back where a box is a little nearer than that.
+    const corner = acrossS ? { x: t.x, y: s.y } : { x: s.x, y: t.y };
+    const bent = [s, corner, t];
+    if (stub(s, corner, sourceSide) >= AVOID_MARGIN && stub(t, corner, targetSide) >= AVOID_MARGIN && pathClear(bent, obstacles)) {
+      return drawn(bent, BORDER_RADIUS);
+    }
+  } else if (pathClear(base.points, obstacles)) {
+    // Redrawn from its bends: in a narrow gap the smoothstep path leaves no room to round them.
+    return { ...base, svgPath: roundedOrthogonalPath(base.points, BORDER_RADIUS), cornerRadius: BORDER_RADIUS };
+  }
+  const around = orthogonalAvoidPath({ start: s, startSide: sourceSide, end: t, endSide: targetSide, obstacles, turnAtEnd: true });
+  return around === null ? base : drawn(around, AVOID_MARGIN / 2);
+}
+
+/** How far `to` lies outside the side that `from` is on. Negative behind it. */
+function stub(from: Vec2, to: Vec2, side: Side): number {
+  switch (side) {
+    case "top":
+      return from.y - to.y;
+    case "bottom":
+      return to.y - from.y;
+    case "left":
+      return from.x - to.x;
+    case "right":
+      return to.x - from.x;
+  }
+}
 
 const ALL_SIDES: readonly Side[] = ["top", "right", "bottom", "left"];
 

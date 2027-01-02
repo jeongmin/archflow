@@ -48,6 +48,20 @@ describe("resolve", () => {
     expect(m.nodes.get("u")!.effectiveStyle.strokeDash).toBe("dashed");
   });
 
+  it("a decision is a diamond of its own size, widened only when its label does not fit on two lines", () => {
+    const width = (node: object): number =>
+      resolve(build({ version: 1, icons: { autoById: false }, nodes: [{ id: "q", variant: "decision", ...node }] }))
+        .nodes.get("q")!.effectiveStyle.defaultSize.w;
+    expect(width({ label: "Paid?" })).toBe(196);
+    expect(width({ label: "Did the item arrive damaged?" })).toBe(196);
+    const long = "Did the customer open it before sending it?";
+    expect(width({ label: long })).toBeGreaterThan(196);
+    expect(width({ label: long })).toBeLessThan(320);
+    expect(width({ label: long.repeat(3) })).toBe(320);
+    // Like any other box, one that a person placed keeps its size.
+    expect(width({ label: long, position: { x: 0, y: 0 } })).toBe(196);
+  });
+
   it("shape: rect by default, and the storage variant makes a cylinder that `extends` inherits", () => {
     const m = resolve(build({
       version: 1,

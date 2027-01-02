@@ -53,7 +53,7 @@ describe("validate: semantic errors", () => {
   it("shape: known values pass, an unknown one is E103 in a variant and in an inline style", () => {
     const ok = validate({
       version: 1, variants: { db: { extends: "storage", shape: "cylinder" } },
-      nodes: [{ id: "a", variant: "db" }, { id: "b", variant: "storage" }, { id: "c", style: { shape: "rect" } }],
+      nodes: [{ id: "a", variant: "db" }, { id: "b", variant: "storage" }, { id: "c", style: { shape: "rect" } }, { id: "d", variant: "decision" }, { id: "e", style: { shape: "diamond" } }],
     });
     expect(ok.diagnostics).toEqual([]);
     const bad = validate({
@@ -62,14 +62,15 @@ describe("validate: semantic errors", () => {
     }).diagnostics.filter((d) => d.code === "E103");
     expect(bad.map((d) => d.path)).toEqual(expect.arrayContaining([["variants", "db", "shape"], ["nodes", 1, "style", "shape"]]));
     expect(bad).toHaveLength(2);
-    expect(bad[0]!.message).toContain("rect, cylinder");
+    expect(bad[0]!.message).toContain("rect, cylinder, diamond");
   });
-  it("W304 a cylinder on a container, at the key that asks for it", () => {
+  it("W304 a cylinder or a diamond on a container, at the key that asks for it", () => {
     const children = [{ id: "x" }];
     const paths = (node: object, rest: object = {}) =>
       validate({ version: 1, nodes: [{ id: "g", children, ...node }], ...rest }).diagnostics
         .filter((d) => d.code === "W304").map((d) => d.path);
     expect(paths({ variant: "storage" })).toEqual([["nodes", 0, "variant"]]);
+    expect(paths({ variant: "decision" })).toEqual([["nodes", 0, "variant"]]);
     expect(paths({ variant: "db" }, { variants: { db: { extends: "storage" } } })).toEqual([["nodes", 0, "variant"]]);
     expect(paths({ style: { shape: "cylinder" } })).toEqual([["nodes", 0, "style", "shape"]]);
     // An inline rect wins over the variant, and a document default is not written on the container.

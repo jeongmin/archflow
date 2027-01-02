@@ -58,6 +58,13 @@ export const BASIC_ITEMS: readonly PaletteItem[] = [
     make: (id) => ({ id, label: id }),
   },
   {
+    key: "decision",
+    label: "Decision",
+    glyph: "◇",
+    hint: "A question, with one line out for each answer",
+    make: (id) => ({ id, label: id, variant: "decision" }),
+  },
+  {
     key: "container-free",
     label: "Container",
     glyph: "▢",

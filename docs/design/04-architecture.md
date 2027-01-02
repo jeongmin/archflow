@@ -301,6 +301,21 @@ The intersection and sideOf algorithms of the prototype's `FloatingEdge.tsx` are
 > - **Limit**: it never adds a bend or picks another way around a box. An overlap remains when both edges may not move, or when a
 >   side or a corridor is full. So does an edge through a title (W409) where the title is as wide as the way in.
 
+> [!note] Implementation status (2027-01-02): lines on a diamond
+> A diamond fills its rect only at the middles of the four sides, and that is where a side hint attaches a line. So
+> `scene/corners.ts` runs **before** routing and gives every end on a diamond a side.
+>
+> - **Why in the scene**: it is one decision for all lines of a diamond. The router sees one line at a time. ELK could choose ports,
+>   but its routes are not used, it does not see nodes placed by hand, and a person drags nodes without running it again.
+> - Each corner is tried by asking the router for the line. The combination with the lowest cost wins: through a box ≫ an outgoing line
+>   on the corner of an incoming one ≫ two outgoing lines on one corner ≫ crossing ≫ two incoming lines on one corner ≫ bend ≫ length.
+>   The line written first counts a little more, so a request stays straight and its retry goes around.
+> - ELK gets one port in the middle of the side that faces the flow and one opposite, for diamonds only. It lines up the next box with
+>   the corner, so that one answer goes straight on.
+> - `RouteInput.aroundEnds` makes the router keep out of the two boxes at the ends too: a corner can point away from the other box.
+>   `separate.ts` leaves an end on a corner where it is.
+> - Cost: about 0.2s to compile 50 random nodes with 17 decisions, against 0.06s without decisions.
+
 > [!note] Implementation status (2027-01-01): labels keep clear
 > `labelAnchor` from the router is the middle of the edge and only a proposal. `scene/labels.ts` runs after the separation, when the
 > edges are final, and moves the labels that cover something or are crossed. It writes the same `labelAnchor` (the center of the

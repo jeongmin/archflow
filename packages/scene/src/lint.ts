@@ -8,7 +8,7 @@
  * export `svg.ts` `renderEdge` as is.
  */
 import type { Diagnostic, EdgeId, NodeId, Rect, ResolvedModel, Scene, SceneEdge, SceneNode, Vec2 } from "@archflow/core";
-import { NODE_PAD, edgeLabelRect, estimateTextWidth, isReadableColor, unreadableColors } from "@archflow/core";
+import { NODE_PAD, edgeLabelRect, estimateTextWidth, isDiamond, isReadableColor, leafContent, unreadableColors } from "@archflow/core";
 import { countCrossings, inset, overlapArea, pathsOverlap, segmentEntersRect, segments } from "./geometry.js";
 import { STRIKE_INSET } from "./labels.js";
 import { titlesOf } from "./nodes.js";
@@ -117,10 +117,10 @@ function lintLabelFit(leaves: readonly SceneNode[], fs: number, ctx: LintContext
     if (availW <= 0) continue;
     const fields: [string, string, number][] = [["Label", n.label, fs]];
     if (n.sublabel) fields.push(["Sublabel", n.sublabel, fs - 2]);
-    for (const [what, s, size] of fields) {
-      const est = estimateTextWidth(s, size);
-      if (est <= availW) continue;
-      const pct = Math.ceil((est / availW - 1) * 100);
+    const over = isDiamond(n) ? diamondFit(n, fs) : fields.map(([what, s, size]) => ({ what, s, ratio: estimateTextWidth(s, size) / availW }));
+    for (const { what, s, ratio } of over) {
+      if (ratio <= 1) continue;
+      const pct = Math.ceil((ratio - 1) * 100);
       out.push(
         warn(
           "W401",
@@ -131,6 +131,16 @@ function lintLabelFit(leaves: readonly SceneNode[], fs: number, ctx: LintContext
       );
     }
   }
+}
+
+/** The same for the texts of a diamond, each against the room at its own height: the fullest line counts. */
+function diamondFit(n: SceneNode, fs: number): { what: string; s: string; ratio: number }[] {
+  const { lines } = leafContent(n, fs);
+  return (["label", "sublabel", "endpoint"] as const).map((part) => ({
+    what: part[0]!.toUpperCase() + part.slice(1),
+    s: n[part] ?? "",
+    ratio: Math.max(0, ...lines.filter((l) => l.part === part).map((l) => estimateTextWidth(l.text, l.size) / l.maxWidth)),
+  }));
 }
 
 // ── W402 running through nodes ───────────────────────────────────────────────

@@ -126,6 +126,18 @@ const header = (): Required<HeaderDef> => ({ show: true, place: "inside", align:
 // ── W401 ─────────────────────────────────────────────────────────
 
 describe("W401: leaf label compression", () => {
+  it("measures the text of a diamond against the room between its sides", () => {
+    const diamond = (label: string, over: Partial<SceneNode> = {}) =>
+      only(lint(scene([node("q", R(0, 0, 196, 112), { label, style: { ...mkStyle(), shape: "diamond" }, ...over })])), "W401");
+    // Two lines are as good as one.
+    expect(diamond("Did the item arrive damaged?")).toEqual([]);
+    // Fits in a rectangle of this width.
+    const wide = "Arrived-damaged-or-not?";
+    expect(only(lint(scene([node("a", R(0, 0, 196, 112), { label: wide })])), "W401")).toEqual([]);
+    expect(diamond(wide)).toHaveLength(1);
+    expect(diamond("Paid?", { endpoint: "GET /v2/payments/{id}/status" })[0]!.message).toContain("Endpoint");
+  });
+
   it("reports a label wider than its box, with the ratio", () => {
     const ds = only(lint(scene([node("a", R(0, 0, 160, 84), { label: "a".repeat(80) })])), "W401");
     expect(ds).toHaveLength(1);

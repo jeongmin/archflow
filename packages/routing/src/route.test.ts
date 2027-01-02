@@ -361,3 +361,33 @@ describe("via waypoints (R23)", () => {
     expect(route({ ...DIAG, waypoints: [] })).toEqual(route(DIAG));
   });
 });
+
+describe("aroundEnds: an end on the corner of a diamond", () => {
+  const Q = R(0, 0, 196, 112);
+  const around = (target: Rect, from: RouteInput["sourceSideHint"], to: RouteInput["targetSideHint"]) =>
+    route({ ...input(Q, target, "orthogonal", from, to), aroundEnds: true });
+
+  it("starts and ends in the middle of the given sides", () => {
+    const { points } = around(R(300, 200, 160, 84), "right", "left");
+    expect(points[0]).toEqual({ x: 196, y: 56 });
+    expect(points.at(-1)).toEqual({ x: 300, y: 242 });
+  });
+
+  it("takes one bend where the smoothstep path would double back", () => {
+    // 16px below the corner: less than the 20px the smoothstep path wants before it turns.
+    const at = { to: R(240, 72, 160, 84) };
+    expect(around(at.to, "right", "top").points).toEqual([{ x: 196, y: 56 }, { x: 320, y: 56 }, { x: 320, y: 72 }]);
+  });
+
+  it("goes around its own two boxes when a corner points away from the other one", () => {
+    const target = R(300, 14, 160, 84);
+    const { points } = around(target, "left", "right");
+    for (const [a, b] of points.slice(1).map((p, i) => [points[i]!, p] as const)) {
+      for (const r of [Q, target]) {
+        const enters =
+          Math.min(a.x, b.x) < r.x + r.w && Math.max(a.x, b.x) > r.x && Math.min(a.y, b.y) < r.y + r.h && Math.max(a.y, b.y) > r.y;
+        expect(enters).toBe(false);
+      }
+    }
+  });
+});
