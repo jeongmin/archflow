@@ -193,6 +193,13 @@ export function resolve(doc: ArchDoc): ResolvedModel {
     edges,
     views: doc.views ?? [],
     kinds,
+    legend: {
+      ...(doc.legend !== undefined ? { show: doc.legend } : {}),
+      // The built-in kind is listed only once the document names it.
+      kinds: Object.entries(doc.kinds ?? {})
+        .filter(([name, def]) => name !== "default" || !!def?.label)
+        .map(([name]) => name),
+    },
     edgeBundle: doc.defaults?.edge?.bundle ?? true,
     fontSize: theme.fontSize,
     theme,

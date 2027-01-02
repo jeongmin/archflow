@@ -1,7 +1,7 @@
 ---
 tags: [project/archflow, category/guide, type/reference]
 created: 2026-08-06
-updated: 2026-12-25
+updated: 2027-01-02
 status: active
 type: guide
 summary: archflow `.arch.yaml` syntax reference, organized around examples per field. For people writing files, not a spec (01-schema).
@@ -202,7 +202,7 @@ kinds:
 
 | Field | Value |
 |---|---|
-| `label` | Name shown in the legend and inspector |
+| `label` | Name shown in the [legend](#the-legend) and inspector |
 | `color` | CSS color string |
 | `dash` | `solid` · `dashed` · `dotted` and so on |
 | `width` | Line width |
@@ -218,6 +218,34 @@ A kind without `color` draws in `theme.edgeColor` (default `#566275`), and one w
 computed from hex and `rgb()`/`rgba()` colors; with any other color string it uses the default line
 color. Write hex if the file goes through the PNG export, whose rasterizer does not know every color
 name.
+
+### The legend
+
+When the lines of a picture look different from each other by their kinds, a legend under the picture
+says what each one is: a short line in the look of the kind, followed by its `label` (the kind name if it
+has none), in the order of `kinds`. You do not write anything for it:
+
+```yaml
+kinds:
+  req:   {label: Request, color: "#2563eb", width: 2}
+  data:  {label: Data,    color: "#059669"}
+  event: {label: Event,   color: "#7c3aed", dash: dashed}
+```
+
+| `legend` (top-level key) | Result |
+|---|---|
+| absent | Drawn when the lines shown have two or more different looks by kind (color, dash, width, arrowheads) |
+| `legend: true` | Drawn even for a single kind |
+| `legend: false` | Never drawn |
+
+- Only kinds with a line in the picture are listed. A view that dims keeps the legend as it is; one with
+  `others: hide` lists what is still shown.
+- Lines without a kind count as one of the looks, and get an entry only if the document gives that kind a
+  label: `kinds: {default: {label: Link}}`.
+- An entry shows the look of the kind. A `style` on one edge is not listed, and an animated kind is drawn
+  as its plain line.
+- The legend is part of the picture: the canvas, SVG, PNG and HTML show it in the same place. Boxes and
+  lines stay where they are, the picture grows to hold it, and long lists wrap to more rows.
 
 ### Flowing edges
 

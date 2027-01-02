@@ -32,7 +32,7 @@ import { Breadcrumb } from "./Breadcrumb.js";
 import { NodeLabelEditor } from "./NodeLabelEditor.js";
 import { MOVE_EASING, MOVE_MS, planLayoutAnimation, takeArmedPlacements, type AnimationPlan } from "./layoutAnimation.js";
 import { directChildren, rovingTabIndex, type ContextId } from "./selectionContext.js";
-import { nodeTypes } from "@archflow/react";
+import { legendNode, nodeTypes } from "@archflow/react";
 import { planCommit, sizeAsAbsent } from "./inspectorEdits.js";
 import { childBoundsOf, clampSize, minSizeOf } from "./nodeSizeBounds.js";
 import { setCursor, setZoom } from "../canvasReadout.js";
@@ -53,6 +53,9 @@ import type { EditorSnapshot, EditorStore } from "../store/editorStore.js";
 /** Exclusive node/edge selection: takes App's single state as is. */
 /** @deprecated Alias from the single-selection days; the source of truth is `SelectionTarget` (selectionVisibility.ts). */
 export type CanvasSelection = SelectionTarget | null;
+
+/** The legend is on the canvas as a node for the camera; the minimap shows nodes of the document only. */
+const minimapNodeClass = (n: RFNode): string => (n.type === "legend" ? "af-minimap-legend" : "");
 
 /** Only the modifier keys we look at on the event RF passes to the drag handler. */
 type DragModifiers = { altKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
@@ -925,7 +928,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       sibling.has(n.id)
         ? { ...n, domAttributes: { ...(n.domAttributes ?? {}), tabIndex: n.id === rovingId ? 0 : -1 } }
         : n;
-    return base.map(withTab).map((n) => {
+    const drawn = base.map(withTab).map((n) => {
       /**
        * **Set unselected explicitly too.** Returning the same reference lets RF keep its internal `selected`
        * (it is merging, not controlled), so the ring stays: Cmd+click and rubber band leftovers really
@@ -967,6 +970,10 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       const min = minSizeOf(childBoundsOf(snapshot.scene?.nodes, selectedNodeId, sceneNode));
       return { ...n, selected: true, data: { ...n.data, resize: { minW: min.w, minH: min.h } } };
     });
+    // A node for the camera (fit view) and nothing else: it takes no input. Not in `snapshot.rf`, whose
+    // nodes are all nodes of the document.
+    const legend = legendNode(snapshot.scene);
+    return legend ? [...drawn, legend] : drawn;
   }, [snapshot.rf, snapshot.scene, snapshot.model, selectedNodes, soleNodeId, connectOff, spacePressed, contextId, rovingId]);
   const edges = useMemo<RFEdge[]>(() => {
     const base = snapshot.rf?.edges ?? [];
@@ -1436,7 +1443,7 @@ function CanvasInner({ store, snapshot, selection, onSelect, onSelectMany, onAli
       */}
       {paneWidth >= MINIMAP_MIN_PANE && (
         // On a dark floor the panel of the minimap has about the color of the floor: give it an edge.
-        <MiniMap pannable style={floor.tone === "dark" ? { border: `1px solid ${LINE.border}` } : undefined} />
+        <MiniMap pannable nodeClassName={minimapNodeClass} style={floor.tone === "dark" ? { border: `1px solid ${LINE.border}` } : undefined} />
       )}
       <Controls />
       {/* §1.4 top-left overlay: context breadcrumb (#61). A `Panel`, so fixed regardless of pan and zoom. */}

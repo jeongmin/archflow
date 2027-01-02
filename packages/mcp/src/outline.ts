@@ -51,6 +51,7 @@ export function buildOutline(source: string, fileLabel?: string): string {
     ? doc.views.filter(isObj).map((v) => `${String(v.id)}${v.default === true ? " (default)" : ""}`)
     : [];
   lines.push(`kinds: ${list(kinds)}`, `variants: ${list(variants)}`, `views: ${list(views)}`);
+  if (typeof doc.legend === "boolean") lines.push(`legend: ${doc.legend}`);
   return lines.join("\n") + "\n";
 }
 

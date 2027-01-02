@@ -151,15 +151,18 @@ are relative to the parent, so with a different parent they mean a different spo
 For the full field table use [`docs/guide/yaml.md`](docs/guide/yaml.md), and the JSON Schema for machine validation.
 
 ```
-root          version* · nodes* · meta · defaults · kinds · variants · icons · theme · edges · views
+root          version* · nodes* · meta · defaults · kinds · variants · icons · theme · legend · edges · views
 node          id* · label · sublabel · variant · icon · endpoint · tags · href · notes
               position · size · z · header · layout · children · collapsed · style · badges · meta
 edge          from* · to* · id · kind · tags · label · fromSide · toSide · waypoints · routing · style · meta
 view          id* · label · default · match · others · focus · highlight · dimOpacity · flow · collapse · expand · notes
 layout        mode(free|row|column|grid) · gap · padding · align · justify · cols
 theme         mode(light|dark) · background · font · fontSize · edgeColor · dimOpacity · selectionColor
+legend        true | false (absent: drawn when the lines shown differ by kind)
 ```
 
+- **Give every kind a readable `label`**: the legend under the picture shows it, and the kind name stands
+  in without one. Leave `legend` out unless the reader asks for it always (`true`) or never (`false`).
 - **id pattern**: `^[a-z][a-z0-9_-]{0,63}$`: starts with a lowercase letter; lowercase, digits, `_`, `-`. Globally unique.
 - **`view.id: all` is reserved** (`E207`). `all` is the implicit view of everything.
 - **Ancestor↔descendant edges are forbidden** (`E211`): in a containment relationship there is no defined place to draw the line.

@@ -188,3 +188,8 @@ button:disabled {
   outline-offset: 3px;
   border-radius: 4px;
 }
+
+/* The legend is a node only so that fit view holds it. */
+.af-minimap-legend {
+  display: none;
+}

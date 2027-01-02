@@ -29,6 +29,8 @@ export {
 
 export { dashArrayFor, markerIdFor, midpointOf } from "./edgeMarker.js";
 
+export { legendNode, LEGEND_NODE_ID } from "./legendNode.js";
+export { LegendNode } from "./components/LegendNode.js";
 export { ContainerNode } from "./components/ContainerNode.js";
 export { LeafNode } from "./components/LeafNode.js";
 export { FloatingEdge } from "./components/FloatingEdge.js";

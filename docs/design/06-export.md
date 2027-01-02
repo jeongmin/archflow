@@ -121,7 +121,7 @@ export interface Scene {
   theme: ResolvedTheme;                 // §8: tokens already resolved
   nodes: SceneNode[];                   // sorted by z-order (parents have a lower index than children)
   edges: SceneEdge[];
-  legend?: SceneLegend;                 // includes only kinds in use
+  legend?: SceneLegend;                 // kinds of the visible lines, placed by compile (§4.1)
   meta: {
     docHash: string;                    // hash of the Document's normalized JSON, used as cache key
     viewId: string;
@@ -220,7 +220,7 @@ Rendering rules:
 | Item | Design | Rationale |
 |---|---|---|
 | Root | `<svg xmlns viewBox="0 0 w h" width height>`, width/height in CSS px | viewer compatibility |
-| Structure | `<defs>` (symbol, marker) → `<g class="af-nodes">` → `<g class="af-edges">` → legend → attribution | fixed z-order, stable diffs |
+| Structure | `<defs>` (symbol, marker) → `<g class="af-nodes">` → `<g class="af-edges">` → `<g class="af-legend">` → attribution | fixed z-order, stable diffs |
 | Nodes | `<rect>`+`<use href="#af-ic-…">`+`<text><tspan>`, **foreignObject absolutely forbidden** | renders in Office/AI/Confluence |
 | Text | line breaks come straight from the Scene's `lines[]` as `<tspan x dy>`, no word-wrap in the renderer | determinism |
 | Icons | only the ones used, `<symbol id="af-ic-{pack}-{id}">` once + `<use>` | deduplication, size |
@@ -235,6 +235,15 @@ Rendering rules:
 | Line end | at a marker the stroke stops short of the tip, far enough back that its round cap fits inside the head (`trimEdgePath`, from the marker shape and the drawn width). Markers and the flow overlay keep the full path; a dashed line trimmed at its start gets a `stroke-dashoffset` so its dashes do not move |
 | `arrow` marker | filled triangle, 10.5 long, 4.8 half-width, with a 1px same-color outline and round joins (`EDGE_ARROW`). The size does not follow the line width. `triangle`, `diamond` and `circle` are filled without an outline |
 | Label | white tag with fully rounded ends on `edgeLabelRect`, a 1px outline of the line color mixed 30% into white, text in weight 500 of the line color mixed 72% with `#0f172a` |
+
+**Legend.** Compile places it (`Scene.legend`) and both renderers only draw it, so the canvas, SVG, PNG
+and HTML viewer agree. It is one row without a frame under the picture, aligned with its left edge,
+wrapping to more rows when wider than the picture: for each kind a 36px line with the color, dash, width
+and arrowheads of the kind (dark mode converted, never animated), then its label one size under
+`theme.fontSize`. `Scene.bounds` contains it; nodes and edges do not move for it, and diagnostics ignore
+it. Label widths are the estimate of `estimateTextWidth` with a fifth added, so that a label is not cut.
+On the canvas it is a node that takes no input, which is what puts it into fit view. When it is drawn:
+[[01-schema]] §1.1.
 
 The tag colors are written as literal hex (`edgeLabelColors`), because rasterizers cannot resolve `color-mix()`. A line color it cannot parse (anything but hex and `rgb()`/`rgba()`) keeps the line as written and takes the tag of the default line color.
 
