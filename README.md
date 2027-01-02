@@ -25,13 +25,20 @@ edges:
   - "worker -> mail : req | Confirmation"
 ```
 
+Try it without installing anything (Node.js 20 or later):
+
+```bash
+npx @anitoy/archflow check my.arch.yaml --png out.png                 # check a diagram and render it
+claude mcp add --scope user archflow -- npx -y @anitoy/archflow mcp   # or give the tools to Claude Code
+```
+
 ## Why Archflow
 
 | | |
 |---|---|
 | **No coordinates to write** | Describe the relationships and the ELK engine does the layout. Boxes inside a group are placed with their connections outside the group in mind, so lines between groups tangle less. |
 | **Lines and labels stay readable** | Lines that would run on top of each other are drawn apart, and a label that would cover a box or be struck through by another line moves to a free spot next to its own line. |
-| **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, label overlaps, and lines on top of each other as diagnostic codes (W401–W411), each with a hint. It can also render a PNG, so the agent can look at the result and revise. |
+| **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, label overlaps, and lines on top of each other as diagnostic codes (W401–W411), each with a hint. It can also render a PNG, so the agent can look at the result and revise. A mistake in the writing comes back with the corrected line. |
 | **Your layout stays yours** | Drag a box in the editor and only that box moves; its neighbors are pinned in place. The MCP editing tools reject any edit that changes or invents coordinates. |
 | **One document, many views** | Define `views` such as "Payment path" or "Async processing" to highlight one part of the diagram and dim the rest. |
 | **Lines that show direction** | Mark a line type `animated: true`, or a view `flow: true`, and dots travel along those lines in the editor, the SVG and the HTML. PNG, print and "reduce motion" keep the plain line. |
@@ -60,7 +67,19 @@ W403  W edges  3 edge crossings: pay -> pg × order -> db, pay -> pg × order ->
 
 Following the hint, we grouped the event queue with the notification worker, and the payment service with the payment processor. That brought the crossings down to zero and produced the diagram at the top, still without writing a single coordinate.
 
-Add `--json` to get the same diagnostics as JSON, and `--png` to save the rendered image, so an agent can use both to decide its next edit. In MCP clients such as Claude, the `diagram_render` tool does the same thing.
+Mistakes in the writing come back with the fix as well. An edge without quotes, or a label written after `:` where the line type goes, is reported together with the line rewritten:
+
+```text
+$ archflow check shop.arch.yaml
+E106  E edges.0  Unquoted edge: YAML reads ":" as a mapping, not as part of the edge; the line must be quoted
+      ↳ Write it as: - "order -> db : data | Save order"
+E203  E edges.1.kind  Undefined kind "Order placed"
+      ↳ Defined kinds: default, data. A label goes after "|", not after ":": "order -> queue | Order placed"
+
+2 error, 0 warning
+```
+
+Add `--json` to get the same diagnostics as JSON, and `--png` to save the rendered image, so an agent can use both to decide its next edit. In MCP clients such as Claude, `diagram_write` and `diagram_patch` return these diagnostics with every edit, and `diagram_render` adds the picture.
 
 ## One document, different views
 

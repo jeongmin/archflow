@@ -25,13 +25,20 @@ edges:
   - "worker -> mail : req | 확인 메일"
 ```
 
+설치하지 않고 바로 써 볼 수 있습니다(Node.js 20 이상).
+
+```bash
+npx @anitoy/archflow check my.arch.yaml --png out.png                 # 그림을 검사하고 PNG로 저장
+claude mcp add --scope user archflow -- npx -y @anitoy/archflow mcp   # 또는 Claude Code에 도구로 연결
+```
+
 ## 장점
 
 | | Archflow에서는 |
 |---|---|
 | **좌표를 쓰지 않습니다** | 관계만 적으면 ELK 엔진이 배치합니다. 그룹 안의 상자도 그룹 밖과 이어진 선을 보고 자리를 정하므로, 그룹을 넘나드는 선이 덜 엉킵니다 |
 | **선과 라벨이 겹치지 않습니다** | 같은 자리를 지나는 선은 간격을 벌려서 긋습니다. 상자를 덮거나 다른 선에 가로질리는 라벨은 자기 선 옆의 빈자리로 옮깁니다 |
-| **AI가 그리고, 스스로 고칩니다** | `archflow check`가 라벨 넘침·상자 관통·선 교차·라벨 겹침·선 겹침 같은 결함을 진단 코드(W401~W411)로 알려 주고, 고칠 방법(hint)과 렌더링된 PNG를 함께 줍니다. AI는 그 결과를 보고 다시 고칩니다 |
+| **AI가 그리고, 스스로 고칩니다** | `archflow check`가 라벨 넘침·상자 관통·선 교차·라벨 겹침·선 겹침 같은 결함을 진단 코드(W401~W411)로 알려 주고, 고칠 방법(hint)과 렌더링된 PNG를 함께 줍니다. AI는 그 결과를 보고 다시 고칩니다. 문법을 틀리면 고친 줄을 그대로 보여 줍니다 |
 | **사람이 잡은 자리는 지켜집니다** | 에디터에서 상자를 끌면 그 상자만 움직이고 주변은 그대로 고정됩니다. AI 편집 도구(MCP)는 이렇게 정해진 좌표를 바꾸거나 새로 만드는 편집을 거부합니다 |
 | **한 문서, 여러 관점** | `views`로 "결제 경로", "비동기 처리"처럼 관점을 정의하면, 같은 그림에서 해당 부분만 강조하고 나머지는 흐리게 보여 줍니다 |
 | **선으로 방향을 보여 줍니다** | 선 종류에 `animated: true`를, 또는 뷰에 `flow: true`를 적으면 에디터와 SVG, HTML에서 점이 그 선을 따라 움직입니다. PNG와 인쇄물, "동작 줄이기"를 켠 화면에서는 원래 선만 보입니다 |
@@ -60,7 +67,19 @@ W403  W edges  3 edge crossings: pay -> pg × order -> db, pay -> pg × order ->
 
 hint대로 이벤트 큐와 알림 워커를 "비동기 처리"로, 결제 서비스와 결제대행사를 "결제"로 묶자 교차가 0곳이 되었고, 맨 위의 그림이 나왔습니다. 좌표는 한 번도 쓰지 않았습니다.
 
-`--json`을 붙이면 같은 진단이 JSON으로 나오고, `--png`를 붙이면 그림도 함께 저장되므로 AI 에이전트는 진단과 그림을 함께 보고 다음 수정을 정합니다. Claude 같은 MCP 클라이언트에서는 `diagram_render` 도구가 같은 일을 합니다.
+문법을 틀렸을 때도 고칠 내용이 함께 나옵니다. 따옴표 없이 쓴 엣지나, 선 종류 자리인 `:` 뒤에 라벨을 쓴 엣지는 고친 줄과 함께 알려 줍니다.
+
+```text
+$ archflow check shop.arch.yaml
+E106  E edges.0  Unquoted edge: YAML reads ":" as a mapping, not as part of the edge; the line must be quoted
+      ↳ Write it as: - "order -> db : data | Save order"
+E203  E edges.1.kind  Undefined kind "Order placed"
+      ↳ Defined kinds: default, data. A label goes after "|", not after ":": "order -> queue | Order placed"
+
+2 error, 0 warning
+```
+
+`--json`을 붙이면 같은 진단이 JSON으로 나오고, `--png`를 붙이면 그림도 함께 저장되므로 AI 에이전트는 진단과 그림을 함께 보고 다음 수정을 정합니다. Claude 같은 MCP 클라이언트에서는 `diagram_write`와 `diagram_patch`가 수정할 때마다 이 진단을 돌려주고, `diagram_render`는 그림까지 보여 줍니다.
 
 ## 같은 문서, 다른 관점
 
