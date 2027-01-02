@@ -95,11 +95,14 @@ async function main(argv: readonly string[], host: readonly HostCommand[]): Prom
         writeFileSync(to(pngOut), await svgToPng(r.pngInputSvg!, { background: pngBackground(r.scene!.theme) }));
       }
     }
-    const { doc, scene, svg } = pictures[0]!;
+    const { doc, scene, svg, defaultView } = pictures[0]!;
     if (!svgOut && !htmlOut && !pngOut) process.stdout.write(svg! + "\n");
     const embeddable = pngOut || svgOut;
     if (both && embeddable) process.stdout.write(pictureSnippet(embeddable, doc!.meta?.title) + "\n");
-    process.stderr.write(`export ok — nodes ${scene!.nodes.length}, edges ${scene!.edges.length}\n`);
+    const drawn = defaultView === undefined
+      ? ""
+      : `, view ${defaultView} (the default view of the document; --view all draws everything)`;
+    process.stderr.write(`export ok — nodes ${scene!.nodes.length}, edges ${scene!.edges.length}${drawn}\n`);
     return 0;
   }
 
@@ -116,6 +119,12 @@ async function main(argv: readonly string[], host: readonly HostCommand[]): Prom
   if (pngOut && r.svg) {
     writeFileSync(pngOut, await svgToPng(r.svg, { background: pngBackground(r.scene!.theme) }));
     process.stderr.write(`png → ${pngOut}\n`);
+    if (r.defaultView !== undefined) {
+      process.stderr.write(
+        `the png shows view ${r.defaultView} (the default view of the document; --view all draws everything), ` +
+          "the diagnostics and counts are of the whole document\n",
+      );
+    }
   }
   if (r.stats) {
     const { nodes, leaves, edges, bounds } = r.stats;

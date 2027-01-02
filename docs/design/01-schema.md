@@ -215,7 +215,7 @@ There is one built-in kind, `default` (slate solid arrow). The prototype's 7 kin
 |------|------|:---:|--------|------|
 | `id` | string (id pattern) | ✅ | — | Globally unique. `all` is reserved (implicit full view) |
 | `label` | string | | `id` | Toolbar button text |
-| `default` | boolean | | `false` | Initial view when the document opens. At most 1 true (E208) |
+| `default` | boolean | | `false` | Initial view when the document opens, and the picture of a headless render that names no view (06-export §4.1). At most 1 true (E208) |
 | `match` | `Matcher` | | `{}` (everything in focus) | Focus set selector |
 | `others` | `"dim" \| "hide"` | | `"dim"` | Treatment of non-focused elements |
 | `focus` | `"normal" \| "highlight"` | | `"normal"` | Whether to emphasize focused elements (thicker edges + node ring). **The canonical name per R19** |
