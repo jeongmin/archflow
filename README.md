@@ -79,7 +79,7 @@ E203  E edges.1.kind  Undefined kind "Order placed"
 2 error, 0 warning
 ```
 
-Add `--json` to get the same diagnostics as JSON, and `--png` to save the rendered image, so an agent can use both to decide its next edit. In MCP clients such as Claude, `diagram_write` and `diagram_patch` return these diagnostics with every edit, and `diagram_render` adds the picture.
+Add `--json` to get the same diagnostics as JSON with their line numbers, and `--png` to save the rendered image, so an agent can use both to decide its next edit. In MCP clients such as Claude, `diagram_write` and `diagram_patch` return these diagnostics with every edit, and `diagram_render` adds the picture.
 
 ## One document, different views
 

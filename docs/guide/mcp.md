@@ -53,7 +53,10 @@ All tools return diagnostics grouped by code and severity, so a repeated one doe
 | `message` | The message. Where the messages of the items differ, the part that differs is `…` and each item gives it as `detail`. Absent when they share no wording; then `detail` is the whole message |
 | `hint` | The hint all items share. Where hints differ, each item has its own `hint` |
 | `items[].path` | Path from the document root, as in `check --json` |
-| `items[].detail`, `.hint`, `.line`, `.suggestions` | Only where they apply |
+| `items[].line` | 1-based line of that path in the source, as in `check --json`. Absent when the path leads nowhere. A YAML syntax error has no path, but the write tools still give its line |
+| `items[].detail`, `.hint`, `.suggestions` | Only where they apply |
+
+After a write that was rejected, the lines are those of the source that would have been written, not of the file, which is unchanged.
 
 `diagram_render` counts items in `errors` and `warnings`. `diagram_write` and `diagram_patch` use `errorCount` and `warningCount`, since their `warnings` holds the remarks of the coordinate guard. A successful write also has `stats` (as in `diagram_render`). It is `null`, with the reason in `notes`, when the file still has errors it had before or when the layout check fails; the write stays applied either way.
 

@@ -33,8 +33,11 @@ archflow check path/to/diagram.arch.yaml --json --png /tmp/diagram.png
   picture or check one view ([`docs/guide/mcp.md`](docs/guide/mcp.md)). `archflow mcp` (or `archflow-mcp`) starts
   the server.
 
-Each diagnostic in the `--json` output is `{ code, severity, message, path, hint? }`. `path` is a
-JSON pointer path from the document root (array indices refer to **the source arrays**). The code list is in §6 below. **Fix W4xx by following
+Each diagnostic in the `--json` output is `{ code, severity, message, path, hint?, line? }`. `path` is a
+JSON pointer path from the document root (array indices refer to **the source arrays**). `line` is the 1-based
+line of that place in the source: the key for a map entry, the item for an array index, and the enclosing item
+when the field itself is not written out (inside an EdgeString, or missing). It is absent when the path leads
+nowhere, as for a YAML syntax error. The code list is in §6 below. **Fix W4xx by following
 `hint`**: fixing them by writing coordinates is not the answer (§1).
 
 Without `--json`, a code that repeats is written once with its count, one line per item and the shared hint; the

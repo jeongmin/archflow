@@ -7,7 +7,7 @@ import {
   runValidate, runCheck, svgToPng, pngBackground, formatDiagnosticsText, formatDiagnosticsJson,
 } from "./index.js";
 import type { ThemeMode } from "@archflow/core";
-import { roundtrip, detectUnquotedEdgeTag } from "@archflow/io";
+import { roundtrip, detectUnquotedEdgeTag, withLines } from "@archflow/io";
 import { render } from "./render.js";
 import { helpText, parseArgs } from "./commands.js";
 import type { HostCommand } from "./commands.js";
@@ -48,8 +48,11 @@ async function main(argv: readonly string[], host: readonly HostCommand[]): Prom
     return 1;
   }
   const print = (diagnostics: Parameters<typeof formatDiagnosticsText>[0]) => {
-    const format = flags.has("--json") ? formatDiagnosticsJson : formatDiagnosticsText;
-    process.stdout.write(format(diagnostics) + "\n");
+    // Lines go into the JSON only: the text output names the path.
+    const out = flags.has("--json")
+      ? formatDiagnosticsJson(withLines(source, diagnostics))
+      : formatDiagnosticsText(diagnostics);
+    process.stdout.write(out + "\n");
   };
 
   if (command === "fmt") {
