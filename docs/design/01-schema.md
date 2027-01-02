@@ -32,6 +32,7 @@ kinds: { … }          # edge kind definitions (name → color/dash/arrows)
 variants: { … }       # node style preset definitions
 icons: { … }          # icon registry settings
 theme: { … }          # canvas-level tokens (background, font, dim strength)
+legend: true          # legend of line kinds (default: when the lines shown differ by kind)
 nodes: [ … ]          # recursive box tree (required, may be an empty array)
 edges: [ … ]          # connections between nodes (flat list)
 views: [ … ]          # saved views (filter/highlight/collapse state)
@@ -48,6 +49,7 @@ views: [ … ]          # saved views (filter/highlight/collapse state)
 | `variants` | map\<string, `VariantDef`\> | | 5 built-ins (§6.2) | Node style presets. The key is the variant name |
 | `icons` | `IconConfig` | | §6.3 | Icon resolution rules |
 | `theme` | `ThemeDef` | | §6.4 | Canvas tokens |
+| `legend` | boolean | | by the lines | The legend under the picture. Absent: drawn when the visible lines have two or more different looks by kind (color, dash, width, arrowheads, as written). `true`: also for one kind. `false`: never. It lists the kinds of the visible lines in the order of `kinds`; `default` only when the document gives it a `label` |
 | `nodes` | `Node[]` | ✅ | — | Top-level nodes. Array order = ordering hint for auto layout |
 | `edges` | `(Edge \| EdgeString)[]` | | `[]` | All edges (edges between nested nodes go here too, never inside a node) |
 | `views` | `View[]` | | `[]` | Saved views. `id: all` (the full view) is reserved and always exists implicitly |
@@ -186,7 +188,7 @@ Grammar (EBNF approximation): `edge = id ws arrow ws id [ws ":" ws kind] {ws "#"
 
 | Field | Type | Required | Default | Description |
 |------|------|:---:|--------|------|
-| `label` | string | | the kind key name | Shown in legend/tooltip |
+| `label` | string | | the kind key name | Shown in the legend (§1.1 `legend`) and tooltip |
 | `color` | `Color` | | `theme.edgeColor` (`#566275`) | Line color. The label tag takes its outline and text colors from it |
 | `dash` | `Dash` | | `"solid"` | Dash pattern |
 | `width` | number | | `1.75` | Line width px |

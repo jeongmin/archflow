@@ -49,6 +49,8 @@ export interface ArchDoc {
   variants?: Record<string, VariantDef>;
   icons?: IconConfig;
   theme?: ThemeDef;
+  /** The legend of line kinds under the picture: `false` never, `true` even for one kind. Absent = when the lines drawn differ */
+  legend?: boolean;
   nodes: NodeDef[]; // required (empty array allowed). Array order = hint for auto layout order
   edges?: EdgeDef[];
   views?: ViewDef[];
@@ -264,6 +266,8 @@ export interface ResolvedModel {
   edges: readonly ResolvedEdge[];
   views: readonly ViewDef[];
   kinds: ReadonlyMap<string, Required<KindDef>>;
+  /** What the legend is made from: the `legend` key, and the kinds it may list in document order. */
+  legend: { show?: boolean; kinds: readonly string[] };
   /** Whether to merge incoming edges (`defaults.edge.bundle`, default true). */
   edgeBundle: boolean;
   /** `theme.fontSize`, the room an edge label takes. Kept apart because layout passes need only this. */
@@ -449,9 +453,31 @@ export interface SceneEdge {
   hidden: boolean;
   highlighted: boolean;
 }
+/** One kind in the legend: a short line from `x1` to `x2` in the look of the kind, then its label. */
+export interface SceneLegendEntry {
+  kind: string;
+  label: string;
+  style: Pick<Required<KindDef>, "color" | "dash" | "width" | "arrowStart" | "arrowEnd">;
+  x1: number;
+  x2: number;
+  /** Height of the line */
+  y: number;
+  /** Start and baseline of the label */
+  textX: number;
+  textY: number;
+}
+/** The legend under the picture, absolute coordinates like the rest of the Scene. */
+export interface SceneLegend {
+  rect: Rect;
+  fontSize: number;
+  entries: readonly SceneLegendEntry[];
+}
+
 export interface Scene {
   nodes: readonly SceneNode[]; // topological order with parents first [I10]
   edges: readonly SceneEdge[];
+  /** Absent when the picture has none. `bounds` contains it. */
+  legend?: SceneLegend;
   bounds: Rect;
   revision: number;
   /**

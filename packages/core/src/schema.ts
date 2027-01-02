@@ -21,6 +21,10 @@ export const SCHEMA = {
     variants: { type: "object", additionalProperties: { $ref: "#/$defs/variantDef" } },
     icons: { $ref: "#/$defs/iconConfig" },
     theme: { $ref: "#/$defs/themeDef" },
+    legend: {
+      type: "boolean",
+      description: "Legend of line kinds under the picture. Absent: drawn when the visible lines differ by kind.",
+    },
     nodes: { type: "array", items: { $ref: "#/$defs/node" } },
     edges: {
       type: "array",
@@ -259,7 +263,7 @@ export const SCHEMA = {
 
 /** Allowed keys per object, for the unknown-key did-you-mean of validate.ts. */
 export const KNOWN_KEYS = {
-  root: ["version", "meta", "defaults", "kinds", "variants", "icons", "theme", "nodes", "edges", "views"],
+  root: ["version", "meta", "defaults", "kinds", "variants", "icons", "theme", "legend", "nodes", "edges", "views"],
   node: ["id", "label", "sublabel", "variant", "icon", "badges", "endpoint", "tags", "href", "notes",
     "position", "size", "z", "header", "layout", "children", "collapsed", "style", "meta"],
   edge: ["id", "from", "to", "kind", "tags", "label", "fromSide", "toSide", "waypoints", "routing", "style", "meta"],

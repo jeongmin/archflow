@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`golden SVG of dark mode > evals/compare/scenario/trade.arch.yaml, view null 1`] = `
-"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 1648 632" width="1648" height="632" font-family="Inter, Pretendard, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Malgun Gothic&quot;, &quot;Apple SD Gothic Neo&quot;, sans-serif" font-size="13">
+"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 1648 667" width="1648" height="667" font-family="Inter, Pretendard, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Malgun Gothic&quot;, &quot;Apple SD Gothic Neo&quot;, sans-serif" font-size="13">
 <defs>
 <filter id="af-shadow-resting" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
 <feGaussianBlur in="SourceAlpha" stdDeviation="2.7"/>
@@ -18,7 +18,7 @@ exports[`golden SVG of dark mode > evals/compare/scenario/trade.arch.yaml, view 
 <stop offset="0.65" stop-color="#ffffff" stop-opacity="0"/>
 </linearGradient>
 </defs>
-<rect class="af-bg" x="-24" y="-24" width="1648" height="632" fill="#0d1117"/>
+<rect class="af-bg" x="-24" y="-24" width="1648" height="667" fill="#0d1117"/>
 <g class="af-viewport">
 <g class="af-nodes">
 <g class="af-node" data-id="flow">
@@ -181,12 +181,24 @@ exports[`golden SVG of dark mode > evals/compare/scenario/trade.arch.yaml, view 
 <text x="532" y="241.9" text-anchor="middle" fill="#969faa" font-size="13" font-weight="500">Live push</text>
 </g>
 </g>
+<g class="af-legend">
+<g class="af-legend-entry" data-kind="req">
+<path d="M0 612L34.797 612" fill="none" stroke="#81abff" stroke-width="2" stroke-linecap="round"/>
+<path class="af-marker" d="M25.5,616.8 L36,612 L25.5,607.2 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<text x="45" y="616.2" fill="#c3cedd" font-size="12">Request</text>
+</g>
+<g class="af-legend-entry" data-kind="evt">
+<path d="M123 612L158.098 612" fill="none" stroke="#808995" stroke-width="1.75" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path class="af-marker" d="M148.5,616.8 L159,612 L148.5,607.2 Z" fill="#808995" stroke="#808995" stroke-width="1" stroke-linejoin="round"/>
+<text x="168" y="616.2" fill="#c3cedd" font-size="12">Event</text>
+</g>
+</g>
 </g>
 </svg>"
 `;
 
 exports[`golden SVG of dark mode > fixtures/platform.arch.yaml, view caption-view 1`] = `
-"<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 170 2332 656" width="2332" height="656" font-family="Inter, Pretendard, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Malgun Gothic&quot;, &quot;Apple SD Gothic Neo&quot;, sans-serif" font-size="13">
+"<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 170 2332 691" width="2332" height="691" font-family="Inter, Pretendard, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Malgun Gothic&quot;, &quot;Apple SD Gothic Neo&quot;, sans-serif" font-size="13">
 <defs>
 <filter id="af-shadow-resting" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
 <feGaussianBlur in="SourceAlpha" stdDeviation="2.7"/>
@@ -203,7 +215,7 @@ exports[`golden SVG of dark mode > fixtures/platform.arch.yaml, view caption-vie
 <stop offset="0.65" stop-color="#ffffff" stop-opacity="0"/>
 </linearGradient>
 </defs>
-<rect class="af-bg" x="16" y="170" width="2332" height="656" fill="#0d1117"/>
+<rect class="af-bg" x="16" y="170" width="2332" height="691" fill="#0d1117"/>
 <g class="af-viewport">
 <g class="af-nodes">
 <g class="af-node" data-id="user" opacity="0.3">
@@ -386,6 +398,33 @@ exports[`golden SVG of dark mode > fixtures/platform.arch.yaml, view caption-vie
 <g class="af-edge" data-id="lambda-&gt;caption~0">
 <path class="af-path" d="M2196 642L2196 667.294" fill="none" stroke="#af9bf6" stroke-width="3.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="af-marker" d="M2191.2,659.5 L2196,670 L2200.8,659.5 Z" fill="#af9bf6" stroke="#af9bf6" stroke-width="1" stroke-linejoin="round"/>
+</g>
+</g>
+<g class="af-legend">
+<g class="af-legend-entry" data-kind="proxy">
+<path d="M40 830L75.098 830" fill="none" stroke="#78818e" stroke-width="1.75" stroke-linecap="round"/>
+<path class="af-marker" d="M65.5,834.8 L76,830 L65.5,825.2 Z" fill="#78818e" stroke="#78818e" stroke-width="1" stroke-linejoin="round"/>
+<text x="85" y="834.2" fill="#c3cedd" font-size="12">Reverse proxy</text>
+</g>
+<g class="af-legend-entry" data-kind="auth">
+<path d="M210 830L245.098 830" fill="none" stroke="#f38a7a" stroke-width="1.75" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path class="af-marker" d="M235.5,834.8 L246,830 L235.5,825.2 Z" fill="#f38a7a" stroke="#f38a7a" stroke-width="1" stroke-linejoin="round"/>
+<text x="255" y="834.2" fill="#c3cedd" font-size="12">Session auth</text>
+</g>
+<g class="af-legend-entry" data-kind="data">
+<path d="M373 830L408.098 830" fill="none" stroke="#81abff" stroke-width="1.75" stroke-linecap="round"/>
+<path class="af-marker" d="M398.5,834.8 L409,830 L398.5,825.2 Z" fill="#81abff" stroke="#81abff" stroke-width="1" stroke-linejoin="round"/>
+<text x="418" y="834.2" fill="#c3cedd" font-size="12">DB connection</text>
+</g>
+<g class="af-legend-entry" data-kind="call">
+<path d="M543 830L578.098 830" fill="none" stroke="#af9bf6" stroke-width="1.75" stroke-linecap="round"/>
+<path class="af-marker" d="M568.5,834.8 L579,830 L568.5,825.2 Z" fill="#af9bf6" stroke="#af9bf6" stroke-width="1" stroke-linejoin="round"/>
+<text x="588" y="834.2" fill="#c3cedd" font-size="12">Caption call</text>
+</g>
+<g class="af-legend-entry" data-kind="access">
+<path d="M706 830L741.098 830" fill="none" stroke="#65d4c6" stroke-width="1.75" stroke-linecap="round"/>
+<path class="af-marker" d="M731.5,834.8 L742,830 L731.5,825.2 Z" fill="#65d4c6" stroke="#65d4c6" stroke-width="1" stroke-linejoin="round"/>
+<text x="751" y="834.2" fill="#c3cedd" font-size="12">User access</text>
 </g>
 </g>
 </g>

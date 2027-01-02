@@ -134,6 +134,7 @@ function normalizeDoc(
   if (raw.variants) doc.variants = raw.variants as ArchDoc["variants"];
   if (raw.icons) doc.icons = raw.icons as ArchDoc["icons"];
   if (raw.theme) doc.theme = raw.theme as ArchDoc["theme"];
+  if (typeof raw.legend === "boolean") doc.legend = raw.legend;
   // A non-array views is not carried over: Ajv already raised E104, and passing it on would make the
   // forEach of the semantic validation below throw, a crash instead of diagnostics (edges are filtered
   // below for the same reason).

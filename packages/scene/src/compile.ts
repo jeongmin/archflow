@@ -23,6 +23,7 @@ import { computeCollapsed, computeCollapseHidden, computeManualHidden } from "./
 import { computeProjection } from "./projection.js";
 import { compileNodes, labelObstacles } from "./nodes.js";
 import { compileEdges } from "./edges.js";
+import { buildLegend } from "./legend.js";
 import { unionRect } from "./geometry.js";
 
 export interface CompileOptions {
@@ -138,9 +139,17 @@ export function compile(
       visRects.push({ x, y, w: Math.ceil(label.x + label.w) - x, h: Math.ceil(label.y + label.h) - y });
     }
   }
-  const bounds = unionRect(visRects, edgePoints);
+  const picture = unionRect(visRects, edgePoints);
+  // Last, under everything else: nothing moves for it, and the bounds grow to hold it.
+  const legend = buildLegend(model, edges, picture);
 
-  return { ...inMode(model, nodes, edges), bounds, revision: 0, theme: drawnTheme(themeIn(model, viewDef)) };
+  return {
+    ...inMode(model, nodes, edges),
+    ...(legend ? { legend } : {}),
+    bounds: legend ? unionRect([picture, legend.rect], []) : picture,
+    revision: 0,
+    theme: drawnTheme(themeIn(model, viewDef)),
+  };
 }
 
 /** The theme of the document, with what the selected view sets on top (01-schema §5.1). */

@@ -50,6 +50,7 @@ import {
   dashArray,
   type ThemeOverride,
 } from "./util.js";
+import { renderLegend } from "./legend.js";
 
 export interface SvgOptions {
   /** Overrides of the scene's theme, drawn as they are. Unspecified fields come from the document */
@@ -165,6 +166,7 @@ export function toSvg(scene: Scene, opts: SvgOptions = {}): string {
     `<g class="af-viewport">` +
     `<g class="af-nodes">${nodeSvg}</g>` +
     `<g class="af-edges">${edgeSvg}</g>` +
+    (scene.legend ? renderLegend(scene.legend, palette, marker) : "") +
     `</g></svg>`
   );
 }

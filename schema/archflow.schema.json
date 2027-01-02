@@ -37,6 +37,10 @@
     "theme": {
       "$ref": "#/$defs/themeDef"
     },
+    "legend": {
+      "type": "boolean",
+      "description": "Legend of line kinds under the picture. Absent: drawn when the visible lines differ by kind."
+    },
     "nodes": {
       "type": "array",
       "items": {

@@ -286,6 +286,8 @@ export interface DiagramPalette {
   sheen: Sheen | null;
   /** A second, wider ring drawn under the highlight ring, in the same color */
   ringHalo: { width: number; opacity: number } | null;
+  /** The labels of the legend, which stand on the background */
+  legendText: string;
   /** Text of the count badges (`+N`, `×N`) that the exporter fills with `theme.selectionColor` */
   badgeText: string;
   /** The count badges of the canvas, which have their own fill */
@@ -300,6 +302,7 @@ const LIGHT_PALETTE: DiagramPalette = {
   iconPlaceholder: { fill: "#e2e8f0", stroke: "#94a3b8", text: "#475569" },
   sheen: null,
   ringHalo: null,
+  legendText: "#334155",
   badgeText: "#ffffff",
   canvasBadge: { fill: "rgba(0,0,0,0.55)", text: "#fff" },
   viewer: { text: "#334155", background: "rgba(255,255,255,0.85)", shadow: "0 1px 4px rgba(0,0,0,0.15)" },
@@ -327,6 +330,7 @@ const DARK_PALETTE: DiagramPalette = {
   iconPlaceholder: { fill: "#283241", stroke: "#4a566a", text: "#c5cedb" },
   sheen: { color: "#ffffff", opacity: 0.085, end: 0.65 },
   ringHalo: { width: 7, opacity: 0.2 },
+  legendText: "#c3cedd",
   // The accent is light in dark mode, so the text on it is dark.
   badgeText: DARK_FLOOR,
   canvasBadge: { fill: "rgba(230,237,243,0.85)", text: DARK_FLOOR },
