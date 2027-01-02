@@ -4,7 +4,7 @@ English | [한국어](README.ko.md)
 
 **Diagrams you and your AI agent edit together.**
 
-Archflow keeps an architecture or flow diagram in a single YAML file that you and an AI agent can take turns editing without undoing each other's work. You describe the boxes and how they connect, and the engine places them. When an agent draws the diagram, `archflow check` finds crossings and overlaps and tells the agent how to fix them. Positions you set by hand in the editor are protected from AI edits.
+Archflow keeps an architecture or flow diagram in a single YAML file that you and an AI agent can take turns editing without undoing each other's work. You describe the boxes and how they connect, and the engine places them. When an agent draws the diagram, `archflow check` finds crossings and overlaps and tells the agent how to fix them. An agent that edits through the MCP tools cannot change the positions you set by hand in the editor.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/shop-dark.en.png">
