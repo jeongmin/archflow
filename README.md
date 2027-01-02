@@ -219,6 +219,8 @@ npm run verify:pack     # pack the npm package, install it elsewhere and run it 
 
 If you change the layout engine, run `npm run eval:corpus` to make sure crossings and overlaps have not increased. CI runs all four commands on Linux for every push to `main` and every pull request.
 
+The pictures in this README are regenerated with `npm run docs:pictures`; on macOS, `npm run docs:pictures -- --check` tells whether the committed ones are still up to date.
+
 ## License
 
 [MIT](LICENSE). The bundled AWS architecture icons and brand logos are covered by their own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

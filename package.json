@@ -21,6 +21,7 @@
     "eval:corpus": "tsx tooling/eval-corpus.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/studio/tsconfig.json",
     "test": "vitest run",
+    "docs:pictures": "node tooling/readme-pictures.mjs",
     "build:package": "npm run build --workspace @anitoy/archflow",
     "verify:pack": "node tooling/verify-pack.mjs",
     "verify:static": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/studio/tsconfig.json",

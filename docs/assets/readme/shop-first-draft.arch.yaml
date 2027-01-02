@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=../../../schema/archflow.schema.json
+# 이 그림이 답하는 질문: 고객의 주문은 어디를 거쳐 결제와 확인 메일로 이어지는가
+version: 1
+meta:
+  title: 온라인 쇼핑몰 주문 흐름
+
+icons:
+  autoById: false
+
+kinds:
+  req:   {label: 요청, color: "#2563eb", width: 2}
+  data:  {label: 데이터, color: "#059669"}
+  event: {label: 이벤트, color: "#7c3aed", dash: dashed}
+
+nodes:
+  - id: clients
+    label: 고객
+    children:
+      - {id: web, label: 웹 브라우저}
+      - {id: app, label: 모바일 앱}
+
+  - id: backend
+    label: 주문 백엔드
+    sublabel: Kubernetes
+    children:
+      - {id: gateway, label: API 게이트웨이, icon: aws/apigw}
+      - {id: order, label: 주문 서비스}
+      - {id: pay, label: 결제 서비스}
+      - {id: worker, label: 알림 워커, icon: aws/lambda}
+
+  - id: data
+    label: 데이터
+    children:
+      - {id: cache, label: Redis, sublabel: 재고 캐시}
+      - {id: db, label: PostgreSQL, sublabel: 주문 · 결제 기록, icon: aws/rds}
+      - {id: queue, label: 이벤트 큐}
+
+  - {id: pg, label: 결제대행사, sublabel: 카드 승인, variant: external}
+  - {id: mail, label: 메일 발송 서비스, variant: external}
+
+edges:
+  - "web -> gateway : req | 주문 요청"
+  - "app -> gateway : req | 주문 요청"
+  - "gateway -> order : req | 주문 생성"
+  - "order -> cache : data | 재고 확인"
+  - "order -> pay : req | 결제 요청"
+  - "pay -> pg : req | 카드 승인"
+  - "order -> db : data | 주문 저장"
+  - "order -> queue : event | 주문 완료 이벤트"
+  - "queue -> worker : event | 구독"
+  - "worker -> mail : req | 확인 메일"
+
+views:
+  - id: payment
+    label: 결제 경로
+    match: {nodes: [web, app, gateway, order, pay, pg]}
+    focus: highlight
+  - id: async
+    label: 비동기 처리
+    match: {kinds: [event]}
+    focus: highlight

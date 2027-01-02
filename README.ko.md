@@ -211,6 +211,8 @@ npm run verify:pack     # npm 패키지를 만들어 저장소 밖에 설치하�
 
 레이아웃 엔진을 바꿀 때는 `npm run eval:corpus`로 교차·겹침 수가 늘지 않았는지 확인합니다. `main`에 푸시하거나 풀 리퀘스트를 열면 CI가 Linux에서 위의 네 가지를 모두 실행합니다.
 
+이 README의 그림은 `npm run docs:pictures`로 다시 만듭니다. macOS에서는 `npm run docs:pictures -- --check`로 커밋된 그림이 최신인지 확인합니다.
+
 ## 라이선스
 
 [MIT](LICENSE). 함께 들어 있는 AWS 아키텍처 아이콘과 브랜드 로고는 각 출처의 조건을 따릅니다([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
