@@ -79,7 +79,7 @@ E203  E edges.1.kind  Undefined kind "Order placed"
 2 error, 0 warning
 ```
 
-`--json`을 붙이면 같은 진단이 JSON으로 나오고, `--png`를 붙이면 그림도 함께 저장되므로 AI 에이전트는 진단과 그림을 함께 보고 다음 수정을 정합니다. Claude 같은 MCP 클라이언트에서는 `diagram_write`와 `diagram_patch`가 수정할 때마다 이 진단을 돌려주고, `diagram_render`는 그림까지 보여 줍니다.
+`--json`을 붙이면 같은 진단이 줄 번호와 함께 JSON으로 나오고, `--png`를 붙이면 그림도 함께 저장되므로 AI 에이전트는 진단과 그림을 함께 보고 다음 수정을 정합니다. Claude 같은 MCP 클라이언트에서는 `diagram_write`와 `diagram_patch`가 수정할 때마다 이 진단을 돌려주고, `diagram_render`는 그림까지 보여 줍니다.
 
 ## 같은 문서, 다른 관점
 

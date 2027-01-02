@@ -24,7 +24,7 @@ import { parse } from "yaml";
 import { plural } from "@archflow/core";
 import type { Diagnostic, DocPatchOp } from "@archflow/core";
 import {
-  applyOpsToSourceReported, checkSource, readEolInfo, restoreEol, toLf, validateSource,
+  applyOpsToSourceReported, checkSource, lineAt, readEolInfo, restoreEol, toLf, validateSource, withLines,
 } from "@archflow/io";
 import type { EolInfo, SourceIssue } from "@archflow/io";
 import { runCheck, svgToPng, pngBackground, groupDiagnostics } from "@archflow/cli";
@@ -170,11 +170,11 @@ function readRaw(file: string): string {
   return fs.readFileSync(file, "utf8");
 }
 
-/** Shapes diagnostics for an AI to read: adds 1-based line numbers when there is a source range. */
+/** A syntax error has no path, so its line comes from the range the parser gave. */
 function issueToJson(issue: SourceIssue, lfSource: string): Diagnostic {
   const d = { ...issue.diagnostic };
-  if (issue.span !== null && d.line === undefined) {
-    d.line = lfSource.slice(0, issue.span.start).split("\n").length;
+  if (d.path.length === 0 && issue.span !== null && d.line === undefined) {
+    d.line = lineAt(lfSource, issue.span.start);
   }
   return d;
 }
@@ -194,10 +194,10 @@ interface WriteOutcome {
   [extra: string]: unknown;
 }
 
-/** Error and warning counts next to the grouped diagnostics. */
-function report(diagnostics: Diagnostic[]) {
+/** Error and warning counts next to the grouped diagnostics, with their lines in `source`. */
+function report(source: string, diagnostics: Diagnostic[]) {
   const errors = diagnostics.filter((d) => d.severity === "error").length;
-  return { errorCount: errors, warningCount: diagnostics.length - errors, diagnostics: groupDiagnostics(diagnostics) };
+  return { errorCount: errors, warningCount: diagnostics.length - errors, diagnostics: groupDiagnostics(withLines(source, diagnostics)) };
 }
 
 /**
@@ -220,7 +220,7 @@ async function applied(outcome: WriteOutcome, source: string, validation: Diagno
     outcome.stats = null;
     outcome.notes.push(`The file was written, but the layout check failed: ${(e as Error).message}`);
   }
-  return { content: [json({ ...outcome, ...report(diagnostics) })] };
+  return { content: [json({ ...outcome, ...report(source, diagnostics) })] };
 }
 
 /**
@@ -251,7 +251,7 @@ async function commit(args: {
     notes: [],
     ...args.extra,
   };
-  const rejected = (): ToolResult => ({ content: [json({ ...outcome, ...report(diagnostics) })], isError: true });
+  const rejected = (): ToolResult => ({ content: [json({ ...outcome, ...report(after, diagnostics) })], isError: true });
   if (guard.violations.length > 0 || !check.ok) {
     outcome.notes.push(
       guard.violations.length > 0
@@ -320,7 +320,7 @@ export async function diagramRead(args: ReadArgs): Promise<ToolResult> {
         return fail(`Could not parse YAML: ${(e as Error).message}`);
       }
       const { doc, diagnostics } = validateSource(source, data);
-      return { content: [json({ doc: doc ?? null, diagnostics: groupDiagnostics(diagnostics) })] };
+      return { content: [json({ doc: doc ?? null, diagnostics: groupDiagnostics(withLines(source, diagnostics)) })] };
     }
     case "outline":
       return { content: [text(buildOutline(source, path.basename(args.file)))] };
@@ -346,7 +346,7 @@ export async function diagramRender(args: RenderArgs): Promise<ToolResult> {
     errors,
     warnings: result.diagnostics.length - errors,
     stats: result.stats ?? null,
-    diagnostics: groupDiagnostics(result.diagnostics),
+    diagnostics: groupDiagnostics(withLines(source, result.diagnostics)),
     ...(result.svg === undefined ? { note: "Not rendered because of validation errors; fix the errors first" } : {}),
   };
   const content: ToolContent[] = [json(summary)];
