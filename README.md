@@ -217,7 +217,7 @@ npm run eval:corpus     # compare diagnostic counts for the example diagrams aga
 npm run verify:pack     # pack the npm package, install it elsewhere and run it (needs the network)
 ```
 
-If you change the layout engine, run `npm run eval:corpus` to make sure crossings and overlaps have not increased.
+If you change the layout engine, run `npm run eval:corpus` to make sure crossings and overlaps have not increased. CI runs all four commands on Linux for every push to `main` and every pull request.
 
 ## License
 

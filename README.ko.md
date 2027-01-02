@@ -209,7 +209,7 @@ npm run eval:corpus     # 실제 다이어그램 모음의 진단 수를 기준�
 npm run verify:pack     # npm 패키지를 만들어 저장소 밖에 설치하고 실행 (네트워크 필요)
 ```
 
-레이아웃 엔진을 바꿀 때는 `npm run eval:corpus`로 교차·겹침 수가 늘지 않았는지 확인합니다.
+레이아웃 엔진을 바꿀 때는 `npm run eval:corpus`로 교차·겹침 수가 늘지 않았는지 확인합니다. `main`에 푸시하거나 풀 리퀘스트를 열면 CI가 Linux에서 위의 네 가지를 모두 실행합니다.
 
 ## 라이선스
 
