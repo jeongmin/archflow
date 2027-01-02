@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { INK, LINE, STATE, SURFACE, plural } from "@archflow/core";
 import "@xyflow/react/dist/style.css";
-import { MemoryFilePort, watchFile, type WatchHandle } from "@archflow/io";
+import { watchFile, type FilePort, type WatchHandle } from "@archflow/io";
 import { toSvg, toStandaloneHtml } from "@archflow/export";
 import fixtureYaml from "../../../examples/shop.en.arch.yaml?raw";
 import { createEditorStore, type EditorStore } from "./store/editorStore.js";
 import { useEditorStore } from "./useEditorStore.js";
+import { DraftFilePort } from "./draftFilePort.js";
 import { FsaFilePort } from "./fsaFilePort.js";
 import { Toolbar } from "./components/Toolbar.js";
 import { DiagnosticsPanel } from "./components/DiagnosticsPanel.js";
@@ -111,6 +112,17 @@ function downloadText(filename: string, content: string, mime: string): void {
   URL.revokeObjectURL(url);
 }
 
+const YAML_FILES = [{ description: "archflow YAML", accept: { "text/yaml": [".yaml", ".yml"] as string[] } }];
+
+/** Where the starting document goes on its first save ([[draftFilePort]]). */
+async function createFile(name: string, content: string): Promise<FilePort | null> {
+  if (window.showSaveFilePicker) {
+    return new FsaFilePort(await window.showSaveFilePicker({ suggestedName: name, types: YAML_FILES }));
+  }
+  downloadText(name, content, "text/yaml");
+  return null;
+}
+
 /**
  * Creates the entry point of an imperative edit: takes arguments and queues the body (`once`) in
  * [[editQueue]]. The body must plan **against the state at run time**, after the previous edit is
@@ -122,9 +134,8 @@ function useQueued<A extends unknown[]>(queue: EditQueue, once: (...args: A) => 
 }
 
 export function App() {
-  const [store, setStore] = useState<EditorStore>(() =>
-    createEditorStore(new MemoryFilePort(FIXTURE_NAME, fixtureYaml)),
-  );
+  const [draft] = useState(() => new DraftFilePort(FIXTURE_NAME, fixtureYaml, createFile));
+  const [store, setStore] = useState<EditorStore>(() => createEditorStore(draft));
   const snapshot = useEditorStore(store);
   // Panel collapsing belongs to uiStore (04 §3.1): palette 248 / inspector 304 / source panel (§2.1),
   // kept in localStorage. The toolbar also reads the same store directly, not through props.
@@ -1114,14 +1125,16 @@ export function App() {
   const initialStoreRef = useRef(store);
   const seededRef = useRef(false);
   const watchRef = useRef<WatchHandle | null>(null);
+  /** The shortcut handler is registered above the save itself, and always runs the latest one. */
+  const saveRef = useRef<() => void>(() => {});
   /**
    * Command channel filled in by the canvas: the only way to touch RF from outside the provider.
    * Palette click creation uses it for the "viewport center" (§1.3), and outline targets and the edge
    * list use it to move the camera.
    */
   const canvasApiRef: CanvasApiRef = useRef(null);
-  // This must be state for the status bar to say "Watching file" truthfully: a fixture (memory port)
-  // has no watcher.
+  // This must be state for the status bar to say "Watching file" truthfully: the starting document has no
+  // watcher until it is saved to a file.
   const [watching, setWatching] = useState(false);
 
   /**
@@ -1215,6 +1228,7 @@ export function App() {
   }, [store, announce, selectNow]);
   const reverseEdge = useQueued(editQueue, reverseEdgeOnce);
 
+  const hasFile = store !== initialStoreRef.current || draft.hasFile;
   // §7.2 autosave: [[autoSave]] owns the clock; the store owns the disk comparison and conflict check.
   const [autoSaver] = useState(() =>
     createAutoSaver(() =>
@@ -1224,11 +1238,12 @@ export function App() {
   useEffect(() => {
     autoSaver.update({
       enabled: settings.autoSave,
-      ready: snapshot.autoSaveReady,
+      // Autosave cannot ask for a file, so the starting document waits for a save by the person.
+      ready: snapshot.autoSaveReady && hasFile,
       source: snapshot.source,
       target: store,
     });
-  }, [autoSaver, settings.autoSave, snapshot.autoSaveReady, snapshot.source, store]);
+  }, [autoSaver, settings.autoSave, snapshot.autoSaveReady, hasFile, snapshot.source, store]);
   useEffect(() => () => autoSaver.stop(), [autoSaver]);
 
   // When the OS theme changes, follow it only in `system` mode ([[theme]]).
@@ -1375,7 +1390,7 @@ export function App() {
         else closePalette();
       } else if (key === "s") {
         e.preventDefault();
-        void store.save();
+        saveRef.current();
       } else if (key === "z" && e.shiftKey) {
         e.preventDefault();
         void store.redo();
@@ -1652,25 +1667,43 @@ export function App() {
     };
   }, []);
 
+  const watch = useCallback((port: FilePort, target: EditorStore) => {
+    watchRef.current?.stop();
+    setWatching(true);
+    watchRef.current = watchFile(port, (_version) => {
+      void (async () => {
+        const latest = await port.read();
+        await target.externalChange(latest.content);
+      })();
+    });
+  }, []);
+
+  const handleSave = useCallback(async () => {
+    const isNewFile = store === initialStoreRef.current && !draft.hasFile;
+    try {
+      await store.save();
+    } catch (e) {
+      // Cancelling the file dialog is a choice, and the document still says "Unsaved".
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      announceRef.current(`Not saved: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
+    if (isNewFile && draft.hasFile) watch(draft, store);
+  }, [store, draft, watch]);
+  saveRef.current = () => void handleSave();
+
   const handleOpenFile = useCallback(async () => {
     if (!window.showOpenFilePicker) return;
     try {
       const [handle] = await window.showOpenFilePicker({
-        types: [{ description: "archflow YAML", accept: { "text/yaml": [".yaml", ".yml"] } }],
+        types: YAML_FILES,
       });
       if (!handle) return;
       const port = new FsaFilePort(handle);
       const { content } = await port.read();
       const nextStore = createEditorStore(port);
       await nextStore.load(content);
-      watchRef.current?.stop();
-      setWatching(true);
-      watchRef.current = watchFile(port, (_version) => {
-        void (async () => {
-          const latest = await port.read();
-          await nextStore.externalChange(latest.content);
-        })();
-      });
+      watch(port, nextStore);
       setSelection(null);
       // Turn the connect tool off too: holding a node of the previous document as the source would get the
       // first click rejected as a "missing node".
@@ -1703,7 +1736,7 @@ export function App() {
    */
   const paletteActions: CommandActions = {
     openFile: () => void handleOpenFile(),
-    save: () => void store.save(),
+    save: () => void handleSave(),
     exportSvg,
     exportHtml,
     undo: () => void store.undo(),
@@ -1822,7 +1855,7 @@ export function App() {
         }}
         onUndo={() => void store.undo()}
         onRedo={() => void store.redo()}
-        onSave={() => void store.save()}
+        onSave={() => void handleSave()}
         onExportSvg={exportSvg}
         onExportHtml={exportHtml}
         onOpenFile={() => void handleOpenFile()}

@@ -2620,3 +2620,19 @@ Cost, only for a document with a default view: 0.1 s more on random graphs of 10
 
 > [!note] Remaining
 > `check --view <id>` reports W405 for a line merged from edges that all have labels. The line shows `×N`, so there is nothing to fix.
+
+## 2027-01-02 — The editor on GitHub Pages, and saving the example
+
+The editor is public at <https://jeongmin.github.io/archflow/>. It is a static page: documents stay in the browser and on the disk of the person, and it makes no request after loading.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Publishing | `.github/workflows/ci.yml` (`deploy-editor`) | Every push to `main` that passes both `Verify` jobs |
+| Relative paths | `apps/studio/vite.config.ts` | `base: "./"`, as 04 §8 says; it was missing |
+| `licenses.txt` | `apps/studio/licenses.ts` | The licenses of every package in the build, and the icon notices. A package without a license file stops the build |
+| Saving the example | `apps/studio/src/draftFilePort.ts` | It only wrote to memory, said "Saved" and dropped the warning on closing the tab, so the work was lost. The first save now asks for a file, which is watched from then on; cancelling leaves it unsaved. Without the File System Access API a save downloads a copy. Autosave waits for that first save |
+| Failed saves | `App.tsx` (`handleSave`) | Shown as a notice; before, the error was dropped |
+| elkjs | `apps/studio/package.json` | The editor did not list it and got 0.9.3 of `spikes/elk`, while the CLI had 0.12. All use 0.12.2 now, the version the npm package installs. The coordinates of every example and fixture are the same in all three |
+
+> [!note] Remaining
+> The editor needs the screen of a computer: on a phone the inspector is cut off.

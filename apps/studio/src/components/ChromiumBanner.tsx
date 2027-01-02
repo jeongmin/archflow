@@ -13,9 +13,8 @@ export function ChromiumBanner() {
         textAlign: "center",
       }}
     >
-      This browser does not support the File System Access API. archflow studio v1 opens and saves local files
-only in Chromium-based browsers (Chrome or Edge). For now you can only view the example document
-held in memory.
+      This browser cannot open local files: use Chrome or Edge for that. Here you can edit the example, or paste
+your own YAML into Source, and Save downloads a copy.
     </div>
   );
 }

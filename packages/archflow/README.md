@@ -43,7 +43,9 @@ Other MCP clients run the same command, `npx -y @anitoy/archflow mcp`, on stdio.
 
 ## Everything else
 
-The syntax guide, the visual editor, examples and the source are on GitHub: <https://github.com/jeongmin/archflow>
+The visual editor runs in the browser, with nothing to install: <https://jeongmin.github.io/archflow/>
+
+The syntax guide, examples and the source are on GitHub: <https://github.com/jeongmin/archflow>
 
 ## License
 
