@@ -32,7 +32,8 @@ const VIEW: FlagSpec = {
 };
 const CHECK_VIEW: FlagSpec = {
   name: "--view", value: "id",
-  help: "Check and draw this view only. Without it: check everything, draw the default view if there is one",
+  help: "Check and draw this view only. Without it: check everything, and draw the default view if there is one"
+    + " (defects that only it has are marked \"in view <id>\")",
 };
 const THEME: FlagSpec = {
   name: "--theme", value: "light|dark", values: ["light", "dark"],

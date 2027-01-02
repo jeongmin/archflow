@@ -324,6 +324,7 @@ export interface Diagnostic {
   col?: number;
   hint?: string;
   suggestions?: string[]; // did-you-mean
+  view?: string; // About the picture of this view: a defect the whole document does not have
 }
 
 export type Result<T, E = Diagnostic[]> =
