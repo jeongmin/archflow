@@ -6,7 +6,10 @@
 
 Archflow는 구조도와 흐름도를 YAML 파일 하나에 담아, 사람과 AI 에이전트가 번갈아 고쳐도 서로의 작업이 지워지지 않게 하는 다이어그램 도구입니다. 상자와 화살표의 관계만 적으면 엔진이 자리를 잡아 주고, AI 에이전트가 그린 그림은 `archflow check`가 교차·겹침을 찾아 고칠 방법까지 알려 줍니다. 사람이 에디터에서 손으로 잡은 배치는 AI가 고치지 못하게 막혀 있습니다.
 
-![온라인 쇼핑몰 주문 흐름: 고객 요청이 API 게이트웨이와 주문 서비스를 거쳐 결제, 데이터 저장, 비동기 알림으로 이어진다](docs/assets/readme/shop.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/shop-dark.png">
+  <img alt="온라인 쇼핑몰 주문 흐름: 고객 요청이 API 게이트웨이와 주문 서비스를 거쳐 결제, 데이터 저장, 비동기 알림으로 이어진다" src="docs/assets/readme/shop.png">
+</picture>
 
 위 그림의 원문은 [`examples/shop.arch.yaml`](examples/shop.arch.yaml)이고, 좌표가 한 줄도 없습니다. 선 부분만 보면 이렇습니다.
 
@@ -34,12 +37,16 @@ edges:
 | **선으로 방향을 보여 줍니다** | 선 종류에 `animated: true`를, 또는 뷰에 `flow: true`를 적으면 에디터와 SVG, HTML에서 점이 그 선을 따라 움직입니다. PNG와 인쇄물, "동작 줄이기"를 켠 화면에서는 원래 선만 보입니다 |
 | **텍스트라서 관리가 쉽습니다** | git diff로 변경을 리뷰할 수 있고, 에디터에서 편집해도 주석과 키 순서가 바이트 단위로 보존됩니다 |
 | **어디든 내보냅니다** | SVG, PNG, 그리고 팬·줌이 들어간 단독 HTML 뷰어로 내보냅니다. HTML은 외부 요청 없이 파일 하나로 열립니다 |
+| **한 파일로 밝은 그림과 어두운 그림** | 문서에 `theme: {mode: dark}`를 적거나 내보낼 때 `--theme dark`를 붙이면 같은 문서를 어두운 바탕에 그립니다. 색은 밝은 테마 기준으로 그대로 쓰면 렌더러가 어두운 색을 만듭니다. 이 페이지의 그림도 두 벌로 내보낸 것이어서 GitHub 테마를 따라 바뀝니다 |
 
 ## AI가 그리고, check가 고친다
 
 위의 대표 그림도 처음부터 그렇게 나온 것이 아닙니다. 첫 원고에서는 알림 워커를 주문 백엔드 안에 두었는데, 이벤트 큐에서 워커로 가는 선이 다시 왼쪽으로 돌아오면서 선이 엉켰습니다.
 
-![첫 원고: 알림 워커가 백엔드 안에 있어 선이 서로 교차한다](docs/assets/readme/shop-first-draft.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/shop-first-draft-dark.png">
+  <img alt="첫 원고: 알림 워커가 백엔드 안에 있어 선이 서로 교차한다" src="docs/assets/readme/shop-first-draft.png">
+</picture>
 
 `check`는 이 상태를 이렇게 알려 줍니다.
 
@@ -67,7 +74,10 @@ views:
     focus: highlight
 ```
 
-![결제 경로 뷰: 고객에서 결제대행사까지의 경로만 강조되고 나머지는 흐려진다](docs/assets/readme/shop-view-payment.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/shop-view-payment-dark.png">
+  <img alt="결제 경로 뷰: 고객에서 결제대행사까지의 경로만 강조되고 나머지는 흐려진다" src="docs/assets/readme/shop-view-payment.png">
+</picture>
 
 뷰는 보는 방법만 바꾸고 파일은 바꾸지 않습니다. 컨테이너를 접은 조감도(`collapse`)도 같은 방식으로 만듭니다.
 

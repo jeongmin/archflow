@@ -6,7 +6,10 @@ English | [한국어](README.ko.md)
 
 Archflow keeps an architecture or flow diagram in a single YAML file that you and an AI agent can take turns editing without undoing each other's work. You describe the boxes and how they connect, and the engine places them. When an agent draws the diagram, `archflow check` finds crossings and overlaps and tells the agent how to fix them. Positions you set by hand in the editor are protected from AI edits.
 
-![Online store order flow: customer requests pass through the API gateway and order service, then on to billing, data storage, and async notifications](docs/assets/readme/shop.en.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/shop-dark.en.png">
+  <img alt="Online store order flow: customer requests pass through the API gateway and order service, then on to billing, data storage, and async notifications" src="docs/assets/readme/shop.en.png">
+</picture>
 
 The source is [`examples/shop.en.arch.yaml`](examples/shop.en.arch.yaml), and it contains no coordinates. These are most of its edges:
 
@@ -34,12 +37,16 @@ edges:
 | **Lines that show direction** | Mark a line type `animated: true`, or a view `flow: true`, and dots travel along those lines in the editor, the SVG and the HTML. PNG, print and "reduce motion" keep the plain line. |
 | **Plain text, easy to review** | Review changes with git diff. Edits made in the editor preserve your comments and key order. |
 | **Export anywhere** | Export to SVG, PNG, or a standalone HTML viewer with pan and zoom. The HTML is a single file that makes no external requests. |
+| **Light and dark from one file** | Add `theme: {mode: dark}`, or pass `--theme dark` when you export, and the same document is drawn on a dark background. You keep writing light colors and the renderer derives the dark ones. The pictures on this page are exported both ways and follow your GitHub theme. |
 
 ## AI draws, `check` corrects
 
 The diagram above did not come out that way on the first try. The first draft put the notification worker inside the order backend, so the line from the event queue had to double back to the left and tangled with the others.
 
-![First draft: the notification worker sits inside the backend, and lines cross each other](docs/assets/readme/shop-first-draft.en.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/shop-first-draft-dark.en.png">
+  <img alt="First draft: the notification worker sits inside the backend, and lines cross each other" src="docs/assets/readme/shop-first-draft.en.png">
+</picture>
 
 This is what `check` reports for that draft:
 
@@ -67,7 +74,10 @@ views:
     focus: highlight
 ```
 
-![Payment path view: only the path from the customer to the payment processor is highlighted, and the rest is dimmed](docs/assets/readme/shop-view-payment.en.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/shop-view-payment-dark.en.png">
+  <img alt="Payment path view: only the path from the customer to the payment processor is highlighted, and the rest is dimmed" src="docs/assets/readme/shop-view-payment.en.png">
+</picture>
 
 Views change what you see, not the diagram's structure. You can build an overview with collapsed containers (`collapse`) the same way.
 
