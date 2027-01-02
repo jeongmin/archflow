@@ -14,6 +14,7 @@ npx @anitoy/archflow check my.arch.yaml      # without installing
 npm i -g @anitoy/archflow                    # or install the archflow and archflow-mcp commands
 archflow check  my.arch.yaml --png out.png
 archflow export my.arch.yaml --svg out.svg --html out.html
+archflow export my.arch.yaml --png out.png --theme both   # light and dark, with a <picture> element for a README
 archflow --help
 ```
 

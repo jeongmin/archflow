@@ -1,6 +1,6 @@
 {
   "name": "@anitoy/archflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Diagrams from YAML that lay themselves out: write only the relationships. CLI and MCP server for people and AI agents.",
   "keywords": ["diagram", "architecture-diagram", "flowchart", "yaml", "diagram-as-code", "auto-layout", "cli", "mcp", "model-context-protocol", "ai-agents"],
   "license": "MIT",
