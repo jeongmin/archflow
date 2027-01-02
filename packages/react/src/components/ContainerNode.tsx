@@ -14,6 +14,7 @@ import { ACCENT, HEADER_LINE_H, headerHeight, nodeSheen, paletteFor } from "@arc
 import { FloatingHandles } from "./handles.js";
 import { NodeResizeHandles } from "./resizer.js";
 import { HighlightRing } from "./HighlightRing.js";
+import { LeafContent, leafContentOf, squeezedText } from "./LeafContent.js";
 
 /** The value recommended by the spike (≈8px ring). */
 const BORDER_WIDTH = 8;
@@ -67,6 +68,10 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
    */
   const inset = borderWidth(data);
   const innerRadius = Math.max(0, style.radius - inset);
+  // A collapsed container has no header: it is a card, and the exporter sets its text as on a leaf.
+  const card = collapsed ? leafContentOf(data) : undefined;
+  // The tooltip of the card has the lines that are squeezed, and the resize notice under them.
+  const tooltip = [card && squeezedText(card), resizeHint].filter(Boolean).join("\n") || undefined;
 
   return (
     <div
@@ -87,7 +92,7 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
       <div
         className="af-container-frame"
         // Auto-sized containers have no handles: the notice the spec requires is a native tooltip (§3.2).
-        title={resizeHint}
+        title={tooltip}
         style={{
           position: "absolute",
           inset: 0,
@@ -194,6 +199,9 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
           )}
         </div>
       )}
+
+      {/* Over the frame, and takes no pointer events: the card is still gripped through the text. */}
+      {card && <LeafContent data={data} content={card} />}
 
       {collapsed && childCount !== undefined && (
         <div

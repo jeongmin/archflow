@@ -8,6 +8,7 @@ import type {
   ViewState,
   ViewDef,
   Scene,
+  ResolvedTheme,
   SceneEdge,
   SceneNode,
   RouteFn,
@@ -139,7 +140,12 @@ export function compile(
   }
   const bounds = unionRect(visRects, edgePoints);
 
-  return { ...inMode(model, nodes, edges), bounds, revision: 0, theme: drawnTheme(model.theme) };
+  return { ...inMode(model, nodes, edges), bounds, revision: 0, theme: drawnTheme(themeIn(model, viewDef)) };
+}
+
+/** The theme of the document, with what the selected view sets on top (01-schema §5.1). */
+function themeIn({ theme }: ResolvedModel, view: ViewDef | null): ResolvedTheme {
+  return view?.dimOpacity === undefined ? theme : { ...theme, dimOpacity: view.dimOpacity };
 }
 
 /**
