@@ -113,7 +113,8 @@ npm i -g @anitoy/archflow                    # 또는 archflow, archflow-mcp 명
 
 ```bash
 archflow check  my.arch.yaml --json --png out.png              # 검증 + 자동 배치 + 진단 + PNG
-archflow export my.arch.yaml --svg out.svg --html out.html     # 내보내기 (--png, --view 도 가능, 정지 화면은 --no-motion, 밝기 전환은 --theme dark|light)
+archflow export my.arch.yaml --svg out.svg --html out.html     # 내보내기 (--png, --view 도 가능, 정지 화면은 --no-motion, 밝기 전환은 --theme dark|light|both)
+archflow export my.arch.yaml --png out.png --theme both        # out.png, out-dark.png 과 README 에 붙일 <picture> 요소
 archflow fmt    my.arch.yaml --write                           # 주석을 보존하며 정리
 archflow validate my.arch.yaml                                 # 배치 없이 문법만 검사
 cat my.arch.yaml | archflow check -                            # - 는 표준 입력

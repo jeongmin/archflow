@@ -369,6 +369,21 @@ To render the other mode once, without editing the file, pass `--theme dark` or 
 archflow export my.arch.yaml --png dark.png --theme dark
 ```
 
+`export --theme both` writes the two modes in one run, for a page that follows the reader's theme. It
+needs an output flag (`--png`, `--svg` or `--html`). For each one, the light file goes to the path as given
+and the dark one to the same path with `-dark` before its last extension. With `--png` or `--svg` it also
+prints the `<picture>` element to paste into a README, with `meta.title` as the `alt` (the PNG when both
+were written):
+
+```text
+$ archflow export my.arch.yaml --png out.png --theme both
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="out-dark.png">
+  <img alt="Order flow" src="out.png">
+</picture>
+export ok — nodes 2, edges 1
+```
+
 The conversion reads hex and `rgb()`/`rgba()`. A box with any other color (`red`, `hsl()`, `var()`) is
 left in its light colors as a whole, a line keeps its color, and `check` reports `W411`.
 

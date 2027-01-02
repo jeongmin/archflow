@@ -115,7 +115,8 @@ npm i -g @anitoy/archflow                    # or install the archflow and archf
 
 ```bash
 archflow check  my.arch.yaml --json --png out.png              # validate, lay out, diagnose, render PNG
-archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work; --no-motion for stills; --theme dark|light)
+archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work; --no-motion for stills; --theme dark|light|both)
+archflow export my.arch.yaml --png out.png --theme both        # out.png, out-dark.png and the <picture> element for a README
 archflow fmt    my.arch.yaml --write                           # format, keeping comments
 archflow validate my.arch.yaml                                 # check the document without laying it out
 cat my.arch.yaml | archflow check -                            # - reads stdin
