@@ -79,7 +79,7 @@ E203  E edges.1.kind  Undefined kind "Order placed"
 2 error, 0 warning
 ```
 
-Add `--json` to get the same diagnostics as JSON, and `--png` to save the rendered image, so an agent can use both to decide its next edit. In MCP clients such as Claude, `diagram_write` and `diagram_patch` return these diagnostics with every edit, and `diagram_render` adds the picture.
+Add `--json` to get the same diagnostics as JSON with their line numbers, and `--png` to save the rendered image, so an agent can use both to decide its next edit. In MCP clients such as Claude, `diagram_write` and `diagram_patch` return these diagnostics with every edit, and `diagram_render` adds the picture.
 
 ## One document, different views
 
@@ -115,7 +115,8 @@ npm i -g @anitoy/archflow                    # or install the archflow and archf
 
 ```bash
 archflow check  my.arch.yaml --json --png out.png              # validate, lay out, diagnose, render PNG
-archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work; --no-motion for stills; --theme dark|light)
+archflow export my.arch.yaml --svg out.svg --html out.html     # export (--png and --view also work; --no-motion for stills; --theme dark|light|both)
+archflow export my.arch.yaml --png out.png --theme both        # out.png, out-dark.png and the <picture> element for a README
 archflow fmt    my.arch.yaml --write                           # format, keeping comments
 archflow validate my.arch.yaml                                 # check the document without laying it out
 cat my.arch.yaml | archflow check -                            # - reads stdin
@@ -218,6 +219,8 @@ npm run verify:pack     # pack the npm package, install it elsewhere and run it 
 ```
 
 If you change the layout engine, run `npm run eval:corpus` to make sure crossings and overlaps have not increased. CI runs all four commands on Linux for every push to `main` and every pull request.
+
+The pictures in this README are regenerated with `npm run docs:pictures`; on macOS, `npm run docs:pictures -- --check` tells whether the committed ones are still up to date.
 
 ## License
 

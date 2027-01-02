@@ -331,7 +331,7 @@ describe("diagram_patch", () => {
 describe("diagnostics of the write tools", () => {
   type Group = {
     code: string; severity: string; count: number; message?: string; hint?: string;
-    items: { path: (string | number)[]; detail?: string }[];
+    items: { path: (string | number)[]; detail?: string; line?: number }[];
   };
   type Written = {
     applied: boolean; errorCount: number; warningCount: number; diagnostics: Group[];
@@ -341,7 +341,7 @@ describe("diagnostics of the write tools", () => {
   const GROUPED: Group = {
     code: "W405", severity: "warning", count: 2, message: "Edge … has no label",
     hint: "Say what flows along it with a | label",
-    items: [{ path: ["edges", 0], detail: "a -> b" }, { path: ["edges", 1], detail: "b -> c" }],
+    items: [{ path: ["edges", 0], detail: "a -> b", line: 4 }, { path: ["edges", 1], detail: "b -> c", line: 5 }],
   };
 
   it("write returns the layout diagnostics and stats, grouped, without a picture", async () => {
@@ -364,6 +364,37 @@ describe("diagnostics of the write tools", () => {
     expect(b.stats).toMatchObject({ edges: 2 });
     const again = body(await diagramWrite({ file, yaml: fs.readFileSync(file, "utf8") })) as unknown as Written;
     expect(again.diagnostics).toEqual(b.diagnostics);
+  });
+
+  it("layout and validation items carry the line in a CRLF file, also after a patch shifts them", async () => {
+    const source = `# comment
+version: 1
+
+nodes:
+  - {id: a}
+  - {id: b}
+edges:
+  # the only line
+  - from: a
+    to: b
+`;
+    const file = put("l.arch.yaml", source, "\r\n");
+    const render = body(await diagramRender({ file, image: false })) as { diagnostics: Group[] };
+    expect(render.diagnostics).toMatchObject([{ code: "W405", items: [{ path: ["edges", 0], line: 9 }] }]);
+
+    const patched = body(await diagramPatch({
+      file, ops: [{ op: "node.add", parentId: null, node: { id: "c", variant: "gone" } }],
+    })) as unknown as Written;
+    expect(patched.applied).toBe(false);
+    const line = patched.diagnostics.find((d) => d.code === "E204")?.items[0]?.line;
+    // Counted in the source that would have been written.
+    expect(line).toBe(8);
+
+    const added = body(await diagramPatch({
+      file, ops: [{ op: "node.add", parentId: null, node: { id: "c" } }],
+    })) as unknown as Written;
+    expect(added.diagnostics).toMatchObject([{ code: "W405", items: [{ path: ["edges", 0], line: 10 }] }]);
+    expect(fs.readFileSync(file, "utf8").split("\r\n")[10 - 1]).toBe("  - from: a");
   });
 
   it("a failing layout check leaves the write applied", async () => {

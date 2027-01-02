@@ -38,6 +38,12 @@ const THEME: FlagSpec = {
   name: "--theme", value: "light|dark", values: ["light", "dark"],
   help: "Draw in this mode instead of the theme.mode of the document",
 };
+const EXPORT_THEME: FlagSpec = {
+  name: "--theme", value: "light|dark|both", values: ["light", "dark", "both"],
+  help: `${THEME.help}. both: the light picture goes to each output path and the dark one to the same path `
+    + "with -dark before its last extension (out.png and out-dark.png); needs an output flag",
+};
+const OUTPUT_FLAGS = ["--svg", "--html", "--png"];
 const CHECK_EXITS = [
   [0, "no errors"], [1, "errors, or the file cannot be read"], [2, "warnings under --strict, or a usage error"],
 ] as const;
@@ -76,7 +82,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       { name: "--html", value: "out.html", help: "Save as a standalone HTML page" },
       { name: "--png", value: "out.png", help: "Save as PNG" },
       VIEW,
-      THEME,
+      EXPORT_THEME,
       { name: "--no-motion", help: "Leave the flow dots out of the SVG and HTML" },
     ],
     example: "archflow export diagram.arch.yaml --png diagram.png --theme dark",
@@ -192,5 +198,8 @@ export function parseArgs(argv: readonly string[], host: readonly HostCommand[] 
   if (file === undefined) return { kind: "error", message: `Usage: ${usageLine(command)}` };
   if (extra.length) return fail(`One file at a time; unexpected argument "${extra[0]}"`);
   if (file === "-" && flags.has("--write")) return fail("--write cannot rewrite standard input (-)");
+  if (flags.get("--theme") === "both" && !OUTPUT_FLAGS.some((f) => flags.get(f))) {
+    return fail(`--theme both writes two files and needs an output flag: ${OUTPUT_FLAGS.join(", ")}`);
+  }
   return { kind: "run", command: command.name, file, flags };
 }

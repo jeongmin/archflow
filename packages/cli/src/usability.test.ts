@@ -202,3 +202,72 @@ describe("an unknown view", () => {
     expect((await render(source, { view: "nope" })).scene).toBeUndefined();
   });
 });
+
+describe("lines in --json", () => {
+  // Comments and blank lines, flow-style nodes, nested children and an edge in object form.
+  const SOURCE = `# a comment before the document
+version: 1
+
+nodes:
+  # the zone
+  - id: zone
+    label: Zone
+    children:
+
+      - {id: api, label: Amazon Bedrock Runtime Service Endpoint Wide, size: [80, 40]}
+      - id: inner
+        children:
+          # deeper
+          - {id: worker}
+  - {id: db}
+
+edges:
+  # unlabeled
+  - "api -> db"
+
+  - from: worker
+    to: db
+`;
+  type Item = { code: string; path: (string | number)[]; line?: number };
+  const lines = (stdout: string) =>
+    (JSON.parse(stdout) as Item[]).map((d) => `${d.code} ${d.path.join(".")} ${d.line ?? "-"}`);
+  const LAYOUT = ["W401 nodes.0.children.0 10", "W405 edges.0 19", "W405 edges.1 21"];
+
+  it("layout diagnostics of check carry the line", () => {
+    expect(lines(cli(["check", "-", "--json"], SOURCE).stdout)).toEqual(LAYOUT);
+  });
+
+  it("the lines follow an edit that shifts them", () => {
+    const shifted = SOURCE.replace("version: 1\n", "version: 1\n# one\n# two\n");
+    expect(lines(cli(["check", "-", "--json"], shifted).stdout))
+      .toEqual(["W401 nodes.0.children.0 12", "W405 edges.0 21", "W405 edges.1 23"]);
+  });
+
+  it("CRLF files are counted as given", () => {
+    const file = path.join(tmp, "crlf.arch.yaml");
+    fs.writeFileSync(file, SOURCE.replace(/\n/g, "\r\n"));
+    expect(lines(cli(["check", file, "--json"]).stdout)).toEqual(LAYOUT);
+  });
+
+  it("validate carries the line of the field in nested and object-form items", () => {
+    const broken = SOURCE.replace("{id: worker}", "{id: worker, variant: nope}").replace("    to: db", "    to: gone");
+    expect(lines(cli(["validate", "-", "--json"], broken).stdout))
+      .toEqual(["E204 nodes.0.children.1.children.0.variant 14", "E201 edges.1.to 22"]);
+  });
+
+  it("a diagnostic about a whole key points at the key, not at its first item", () => {
+    const many = Array.from({ length: 13 }, (_, i) => `  - {id: n${i}}`).join("\n");
+    const r = cli(["check", "-", "--json"], `version: 1\nnodes:\n  # all of them\n${many}\n`);
+    expect(lines(r.stdout)).toEqual(["W406 nodes 2"]);
+  });
+
+  it("a path that leads nowhere has no line", () => {
+    const noViews = cli(["check", "-", "--json", "--view", "nope"], "version: 1\nnodes: [{id: a}]\n");
+    expect(lines(noViews.stdout)).toEqual(["E205 views -"]);
+    expect(lines(cli(["validate", "-", "--json"], "nodes: [\n").stdout)).toEqual(["E000  -"]);
+  });
+
+  it("the text output has no line", () => {
+    expect(cli(["check", "-"], SOURCE).stdout).not.toContain("(line ");
+  });
+});

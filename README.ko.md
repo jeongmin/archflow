@@ -79,7 +79,7 @@ E203  E edges.1.kind  Undefined kind "Order placed"
 2 error, 0 warning
 ```
 
-`--json`을 붙이면 같은 진단이 JSON으로 나오고, `--png`를 붙이면 그림도 함께 저장되므로 AI 에이전트는 진단과 그림을 함께 보고 다음 수정을 정합니다. Claude 같은 MCP 클라이언트에서는 `diagram_write`와 `diagram_patch`가 수정할 때마다 이 진단을 돌려주고, `diagram_render`는 그림까지 보여 줍니다.
+`--json`을 붙이면 같은 진단이 줄 번호와 함께 JSON으로 나오고, `--png`를 붙이면 그림도 함께 저장되므로 AI 에이전트는 진단과 그림을 함께 보고 다음 수정을 정합니다. Claude 같은 MCP 클라이언트에서는 `diagram_write`와 `diagram_patch`가 수정할 때마다 이 진단을 돌려주고, `diagram_render`는 그림까지 보여 줍니다.
 
 ## 같은 문서, 다른 관점
 
@@ -113,7 +113,8 @@ npm i -g @anitoy/archflow                    # 또는 archflow, archflow-mcp 명
 
 ```bash
 archflow check  my.arch.yaml --json --png out.png              # 검증 + 자동 배치 + 진단 + PNG
-archflow export my.arch.yaml --svg out.svg --html out.html     # 내보내기 (--png, --view 도 가능, 정지 화면은 --no-motion, 밝기 전환은 --theme dark|light)
+archflow export my.arch.yaml --svg out.svg --html out.html     # 내보내기 (--png, --view 도 가능, 정지 화면은 --no-motion, 밝기 전환은 --theme dark|light|both)
+archflow export my.arch.yaml --png out.png --theme both        # out.png, out-dark.png 과 README 에 붙일 <picture> 요소
 archflow fmt    my.arch.yaml --write                           # 주석을 보존하며 정리
 archflow validate my.arch.yaml                                 # 배치 없이 문법만 검사
 cat my.arch.yaml | archflow check -                            # - 는 표준 입력
@@ -210,6 +211,8 @@ npm run verify:pack     # npm 패키지를 만들어 저장소 밖에 설치하�
 ```
 
 레이아웃 엔진을 바꿀 때는 `npm run eval:corpus`로 교차·겹침 수가 늘지 않았는지 확인합니다. `main`에 푸시하거나 풀 리퀘스트를 열면 CI가 Linux에서 위의 네 가지를 모두 실행합니다.
+
+이 README의 그림은 `npm run docs:pictures`로 다시 만듭니다. macOS에서는 `npm run docs:pictures -- --check`로 커밋된 그림이 최신인지 확인합니다.
 
 ## 라이선스
 

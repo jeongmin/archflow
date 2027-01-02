@@ -7,8 +7,10 @@ import {
   runValidate, runCheck, svgToPng, pngBackground, formatDiagnosticsText, formatDiagnosticsJson,
 } from "./index.js";
 import type { ThemeMode } from "@archflow/core";
-import { roundtrip, detectUnquotedEdgeTag } from "@archflow/io";
+import { roundtrip, detectUnquotedEdgeTag, withLines } from "@archflow/io";
 import { render } from "./render.js";
+import type { RenderResult } from "./render.js";
+import { darkPath, pictureSnippet } from "./bothThemes.js";
 import { helpText, parseArgs } from "./commands.js";
 import type { HostCommand } from "./commands.js";
 import { version } from "./release.js";
@@ -38,7 +40,9 @@ async function main(argv: readonly string[], host: readonly HostCommand[]): Prom
   }
 
   const { command, file, flags } = args;
-  const theme = flags.get("--theme") as ThemeMode | undefined;
+  // `both` (export only) is not a mode of the document: it draws the two modes one after the other.
+  const both = flags.get("--theme") === "both";
+  const theme = both ? undefined : flags.get("--theme") as ThemeMode | undefined;
   const view = flags.get("--view") ?? null;
   let source: string;
   try {
@@ -48,8 +52,11 @@ async function main(argv: readonly string[], host: readonly HostCommand[]): Prom
     return 1;
   }
   const print = (diagnostics: Parameters<typeof formatDiagnosticsText>[0]) => {
-    const format = flags.has("--json") ? formatDiagnosticsJson : formatDiagnosticsText;
-    process.stdout.write(format(diagnostics) + "\n");
+    // Lines go into the JSON only: the text output names the path.
+    const out = flags.has("--json")
+      ? formatDiagnosticsJson(withLines(source, diagnostics))
+      : formatDiagnosticsText(diagnostics);
+    process.stdout.write(out + "\n");
   };
 
   if (command === "fmt") {
@@ -63,25 +70,39 @@ async function main(argv: readonly string[], host: readonly HostCommand[]): Prom
   }
 
   if (command === "export") {
-    // --no-motion: the SVG and HTML are written without the flow dots (the PNG never has them).
-    const r = await render(source, {
-      view, sourceYaml: true, motion: !flags.has("--no-motion"), ...(theme ? { theme } : {}),
-    });
-    if (!r.scene) {
-      process.stderr.write(formatDiagnosticsText(r.diagnostics) + "\n");
-      return 1;
-    }
     const svgOut = flags.get("--svg");
     const htmlOut = flags.get("--html");
     const pngOut = flags.get("--png");
-    if (svgOut) writeFileSync(svgOut, r.svg!, "utf8");
-    if (htmlOut) writeFileSync(htmlOut, r.html!, "utf8");
-    if (pngOut) writeFileSync(pngOut, await svgToPng(r.pngInputSvg!, { background: pngBackground(r.scene.theme) }));
-    if (!svgOut && !htmlOut && !pngOut) process.stdout.write(r.svg! + "\n");
-    const drawn = r.defaultView === undefined
+    // Everything is rendered before the first file is written.
+    const pictures: RenderResult[] = [];
+    for (const mode of both ? (["light", "dark"] as const) : [theme]) {
+      // --no-motion: the SVG and HTML are written without the flow dots (the PNG never has them).
+      const r = await render(source, {
+        view, sourceYaml: true, motion: !flags.has("--no-motion"), ...(mode ? { theme: mode } : {}),
+      });
+      if (!r.scene) {
+        process.stderr.write(formatDiagnosticsText(r.diagnostics) + "\n");
+        return 1;
+      }
+      pictures.push(r);
+    }
+    for (const [i, r] of pictures.entries()) {
+      // Only --theme both has a second picture, the dark one.
+      const to = i === 0 ? (path: string) => path : darkPath;
+      if (svgOut) writeFileSync(to(svgOut), r.svg!, "utf8");
+      if (htmlOut) writeFileSync(to(htmlOut), r.html!, "utf8");
+      if (pngOut) {
+        writeFileSync(to(pngOut), await svgToPng(r.pngInputSvg!, { background: pngBackground(r.scene!.theme) }));
+      }
+    }
+    const { doc, scene, svg, defaultView } = pictures[0]!;
+    if (!svgOut && !htmlOut && !pngOut) process.stdout.write(svg! + "\n");
+    const embeddable = pngOut || svgOut;
+    if (both && embeddable) process.stdout.write(pictureSnippet(embeddable, doc!.meta?.title) + "\n");
+    const drawn = defaultView === undefined
       ? ""
-      : `, view ${r.defaultView} (the default view of the document; --view all draws everything)`;
-    process.stderr.write(`export ok — nodes ${r.scene.nodes.length}, edges ${r.scene.edges.length}${drawn}\n`);
+      : `, view ${defaultView} (the default view of the document; --view all draws everything)`;
+    process.stderr.write(`export ok — nodes ${scene!.nodes.length}, edges ${scene!.edges.length}${drawn}\n`);
     return 0;
   }
 
