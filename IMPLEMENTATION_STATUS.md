@@ -2498,9 +2498,6 @@ This supersedes the 2026 decision to clip leaf labels on the canvas (backlog #48
 
 The SVG of a document without `theme:` did not change by a byte. Its standalone HTML did, by the `theme` in the embedded Scene JSON. A document that sets `theme.fontSize` is now exported at that size, labels included, which closes the difference noted under "Edge labels keep clear".
 
-> [!note] Remaining
-> `view.dimOpacity` is in the schema but still not read by any renderer.
-
 ## 2027-01-01 — CLI and MCP: diagnostics an agent can act on
 
 Agents write a diagram, check it and fix it in a loop, and parts of that loop gave them nothing to act on or accepted wrong input silently.
@@ -2596,3 +2593,17 @@ Documents without a default view give the same bytes as before. For the next rel
 
 > [!note] Remaining
 > A default view with `collapse` or `expand` can have defects the whole document does not have; only `check --view <id>` (or `view` in `diagram_render`) reports them.
+
+## 2027-01-02 — Development tools: vitest 4 and a single vite
+
+Dependabot listed 16 known vulnerabilities, all in vitest 2 and the vite, esbuild and tinypool it brought along. vitest is 4 now, and vite 6 is listed at the root so that vitest and the editor share it (npm would otherwise add vite 8 for vitest, which needs a newer Node 20). `npm audit` reports none. The time limit of a test is 20 seconds (`vitest.config.ts`): the tests that start CLI processes came close to the default 5 and failed on a busy machine.
+
+## 2027-01-02 — A view's dim opacity, and names on collapsed groups
+
+| Piece | Location | Notes |
+|---|---|---|
+| `view.dimOpacity` | `scene/src/compile.ts` | It was in the schema and read by nothing. The selected view's value is now on `Scene.theme`, so the exports and the canvas take it without looking at views |
+| Collapsed container on the canvas | `react/src/components/ContainerNode.tsx` | It showed only its `+N` badge. It now draws the icon and text of the exported card (`LeafContent`), and takes no pointer events with them |
+| Tests | `scene/src/compile.test.ts`, `react/src/containerNode.test.ts` | |
+
+A document without `view.dimOpacity` exports byte for byte as before.
