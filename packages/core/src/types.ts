@@ -457,6 +457,7 @@ export interface Scene {
   /**
    * The theme to draw with. Like the colors of the nodes and edges it is final: in dark mode everything
    * here is already converted, so a renderer needs nothing but the scene, and must not convert again.
+   * What the selected view sets (`dimOpacity`) is in it too.
    */
   theme: ResolvedTheme;
 }

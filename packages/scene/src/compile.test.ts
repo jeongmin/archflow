@@ -722,6 +722,20 @@ describe("compile: theme and color mode", () => {
     expect(scene.edges[0]!.style.color).toBe(scene.theme.edgeColor);
   });
 
+  it("takes dimOpacity from the selected view, and from the theme without one", () => {
+    const views = [
+      { id: "own", match: { nodes: ["ext"] }, dimOpacity: 0.5 },
+      { id: "gone", match: { nodes: ["ext"] }, dimOpacity: 0 },
+      { id: "plain", match: { nodes: ["ext"] } },
+    ];
+    const dimIn = (theme: ArchDoc["theme"], activeViewId: string | null) =>
+      compile(resolve({ ...doc(theme), views }), layoutOf(rects), viewState({ activeViewId }), { router: straightRouter })
+        .theme.dimOpacity;
+    expect([null, "own", "gone", "plain"].map((view) => dimIn(undefined, view))).toEqual([0.15, 0.5, 0, 0.15]);
+    expect([dimIn({ mode: "dark" }, "own"), dimIn({ mode: "dark" }, "plain")]).toEqual([0.5, 0.3]);
+    expect([dimIn({ dimOpacity: 0.4 }, "own"), dimIn({ dimOpacity: 0.4 }, "plain")]).toEqual([0.5, 0.4]);
+  });
+
   it("a collapsed container is a card: lighter than the same one drawn as a group", () => {
     const fill = (collapsed: NodeId[]) => nodeById(sceneOf({ mode: "dark" }, collapsed), "g").style.fill;
     expect(fill([])).toBe("rgba(25,30,39,0.66)");

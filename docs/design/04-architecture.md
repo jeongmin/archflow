@@ -394,6 +394,7 @@ SVG is **generated directly from the layout+routing results**, not from a DOM sc
 **The theme travels with the picture.** `resolve` fills the defaults in (`ResolvedModel.theme`, colors as written) and `compile` puts the
 theme to draw with on the Scene (`Scene.theme`). A renderer needs nothing but the Scene. Before 2027-01-01 the Scene had no theme, and
 `background`, `font`, `dimOpacity` and `selectionColor` of a document never reached a renderer.
+What the selected view sets, `dimOpacity` (01-schema §5.1), is part of `Scene.theme` too, so no renderer looks at views.
 
 **`theme.mode` is the document's choice**, like its background: the picture goes into documents and slides, whatever theme the app has.
 The chrome tokens (`tokens.ts`) and the theme setting of the studio are independent of it.

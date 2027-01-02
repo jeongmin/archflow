@@ -297,6 +297,7 @@ views:
 | `match` | What to select: `kinds` · `tags` · `nodes` · `variants`, `mode: any` (default)\|`all` |
 | `others` | `dim` (faded, default) or `hide` (hidden) for whatever is not selected. Switching between them never moves a line |
 | `focus` | `highlight` emphasizes the selection |
+| `dimOpacity` | How faded the dimmed parts are in this view, `0` to `1`. Without it, [`theme.dimOpacity`](#theme-colors-and-text-of-the-whole-picture) |
 | `flow` | `true` makes every selected edge flow while this view is open ([Flowing edges](#flowing-edges)). With an empty `match`, every edge |
 | `collapse` / `expand` | Containers to collapse or expand in this view only |
 | `default: true` | Open the document in this view (only one, `E208`). It is also the picture of `archflow export`, `check --png` and the MCP tool `diagram_render` when no view is named |

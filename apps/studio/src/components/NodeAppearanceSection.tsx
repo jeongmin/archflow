@@ -137,8 +137,8 @@ export function NodeAppearanceSection({
 
       {sceneNode.isContainer && (
         <div style={{ ...muted, marginTop: 2 }}>
-          Containers do not get an icon guessed from their id (auto = the variant icon or none). For now the icon appears
-only in exports; collapsed cards do not draw it yet (03-ux §5.2)
+          Containers do not get an icon guessed from their id (auto = the variant icon or none). A collapsed card draws the
+icon; the header of an open container shows it only in exports (03-ux §5.2)
         </div>
       )}
 
