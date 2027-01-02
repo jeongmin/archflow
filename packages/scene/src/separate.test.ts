@@ -206,6 +206,47 @@ describe("separateLines: what it respects", () => {
   });
 });
 
+describe("separateLines: container titles", () => {
+  const text = (rect: Rect) => ({ rect, core: rect });
+  const [top, bottom] = [R(0, 0), R(0, 200)];
+  const straight = free(top, bottom, P(50, 60, 50, 200));
+
+  it("slides a line off a title, without a new bend", () => {
+    const moved = separateLines([straight], [text(R(0, 120, 60, 13))]).get(0)!;
+    expect(moved).toHaveLength(2);
+    expect(moved[0]!.x).toBeGreaterThanOrEqual(60 + 6);
+  });
+
+  it("leaves a line alone that only comes near one, or is in the part that may have no text", () => {
+    expect(separateLines([straight], [text(R(0, 120, 45, 13))]).size).toBe(0);
+    expect(separateLines([straight], [{ rect: R(0, 120, 60, 13), core: R(0, 120, 45, 13) }]).size).toBe(0);
+  });
+
+  it("does not cross another line for it, and stays if the whole side is title", () => {
+    const neighbor = fixed(P(75, -50, 75, 300));
+    expect(separateLines([straight, neighbor], [text(R(0, 120, 200, 13))]).size).toBe(0);
+    // The free place on the right is beyond the neighbor, so the line goes to the left.
+    const moved = separateLines([straight, neighbor], [text(R(40, 120, 60, 13))]).get(0)!;
+    expect(moved[0]!.x).toBeLessThan(40);
+  });
+
+  it("moves the branch of a bundled line, not the trunk", () => {
+    const target = R(300, 300);
+    const points = P(50, 60, 50, 200, 350, 200, 350, 268, 350, 300);
+    const other = P(650, 60, 650, 240, 350, 240, 350, 268, 350, 300);
+    const branch = { ...free(top, target, P(50, 60, 50, 200, 350, 200, 350, 300)).free!, trunk: 32 };
+    const lines = [{ points, free: null, branch }, { points: other, free: null }];
+    const moved = separateLines(lines, [text(R(0, 120, 60, 13))]).get(0)!;
+    expect(moved[0]!.x).toBeGreaterThanOrEqual(66);
+    expect(moved[moved.length - 1]).toEqual({ x: 350, y: 300 });
+    expect(moved[moved.length - 2]!.x).toBe(350);
+    // Everything the two share is still shared.
+    expect(moved[moved.length - 2]!.y).toBeLessThanOrEqual(240);
+    // A title on the trunk stays struck.
+    expect(separateLines(lines, [text(R(330, 250, 60, 13))]).size).toBe(0);
+  });
+});
+
 describe("carryPoint", () => {
   const before = P(0, 0, 100, 0, 100, 100);
   it("keeps the share of the segment", () => {

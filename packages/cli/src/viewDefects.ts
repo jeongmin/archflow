@@ -11,7 +11,7 @@
  * - W405, W406, W408, W411: the same place in the document. They are about what is written there, not about
  *   a position in the picture. A line merged from several edges shows `×N` instead of their labels, so
  *   W405 counts only if its edge has no label in the document.
- * - W402, W403, W404, W407, W409, W410: the same **two things** in each other's way, where a line is the
+ * - W402, W403, W404, W407, W409, W410, W412: the same **two things** in each other's way, where a line is the
  *   source edges it stands for. One such diagnostic lists several pairs, and W403 all of the picture. If
  *   any of them is new it is kept as `check --view` prints it, known pairs and the count included.
  *
@@ -22,7 +22,9 @@ import { lintScene } from "@archflow/scene";
 import type { LintContext } from "@archflow/scene";
 
 const BY_PLACE = new Set(["W405", "W406", "W408", "W411"]);
-const BY_PAIR = new Set(["W402", "W403", "W404", "W407", "W409", "W410"]);
+const BY_PAIR = new Set(["W402", "W403", "W404", "W407", "W409", "W410", "W412"]);
+/** In these the edge of the path and the other thing cannot change places: it is the label or the line of that edge. */
+const DIRECTED = new Set(["W409", "W412"]);
 
 /** `found`: the layout diagnostics of `whole`, the Scene of the whole document. */
 export function defectsOnlyIn(
@@ -87,7 +89,8 @@ class Pairs {
     const path = JSON.stringify(d.path);
     const subject = (d.code === "W407" ? this.nodes : this.edges).find((p) => p.path === path);
     if (!subject) return [];
-    // W404 has one diagnostic for the boxes under a label and one for the other labels.
+    // W404 has one diagnostic for the boxes or titles under a label and one for the other labels. W409 has one
+    // for the titles on a line and one for the lines on a label.
     const isAboutNodes = this.lint([subject, ...this.nodes]).some((o) => o.code === d.code && o.message === d.message);
     return (isAboutNodes ? this.nodes : this.edges)
       .filter((o) => o !== subject && this.lint([subject, o]).some((x) => x.code === d.code && JSON.stringify(x.path) === path))
@@ -101,9 +104,9 @@ class Pairs {
     return as.some((x) => bs.some((y) => x !== y && this.meet(code, x, y)));
   }
 
-  /** For W409 `a` is the edge with the label. The other codes read the same both ways. */
+  /** Of a directed code `a` is the edge with the path. The other codes read the same both ways. */
   private meet(code: string, a: Part, b: Part): boolean {
-    return this.lint([a, b]).some((d) => d.code === code && (code !== "W409" || JSON.stringify(d.path) === a.path));
+    return this.lint([a, b]).some((d) => d.code === code && (!DIRECTED.has(code) || JSON.stringify(d.path) === a.path));
   }
 
   private counterparts(p: Part): Part[] {

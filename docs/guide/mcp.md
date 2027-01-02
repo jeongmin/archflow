@@ -72,7 +72,7 @@ A view draws other boxes and lines than the whole document when it has `collapse
 {"code":"W401","severity":"warning","view":"overview","count":1,"message":"Label \"Live captions\" is 38% wider than its box, so the text is squeezed", …}
 ```
 
-- A defect that both have is given once, without `view`. Both have it when it is about the same two things in each other's way (`W402`, `W403`, `W404`, `W407`, `W409`, `W410`), or the same place in the document (the other codes). An edge drawn to a collapsed card is still the edge it was.
+- A defect that both have is given once, without `view`. Both have it when it is about the same two things in each other's way (`W402`, `W403`, `W404`, `W407`, `W409`, `W410`, `W412`), or the same place in the document (the other codes). An edge drawn to a collapsed card is still the edge it was.
 - A diagnostic that lists several things is given as `view: "<id>"` would give it, as soon as one of them is new. So a `W403` with `view` counts every crossing of that view, and the number is not to be added to that of the whole document.
 - They count as warnings, so `archflow check --strict` exits 2 on them. `stats` stays that of the whole document.
 

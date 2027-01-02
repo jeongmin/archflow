@@ -8,24 +8,27 @@
  * 4) Fills points/svgPath/sides of each edge with the router.
  * 5) Bundles lines of the same kind coming into the same destination onto one trunk (`bundleFanIn`,
  *    unless the document turned it off).
- * 6) Moves lines that run on top of each other apart (`separateLines`).
- * 7) Moves labels off boxes, titles, other labels and other lines (`placeLabels`).
+ * 6) Moves lines that run on top of each other apart, and lines off container titles (`separateLines`).
+ * 7) Moves labels off boxes, titles, other labels and other lines (`placeLabels`), and then lines off the
+ *    labels that found no free place (`makeRoom`).
  * 8) Under `others: hide`, removes the unfocused edges.
  *
  * Steps 1–7 compute the geometry as if `others` were `dim`: `others` decides what is drawn, never
  * where. So the view filter is applied last, after bundling and separation have seen every path.
  */
 import { edgeLabelSize, isLayoutPlaced, polylineMidpoint, roundedOrthogonalPath } from "@archflow/core";
-import { bundleFanIn, type BundleCandidate } from "./bundle.js";
+import { bundleFanIn, type BundleCandidate, type BundledRoute, type BundleLabels } from "./bundle.js";
 import { unionRect } from "./geometry.js";
-import { placeLabels, type LabelScene } from "./labels.js";
-import { carryPoint, separateLines, type LineContext } from "./separate.js";
+import { hasOwnPlace, placeLabels, type LabelLine, type LabelScene, type Title } from "./labels.js";
+import { makeRoom } from "./room.js";
+import { carryPoint, separateLines, type Line, type LineContext } from "./separate.js";
 import type {
   ResolvedModel,
   ResolvedEdge,
   SceneEdge,
   NodeId,
   EdgeId,
+  Vec2,
   Rect,
   RouteFn,
   RouteOutput,
@@ -93,6 +96,8 @@ interface Routed {
   route: RouteOutput;
   /** What routing actually used (empty when ignored). */
   waypoints: ResolvedEdge["waypoints"];
+  /** Set for a line of a bundle. */
+  bundle?: Pick<BundledRoute, "trunk" | "branchRadius">;
   /** What the line must respect if it is moved off another line. */
   limits: Omit<LineContext, "sourceSide" | "targetSide">;
 }
@@ -225,8 +230,18 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
   }
 
   const paths = routed.map((r) => r.route.points);
-  for (const [i, r] of bundleFanIn(cands, ctx.router, paths)) routed[i]!.route = r;
-  separate(routed);
+  const labels: BundleLabels = {
+    text: (i) => labelText(routed[i]!.group),
+    hasPlace: (i, drawn) => {
+      // The routes accepted so far are in `out`, not yet in `routed`.
+      const lines = routed.map((r, k) => labelLine(r, model.fontSize, drawn.get(k) ?? { ...r.route, points: paths[k]! }));
+      return hasOwnPlace(lines, i, ctx.labelScene);
+    },
+  };
+  for (const [i, { trunk, branchRadius, ...route }] of bundleFanIn(cands, ctx.router, paths, labels)) {
+    Object.assign(routed[i]!, { route, bundle: { trunk, branchRadius } });
+  }
+  separate(routed, ctx.labelScene.titles);
   label(routed, model.fontSize, ctx.labelScene);
 
   // Only now drop what `hide` hides: `cands` and `paths` refer to positions in `routed`. A group that
@@ -266,45 +281,66 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
 }
 
 /**
- * Moves lines off each other ([[separate]]) and redraws the ones that moved. Lines without a
- * `cornerRadius` stay: the user chose their shape, or they belong to a bundle, whose trunk is shared on
- * purpose.
+ * What a line respects when it moves. Lines without a radius stay: the user chose their shape. A line of a
+ * bundle is not `free`, its trunk is shared on purpose, but its own part may slide off a text.
  */
-function separate(routed: readonly Routed[]): void {
-  const lines = routed.map(({ route, limits }) => ({
-    points: route.points,
-    free: route.cornerRadius === undefined
-      ? null
-      : { ...limits, sourceSide: route.sourceSide, targetSide: route.targetSide },
-  }));
-  for (const [i, points] of separateLines(lines)) {
+function lineContext({ route, limits, bundle }: Routed): Omit<Line, "points"> {
+  const ctx = { ...limits, sourceSide: route.sourceSide, targetSide: route.targetSide };
+  return {
+    free: route.cornerRadius === undefined ? null : ctx,
+    branch: bundle?.branchRadius === undefined ? null : { ...ctx, trunk: bundle.trunk },
+  };
+}
+
+/** The line redrawn along other points, with its label at `anchor`. */
+function redrawn({ route, bundle }: Routed, points: Vec2[], anchor: Vec2 | undefined): RouteOutput {
+  const svgPath = roundedOrthogonalPath(points, route.cornerRadius ?? bundle?.branchRadius ?? 0);
+  return { ...route, points, svgPath, ...(anchor && { labelAnchor: anchor }) };
+}
+
+/** Moves lines off each other and off container titles ([[separate]]), and redraws the ones that moved. */
+function separate(routed: readonly Routed[], titles: readonly Title[]): void {
+  const lines = routed.map((r) => ({ points: r.route.points, ...lineContext(r) }));
+  for (const [i, points] of separateLines(lines, titles)) {
     const r = routed[i]!;
-    const old = r.route;
-    const moved: RouteOutput = { ...old, points, svgPath: roundedOrthogonalPath(points, old.cornerRadius ?? 0) };
-    const anchor = (old.labelAnchor && carryPoint(old.labelAnchor, old.points, points)) ?? polylineMidpoint(points);
-    if (anchor) moved.labelAnchor = anchor;
-    r.route = moved;
+    const { labelAnchor, points: before } = r.route;
+    r.route = redrawn(r, points, (labelAnchor && carryPoint(labelAnchor, before, points)) ?? polylineMidpoint(points));
   }
 }
 
-/** Moves the labels that are in the way ([[labels]]). Runs last: it needs the final lines. */
+/**
+ * Moves the labels that are in the way ([[labels]]), then lines that are in the way of a label ([[room]]).
+ * Runs last: it needs the final lines.
+ */
 function label(routed: readonly Routed[], fontSize: number, obstacles: EdgeContext["labelScene"]): void {
   const { boxes, titles, frames } = obstacles;
-  const extent = unionRect([...boxes, ...titles, ...frames], routed.flatMap((r) => r.route.points));
-  const lines = routed.map(({ group, to, route }) => {
-    const text = labelText(group);
-    return {
-      to,
-      dimmed: isDimmed(group),
-      highlighted: isHighlighted(group),
-      style: group[0]!.edge.style,
-      points: route.points,
-      anchor: route.labelAnchor,
-      label: text === null ? null : edgeLabelSize(text, fontSize),
-      fixed: group[0]!.edge.style.routing === "bezier" || isBadge(group),
-    };
+  const extent = unionRect([...boxes, ...titles.map((t) => t.rect), ...frames], routed.flatMap((r) => r.route.points));
+  const lines = routed.map((r) => labelLine(r, fontSize, r.route));
+  const scene = { ...obstacles, extent };
+  const moved = placeLabels(lines, scene);
+  for (const [i, at] of moved) routed[i]!.route = { ...routed[i]!.route, labelAnchor: at };
+
+  const movable = lines.map((l, i) => {
+    const { free, branch } = lineContext(routed[i]!);
+    return { ...l, at: moved.get(i) ?? l.anchor, limits: free ?? branch ?? null };
   });
-  for (const [i, at] of placeLabels(lines, { ...obstacles, extent })) routed[i]!.route = { ...routed[i]!.route, labelAnchor: at };
+  for (const [i, { points, at }] of makeRoom(movable, scene)) routed[i]!.route = redrawn(routed[i]!, [...points], at);
+}
+
+/** One line with its label, if it is drawn along `route`. */
+function labelLine({ group, to }: Routed, fontSize: number, route: RouteOutput): LabelLine {
+  const text = labelText(group);
+  return {
+    to,
+    dimmed: isDimmed(group),
+    highlighted: isHighlighted(group),
+    style: group[0]!.edge.style,
+    points: route.points,
+    anchor: route.labelAnchor,
+    label: text === null ? null : edgeLabelSize(text, fontSize),
+    text,
+    fixed: group[0]!.edge.style.routing === "bezier" || isBadge(group),
+  };
 }
 
 /**

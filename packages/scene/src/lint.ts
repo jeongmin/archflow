@@ -1,5 +1,5 @@
 /**
- * Layout quality diagnostics `lintScene` (W401~W411): spec `docs/specs/ai-feedback-loop.md` §3.
+ * Layout quality diagnostics `lintScene` (W401~W412): spec `docs/specs/ai-feedback-loop.md` §3.
  *
  * Looks only at the settled Scene and warns about "ugly pictures". A pure function: the same input
  * gives the same array in the same order (sorted by code → path → message). The judgment must use
@@ -11,6 +11,8 @@ import type { Diagnostic, EdgeId, NodeId, Rect, ResolvedModel, Scene, SceneEdge,
 import { NODE_PAD, edgeLabelRect, estimateTextWidth, isReadableColor, unreadableColors } from "@archflow/core";
 import { countCrossings, inset, overlapArea, pathsOverlap, segmentEntersRect, segments } from "./geometry.js";
 import { STRIKE_INSET } from "./labels.js";
+import { titlesOf } from "./nodes.js";
+import { LABEL_APART, distanceTo, enters, readsAsForeign, sayTheSame, touches } from "./ownership.js";
 import { sharedTrunk, straighten, withoutTail } from "./trunk.js";
 
 /**
@@ -68,7 +70,8 @@ export function lintScene(scene: Scene, ctx: LintContext): Diagnostic[] {
   lintPierce(edges, leaves, parentOf, pathOfEdge, out);
   const crossed = lintCrossings(edges, out);
   lintEdgeLabels(edges, leaves, fs, pathOfEdge, out);
-  lintLabelStrikes(edges, fs, pathOfEdge, out);
+  lintTitles(edges, nodes, fs, pathOfEdge, out);
+  lintLabelOwners(edges, fs, pathOfEdge, out);
   lintLineOverlap(edges, pathOfEdge, out);
   if (scene.theme.mode === "dark") lintDarkColors(nodes, edges, pathOfEdge, ctx, out);
   for (const e of edges) {
@@ -275,33 +278,119 @@ function lintEdgeLabels(
 /**
  * The one lever the YAML has on where a single line goes. Measured on the comparison scenarios: for all
  * but one of 27 W409/W410 reports some side of some named edge removed it, but not every side does, and
- * the string shorthand cannot carry a side.
+ * the string shorthand cannot carry a side. W412 is the same: some side solved all of 12, half the label 7.
  */
 const TRY_SIDES =
   "Give one of these edges another fromSide or toSide (object form: {from, to, fromSide: top}) and check again, trying other sides until the line moves away";
+const ROOM_FOR_LABEL = `${TRY_SIDES}; a shorter label also leaves more room`;
 
-// ── W409 a line through another line's label ─────────────────────────────
+/**
+ * A title can move to another corner without moving anything else: of 26 lines through a
+ * title that had no other way, `align: end` solved 24 and some other side of the line 21. More spacing
+ * solved 3.
+ */
+const OFF_TITLE =
+  "Write header: {align: end} (or center) on that container, so that its title is elsewhere, or give the edge another fromSide or toSide (object form: {from, to, fromSide: top})";
+
+// ── W404, W409 labels and lines on container titles ──────────────────────
+
+/**
+ * Only the part of a title that has text in any font counts, and a line may graze it like a label (W409).
+ * Each code has one diagnostic per edge.
+ */
+function lintTitles(
+  edges: readonly SceneEdge[],
+  nodes: readonly SceneNode[],
+  fs: number,
+  pathOfEdge: (e: SceneEdge) => (string | number)[],
+  out: Diagnostic[],
+): void {
+  const titled = nodes.map((n) => ({ id: n.id, texts: titlesOf(n, fs).map((t) => t.core) })).filter((n) => n.texts.length > 0);
+  for (const e of edges) {
+    const r = edgeLabelRect(e, fs);
+    const under = titled.filter((n) => r && n.texts.some((t) => overlapArea(r, t) > 0)).map((n) => n.id);
+    if (under.length > 0) {
+      const message = `Edge label "${e.label}"(${edgeName(e)}) covers the title of container ${list(under)}`;
+      out.push(warn("W404", message, pathOfEdge(e), OFF_TITLE));
+    }
+    const segs = segments(e.points);
+    const struck = titled
+      .filter((n) => n.texts.some((t) => enters(segs, inset(t, LINT_RECT_INSET) ?? t)))
+      .map((n) => n.id);
+    if (struck.length > 0) {
+      const message = `Edge ${edgeName(e)} runs through the title of container ${list(struck)}`;
+      out.push(warn("W409", message, pathOfEdge(e), OFF_TITLE));
+    }
+  }
+}
+
+// ── W409 a line through another line's label, W412 a label that could be another line's ──
 
 /**
  * An edge's own label sits on its own line by design, so only other lines count. The box is inset like
  * in W402: a line running along the padding of the label background does not touch the text.
+ *
+ * W412 judges by `ownership.ts`, like label placement does. What W404 or W409 already say about the same two
+ * edges is not repeated, and of two labels that touch, the later edge is reported.
  */
-function lintLabelStrikes(
+function lintLabelOwners(
   edges: readonly SceneEdge[],
   fs: number,
   pathOfEdge: (e: SceneEdge) => (string | number)[],
   out: Diagnostic[],
 ): void {
-  for (const e of edges) {
-    const rect = edgeLabelRect(e, fs);
+  const rects = edges.map((e) => edgeLabelRect(e, fs));
+  for (const [i, e] of edges.entries()) {
+    const rect = rects[i];
     const r = rect && inset(rect, LINT_RECT_INSET);
     if (!r) continue;
+    const around = inset(rect, -LABEL_APART)!;
     const hit: string[] = [];
-    for (const o of edges) {
+    const onTrunk: string[] = [];
+    const nearer: string[] = [];
+    const touching: string[] = [];
+    const stacked: string[] = [];
+    const rivals: { o: SceneEdge; segs: [Vec2, Vec2][] }[] = [];
+    let ambiguous = 0;
+    for (const [k, o] of edges.entries()) {
       if (o === e) continue;
       // A trunk shared with this edge is this edge's own line as far as the picture goes.
-      const other = withoutTail(o.points, sharedTrunk(e, o));
-      if (segments(other).some(([a, b]) => segmentEntersRect(a, b, r))) hit.push(edgeName(o));
+      const shared = sharedTrunk(e, o);
+      const segs = segments(withoutTail(o.points, shared));
+      if (enters(segs, r)) {
+        hit.push(edgeName(o));
+        continue;
+      }
+      if (sayTheSame(e.label, o.label)) continue;
+      if (shared > 0) {
+        const trunk = segments(withoutTail([...e.points].reverse(), pathLength(e.points) - shared));
+        const away = distanceTo(segments(withoutTail(e.points, shared)), rect);
+        ambiguous = Math.max(ambiguous, shared);
+        if (enters(trunk, r) || readsAsForeign(away, distanceTo(trunk, rect))) {
+          onTrunk.push(edgeName(o));
+          continue;
+        }
+      }
+      rivals.push({ o, segs });
+      const other = rects[k];
+      if (k < i && other && overlapArea(around, other) > 0 && overlapArea(rect, other) === 0) {
+        stacked.push(`"${o.label}"(${edgeName(o)})`);
+      }
+    }
+    const away = distanceTo(segments(withoutTail(e.points, ambiguous)), rect);
+    for (const { o, segs } of rivals) {
+      if (readsAsForeign(away, distanceTo(segs, rect, away + 1))) nearer.push(edgeName(o));
+      else if (touches(segs, rect, o.style.width)) touching.push(edgeName(o));
+    }
+    const why = [
+      onTrunk.length > 0 && `it lies on the trunk shared with edge ${list(onTrunk)}`,
+      nearer.length > 0 && `it is as near to edge ${list(nearer)} as to its own line`,
+      touching.length > 0 && `it touches edge ${list(touching)}`,
+      stacked.length > 0 && `it touches edge label ${list(stacked)}`,
+    ].filter((s) => s !== false);
+    if (why.length > 0) {
+      const message = `Edge label "${e.label}"(${edgeName(e)}) can be read as the label of another edge: ${why.join(", and ")}`;
+      out.push(warn("W412", message, pathOfEdge(e), ROOM_FOR_LABEL));
     }
     if (hit.length === 0) continue;
     out.push(
@@ -309,10 +398,14 @@ function lintLabelStrikes(
         "W409",
         `Edge label "${e.label}"(${edgeName(e)}) is struck through by edge ${list(hit)}`,
         pathOfEdge(e),
-        `${TRY_SIDES}; a shorter label also leaves more room`,
+        ROOM_FOR_LABEL,
       ),
     );
   }
+}
+
+function pathLength(pts: readonly Vec2[]): number {
+  return segments(pts).reduce((sum, [a, b]) => sum + Math.hypot(b.x - a.x, b.y - a.y), 0);
 }
 
 // ── W410 lines on top of each other ──────────────────────────────────────

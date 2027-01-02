@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { resolve } from "@archflow/core";
 import type { ArchDoc, LayoutResult, Rect, RouteFn, Side, SideHint, Vec2 } from "@archflow/core";
-import { bundleFanIn, BUNDLE_JUNCTION_MAX, type BundleCandidate } from "./bundle.js";
+import { bundleFanIn as bundle, BUNDLE_JUNCTION_MAX, type BundleCandidate, type BundleLabels } from "./bundle.js";
 import { compile } from "./compile.js";
 
 const R = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
@@ -60,6 +60,10 @@ function cand(edge: number, source: Rect, extra: Partial<BundleCandidate> = {}):
 
 /** Initial paths of the candidates (the picture before bundling). */
 const pathsOf = (cs: readonly BundleCandidate[]): Vec2[][] => cs.map((c) => [...c.route.points]);
+
+const NO_LABELS: BundleLabels = { text: () => null, hasPlace: () => true };
+const bundleFanIn = (cs: readonly BundleCandidate[], router: RouteFn, paths: (readonly Vec2[])[], labels = NO_LABELS) =>
+  bundle(cs, router, paths, labels);
 
 describe("bundleFanIn: bundling incoming lines", () => {
   it("gathers two lines coming from the same side at one junction and sends them in on one trunk", () => {
@@ -143,6 +147,46 @@ describe("bundleFanIn: bundling incoming lines", () => {
   });
 });
 
+describe("bundleFanIn: labels keep a place of their own", () => {
+  const C = R(400, 0, 100, 40);
+  /** Lines 0, 1, ... say `texts`, and those in `roomless` have no free place on their branch. */
+  const bundledOf = (texts: (string | null)[], roomless: number[]): number[] => {
+    const cs = [A, B, C].slice(0, texts.length).map((r, i) => cand(i, r));
+    const labels: BundleLabels = { text: (e) => texts[e]!, hasPlace: (e) => !roomless.includes(e) };
+    return [...bundleFanIn(cs, zRouter, pathsOf(cs), labels).keys()].sort();
+  };
+
+  it("bundles lines that say different things if each label has its own place", () => {
+    expect(bundledOf(["x", "y"], [])).toEqual([0, 1]);
+  });
+
+  it("leaves out the line whose label would end up on the trunk, and bundles the rest", () => {
+    expect(bundledOf(["x", "y"], [1])).toEqual([]);
+    expect(bundledOf(["x", null, "y"], [2])).toEqual([0, 1]);
+    // Nothing tells whether a label on the trunk is for the line without one as well.
+    expect(bundledOf(["x", null], [0])).toEqual([]);
+  });
+
+  it("does not ask for room where all lines say the same, or nothing", () => {
+    expect(bundledOf(["x", "x"], [0, 1])).toEqual([0, 1]);
+    expect(bundledOf([null, null], [0, 1])).toEqual([0, 1]);
+  });
+
+  it("asks again when a line has dropped out: what is shared has changed", () => {
+    const asked: number[][] = [];
+    const cs = [cand(0, A), cand(1, B), cand(2, C)];
+    bundleFanIn(cs, zRouter, pathsOf(cs), {
+      text: (e) => ["x", "y", "z"][e]!,
+      hasPlace: (e, drawn) => {
+        asked.push([...drawn.keys()]);
+        return e !== 2;
+      },
+    });
+    expect(asked[0]).toEqual([0, 1, 2]);
+    expect(asked[asked.length - 1]).toEqual([0, 1]);
+  });
+});
+
 describe("compile: bundling wiring", () => {
   const layout: LayoutResult = {
     rects: new Map([
@@ -175,6 +219,23 @@ describe("compile: bundling wiring", () => {
 
   it("does not bundle with defaults.edge.bundle: false", () => {
     expect(bundled(docOf({ defaults: { edge: { bundle: false } } }))).toEqual([false, false]);
+  });
+
+  it("does not bundle a line whose label only fits on the trunk", () => {
+    // Two walls beside the branches, which come down at x=50 and x=250.
+    const rects = new Map([...layout.rects, ["left", R(-600, 50, 640, 300)], ["right", R(260, 50, 640, 300)]]);
+    const bundledSaying = (a: string, b: string) => {
+      const doc = docOf({ nodes: ["a", "b", "t", "left", "right"].map((id) => ({ id })) }, [
+        { from: "a", to: "t", label: a },
+        { from: "b", to: "t", label: b },
+      ]);
+      const { edges } = compile(resolve(doc), { ...layout, rects }, view, { router: zRouter });
+      return edges.map((e) => e.points[e.points.length - 2]!.y === J.y);
+    };
+    expect(bundledSaying("read", "write")).toEqual([true, true]);
+    const long = "a label that is longer than the gap";
+    expect(bundledSaying(long, "write")).toEqual([false, false]);
+    expect(bundledSaying(long, long)).toEqual([true, true]);
   });
 
   it("does not bundle lines of different kinds", () => {

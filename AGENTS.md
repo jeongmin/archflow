@@ -208,14 +208,15 @@ The values are preserved but do not appear on screen or in export (`W309`):
 | `W401` | A leaf label is wider than its box, so the text is compressed |
 | `W402` | An edge runs through another node box |
 | `W403` | Edges cross each other (one per document, and one for the default view if other edges cross there) |
-| `W404` | An edge label overlaps a node or another edge label |
+| `W404` | An edge label overlaps a node or another edge label, or covers the title of a container |
 | `W405` | An edge has no label |
 | `W406` | Too many leaf boxes (more than 12) |
 | `W407` | Two nodes that are not ancestor and descendant overlap (manual coordinates) |
 | `W408` | Because of row/column order, an edge skips over a sibling and creates a crossing: the hint suggests an order to change or releasing `mode` |
-| `W409` | A line runs through the label of another edge |
+| `W409` | A line runs through the label of another edge, or through the title of a container |
 | `W410` | Two lines run on top of each other along a straight stretch (the shared trunk of lines bundled into one target does not count) |
 | `W411` | `theme.mode: dark` cannot convert a color (a name, `hsl()`, `var()`): the node or line keeps its light colors |
+| `W412` | An edge label can be read as the label of another edge: it lies on a trunk shared with that edge, touches its line or label, or is as near to that line as to its own |
 
 ---
 

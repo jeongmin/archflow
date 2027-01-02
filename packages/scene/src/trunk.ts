@@ -21,9 +21,14 @@ export type TrunkLine = Pick<SceneEdge, "to" | "dimmed" | "highlighted" | "style
 export function sharedTrunk(a: TrunkLine, b: TrunkLine): number {
   if (a.to !== b.to || a.dimmed !== b.dimmed || a.highlighted !== b.highlighted) return 0;
   if (JSON.stringify(a.style) !== JSON.stringify(b.style)) return 0;
-  const near = a.style.width + EPS;
-  const pa = straighten(a.points).reverse();
-  const pb = straighten(b.points).reverse();
+  return commonTail(a.points, b.points, a.style.width);
+}
+
+/** Length of the stretch two paths have in common up to their ends, counting parts up to `gap` px apart. */
+export function commonTail(a: readonly Vec2[], b: readonly Vec2[], gap = 0): number {
+  const near = gap + EPS;
+  const pa = straighten(a).reverse();
+  const pb = straighten(b).reverse();
   let total = 0;
   for (let k = 1; k < pa.length && k < pb.length; k++) {
     const [a1, a2, b1, b2] = [pa[k - 1]!, pa[k]!, pb[k - 1]!, pb[k]!];
