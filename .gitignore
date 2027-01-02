@@ -34,6 +34,7 @@ pnpm-debug.log*
 # `*.local` does not match this file (it ends in `.local.json`), so without this entry it
 # shows up as untracked in a fresh clone.
 .claude/settings.local.json
+.claude/worktrees/
 
 # editor / OS
 .vscode/*
