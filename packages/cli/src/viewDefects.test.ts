@@ -94,6 +94,27 @@ describe("two things in each other's way", () => {
     expect(codes(labelOn("one", "two"), labelOn(undefined, "two")).filter((c) => c === "W409")).toEqual(["W409"]);
   });
 
+  it("W404, W409: another container whose title is in the way is new", () => {
+    const titled = (id: string, x: number) =>
+      node(id, at(x, 0, 300, 300), { label: "Storage", isContainer: true, header: { show: true, place: "inside", align: "start" } });
+    const [one, two] = [titled("g", 0), titled("h", 400)];
+    const through = edge(["e0"], "a", "b", across(14));
+    expect(codes(scene([one], [through]), scene([one, two], [through]))).toEqual([]);
+    expect(codes(scene([one, two], [through]), scene([one], [through]))).toEqual(["W409"]);
+    const label = edge(["e0"], "a", "b", down(450), "reads");
+    const on = (x: number) => ({ ...label, labelAnchor: { x, y: 14 } });
+    expect(codes(scene([one, two], [on(30)]), scene([one, two], [on(30)]))).toEqual([]);
+    expect(codes(scene([one, two], [on(30)]), scene([one, two], [on(200)]))).toEqual(["W404"]);
+  });
+
+  it("W412: whose label is unclear counts, and next to what", () => {
+    const own = (to: string) => ({ ...edge(["e0"], "a", to, across(100), "one"), labelAnchor: { x: 300, y: 100 } });
+    const beside = (id: string, y: number) => edge([id], id, "d", across(y), undefined);
+    const whole = scene([], [own("b"), beside("e1", 110), beside("e2", 400)]);
+    expect(codes(scene([], [own("card"), beside("e1", 90)]), whole)).toEqual([]);
+    expect(codes(scene([], [own("b"), beside("e1", 300), beside("e2", 110)]), whole)).toEqual(["W412"]);
+  });
+
   it("W410: the same two edges on top of each other are not new, also in the other order", () => {
     const [e0, e1, e2] = [edge(["e0"], "a", "b", across(100)), edge(["e1"], "c", "d", across(100)), edge(["e2"], "e", "f", across(100))];
     expect(codes(scene([], [e1, edge(["e0"], "a", "card", across(100))]), scene([], [e0, e1]))).toEqual([]);

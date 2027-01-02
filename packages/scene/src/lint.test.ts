@@ -331,6 +331,99 @@ describe("W409: a line through another edge's label", () => {
   });
 });
 
+// ── W404, W409 on titles ──────────────────────────────────────────
+
+describe("W404, W409: container titles", () => {
+  const box = (over: Partial<SceneNode> = {}) =>
+    node("box", R(0, 0, 400, 300), { label: "Order area", isContainer: true, header: header(), ...over });
+  const at = (x: number, y: number) => edge("a", "b", [P(600, 0), P(600, 300)], { label: "reads", labelAnchor: P(x, y) });
+  const down = (x: number) => edge("a", "b", [P(x, -50), P(x, 100)]);
+
+  it("reports a label on a title, and names the container", () => {
+    const [d, ...more] = only(lint(scene([box()], [at(40, 14)])), "W404");
+    expect(more).toEqual([]);
+    expect(d!.message).toBe('Edge label "reads"(a -> b) covers the title of container box');
+    expect(d!.path).toEqual(["edges", "a->b~0"]);
+    expect(d!.hint).toContain("header: {align: end}");
+  });
+
+  it("reports a line through a title", () => {
+    const [d, ...more] = only(lint(scene([box()], [down(40)])), "W409");
+    expect(more).toEqual([]);
+    expect(d!.message).toBe("Edge a -> b runs through the title of container box");
+    expect(d!.hint).toContain("header: {align: end}");
+  });
+
+  it("does not report the empty part of a header, a hidden header or a collapsed container", () => {
+    const codes = (n: SceneNode, e: SceneEdge) => lint(scene([n], [e])).map((d) => d.code).filter((c) => c === "W404" || c === "W409");
+    expect(codes(box(), at(300, 14))).toEqual([]);
+    expect(codes(box(), down(300))).toEqual([]);
+    expect(codes(box({ header: { ...header(), show: false } }), down(40))).toEqual([]);
+    expect(codes(box({ header: undefined, collapsed: true }), down(40))).toEqual([]);
+  });
+
+  it("follows the alignment of the title", () => {
+    const end = box({ header: { ...header(), align: "end" } });
+    expect(only(lint(scene([end], [down(40)])), "W409")).toEqual([]);
+    expect(only(lint(scene([end], [down(370)])), "W409")).toHaveLength(1);
+  });
+
+  it("allows for narrow letters: a line right behind a short title does not run through it", () => {
+    const narrow = box({ label: "Billing" });
+    expect(estimateTextWidth("Billing", FS)).toBeGreaterThan(48);
+    expect(only(lint(scene([narrow], [down(10 + 45)])), "W409")).toEqual([]);
+    expect(only(lint(scene([narrow], [down(10 + 20)])), "W409")).toHaveLength(1);
+  });
+});
+
+// ── W412 ─────────────────────────────────────────────────────────
+
+describe("W412: a label that can be read as another edge's", () => {
+  const H = (FS + EDGE_LABEL_PAD_Y * 2) / 2;
+  const own = (over: Partial<SceneEdge> = {}) =>
+    edge("a", "b", [P(0, 100), P(400, 100)], { label: "reads", labelAnchor: P(200, 100), ...over });
+  const across = (y: number, over: Partial<SceneEdge> = {}) => edge("c", "d", [P(0, y), P(400, y)], { label: undefined, ...over });
+  const messages = (...edges: SceneEdge[]) => only(lint(scene([], edges)), "W412").map((d) => d.message);
+  const start = 'Edge label "reads"(a -> b) can be read as the label of another edge: ';
+
+  it("reports a line that touches it", () => {
+    expect(messages(own(), across(100 + H))).toEqual([`${start}it touches edge c -> d`]);
+    expect(messages(own(), across(100 + H + 4))).toEqual([]);
+  });
+
+  it("reports a label off its line that is as near to another one", () => {
+    const off = own({ labelAnchor: P(200, 100 - H - 6) });
+    expect(messages(off, across(100 - H * 2 - 12))).toEqual([`${start}it is as near to edge c -> d as to its own line`]);
+    expect(messages(off, across(100 - H * 2 - 20))).toEqual([]);
+  });
+
+  it("reports labels on top of each other once, on the later edge, unless they say the same", () => {
+    const gap = (label: string) => across(100 + H * 2 + 2, { label, labelAnchor: P(200, 100 + H * 2 + 2) });
+    expect(messages(own(), gap("writes"))).toEqual([
+      'Edge label "writes"(c -> d) can be read as the label of another edge: it touches edge label "reads"(a -> b)',
+    ]);
+    expect(messages(own(), gap("reads"))).toEqual([]);
+  });
+
+  it("reports a label on a trunk that is shared with an edge that says something else, or nothing", () => {
+    const into = (from: string, x: number, label: string | undefined, at: Vec2) =>
+      edge(from, "t", [P(x, 0), P(x, 100), P(300, 100), P(300, 300)], { label, labelAnchor: at });
+    const trunk = P(300, 200);
+    for (const label of ["writes", undefined]) {
+      expect(messages(into("a", 0, "reads", trunk), into("b", 600, label, P(600, 50)))).toEqual([
+        'Edge label "reads"(a -> t) can be read as the label of another edge: it lies on the trunk shared with edge b -> t',
+      ]);
+    }
+    expect(messages(into("a", 0, "reads", trunk), into("b", 600, "reads", P(600, 50)))).toEqual([]);
+    expect(messages(into("a", 0, "reads", P(150, 100)), into("b", 600, "writes", P(450, 100)))).toEqual([]);
+  });
+
+  it("does not repeat what W404 and W409 say about the same two edges", () => {
+    expect(messages(own(), across(100 + H - 4))).toEqual([]);
+    expect(messages(own(), across(104, { label: "writes", labelAnchor: P(200, 104) }))).toEqual([]);
+  });
+});
+
 // ── W410 ─────────────────────────────────────────────────────────
 
 describe("W410: lines on top of each other", () => {
@@ -597,7 +690,7 @@ describe("lintScene: common contract", () => {
       const [a, b] = [ds[i - 1]!, ds[i]!];
       expect(a.code < b.code || (a.code === b.code && comparePaths(a.path, b.path) <= 0)).toBe(true);
     }
-    expect(new Set(ds.map((d) => d.code))).toEqual(new Set(["W401", "W402", "W403", "W404", "W405", "W407"]));
+    expect(new Set(ds.map((d) => d.code))).toEqual(new Set(["W401", "W402", "W403", "W404", "W405", "W407", "W412"]));
   });
 
   it("compares array indices as numbers: edges.2 comes before edges.10", () => {

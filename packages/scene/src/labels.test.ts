@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { EDGE_ARROW } from "@archflow/core";
 import type { KindDef, Rect, Vec2 } from "@archflow/core";
 import { inset, overlapArea, segmentEntersRect, segments } from "./geometry.js";
-import { BESIDE_GAP, MAX_DETACH, placeLabels, type LabelLine, type LabelScene } from "./labels.js";
+import { BESIDE_GAP, MAX_DETACH, hasOwnPlace, placeLabels, type LabelLine, type LabelScene, type Title } from "./labels.js";
 
 const R = (x: number, y: number, w = 100, h = 60): Rect => ({ x, y, w, h });
 const P = (...xy: number[]): Vec2[] => {
@@ -27,6 +27,7 @@ function line(points: Vec2[], w: number | null, over: Partial<LabelLine> = {}): 
     style: style(),
     anchor: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
     label: w === null ? null : { w, h: 20 },
+    text: w === null ? null : `label ${w}`,
     fixed: false,
     ...over,
   };
@@ -36,6 +37,8 @@ const length = ([a, b]: readonly [Vec2, Vec2]): number => Math.hypot(b.x - a.x, 
 const scene = (over: Partial<LabelScene> = {}): LabelScene => ({
   boxes: [], titles: [], frames: [], extent: R(-2000, -2000, 4000, 4000), ...over,
 });
+
+const title = (rect: Rect, core = rect): Title => ({ rect, core });
 
 const box = (l: LabelLine, c: Vec2): Rect => ({ x: c.x - l.label!.w / 2, y: c.y - 10, w: l.label!.w, h: 20 });
 /** Label rectangles after placement. */
@@ -89,10 +92,10 @@ describe("placeLabels: where a label goes", () => {
   });
 
   it("slides off a box and off a container title", () => {
-    for (const s of [scene({ boxes: [R(160, -5, 60, 60)] }), scene({ titles: [R(170, -6, 60, 13)] })]) {
+    for (const s of [scene({ boxes: [R(160, -5, 60, 60)] }), scene({ titles: [title(R(170, -6, 60, 13))] })]) {
       const [r] = rects([line(P(0, 0, 600, 0), 60, { anchor: { x: 200, y: 0 } })], s);
       expect(r!.y).toBe(-10);
-      for (const o of [...s.boxes, ...s.titles]) expect(overlapArea(r!, o)).toBe(0);
+      for (const o of [...s.boxes, ...s.titles.map((t) => t.rect)]) expect(overlapArea(r!, o)).toBe(0);
     }
   });
 
@@ -152,6 +155,44 @@ describe("placeLabels: where a label goes", () => {
     const b = line(P(0, 100, 200, 100, 200, 50, 500, 50), 60);
     const trunk = P(200, 50, 500, 50);
     for (const r of rects([a, b], scene())) expect(struck(r!, trunk)).toBe(false);
+  });
+});
+
+describe("placeLabels: whose label it is", () => {
+  it("moves along its line, off a foreign line that touches it", () => {
+    const own = line(P(0, 0, 400, 0), 60, { anchor: { x: 200, y: 0 } });
+    // The line ends right at the edge of the label, without running through it.
+    const foreign = line(P(200, 11, 200, 300), null, { to: "u" });
+    const [r] = rects([own, foreign], scene());
+    expect(r!.y).toBe(-10);
+    expect(r!.x > 200 || r!.x + 60 < 200).toBe(true);
+  });
+
+  it("keeps its distance from a label that says something else, not from one that says the same", () => {
+    const at = (y: number, text: string) => line(P(0, y, 400, y), 60, { text, anchor: { x: 200, y } });
+    expect(placeLabels([at(0, "yes"), at(22, "no")], scene()).size).toBe(1);
+    expect(placeLabels([at(0, "yes"), at(22, "yes")], scene()).size).toBe(0);
+  });
+
+  it("stays on its line between two lanes rather than far away from it", () => {
+    const own = line(P(0, 0, 60, 0), 40, { anchor: { x: 24, y: 0 } });
+    const lanes = [-11, 11].map((y) => line(P(-300, y, 300, y), null, { to: "u" }));
+    const [r] = rects([own, ...lanes], scene());
+    expect(r!.y).toBe(-10);
+  });
+
+  it("leaves a gap to a container title, whose glyphs reach below the line", () => {
+    const own = line(P(0, 0, 400, 0), 60, { anchor: { x: 200, y: 0 } });
+    const [r] = rects([own], scene({ titles: [title(R(180, -24, 60, 13))] }));
+    expect(r!.x > 240 || r!.x + 60 < 180).toBe(true);
+  });
+
+  it("hasOwnPlace: on or right beside the part of the line that is its own", () => {
+    const a = line(P(0, 0, 200, 0, 200, 50, 500, 50), 60);
+    const b = line(P(0, 100, 200, 100, 200, 50, 500, 50), 60);
+    expect(hasOwnPlace([a, b], 0, scene())).toBe(true);
+    // Only the trunk is left.
+    expect(hasOwnPlace([a, b], 0, scene({ boxes: [R(-100, -100, 340, 145)] }))).toBe(false);
   });
 });
 

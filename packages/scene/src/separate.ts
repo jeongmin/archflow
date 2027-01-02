@@ -34,10 +34,19 @@
  * - Overlapping costs more than anything else. It remains only where there is no free lane: both lines
  *   may not move, or a side or corridor is full even at half a lane each.
  *
+ * ## Lines and text
+ *
+ * At the end, a line that runs through a container title ([[separateLines]]) or through the label of another
+ * line ([[slideOff]], once the labels have their places) slides off it in the same way, around all other
+ * lines. It stays if that would take a crossing, an overlap or a long way.
+ *
  * It only slides: it never adds a bend or chooses another way around a box. Crossings are avoided where
  * a lane allows it, but one that two lines on top of each other were hiding can become visible.
  */
 import type { Rect, Side, Vec2 } from "@archflow/core";
+import { countCrossings, inset, segments } from "./geometry.js";
+import { enters } from "./ownership.js";
+import { commonTail, straighten, withoutTail } from "./trunk.js";
 
 /**
  * Distance between lanes (px), center to center: an arrowhead is 9px across, so two arrows side by
@@ -70,11 +79,26 @@ const COST_CROSSING = 150;
 const COST_NARROW = 50;
 const COST_JOG = 20;
 const COST_MOVE = 1;
+/**
+ * Through a text. A title is worth less than a crossing, so a line goes no farther out of its way than that.
+ * A label that is struck through is not only harder to read, it may also be taken for the other line's.
+ */
+const COST_TITLE = 140;
+const COST_LABEL = 1000;
+/** Distance (px) between a line and the text it slid off. */
+const TEXT_CLEAR = 6;
+/** A line may graze this much (px) of a text. The same inset as W409. */
+const GRAZE = 2;
 
 export interface Line {
   points: readonly Vec2[];
   /** What a line that may move has to respect. null: the line stays as it is. */
   free: LineContext | null;
+  /**
+   * The same for a line of a bundle. It stays where it was drawn, except that its own part may slide off a
+   * text it runs through.
+   */
+  branch?: LineContext | null;
 }
 
 export interface LineContext {
@@ -86,6 +110,16 @@ export interface LineContext {
   obstacles: readonly Rect[];
   /** Containers around the ends. The line crosses their borders but should not run along them. */
   frames: readonly Rect[];
+  /** Length (px) at the target end that stays in place: the trunk the line shares with its bundle. */
+  trunk?: number;
+}
+
+/** A text on the canvas that lines should not run through. */
+export interface Text {
+  /** All the room it may take. */
+  rect: Rect;
+  /** The part that certainly has text in it. */
+  core: Rect;
 }
 
 /** An axis-parallel segment: `at` on its own axis, from `lo` to `hi` along the other. */
@@ -99,9 +133,10 @@ interface Seg {
 
 /**
  * @param lines all lines of the picture in document order
+ * @param titles the container titles
  * @returns index → new points, for the lines that moved
  */
-export function separateLines(lines: readonly Line[]): Map<number, Vec2[]> {
+export function separateLines(lines: readonly Line[], titles: readonly Text[] = []): Map<number, Vec2[]> {
   const out = new Map<number, Vec2[]>();
   const drawn = lines.map((l) => segsOf(l.points));
   /** Where each line lies now. */
@@ -127,8 +162,59 @@ export function separateLines(lines: readonly Line[]): Map<number, Vec2[]> {
     if (near || under.some((k) => crosses(segs[i]!, segs[k]!))) move(i);
     for (const k of under) if (crosses(segs[i]!, segs[k]!)) move(k);
   }
+
+  for (const [i, { points, free, branch }] of lines.entries()) {
+    const ctx = free ?? branch;
+    const now = out.get(i) ?? points;
+    if (!ctx || throughTexts(now, titles) === 0) continue;
+    const others = lines.flatMap((l, k) => (k === i ? [] : [out.get(k) ?? l.points]));
+    const moved = slideOff(now, ctx, others, titles, COST_TITLE);
+    if (moved !== null) out.set(i, moved);
+  }
   return out;
 }
+
+/** Slides a line off the labels it runs through, if there is a way like the one for titles. */
+export function slideOffLabels(
+  points: readonly Vec2[],
+  ctx: LineContext,
+  others: readonly (readonly Vec2[])[],
+  labels: readonly Rect[],
+): Vec2[] | null {
+  // Touching is as bad as running through, so the part to stay out of is a little larger than the label.
+  return slideOff(points, ctx, others, labels.map((r) => ({ rect: r, core: inset(r, -2 * GRAZE)! })), COST_LABEL);
+}
+
+/** Null if the line stays: no way runs through fewer texts without crossing the other lines more often. */
+function slideOff(
+  drawn: readonly Vec2[],
+  ctx: LineContext,
+  lines: readonly (readonly Vec2[])[],
+  texts: readonly Text[],
+  cost: number,
+): Vec2[] | null {
+  // The junction of a bundle is a point in the middle of a straight run. What the others share with this
+  // line from there on is not in its way.
+  const points = ctx.trunk ? straighten(drawn) : drawn;
+  const shared = ctx.trunk ? lines.map((l) => commonTail(points, l)) : [];
+  const others = ctx.trunk ? lines.map((l, k) => withoutTail(l, shared[k]!)) : lines;
+  // Two branches can meet before the junction. That part has to stay as well, or it is no longer shared.
+  const limits = ctx.trunk ? { ...ctx, trunk: shared.reduce((a, b) => Math.max(a, b), ctx.trunk) } : ctx;
+  const moved = place(points, limits, others.flatMap(segsOf), { all: texts, struck: struckBy(points, texts), cost });
+  if (moved === null || throughTexts(moved, texts) >= throughTexts(points, texts)) return null;
+  const crossings = (p: readonly Vec2[]): number => others.reduce((n, o) => n + countCrossings(p, o), 0);
+  return crossings(moved) > crossings(points) ? null : moved;
+}
+
+function struckBy(points: readonly Vec2[], texts: readonly Text[]): Text[] {
+  const segs = segments(points);
+  return texts.filter((t) => {
+    const r = inset(t.core, GRAZE);
+    return r !== undefined && enters(segs, r);
+  });
+}
+
+const throughTexts = (points: readonly Vec2[], texts: readonly Text[]): number => struckBy(points, texts).length;
 
 /** The axis-parallel segments of a path. Diagonal ones cannot run along an orthogonal line. */
 function segsOf(points: readonly Vec2[]): Seg[] {
@@ -169,8 +255,17 @@ function facing(r: Rect, h: boolean): { near: number; far: number; lo: number; h
 
 const isVertical = (side: Side): boolean => side === "top" || side === "bottom";
 
+interface Texts {
+  all: readonly Text[];
+  /** Those the line runs through now. */
+  struck: readonly Text[];
+  /** What running through one costs. */
+  cost: number;
+}
+const NO_TEXTS: Texts = { all: [], struck: [], cost: 0 };
+
 /** The cheapest path for one line beside the placed ones, or null if it has it already. */
-function place(points: readonly Vec2[], ctx: LineContext, placed: readonly Seg[]): Vec2[] | null {
+function place(points: readonly Vec2[], ctx: LineContext, placed: readonly Seg[], texts = NO_TEXTS): Vec2[] | null {
   const segs = segsOf(points);
   const n = segs.length;
   // Only a clean staircase is understood: alternating axes, perpendicular to the sides at both ends.
@@ -181,8 +276,15 @@ function place(points: readonly Vec2[], ctx: LineContext, placed: readonly Seg[]
   // Fixed coordinates at both ends: the border each end attaches to, along the end segment.
   const start = segs[0]!.h ? points[0]!.x : points[0]!.y;
   const end = segs[n - 1]!.h ? points[n]!.x : points[n]!.y;
-  const lanes = segs.map((s, i) => lanesFor(s, i, n, ctx, placed));
-  const costs = segs.map((s, i) => lanes[i]!.map((at) => segmentCost(s, i, n, at, points, ctx, placed)));
+  // How much of each segment belongs to the trunk.
+  const held: number[] = new Array<number>(n).fill(0);
+  for (let i = n - 1, rest = ctx.trunk ?? 0; i >= 0 && rest > 0; i--) {
+    held[i] = Math.min(rest, segs[i]!.hi - segs[i]!.lo);
+    rest -= held[i]!;
+  }
+  const lanes = segs.map((s, i) => (held[i]! > 0 ? [s.at] : lanesFor(s, i, n, ctx, placed, texts)));
+  const costs = segs.map((s, i) =>
+    lanes[i]!.map((at) => segmentCost(s, i, n, at, held[i]!, points, ctx, placed, texts)));
 
   // best[a][b]: cheapest way to lay segments 0..i with segment i on lane a and segment i+1 on lane b.
   // from[i][a][b]: the lane of segment i−1 in that solution.
@@ -264,7 +366,14 @@ function corners(segs: readonly Seg[], at: readonly number[], start: number, end
  * clear of the corners. Nearest first, so the first of several equally cheap solutions is the one that
  * moves least.
  */
-function lanesFor(s: Seg, i: number, n: number, ctx: LineContext, placed: readonly Seg[]): number[] {
+function lanesFor(
+  s: Seg,
+  i: number,
+  n: number,
+  ctx: LineContext,
+  placed: readonly Seg[],
+  { struck }: Texts,
+): number[] {
   let min = -Infinity;
   let max = Infinity;
   const attach = (r: Rect): void => {
@@ -289,7 +398,15 @@ function lanesFor(s: Seg, i: number, n: number, ctx: LineContext, placed: readon
     beside(far, lo, hi, [LANE_GAP]);
   }
   const near = [...found].sort((a, b) => Math.abs(a - s.at) - Math.abs(b - s.at) || a - b);
-  return [s.at, ...near.slice(0, MAX_LANES - 1)];
+  const lanes = [s.at, ...near.slice(0, MAX_LANES - 1)];
+  // Beside the texts in the way, however far: that is what the line is being moved for.
+  for (const { rect } of struck) {
+    const { near: before, far: after } = facing(rect, s.h);
+    for (const v of [before - TEXT_CLEAR, after + TEXT_CLEAR]) {
+      if (v >= min && v <= max && !lanes.includes(v)) lanes.push(v);
+    }
+  }
+  return lanes;
 }
 
 /**
@@ -301,9 +418,11 @@ function segmentCost(
   i: number,
   n: number,
   at: number,
+  held: number,
   points: readonly Vec2[],
   ctx: LineContext,
   placed: readonly Seg[],
+  texts: Texts,
 ): (from: number, to: number) => number {
   const moved = COST_MOVE * Math.abs(at - s.at);
   const beside: { lo: number; hi: number; d: number }[] = [];
@@ -328,17 +447,23 @@ function segmentCost(
   if (i > 0) box(ctx.source, true);
   if (i < n - 1) box(ctx.target, true);
   for (const r of ctx.frames) box(r, false);
+  for (const t of texts.all) {
+    const core = facing(t.core, s.h);
+    const all = facing(t.rect, s.h);
+    if (at > core.near + GRAZE && at < core.far - GRAZE) spans.push([core.lo + GRAZE, core.hi - GRAZE, texts.cost]);
+    else if (at > all.near && at < all.far) spans.push([all.lo, all.hi, COST_JOG]);
+  }
 
   // Which way the segment runs now, and how long it is. An end segment must keep pointing away from its
   // box, with room for the arrowhead if it had it.
   const run = s.h ? points[i + 1]!.x - points[i]!.x : points[i + 1]!.y - points[i]!.y;
   const dir = Math.sign(run);
   const isEnd = i === 0 || i === n - 1;
-  const minStub = Math.min(MIN_STUB, Math.abs(run));
+  const minStub = held > 0 ? held : Math.min(MIN_STUB, Math.abs(run));
   const stub = Math.min(STUB, Math.abs(run));
   return (from, to) => {
     const len = Math.abs(to - from);
-    if (isEnd && (to - from) * dir < minStub - 1e-6) return Infinity;
+    if ((isEnd || held > 0) && (to - from) * dir < minStub - 1e-6) return Infinity;
     const lo = Math.min(from, to);
     const hi = Math.max(from, to);
     let c = len + moved;

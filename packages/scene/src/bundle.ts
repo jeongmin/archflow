@@ -25,6 +25,11 @@
  * - Lines whose redrawn path runs through another box (does not undo what avoidance routing avoided)
  * - Lines whose redrawn path overlaps another line or the start box border on one straight line (you
  *   cannot tell which line goes where; the middle of a start side is usually where another arrow is)
+ * - Lines whose label would have no clear place of its own before the junction. On the trunk, a label reads
+ *   as the label of everything that goes in there, so each line needs a free place on or beside the part it
+ *   does not share. This does not apply where all lines of the bundle say the same, and a line without a
+ *   label has nothing to place.
+ *
  * Lines are bundled only when two or more remain after this filtering. If the bundled result
  * **crosses other lines more**, the bundle is discarded: a branch detouring to set up the trunk can
  * cross neighboring lines (this stops W403 from growing).
@@ -55,6 +60,22 @@ export interface BundleCandidate {
   obstacles: readonly Rect[];
 }
 
+/** A line of a bundle. Its own part may still be moved a little, the trunk may not. */
+export interface BundledRoute extends RouteOutput {
+  /** Length (px) of the trunk, from the junction to the box. */
+  trunk: number;
+  /** Like `cornerRadius`, which is not set because the line as a whole must stay. */
+  branchRadius: number | undefined;
+}
+
+/** What bundling needs to know about the labels of the candidates. Both take `BundleCandidate.edge`. */
+export interface BundleLabels {
+  /** What the line says, null if nothing. */
+  text(edge: number): string | null;
+  /** Whether the label of the line has a free place of its own if these lines are drawn like this. */
+  hasPlace(edge: number, drawn: ReadonlyMap<number, RouteOutput>): boolean;
+}
+
 const OUTWARD: Record<Side, Vec2> = {
   top: { x: 0, y: -1 },
   bottom: { x: 0, y: 1 },
@@ -66,14 +87,16 @@ const OUTWARD: Record<Side, Vec2> = {
  * @param paths the paths of **all** edges of the scene (non-candidates included), seen by the
  *   crossing guard. Accepted bundles are written into this array too, so the next bundle judges
  *   against the changed picture.
+ * @param labels what the lines say, and whether a bundled one can still say it
  * @returns edge index (`BundleCandidate.edge`) → bundled path. Unbundled lines are not included.
  */
 export function bundleFanIn(
   cands: readonly BundleCandidate[],
   router: RouteFn,
   paths: (readonly Vec2[])[],
-): Map<number, RouteOutput> {
-  const out = new Map<number, RouteOutput>();
+  labels: BundleLabels,
+): Map<number, BundledRoute> {
+  const out = new Map<number, BundledRoute>();
   const groups = new Map<string, number[]>();
   cands.forEach((c, i) => {
     const g = groups.get(c.groupKey);
@@ -87,7 +110,7 @@ export function bundleFanIn(
     while (rest.length >= 2) {
       const pick = pickSide(rest, cands);
       if (pick === null) break;
-      const bundled = bundleSide(pick.side, pick.members, cands, router, paths);
+      const bundled = bundleReadable(pick.side, pick.members, cands, router, paths, labels);
       if (bundled.size > 0 && !addsCrossings(bundled, cands, paths)) {
         for (const [i, r] of bundled) {
           const e = cands[i]!.edge;
@@ -143,14 +166,45 @@ function pickSide(idx: readonly number[], cands: readonly BundleCandidate[]): { 
   return best === null ? null : { side: best.side, members: best.members };
 }
 
-/** Redraws one side's lines through a junction. Returns a result only if two or more succeed. */
-function bundleSide(
+/**
+ * Bundles one side's lines, without those whose label would be left without a place of its own. Each time
+ * some drop out the rest is drawn again: the junction depends on who is in, and so does what is shared.
+ */
+function bundleReadable(
   side: Side,
   members: readonly number[],
   cands: readonly BundleCandidate[],
   router: RouteFn,
   paths: readonly (readonly Vec2[])[],
-): Map<number, RouteOutput> {
+  labels: BundleLabels,
+): Map<number, BundledRoute> {
+  const edgeOf = (i: number): number => cands[i]!.edge;
+  const mine = new Set(members.map(edgeOf));
+  const others = paths.filter((_, e) => !mine.has(e));
+  let left = members;
+  while (left.length >= 2) {
+    const bundled = bundleSide(side, left, cands, router, others);
+    const texts = new Map([...bundled.keys()].map((i) => [i, labels.text(edgeOf(i))]));
+    if (new Set(texts.values()).size <= 1) return bundled;
+    const drawn = new Map([...bundled].map(([i, r]) => [edgeOf(i), r]));
+    const mute = new Set([...bundled.keys()].filter((i) => texts.get(i) !== null && !labels.hasPlace(edgeOf(i), drawn)));
+    if (mute.size === 0) return bundled;
+    left = left.filter((i) => !mute.has(i));
+  }
+  return new Map();
+}
+
+/**
+ * Redraws one side's lines through a junction. Returns a result only if two or more succeed.
+ * @param others the paths of all lines that are not candidates for this side
+ */
+function bundleSide(
+  side: Side,
+  members: readonly number[],
+  cands: readonly BundleCandidate[],
+  router: RouteFn,
+  others: readonly (readonly Vec2[])[],
+): Map<number, BundledRoute> {
   const target = cands[members[0]!]!.target;
   const t = sideMidpoint(target, side);
   // The junction is in the middle of the free space before the entry point: half the distance to the
@@ -166,9 +220,7 @@ function bundleSide(
   const n = OUTWARD[side];
   const j = { x: t.x + n.x * d, y: t.y + n.y * d };
 
-  const mine = new Set(members.map((i) => cands[i]!.edge));
-  const others = paths.filter((_, e) => !mine.has(e));
-  const rerouted = new Map<number, RouteOutput>();
+  const rerouted = new Map<number, BundledRoute>();
   for (const i of members) {
     const c = cands[i]!;
     // Start side: if the user chose one, only that. Otherwise draw the side facing the junction, the
@@ -212,7 +264,7 @@ function rerouteThroughJunction(
   t: Vec2,
   router: RouteFn,
   others: readonly (readonly Vec2[])[],
-): RouteOutput | null {
+): BundledRoute | null {
   const branch = router({
     source: c.source,
     target: { x: j.x, y: j.y, w: 0, h: 0 },
@@ -231,11 +283,13 @@ function rerouteThroughJunction(
   const pts = [...bp, t];
   if (!clear(pts, c.obstacles)) return null;
   if (pathsOverlap(pts, rectOutline(c.source)) || others.some((o) => pathsOverlap(pts, o))) return null;
-  const routed: RouteOutput = {
+  const routed: BundledRoute = {
     points: pts,
     svgPath: `${branch.svgPath}L${t.x} ${t.y}`,
     sourceSide: branch.sourceSide,
     targetSide: side,
+    trunk: Math.hypot(t.x - j.x, t.y - j.y),
+    branchRadius: branch.cornerRadius,
   };
   // The label goes on the branch: on the trunk, labels of lines sharing it would overlap.
   if (branch.labelAnchor) routed.labelAnchor = branch.labelAnchor;

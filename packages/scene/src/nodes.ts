@@ -11,7 +11,7 @@ import type {
   HeaderDef,
 } from "@archflow/core";
 import { HEADER_LINE_H, ICON_SIZE, NODE_PAD, SUBLABEL_EXTRA_H, estimateTextWidth } from "@archflow/core";
-import type { LabelScene } from "./labels.js";
+import type { LabelScene, Title } from "./labels.js";
 
 export interface NodeFlags {
   collapsed: ReadonlySet<NodeId>;
@@ -89,13 +89,53 @@ export function compileNodes(
 }
 
 /**
- * What an edge label must not cover. Title rects follow the header drawing of export `svg.ts`, whose
- * numbers the canvas matches: the text itself, not the band, since a label on the empty part of a header
- * hides nothing.
+ * Width (px) that a text has at least, in the usual fonts. `estimateTextWidth` is there to reserve room and
+ * counts every Latin letter as 0.55em, so a line well clear of a title like "Billing" would seem to run
+ * through it.
  */
+function leastTextWidth(s: string, fontSize: number): number {
+  let em = 0;
+  for (const ch of s) {
+    if (estimateTextWidth(ch, 1) === 1) em += 0.85; // Full-width: Hangul, CJK
+    else if (/[ijlI.,:;'|!]/.test(ch)) em += 0.22;
+    else if (/[frt\s()[\]/\-·]/.test(ch)) em += 0.3;
+    else if (/[mwMW]/.test(ch)) em += 0.8;
+    else em += /[A-Z]/.test(ch) ? 0.62 : 0.53;
+  }
+  return em * fontSize;
+}
+/** Height of a title in font sizes: from the top of the capitals to the bottom of a `g`. */
+const TITLE_HEIGHT = 1.1;
+
+/**
+ * The title texts of an expanded container: its label, and its sublabel if it is drawn. They follow the
+ * header drawing of export `svg.ts`, whose numbers the canvas matches. It is the text itself, not the band,
+ * since a label or a line on the empty part of a header hides nothing.
+ */
+export function titlesOf(n: SceneNode, fontSize: number): Title[] {
+  const out: Title[] = [];
+  if (!n.isContainer || n.collapsed || !n.header?.show) return out;
+  const { x, y, w } = n.rect;
+  const { align } = n.header;
+  const outside = n.header.place === "outside";
+  const start = outside ? x : x + (n.icon ? 6 + ICON_SIZE + 6 : NODE_PAD);
+  const line = (text: string, size: number, middle: number): void => {
+    const tw = Math.min(estimateTextWidth(text, size), w);
+    const left = align === "center" ? x + (w - tw) / 2 : align === "end" ? x + w - NODE_PAD - tw : start;
+    const rect = { x: left, y: middle - size / 2, w: tw, h: size * TITLE_HEIGHT };
+    const spare = Math.max(0, tw - leastTextWidth(text, size));
+    const shift = align === "center" ? spare / 2 : align === "end" ? spare : 0;
+    out.push({ rect, core: { ...rect, x: left + shift, w: tw - spare } });
+  };
+  line(n.label, fontSize, outside ? y - 6 - fontSize / 2 : y + HEADER_LINE_H / 2);
+  if (n.sublabel && !outside) line(n.sublabel, fontSize - 2, y + HEADER_LINE_H + SUBLABEL_EXTRA_H / 2);
+  return out;
+}
+
+/** What an edge label must not cover. */
 export function labelObstacles(nodes: readonly SceneNode[], fontSize: number): Omit<LabelScene, "extent"> {
   const boxes: Rect[] = [];
-  const titles: Rect[] = [];
+  const titles: Title[] = [];
   const frames: Rect[] = [];
   for (const n of nodes) {
     if (!n.isContainer || n.collapsed) {
@@ -103,18 +143,7 @@ export function labelObstacles(nodes: readonly SceneNode[], fontSize: number): O
       continue;
     }
     frames.push(n.rect);
-    if (!n.header?.show) continue;
-    const { x, y, w } = n.rect;
-    const outside = n.header.place === "outside";
-    const start = outside ? x : x + (n.icon ? 6 + ICON_SIZE + 6 : NODE_PAD);
-    const line = (text: string, size: number, middle: number): void => {
-      const tw = Math.min(estimateTextWidth(text, size), w);
-      const left =
-        n.header!.align === "center" ? x + (w - tw) / 2 : n.header!.align === "end" ? x + w - NODE_PAD - tw : start;
-      titles.push({ x: left, y: middle - size / 2, w: tw, h: size });
-    };
-    line(n.label, fontSize, outside ? y - 6 - fontSize / 2 : y + HEADER_LINE_H / 2);
-    if (n.sublabel && !outside) line(n.sublabel, fontSize - 2, y + HEADER_LINE_H + SUBLABEL_EXTRA_H / 2);
+    titles.push(...titlesOf(n, fontSize));
   }
   return { boxes, titles, frames };
 }

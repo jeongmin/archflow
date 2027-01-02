@@ -165,8 +165,8 @@ exports[`golden SVG of dark mode > evals/compare/scenario/trade.arch.yaml, view 
 <g class="af-edge" data-id="sync-&gt;pg~0">
 <path class="af-path" d="M744 288.925L830 288.925Q836 288.925 836 282.925L836 171.901Q836 165.901 842 165.901L1119.098 165.901" fill="none" stroke="#808995" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
 <path class="af-marker" d="M1109.5,170.7 L1120,165.9 L1109.5,161.1 Z" fill="#808995" stroke="#808995" stroke-width="1" stroke-linejoin="round"/>
-<rect class="af-edge-label-bg" x="799.4" y="177.91" width="73.2" height="19" rx="9.5" fill="#191e27" stroke="#444b55" stroke-width="1"/>
-<text x="836" y="191.31" text-anchor="middle" fill="#969faa" font-size="13" font-weight="500">Log fill</text>
+<rect class="af-edge-label-bg" x="753.4" y="279.43" width="73.2" height="19" rx="9.5" fill="#191e27" stroke="#444b55" stroke-width="1"/>
+<text x="790" y="292.83" text-anchor="middle" fill="#969faa" font-size="13" font-weight="500">Log fill</text>
 </g>
 <g class="af-edge" data-id="sync-&gt;tg~0">
 <path class="af-path" d="M744 332.337L1042 332.337Q1056 332.337 1056 346.337L1056 462.178Q1056 476.178 1070 476.178L1391.098 476.178" fill="none" stroke="#808995" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>

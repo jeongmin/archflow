@@ -337,15 +337,21 @@ Lines are not merged in these cases:
 - lines whose merged branch would pass through another box, or run on top of another line or a source
   box border
 - cases where the merged picture would cross other lines more often
+- lines whose label would have no free place of its own before the junction: on the trunk, nobody could
+  tell which of the merged lines it belongs to (lines that all have the same label still merge)
 
 If you don't like the result, turn it off with `bundle: false`.
 
 Lines that are not merged are kept apart: where two would run on top of each other, the one written later
-in the document moves beside the other. Lines with `waypoints`, and `straight` or `bezier` lines, stay
+in the document moves beside the other. A line that would run through the title of a container moves aside
+too, if it can without a new bend or crossing; otherwise `check` reports `W409`, and `header: {align: end}`
+on that container usually solves it. Lines with `waypoints`, and `straight` or `bezier` lines, stay
 where they are.
 
 Labels sit in the middle of their line. One that would lie on a box, a container title or another label,
-or that another line would cross, moves along its line, or right beside it. If the gap between two boxes
+or that another line would cross or touch, moves along its line, or right beside it. If there is no such
+place, a line that is in the way moves aside if it can. `check` reports the labels that stay covered (`W404`),
+crossed (`W409`) or next to another line or label that they could belong to (`W412`). If the gap between two boxes
 is narrower than the label, it goes just above or below them; a shorter label or a larger `layerSpacing`
 (or `gap` in a container) brings it back onto the line. There is no key for the position of a label.
 
@@ -459,7 +465,9 @@ Ones you will run into often:
 | `W303` | A child of `row`/`column`/`grid` has a position | Delete the position; it is ignored anyway |
 | `W304` | `layout`/`header` on a box without children, or `shape: cylinder` on one with children | Delete it; it has no effect there |
 | `W308` | Waypoints on an auto-placed node | Give the node a `position` or delete the waypoints |
+| `W409` | A line runs through a label or a container title | Another `fromSide`/`toSide` for one of the edges; for a title also `header: {align: end}` |
 | `W411` | Dark mode cannot convert a color | Write it as `#rrggbb` or `rgb()` |
+| `W412` | An edge label can be read as the label of another edge | Another `fromSide`/`toSide` for one of the edges, or a shorter label |
 
 For the full list, see [`AGENTS.md` §6](../../AGENTS.md) or [`01-schema.md` §8.3](../design/01-schema.md).
 

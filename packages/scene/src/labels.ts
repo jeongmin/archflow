@@ -11,10 +11,11 @@
  * ## How
  *
  * A label whose place has no defect stays **exactly** where the router put it. The defects are those of
- * the diagnostics W404 (box, other label) and W409 (foreign line), judged by the same formulas, and three
- * more that no diagnostic reports: the label covers a container title, one of its own arrowheads, or the
- * trunk it shares with other lines. Of two labels that are fine except that they overlap each other, the
- * earlier one in the document stays.
+ * the diagnostics W404 (box, container title, other label), W409 (foreign line) and W412 (it is unclear
+ * whose label it is, see [[ownership]]), judged by the same formulas, and two more that no diagnostic
+ * reports: the label covers one of its own arrowheads, or a trunk, even one of lines that all say the same.
+ * Of two labels that are fine except that they are in each other's way, the earlier one in the document
+ * stays.
  *
  * The remaining labels are placed one by one in document order, around everything already placed. Three
  * kinds of place are tried, and a later kind only if no earlier one is free of defects:
@@ -27,7 +28,7 @@
  *
  * Within a kind, the place nearest to where the router put the label wins. Distance from other lines and
  * labels, and container borders left visible, count as some px of distance. So does being nearer to a
- * foreign line than to the own one, which counts most: such a label is read as the foreign line's.
+ * foreign line than to the own one, which decides between places that are all ambiguous.
  *
  * ## What it guarantees
  *
@@ -37,11 +38,15 @@
  * - Adding or removing a line moves the label of another one only if the two lines or their labels meet,
  *   or if the freed or taken room decides where an already displaced label goes.
  *
- * It moves labels only, never lines. So where a layout leaves no room for a label, the defect stays.
+ * It moves labels only, never lines. If a line can make room for a label that has none, `room.ts` moves it
+ * afterwards.
  */
 import { MARKER_SHAPES } from "@archflow/core";
 import type { ArrowMarker, Rect, Size, Vec2 } from "@archflow/core";
 import { inset, overlapArea, segmentEntersRect, segments } from "./geometry.js";
+import {
+  LABEL_APART, TITLE_APART, distanceTo, enters, readsAsForeign, sayTheSame, touches, type Segment,
+} from "./ownership.js";
 import { sharedTrunk, straighten, withoutTail, type TrunkLine } from "./trunk.js";
 
 /** A foreign line may graze this much (px) of the label's padding. The same inset as W402 and W409. */
@@ -73,8 +78,15 @@ const COST_STRIKE = 3e6;
 const COST_END = 2e6;
 const COST_TITLE = 1e6;
 const COST_TRUNK = 1e6;
-/** Lowest cost that is a defect. */
+/** Off its own line, and no nearer to it than to a foreign one. */
+const COST_MISREAD = 1e6;
+/** Lowest cost of a defect that is worth leaving the line for, however far. */
 const DEFECT = 1e6;
+/**
+ * On its own line but touching a foreign line or another label. Worth a place beside the line or on a bend,
+ * but not one farther off: on its line, a label is still easier to assign than floating somewhere near it.
+ */
+const COST_TOUCH = 3e4;
 /**
  * Added for the kind of place. A label covering a bend of its own line leaves two loose ends, so a place
  * beside the line is better, if there is one.
@@ -94,7 +106,7 @@ const COST_CROWDED = 30;
 /** By the share of the stretch that the label beside or off it is not next to. */
 const COST_LOOSE = 200;
 /** For a label touching a foreign line but not its own. Falls to 0 where both are equally far away. */
-const COST_MISREAD = 600;
+const COST_NEARER = 600;
 /** A detached label is off more by being away from its line than by sliding along it. */
 const DETACH_WEIGHT = 4;
 
@@ -103,6 +115,8 @@ export interface LabelLine extends TrunkLine {
   anchor: Vec2 | undefined;
   /** Size of the label background, null for a line without a label. */
   label: Size | null;
+  /** What the label says, null for a line without one. Equal labels cannot be mistaken for each other. */
+  text: string | null;
   /**
    * The label stays: a merge badge, whose offset from the anchor is up to each renderer, or a curve, whose
    * `points` are only its ends, so places along it are not known.
@@ -110,29 +124,52 @@ export interface LabelLine extends TrunkLine {
   fixed: boolean;
 }
 
+export interface Title {
+  /** As wide as the estimate, which is generous: a label stays out of all of it. */
+  rect: Rect;
+  /** The part that has text in it with any usual font. Only what is in here certainly covers the title. */
+  core: Rect;
+}
+
 export interface LabelScene {
   /** Leaf boxes and collapsed containers: a label on one hides its text or border. */
   boxes: readonly Rect[];
   /** Title texts of the expanded containers. */
-  titles: readonly Rect[];
+  titles: readonly Title[];
   /** Expanded containers. A label may lie on their border but better does not. */
   frames: readonly Rect[];
   /** Everything drawn but the labels. */
   extent: Rect;
 }
 
-type Segment = readonly [Vec2, Vec2];
-
 /** What a label must keep clear of, worked out once per label. */
 interface Surroundings {
   size: Size;
+  text: string | null;
   /** Foreign lines, each without the trunk it shares with this one. */
-  foreign: readonly Segment[][];
+  foreign: readonly Foreign[];
   trunk: readonly Segment[];
+  /** The part of the trunk shared with lines that say something else, or nothing. */
+  ambiguous: readonly Segment[];
   /** The ends of the own line that stay visible. */
   ends: readonly Segment[];
-  /** The own line. */
+  /** The own line without the trunk. */
   own: readonly Segment[];
+  /** The own line as far as nobody else could be meant. */
+  clear: readonly Segment[];
+}
+
+interface Foreign {
+  segs: readonly Segment[];
+  width: number;
+  /** It carries the same label, so a label nearer to it is still read right. */
+  alike: boolean;
+}
+
+/** A label where it is drawn. */
+export interface Pill {
+  r: Rect;
+  text: string | null;
 }
 
 interface Kind {
@@ -157,24 +194,24 @@ interface Place {
  */
 export function placeLabels(lines: readonly LabelLine[], scene: LabelScene): Map<number, Vec2> {
   const out = new Map<number, Vec2>();
-  const placed: Rect[] = [];
+  const placed: Pill[] = [];
   const waiting: { i: number; anchor: Vec2; around: Surroundings }[] = [];
 
   // Labels that are fine where they are come first, whatever their position in the document: a label
   // that has to move must not take the place of one that does not.
   const fixed = lines.filter((l) => l.fixed && l.label && l.anchor);
-  for (const l of fixed) placed.push(rectAt(l.anchor!, l.label!));
+  for (const l of fixed) placed.push({ r: rectAt(l.anchor!, l.label!), text: l.text });
   for (const [i, l] of lines.entries()) {
     if (l.fixed || !l.label || !l.anchor) continue;
     const around = surroundings(lines, i, l.label);
     const r = rectAt(l.anchor, l.label);
-    if (defects(r, around, scene, placed) === 0) placed.push(r);
+    if (defects(r, around, scene, placed) === 0) placed.push({ r, text: l.text });
     else waiting.push({ i, anchor: l.anchor, around });
   }
 
   for (const { i, anchor, around } of waiting) {
     const at = bestPlace(lines[i]!, anchor, around, scene, placed);
-    placed.push(rectAt(at, around.size));
+    placed.push({ r: rectAt(at, around.size), text: around.text });
     if (at !== anchor) out.set(i, at);
   }
   return out;
@@ -189,24 +226,30 @@ const endClear = (marker: ArrowMarker): number => (marker === "none" ? TAIL_CLEA
 function surroundings(lines: readonly LabelLine[], i: number, size: Size): Surroundings {
   const line = lines[i]!;
   let trunk = 0;
-  const foreign: Segment[][] = [];
+  let ambiguous = 0;
+  const foreign: Foreign[] = [];
   for (const [k, o] of lines.entries()) {
     if (k === i) continue;
     const shared = sharedTrunk(line, o);
+    const alike = sayTheSame(line.text, o.text);
     trunk = Math.max(trunk, shared);
-    foreign.push(segments(withoutTail(o.points, shared)));
+    if (!alike) ambiguous = Math.max(ambiguous, shared);
+    foreign.push({ segs: segments(withoutTail(o.points, shared)), width: o.style.width, alike });
   }
   const own = straighten(line.points);
   const back = [...own].reverse();
   return {
     size,
+    text: line.text,
     foreign,
     trunk: trunk > 0 ? segments(head(back, trunk)) : [],
+    ambiguous: ambiguous > 0 ? segments(head(back, ambiguous)) : [],
     ends: [
       ...segments(head(own, endClear(line.style.arrowStart))),
       ...segments(head(back, endClear(line.style.arrowEnd))),
     ],
     own: segments(withoutTail(own, trunk)),
+    clear: segments(withoutTail(own, ambiguous)),
   };
 }
 
@@ -224,40 +267,41 @@ function head(pts: readonly Vec2[], len: number): Vec2[] {
   return out;
 }
 
-/** Whether one of the segments runs through `r`. Most are far away, so those are ruled out cheaply first. */
-function enters(segs: readonly Segment[], r: Rect): boolean {
-  for (const [a, b] of segs) {
-    if (a.x <= r.x && b.x <= r.x) continue;
-    if (a.y <= r.y && b.y <= r.y) continue;
-    if (a.x >= r.x + r.w && b.x >= r.x + r.w) continue;
-    if (a.y >= r.y + r.h && b.y >= r.y + r.h) continue;
-    if (segmentEntersRect(a, b, r)) return true;
-  }
-  return false;
-}
-
 /**
  * Cost of what the label at `r` covers, or is struck by. 0: nothing wrong. Gives up at `limit`: most
  * places tried are on a box, and there is no need to know how much worse than the best one they are.
  */
 function defects(
   r: Rect,
-  { foreign, trunk, ends }: Surroundings,
-  { boxes, titles }: LabelScene,
-  placed: readonly Rect[],
+  { text: says, foreign, trunk, ambiguous, ends, clear }: Surroundings,
+  { boxes, titles }: Omit<LabelScene, "extent">,
+  placed: readonly Pill[],
   limit = Infinity,
 ): number {
   let c = 0;
   // By area: in a gap lower than the label, grazing the boxes on both sides beats lying on one of them.
   for (const b of boxes) c += coverCost(r, b);
-  for (const p of placed) c += coverCost(r, p);
+  for (const p of placed) c += coverCost(r, p.r);
   if (c >= limit) return c;
-  for (const t of titles) if (overlapArea(r, t) > 0) c += COST_TITLE;
+  const apart = inset(r, -TITLE_APART)!;
+  for (const t of titles) if (overlapArea(r, t.rect) > 0 || overlapArea(apart, t.core) > 0) c += COST_TITLE;
   if (enters(ends, r)) c += COST_END;
   const text = inset(r, STRIKE_INSET);
   if (text === undefined) return c;
   if (enters(trunk, text)) c += COST_TRUNK;
-  for (const o of foreign) if (enters(o, text)) c += COST_STRIKE;
+  const passing = foreign.filter((o) => !enters(o.segs, text));
+  c += COST_STRIKE * (foreign.length - passing.length);
+  if (c >= limit) return c;
+
+  const away = distanceTo(clear, r);
+  if (away > 0) {
+    let near = distanceTo(ambiguous, r, away + 1);
+    for (const o of passing) if (!o.alike) near = distanceTo(o.segs, r, near);
+    return readsAsForeign(away, near) ? c + COST_MISREAD : c;
+  }
+  if (passing.some((o) => !o.alike && touches(o.segs, r, o.width))) c += COST_TOUCH;
+  const pill = inset(r, -LABEL_APART)!;
+  if (placed.some((p) => !sayTheSame(p.text, says) && overlapArea(pill, p.r) > 0)) c += COST_TOUCH;
   return c;
 }
 
@@ -267,11 +311,11 @@ function coverCost(r: Rect, o: Rect): number {
 }
 
 /** What makes one place without defects better than another. */
-function unease(p: Place, r: Rect, around: Surroundings, scene: LabelScene, placed: readonly Rect[]): number {
+function unease(p: Place, r: Rect, around: Surroundings, scene: LabelScene, placed: readonly Pill[]): number {
   let c = 0;
   const wide = inset(r, -CROWDED)!;
-  for (const o of around.foreign) if (enters(o, wide)) c += COST_CROWDED;
-  for (const o of placed) if (overlapArea(wide, o) > 0) c += COST_CROWDED;
+  for (const o of around.foreign) if (enters(o.segs, wide)) c += COST_CROWDED;
+  for (const o of placed) if (overlapArea(wide, o.r) > 0) c += COST_CROWDED;
   // Outside the picture, a label makes it larger.
   const { x, y, w, h } = scene.extent;
   c += Math.max(0, x - r.x, r.x + r.w - x - w) + Math.max(0, y - r.y, r.y + r.h - y - h);
@@ -284,39 +328,15 @@ function unease(p: Place, r: Rect, around: Surroundings, scene: LabelScene, plac
   }
   if (p.away > 0) {
     let near = p.away;
-    for (const o of around.foreign) for (const s of o) near = Math.min(near, distance(s, r, near));
-    c += COST_MISREAD * (1 - near / p.away);
+    for (const o of around.foreign) near = distanceTo(o.segs, r, near);
+    c += COST_NEARER * (1 - near / p.away);
   }
   if (p.away > BESIDE_GAP) {
     const between = spanned(r, p.stretch);
-    if (around.foreign.some((o) => enters(o, between))) c += COST_SEVERED;
-    for (const o of placed) if (overlapArea(between, o) > 0) c += COST_SEVERED;
+    if (around.foreign.some((o) => enters(o.segs, between))) c += COST_SEVERED;
+    for (const o of placed) if (overlapArea(between, o.r) > 0) c += COST_SEVERED;
   }
   return c;
-}
-
-/** Distance (px) from a segment to a rectangle, or `limit` if it is at least that. */
-function distance([a, b]: Segment, r: Rect, limit: number): number {
-  // Between the bounding boxes: exact for the horizontal and vertical lines, a lower bound for others.
-  const gap = Math.hypot(
-    Math.max(0, r.x - Math.max(a.x, b.x), Math.min(a.x, b.x) - r.x - r.w),
-    Math.max(0, r.y - Math.max(a.y, b.y), Math.min(a.y, b.y) - r.y - r.h),
-  );
-  if (gap >= limit || a.x === b.x || a.y === b.y) return Math.min(gap, limit);
-  if (segmentEntersRect(a, b, r)) return 0;
-  // Apart from each other, the nearest points are an end of the segment or a corner of the rectangle.
-  let min = limit;
-  for (const p of [a, b]) {
-    min = Math.min(min, Math.hypot(Math.max(0, r.x - p.x, p.x - r.x - r.w), Math.max(0, r.y - p.y, p.y - r.y - r.h)));
-  }
-  const d = { x: b.x - a.x, y: b.y - a.y };
-  for (const x of [r.x, r.x + r.w]) {
-    for (const y of [r.y, r.y + r.h]) {
-      const t = Math.max(0, Math.min(1, ((x - a.x) * d.x + (y - a.y) * d.y) / (d.x * d.x + d.y * d.y)));
-      min = Math.min(min, Math.hypot(a.x + d.x * t - x, a.y + d.y * t - y));
-    }
-  }
-  return min;
 }
 
 /** Length of the border of `f` that lies inside `r`. */
@@ -345,7 +365,7 @@ function bestPlace(
   anchor: Vec2,
   around: Surroundings,
   scene: LabelScene,
-  placed: readonly Rect[],
+  placed: readonly Pill[],
 ): Vec2 {
   let best = anchor;
   const here = rectAt(anchor, around.size);
@@ -368,7 +388,51 @@ function bestPlace(
     }
   }
   // Not worth moving for less than a whole defect, such as a slightly smaller overlap with the same box.
-  return min < was - DEFECT / 2 ? best : anchor;
+  return min < was - (was < DEFECT ? COST_TOUCH : DEFECT) / 2 ? best : anchor;
+}
+
+/** The label of a line with its center at `at`, or undefined if it has none. */
+export function pillAt(line: LabelLine, at: Vec2 | undefined): Pill | undefined {
+  return line.label && at ? { r: rectAt(at, line.label), text: line.text } : undefined;
+}
+
+/** How bad the label of line `i` is at `at`, 0 if nothing is wrong with it. */
+export function labelDefects(
+  lines: readonly LabelLine[],
+  i: number,
+  at: Vec2 | undefined,
+  scene: LabelScene,
+  others: readonly Pill[],
+): number {
+  const { label } = lines[i]!;
+  return label && at ? defects(rectAt(at, label), surroundings(lines, i, label), scene, others) : 0;
+}
+
+/** The place for the label of line `i` among the `others`, which stay. */
+export function replaceLabel(
+  lines: readonly LabelLine[],
+  i: number,
+  scene: LabelScene,
+  others: readonly Pill[],
+): Vec2 | undefined {
+  const line = lines[i]!;
+  if (line.fixed || !line.label || !line.anchor) return line.anchor;
+  return bestPlace(line, line.anchor, surroundings(lines, i, line.label), scene, others);
+}
+
+/**
+ * Whether the label of line `i` has a place without any defect on its own part of the line, or right beside
+ * it. Bundling asks this before it makes a part of the line common property. Other labels do not count: most
+ * of them can still move.
+ */
+export function hasOwnPlace(lines: readonly LabelLine[], i: number, scene: Omit<LabelScene, "extent">): boolean {
+  const line = lines[i]!;
+  if (line.fixed || !line.label || !line.anchor) return true;
+  const around = surroundings(lines, i, line.label);
+  const isFree = (at: Vec2): boolean => defects(rectAt(at, around.size), around, scene, [], COST_TOUCH) === 0;
+  if (isFree(line.anchor)) return true;
+  return KINDS.filter((k) => k.cost < COST_DETACHED)
+    .some((kind) => candidates(line, line.anchor!, around, kind).some((p) => isFree(p.at)));
 }
 
 /** Places of one kind along every stretch of the line that is its own. */

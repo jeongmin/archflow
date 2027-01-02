@@ -296,8 +296,10 @@ The intersection and sideOf algorithms of the prototype's `FloatingEdge.tsx` are
 > - The sides stay as chosen (`fromSide`/`toSide` included), but the point on the side may leave the middle.
 > - **Contract**: `RouteOutput.cornerRadius` marks a path the caller may move, and says how to redraw it. The redrawn path is our own
 >   polyline + `roundedOrthogonalPath` (now in core, since scene depends on core only), like the avoidance paths.
+> - Last, an edge that runs through the title of a container slides beside the text, if no more edges cross afterwards. A bundled edge
+>   may slide its own branch; the trunk stays.
 > - **Limit**: it never adds a bend or picks another way around a box. An overlap remains when both edges may not move, or when a
->   side or a corridor is full.
+>   side or a corridor is full. So does an edge through a title (W409) where the title is as wide as the way in.
 
 > [!note] Implementation status (2027-01-01): labels keep clear
 > `labelAnchor` from the router is the middle of the edge and only a proposal. `scene/labels.ts` runs after the separation, when the
@@ -305,7 +307,8 @@ The intersection and sideOf algorithms of the prototype's `FloatingEdge.tsx` are
 > label), so the renderers did not change.
 >
 > - **A label without a defect keeps the router's place exactly.** Defects: on a leaf box or another label (W404), a foreign edge
->   through it (W409), and, without a diagnostic, on a container title, on an arrowhead of its own edge, or on a bundle trunk.
+>   through it (W409), a container title (W404), an unclear owner (W412, see the next note), and, without a diagnostic, on an
+>   arrowhead of its own edge or on a bundle trunk.
 > - The others are placed in document order around all that stay: on the edge first, then right beside it (5px), then up to 48px
 >   further off with no foreign edge in between. The last step is for a label longer than the gap between two boxes: there is no room
 >   for it at the height of its edge, so it goes above or below the boxes, and the edge with both arrowheads stays visible.
@@ -315,8 +318,27 @@ The intersection and sideOf algorithms of the prototype's `FloatingEdge.tsx` are
 >   labels whose own edge stays the same. Compile time rises by 0.3ms on average, by 5ms on the document with the most blocked labels.
 > - **Off its edge, a label prefers a place no nearer to a foreign edge than to its own**, or it would be read as the foreign one's. This is
 >   a preference, weighed against the distance from the router's place: where every free place is near a foreign edge, it still takes one.
-> - **Limit**: it does not make room. In a gap lower than the label (boxes stacked 16px apart) or between edges a lane apart, a defect
->   remains. `bezier` labels and merge badges do not move.
+> - **Limit**: in a gap lower than the label (boxes stacked 16px apart) or between edges a lane apart, a defect remains unless an edge
+>   can make room (next note). `bezier` labels and merge badges do not move.
+
+> [!note] Implementation status (2027-01-02): every label has one owner
+> A reader gives a label to the line it lies on or is nearest to. `scene/ownership.ts` says when that fails, for label placement and for
+> W412 alike: a label off its own edge is as near to a foreign one, or it touches a foreign edge or the label of one (less than 4px
+> between two labels). Edges with the same label cannot be confused and do not count.
+>
+> - **Bundling** (`bundle.ts`): an edge joins a trunk only if its label has a free place on, or right beside, the part before the
+>   junction, judged by the same code that places it later. An edge that has none drops out, and the rest is redrawn. Edges that all
+>   say the same, and edges without a label, bundle as before.
+> - **Rejected**: bundling only edges with the same label, or only edges without one. Both also take apart bundles whose labels sit
+>   clearly on their branches: on the documents below 60 and 55 of 99 lines stay bundled instead of 85, for at most one unclear label
+>   less, and documents without any defect change.
+> - **Making room** (`room.ts`): a label that still has a defect may push an edge aside, one at a time, if that gives no other label a
+>   defect and adds no crossing.
+> - **Titles**: the estimated text width is a fifth too wide for narrow letters. Labels keep clear of the whole estimate; a diagnostic,
+>   and an edge that moves, go by the part that has text in any usual font.
+> - **Measured** on 83 documents outside the repository (430 labels): unclear labels 31→7, edges through titles 38→17, labels on titles
+>   4→0, and no label or edge moved in a document without such a defect. Compile time of a random graph with 200 edges rises by 5–9%,
+>   that of `check` by less than its spread between runs.
 
 ### 1.5 @archflow/icons
 
