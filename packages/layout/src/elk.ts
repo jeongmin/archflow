@@ -5,9 +5,9 @@
  *   content-box origin).
  * elkjs runs elk.bundled.js synchronously inside Node as a fake worker → deterministic.
  */
-import ElkDefault, { type ELK as ElkInstance } from "elkjs/lib/elk.bundled.js";
+import ElkDefault, { type ELK as ElkInstance, type ElkPort } from "elkjs/lib/elk.bundled.js";
 import type { Vec2 } from "@archflow/core";
-import { elkGraphOptions, GHOST_ELK_OPTIONS, type LayoutOptions } from "./options.js";
+import { elkGraphOptions, GHOST_ELK_OPTIONS, type Direction, type LayoutOptions } from "./options.js";
 
 // elkjs is a CJS (browserify) bundle: the default export is the constructor itself (ELKNode, and
 // .default is itself too). To absorb interop differences between bundlers, prefer default and
@@ -29,6 +29,11 @@ export interface ElkChild {
   ghost?: boolean;
   /** Pins to the first/last layer (`elk.layered.layering.layerConstraint`). */
   layer?: "FIRST" | "LAST";
+  /**
+   * Lines meet this node in the middle of a side: a diamond. ELK spreads the lines of a box along its side
+   * and lines up each with its partner, so a partner would end up beside the corner and not level with it.
+   */
+  corners?: boolean;
 }
 export interface ElkEdgeIn {
   id: string;
@@ -52,6 +57,28 @@ export function setElk(elk: ElkInstance): void {
   _elk = elk;
 }
 
+const portId = (id: string, role: "in" | "out"): string => `${id}:${role}`;
+
+/** One port in the middle of the side that faces the flow, and one on the side it leaves by. */
+function cornerPorts(c: ElkChild, direction: Direction): ElkPort[] {
+  const { w, h } = c;
+  const middle = {
+    WEST: { x: 0, y: h / 2 },
+    EAST: { x: w, y: h / 2 },
+    NORTH: { x: w / 2, y: 0 },
+    SOUTH: { x: w / 2, y: h },
+  };
+  const [from, to] = ({ RIGHT: ["WEST", "EAST"], LEFT: ["EAST", "WEST"], DOWN: ["NORTH", "SOUTH"], UP: ["SOUTH", "NORTH"] } as const)[direction];
+  const port = (role: "in" | "out", side: keyof typeof middle): ElkPort => ({
+    id: portId(c.id, role),
+    width: 0,
+    height: 0,
+    ...middle[side],
+    layoutOptions: { "elk.port.side": side },
+  });
+  return [port("in", from), port("out", to)];
+}
+
 /** Lays out only children without a position. Returns id → normalized position (min corner 0,0). */
 export async function runElk(
   children: ElkChild[],
@@ -59,6 +86,16 @@ export async function runElk(
   opts: LayoutOptions,
 ): Promise<Map<string, Vec2>> {
   const elk = getElk();
+  const cornered = new Set(children.filter((c) => c.corners === true).map((c) => c.id));
+  const end = (id: string, role: "in" | "out"): string => (cornered.has(id) ? portId(id, role) : id);
+  // There and back again between the same two is one connection: a second line would only push the box at
+  // the other end off the level of the corner.
+  const joined = new Set<string>();
+  const drawn = edges.filter((e) => {
+    if (!cornered.has(e.from) && !cornered.has(e.to)) return true;
+    const pair = [e.from, e.to].sort().join(" ");
+    return joined.has(pair) ? false : joined.add(pair);
+  });
   const graph = {
     id: "__elk_root__",
     layoutOptions: elkGraphOptions(opts),
@@ -69,9 +106,11 @@ export async function runElk(
       layoutOptions: {
         ...(c.layer ? { "elk.layered.layering.layerConstraint": c.layer } : {}),
         ...(c.ghost ? GHOST_ELK_OPTIONS : {}),
+        ...(c.corners ? { "elk.portConstraints": "FIXED_POS" } : {}),
       },
+      ...(c.corners ? { ports: cornerPorts(c, opts.direction) } : {}),
     })),
-    edges: edges.map((e) => ({ id: e.id, sources: [e.from], targets: [e.to] })),
+    edges: drawn.map((e) => ({ id: e.id, sources: [end(e.from, "out")], targets: [end(e.to, "in")] })),
   };
   const res = await elk.layout(graph);
 

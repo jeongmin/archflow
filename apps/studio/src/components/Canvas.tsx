@@ -27,12 +27,13 @@ import {
   SelectionMode,
   type NodeChange,
 } from "@xyflow/react";
-import type { DocPatchOp, Rect, ResolvedModel, Scene, Vec2 } from "@archflow/core";
+import type { DocPatchOp, Rect, ResolvedModel, Scene, SceneNode, Vec2 } from "@archflow/core";
 import { Breadcrumb } from "./Breadcrumb.js";
 import { NodeLabelEditor } from "./NodeLabelEditor.js";
 import { MOVE_EASING, MOVE_MS, planLayoutAnimation, takeArmedPlacements, type AnimationPlan } from "./layoutAnimation.js";
 import { directChildren, rovingTabIndex, type ContextId } from "./selectionContext.js";
 import { legendNode, nodeTypes } from "@archflow/react";
+import { endShape } from "@archflow/scene";
 import { planCommit, sizeAsAbsent } from "./inspectorEdits.js";
 import { childBoundsOf, clampSize, minSizeOf } from "./nodeSizeBounds.js";
 import { setCursor, setZoom } from "../canvasReadout.js";
@@ -1858,10 +1859,12 @@ function ConnectOverlay({
 }): ReactElement | null {
   const zoom = useStore((st) => st.transform[2]);
   if (connect === null && reject === null) return null;
-  const rectOf = (id: string | null): Rect | null =>
-    id === null ? null : (scene?.nodes.find((n) => n.id === id && !n.hidden)?.rect ?? null);
+  const nodeOf = (id: string | null): SceneNode | null =>
+    id === null ? null : (scene?.nodes.find((n) => n.id === id && !n.hidden) ?? null);
+  const rectOf = (id: string | null): Rect | null => nodeOf(id)?.rect ?? null;
 
-  const source = rectOf(connect?.source ?? null);
+  const sourceNode = nodeOf(connect?.source ?? null);
+  const source = sourceNode?.rect ?? null;
   // Hovering over the source itself gives no verdict: no reason to draw a red outline over the blue
   // source marker.
   const target = connect === null || hoverId === connect.source ? null : hoverId;
@@ -1869,14 +1872,21 @@ function ConnectOverlay({
     connect !== null && connect.source !== null && target !== null
       ? planEdgeCreation({ model, from: connect.source, to: target, kind: connect.kind })
       : null;
-  const targetRect = rectOf(target);
+  const targetNode = nodeOf(target);
+  const targetRect = targetNode?.rect ?? null;
   const t = Math.max(2, 2 / zoom);
   // `model.kinds` holds the colors as written; those of the Scene are already converted.
   const written = connect === null ? undefined : model?.kinds.get(connect.kind)?.color;
   const kindColor = written === undefined ? ACCENT.base : scene?.theme.mode === "dark" ? darkLine(written) : written;
   // Over a valid target, route to its rect so the ghost matches the committed path.
   const endpoint: Rect | Vec2 | null = attempt?.ok === true && targetRect !== null ? targetRect : cursor;
-  const d = source !== null && endpoint !== null ? ghostPath(source, endpoint) : null;
+  const d =
+    sourceNode !== null && endpoint !== null
+      ? ghostPath(sourceNode.rect, endpoint, {
+          source: endShape(sourceNode),
+          ...(targetNode === null ? {} : { target: endShape(targetNode) }),
+        })
+      : null;
   const rejectRect = rectOf(reject?.nodeId ?? null);
 
   return (

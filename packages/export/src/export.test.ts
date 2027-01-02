@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import {
-  DARK_FLOOR, DEFAULT_THEME, LIGHT, cylinderCapRadius, cylinderOutlinePath, cylinderPath, edgeLabelColors, paletteFor,
+  DARK_FLOOR, DEFAULT_THEME, LIGHT, cylinderCapRadius, cylinderOutlinePath, cylinderPath, diamondPath, edgeLabelColors, paletteFor,
 } from "@archflow/core";
 import { getIconDataUri } from "@archflow/icons";
 import type {
@@ -654,6 +654,36 @@ describe("toSvg: cylinder", () => {
       expect(svg).toContain('<rect class="af-box"');
       expect(svg).not.toContain('<path class="af-box"');
     }
+  });
+});
+
+describe("toSvg: diamond", () => {
+  const rect = { x: 0, y: 0, w: 196, h: 112 };
+  const svgOf = (over: Partial<SceneNode> = {}): string =>
+    toSvg({
+      nodes: [node({ id: "q", rect, style: mkStyle({ shape: "diamond" }), ...over })],
+      edges: [],
+      bounds: rect,
+      revision: 0,
+      theme: DEFAULT_THEME,
+    });
+
+  it("draws the body and the highlight ring as the shared paths", () => {
+    const svg = svgOf({ highlighted: true });
+    expect(svg).toContain(`<path class="af-box" d="${diamondPath(rect)}"`);
+    expect(svg).toContain(`<path class="af-ring" d="${diamondPath(rect, 3)}"`);
+    expect(svg).not.toContain('<rect class="af-box"');
+  });
+
+  it("draws a long label on two lines at the same size", () => {
+    const svg = svgOf({ label: "Did the item arrive damaged?" });
+    expect(svg).toContain(">Did the item</text>");
+    expect(svg).toContain(">arrive damaged?</text>");
+    expect(svg).not.toContain("textLength");
+  });
+
+  it("a container stays a rectangle", () => {
+    expect(svgOf({ isContainer: true, collapsed: true })).toContain('<rect class="af-box"');
   });
 });
 

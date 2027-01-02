@@ -46,7 +46,7 @@ views: [ … ]          # saved views (filter/highlight/collapse state)
 | `meta` | object | | `{}` | Recommended keys `title`, `description`, `author`, `created`, `updated` + **free extension allowed** (the only top-level section with additionalProperties: true) |
 | `defaults` | `Defaults` | | §6.1 | Global defaults |
 | `kinds` | map\<string, `KindDef`\> | | 1 built-in `default` | Edge kinds. The key is the kind name |
-| `variants` | map\<string, `VariantDef`\> | | 5 built-ins (§6.2) | Node style presets. The key is the variant name |
+| `variants` | map\<string, `VariantDef`\> | | 6 built-ins (§6.2) | Node style presets. The key is the variant name |
 | `icons` | `IconConfig` | | §6.3 | Icon resolution rules |
 | `theme` | `ThemeDef` | | §6.4 | Canvas tokens |
 | `legend` | boolean | | by the lines | The legend under the picture. Absent: drawn when the visible lines have two or more different looks by kind (color, dash, width, arrowheads, as written). `true`: also for one kind. `false`: never. It lists the kinds of the visible lines in the order of `kinds`; `default` only when the document gives it a `label` |
@@ -161,7 +161,7 @@ ELK subgraph projection rule: **edges between descendants** of different direct 
 | `kind` | string (kinds key) | | `defaults.edge.kind` (`"default"`) | E203 when referencing an undefined kind |
 | `tags` | `TagsVal` | | `[]` | For view selectors |
 | `label` | string | | — | Label at the middle of the edge, or at the nearest free place along or beside it |
-| `fromSide` / `toSide` | `"auto" \| "top" \| "right" \| "bottom" \| "left"` | | `"auto"` | Attachment side hint. auto = floating intersection. An edge attaches at the middle of a given side, or beside it when another edge is there already |
+| `fromSide` / `toSide` | `"auto" \| "top" \| "right" \| "bottom" \| "left"` | | `"auto"` | Attachment side hint. auto = floating intersection. An edge attaches at the middle of a given side, or beside it when another edge is there already. On a diamond auto picks a corner (§6.2) |
 | `waypoints` | `Vec2[]` | | `[]` | Manual waypoints. **Canvas absolute positions** (note below) |
 | `routing` | `"orthogonal" \| "straight" \| "bezier"` | | the kind's `routing` | Per-edge override |
 | `style` | `{color?, dash?, width?, arrowStart?, arrowEnd?, animated?}` | | `{}` | Partial override on top of the kind. `animated` resolves as: the edge's own `style.animated` if present (`true` or `false`), else the kind's `animated`, else `false` |
@@ -288,7 +288,7 @@ With `others: hide`: non-focused nodes are hidden → hiding a container hides a
 | Field | Type | Default | Description |
 |------|------|--------|------|
 | `extends` | string | — | Inherit another variant (single). E210 on a cycle |
-| `shape` | `"rect"` \| `"cylinder"` | `"rect"` | How a leaf is drawn. The node rect does not change, and `radius` is ignored on a cylinder. W304 on a container |
+| `shape` | `"rect"` \| `"cylinder"` \| `"diamond"` | `"rect"` | How a leaf is drawn. The shape fills the node rect, and `radius` applies to `rect` only. Lines meet a diamond at its corners, the middles of the four sides. W304 on a container |
 | `fill` | `Color` | `"#ffffff"` | Background |
 | `stroke` | `Color` | leaf `"#7a8699"`, container `"#94a3b8"` | Border color. The `container` variant uses `"#cfd7e3"` |
 | `strokeWidth` | number | `1.5` | Border width. The default colors `"#7a8699"` and `"#cfd7e3"` are drawn 1.25 and 1 wide |
@@ -302,7 +302,7 @@ With `others: hide`: non-focused nodes are hidden → hiding a container hides a
 | `icon` | string | — | Variant-level default icon |
 | `defaultSize` | `{w, h}` | `{w: 140, h: 84}` | Leaf auto size / collapsed size |
 
-**5 built-in variants** (overridable): `default` (leaf card), `container` (translucent white background, pale border), `band` (a translucent tint without a border: the prototype biband/band family), `external` (dashed border, filled with `theme.background`, no shadow: external systems), `storage` (`shape: cylinder`: databases and caches).
+**6 built-in variants** (overridable): `default` (leaf card), `container` (translucent white background, pale border), `band` (a translucent tint without a border: the prototype biband/band family), `external` (dashed border, filled with `theme.background`, no shadow: external systems), `storage` (`shape: cylinder`: databases and caches), `decision` (`shape: diamond`, `defaultSize: 196×112`: a question in a flow).
 
 ### 6.3 `IconConfig`
 
@@ -475,7 +475,7 @@ E201  edges[3].to (line 42)  Unknown node id "nginx2" — similar ids: nginx
 | W102 | **Unknown key (warning level)** | Includes the list of valid keys: the schema is open, so semantic validation catches it (R8) |
 | W302 | Defined but unused kind/variant | — |
 | W303 | position on a row/column/grid child ignored | — |
-| W304 | layout/header set on a leaf, or `shape: cylinder` on a container | — |
+| W304 | layout/header set on a leaf, or `shape: cylinder` or `diamond` on a container | — |
 | W305 | Use of a deprecated field | Points to the replacement field (§9). Current use: `view.highlight` → `focus` (#83) |
 | W310 | view match glob matches 0 | — (a nonexistent **name** is error E205, a glob is a warning) |
 | W307 | view.collapse target is a leaf | — |

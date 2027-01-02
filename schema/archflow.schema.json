@@ -210,7 +210,8 @@
         "shape": {
           "enum": [
             "rect",
-            "cylinder"
+            "cylinder",
+            "diamond"
           ]
         },
         "fill": {

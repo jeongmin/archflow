@@ -3,28 +3,28 @@
  * settles everything). There is no jsdom, so rendering is not unit tested (by design).
  */
 import { memo } from "react";
-import { ACCENT, isCylinder, nodeSheen } from "@archflow/core";
+import { ACCENT, drawnShape, nodeSheen } from "@archflow/core";
 import type { NodeProps } from "@xyflow/react";
 import type { ArchNode } from "../toReactFlow.js";
 import { borderWidth, boxBackground, boxShadow } from "../nodeLook.js";
-import { CylinderBody, cylinderRootStyle } from "./CylinderBody.js";
 import { LeafContent, leafContentOf, squeezedText } from "./LeafContent.js";
 import { LeafOutline } from "./LeafOutline.js";
 import { HighlightRing } from "./HighlightRing.js";
 import { FloatingHandles } from "./handles.js";
 import { NodeResizeHandles } from "./resizer.js";
+import { ShapeBody, shapeRootStyle } from "./ShapeBody.js";
 
 function LeafNodeImpl({ data, selected }: NodeProps<ArchNode>) {
   const { style, theme, dimmed, resize } = data;
   const opacity = dimmed ? theme.dimOpacity : style.opacity;
-  const cylinder = isCylinder(data);
+  const rect = drawnShape(data) === "rect";
   const content = leafContentOf(data);
 
   return (
     <div
       className="af-leaf"
       // A squeezed line is hard to read: the tooltip shows it in full.
-      title={squeezedText(content)}
+      title={squeezedText(data, content)}
       style={{
         width: "100%",
         height: "100%",
@@ -45,11 +45,11 @@ function LeafNodeImpl({ data, selected }: NodeProps<ArchNode>) {
         outline: selected ? `${data.multi === true ? 1 : 2}px solid ${ACCENT.base}` : undefined,
         outlineOffset: 1,
         // Same root and content: only the CSS box gives way to the drawn body.
-        ...(cylinder ? cylinderRootStyle() : undefined),
+        ...(rect ? undefined : shapeRootStyle()),
       }}
     >
       <HighlightRing data={data} />
-      {cylinder ? <CylinderBody data={data} selected={selected === true} /> : <LeafOutline data={data} />}
+      {rect ? <LeafOutline data={data} /> : <ShapeBody data={data} selected={selected === true} />}
       <FloatingHandles />
       <NodeResizeHandles resize={resize} selected={selected} />
       <LeafContent data={data} content={content} />

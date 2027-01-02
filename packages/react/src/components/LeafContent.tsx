@@ -12,10 +12,10 @@ export function leafContentOf(data: ArchNodeData): Content {
   return leafContent({ ...data, rect: { x: 0, y: 0, w: data.rect.w, h: data.rect.h } }, data.theme.fontSize);
 }
 
-/** The lines that do not fit and are squeezed: the text of the tooltip, which shows them in full. */
-export function squeezedText(content: Content): string | undefined {
-  const long = content.lines.filter((l) => textOverflows(l.text, l.size, l.maxWidth)).map((l) => l.text);
-  return long.length > 0 ? long.join("\n") : undefined;
+/** The texts with a line that does not fit and is squeezed, for the tooltip, which shows them in full. */
+export function squeezedText(data: ArchNodeData, content: Content): string | undefined {
+  const long = content.lines.filter((l) => textOverflows(l.text, l.size, l.maxWidth)).map((l) => data[l.part]);
+  return long.length > 0 ? [...new Set(long)].join("\n") : undefined;
 }
 
 export function LeafContent({ data, content }: { data: ArchNodeData; content: Content }) {

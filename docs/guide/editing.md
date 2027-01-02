@@ -140,6 +140,7 @@ and choose the grid size among 4, 8 and 16px in Settings (⚙).
 
 From the palette on the left, **drag and drop to create a node at that spot**, or **click to create it at the center of the screen**.
 Drop it on a container and it becomes a child of that container.
+It offers an empty node, a **Decision** (a diamond, for a question in a flow) and four kinds of container.
 
 To create an edge, hover over a node, **drag one of the blue dots** that appear at the middle of its four sides, and drop it on another node. While
 dragging, change the edge kind with the wheel or `Tab`; drop on empty space to cancel.

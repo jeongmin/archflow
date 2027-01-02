@@ -231,6 +231,15 @@ describe("ghostPath", () => {
     expect(Number(last![1])).toBeCloseTo(cursor.x, 0);
     expect(Number(last![2])).toBeCloseTo(cursor.y, 0);
   });
+
+  it("starts at the corner of a decision, and ends at one", () => {
+    const q = { x: 0, y: 0, w: 196, h: 112 };
+    const box = { x: 400, y: 200, w: 160, h: 84 };
+    expect(ghostPath(q, { x: 400, y: 60 }, { source: "diamond" })).toMatch(/^M ?196[ ,]56/);
+    expect(ghostPath(q, { x: 90, y: 400 }, { source: "diamond" })).toMatch(/^M ?98[ ,]112/);
+    const back = ghostPath(box, q, { source: "box", target: "diamond" });
+    expect(back).toMatch(/(196[ ,]56|98[ ,]112)$/);
+  });
 });
 
 /** Type contract: the op array goes into `dispatch` as is. */

@@ -306,8 +306,9 @@ function semanticChecks(
       // The mirror image of layout/header on a leaf: written, but without effect on this kind of node.
       // Only what the node itself says counts: a `defaults.node.variant` is not written on the container.
       const ownShape = objOf(n.style).shape;
-      if (arrOf(n.children).length > 0 && (ownShape ?? shapeOfVariant(variant)) === "cylinder") {
-        diags.push(D("W304", "warning", "shape has no effect on a container; only leaf nodes are drawn as a cylinder",
+      const shape = ownShape ?? shapeOfVariant(variant);
+      if (arrOf(n.children).length > 0 && (shape === "cylinder" || shape === "diamond")) {
+        diags.push(D("W304", "warning", `shape has no effect on a container; only leaf nodes are drawn as a ${shape}`,
           ownShape !== undefined ? [...np, "style", "shape"] : [...np, "variant"]));
       }
       walk2(arrOf(n.children) as NodeDef[], [...np, "children"]);

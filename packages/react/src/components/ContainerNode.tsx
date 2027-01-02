@@ -71,7 +71,7 @@ function ContainerNodeImpl({ data, selected }: NodeProps<ArchNode>) {
   // A collapsed container has no header: it is a card, and the exporter sets its text as on a leaf.
   const card = collapsed ? leafContentOf(data) : undefined;
   // The tooltip of the card has the lines that are squeezed, and the resize notice under them.
-  const tooltip = [card && squeezedText(card), resizeHint].filter(Boolean).join("\n") || undefined;
+  const tooltip = [card && squeezedText(data, card), resizeHint].filter(Boolean).join("\n") || undefined;
 
   return (
     <div

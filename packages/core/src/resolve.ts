@@ -13,6 +13,8 @@ import {
 import { deriveEdgeId } from "./normalize.js";
 import { hashValue } from "./hash.js";
 import { themeDefaults } from "./scheme.js";
+import { isDiamond } from "./shape.js";
+import { leafContent, textOverflows } from "./leafContent.js";
 import { estimateTextWidth, NODE_PAD, AUTO_WIDTH_MAX } from "./text.js";
 
 /** Width of an outline that sets none (`LEAF_OUTLINE`): only the two default colors have their own. */
@@ -41,6 +43,21 @@ function baseStyle(isContainer: boolean): Omit<ResolvedStyle, "strokeWidth"> {
   if (!isContainer) return leaf;
   // A container with no variant stays an opaque box, but it is a group and must not look like a leaf.
   return { ...leaf, stroke: "#94a3b8", radius: 10, textColor: "#27344a", shadow: false };
+}
+
+/**
+ * The width at which the text of a diamond fits, at least the default one and at most `cap`. Found by trying, because the room depends on
+ * where the label is broken and on the height of each line.
+ */
+function diamondWidth(n: NodeDef, style: ResolvedStyle, fontSize: number, cap: number): number {
+  const fits = (w: number): boolean =>
+    leafContent(
+      { ...n, label: n.label ?? n.id, isContainer: false, style, rect: { x: 0, y: 0, w, h: style.defaultSize.h } },
+      fontSize,
+    ).lines.every((l) => !textOverflows(l.text, l.size, l.maxWidth));
+  let w = style.defaultSize.w;
+  while (w < cap && !fits(w)) w = Math.floor(w / 8) * 8 + 8;
+  return Math.min(w, cap);
 }
 
 export function resolve(doc: ArchDoc): ResolvedModel {
@@ -89,13 +106,16 @@ export function resolve(doc: ArchDoc): ResolvedModel {
     let autoSize: Size | undefined;
     if (isCard) {
       const { fontSize } = theme;
+      const floor = s.defaultSize.w;
+      const cap = Math.max(floor, AUTO_WIDTH_MAX);
       const need =
         Math.max(
           estimateTextWidth(n.label ?? n.id, fontSize),
           estimateTextWidth(n.sublabel ?? "", fontSize - 2),
         ) + NODE_PAD * 2;
-      const floor = s.defaultSize.w;
-      const w = Math.min(Math.max(Math.ceil(need / 8) * 8, floor), Math.max(floor, AUTO_WIDTH_MAX));
+      const w = isDiamond({ isContainer: !isLeaf, style: s })
+        ? diamondWidth(n, s, fontSize, cap)
+        : Math.min(Math.max(Math.ceil(need / 8) * 8, floor), cap);
       if (w > floor) {
         const widened: Size = { ...s.defaultSize, w };
         if ((n.size == null || n.size === "auto") && n.position == null) s.defaultSize = widened;

@@ -13,8 +13,9 @@
  * were made": `self`=E206, `hierarchy`=E211, `kind`=E203, `missing`=E201. The only exception is
  * `duplicate`, the one **UI-only** rule with no diagnostic (§8.1).
  */
-import { DEFAULTS, type DocPatchOp, type EdgeDef, type NodeId, type Rect, type ResolvedModel, type Vec2 } from "@archflow/core";
+import { DEFAULTS, type DocPatchOp, type EdgeDef, type NodeId, type Rect, type ResolvedModel, type RouteInput, type Vec2 } from "@archflow/core";
 import { route } from "@archflow/routing";
+import { assignCorners, type EndShape } from "@archflow/scene";
 
 /** The document's default kind. `resolve` uses this constant (not doc.defaults), so omission means it. */
 export const DEFAULT_KIND: string = DEFAULTS.edge.kind ?? "default";
@@ -145,15 +146,25 @@ export function normalizeKind(names: readonly string[], current: string): string
  *
  * Over a target node, that node's rect is passed, previewing **the same path as the committed edge**,
  * except for what depends on the rest of the picture: the committed edge also avoids other boxes, may
- * join a bundle, and moves off lines it would run on top of.
+ * join a bundle, and moves off lines it would run on top of. On a diamond it takes the nearest corner,
+ * while the committed edge leaves a corner to the lines that are there already.
+ *
+ * `shapes` are those of the two nodes.
  */
-export function ghostPath(source: Rect, target: Rect | Vec2): string {
+export function ghostPath(
+  source: Rect,
+  target: Rect | Vec2,
+  shapes: { source: EndShape; target?: EndShape } = { source: "box" },
+): string {
   const rect: Rect = "w" in target ? target : { x: target.x, y: target.y, w: 0, h: 0 };
-  return route({
+  const ends = { source: shapes.source, target: shapes.target ?? "box" };
+  const input: RouteInput = {
     source,
     target: rect,
     sourceSideHint: "auto",
     targetSideHint: "auto",
     routing: "orthogonal",
-  }).svgPath;
+    ...(Object.values(ends).includes("diamond") ? { aroundEnds: true } : {}),
+  };
+  return route(assignCorners([{ from: "source", to: "target", look: "", input, ...ends }], route)[0]!).svgPath;
 }

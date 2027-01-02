@@ -134,6 +134,28 @@ edges:
   - {from: api, to: db, kind: data, fromSide: right}
 ```
 
+### Drawing a decision
+
+In a flow, draw the place where the way splits as `variant: decision`, a diamond. Write the question as its label,
+and label **every outgoing line** with its answer:
+
+```yaml
+nodes:
+  - {id: in-time, label: Within 30 days?, variant: decision}
+  - {id: refund, label: Refund}
+  - {id: reject, label: Reject the return}
+edges:
+  - "in-time -> refund | Yes"
+  - "in-time -> reject | No"
+```
+
+- Keep the question short. It may take two lines, broken at a space, and a longer one widens the diamond up to 320px.
+- Lines meet the diamond at its four corners, and each answer gets a corner of its own while there are free ones. Leave
+  `fromSide`/`toSide` out.
+- Up to three answers stay apart from the incoming line and from each other. More share a corner and report `W410`: split
+  the question into two.
+- Only a node without `children` can be a diamond (`W304`).
+
 ### Deleting a node
 
 Delete the node, **all its descendants** and **every edge that references them**.
@@ -203,12 +225,12 @@ The values are preserved but do not appear on screen or in export (`W309`):
 | `E211` | Ancestor↔descendant edge |
 | `W302` | Declared but unused kind/variant |
 | `W303` | `position` of a child of `row`/`column`/`grid`: ignored |
-| `W304` | `layout`/`header` on a leaf node, or `shape: cylinder` on a container |
+| `W304` | `layout`/`header` on a leaf node, or `shape: cylinder` or `diamond` on a container |
 | `W305` | Deprecated field |
 | `W307` | `view.collapse` target is a leaf |
 | `W308` | `waypoints` on an edge whose place is decided by auto layout: ignored |
 | `W309` | Field that is declared but not rendered |
-| `W401` | A leaf label is wider than its box, so the text is compressed |
+| `W401` | A leaf label is wider than its box (in a diamond, than the room between its sides), so the text is compressed |
 | `W402` | An edge runs through another node box |
 | `W403` | Edges cross each other (one per document, and one for the default view if other edges cross there) |
 | `W404` | An edge label overlaps a node or another edge label, or covers the title of a container |

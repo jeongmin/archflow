@@ -5,7 +5,8 @@
  * 2) After lifting, merges edges with identical (from,to,kind) → mergedCount + sources[].
  * 3) Self-loops (from==to), **ancestor↔descendant** and unliftable edges are hidden (excluded from
  *    the scene).
- * 4) Fills points/svgPath/sides of each edge with the router.
+ * 4) Fills points/svgPath/sides of each edge with the router, after choosing the corners for lines on
+ *    diamonds (`assignCorners`).
  * 5) Bundles lines of the same kind coming into the same destination onto one trunk (`bundleFanIn`,
  *    unless the document turned it off).
  * 6) Moves lines that run on top of each other apart, and lines off container titles (`separateLines`).
@@ -18,6 +19,7 @@
  */
 import { edgeLabelSize, isLayoutPlaced, polylineMidpoint, roundedOrthogonalPath } from "@archflow/core";
 import { bundleFanIn, type BundleCandidate, type BundledRoute, type BundleLabels } from "./bundle.js";
+import { assignCorners, endShape, type CornerLine, type EndShape } from "./corners.js";
 import { unionRect } from "./geometry.js";
 import { hasOwnPlace, placeLabels, type LabelLine, type LabelScene, type Title } from "./labels.js";
 import { makeRoom } from "./room.js";
@@ -32,6 +34,7 @@ import type {
   Rect,
   RouteFn,
   RouteOutput,
+  SideHint,
 } from "@archflow/core";
 
 export interface EdgeContext {
@@ -102,6 +105,15 @@ interface Routed {
   limits: Omit<LineContext, "sourceSide" | "targetSide">;
 }
 
+/** A merge group ready for the router. */
+interface Ready extends CornerLine {
+  group: Pending[];
+  /** The side the document asks for, before a corner or a side is chosen for the line. */
+  sourceSideHint: SideHint;
+  obstacles: Rect[];
+  frames: Rect[];
+}
+
 export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[] {
   // Merge groups preserving insertion order (document order).
   const groups = new Map<string, Pending[]>();
@@ -136,9 +148,11 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
     else groups.set(key, [pending]);
   }
 
-  const routed: Routed[] = [];
-  // Bundling candidates: redrawn all at once after routing finishes.
-  const cands: BundleCandidate[] = [];
+  const shapeOf = (id: NodeId): EndShape => {
+    const { isContainer, effectiveStyle: style } = model.nodes.get(id)!;
+    return endShape({ isContainer, style });
+  };
+  const ready: Ready[] = [];
   for (const group of groups.values()) {
     const rep = group[0];
     if (!rep) continue; // Theoretically impossible (a group always has ≥1)
@@ -194,15 +208,39 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
       else if (isAncestorOf(model, v.id, rep.visFrom) || isAncestorOf(model, v.id, rep.visTo)) frames.push(v.rect);
     }
     const sourceSideHint = rep.visFrom === rep.edge.from ? rep.edge.fromSide : "auto";
-    const route = ctx.router({
-      source: src,
-      target: tgt,
+    const [source, target] = [shapeOf(rep.visFrom), shapeOf(rep.visTo)];
+    ready.push({
+      group,
+      from: rep.visFrom,
+      to: rep.visTo,
+      source,
+      target,
+      look: JSON.stringify(rep.edge.style),
       sourceSideHint,
-      targetSideHint: rep.visTo === rep.edge.to ? rep.edge.toSide : "auto",
-      routing: rep.edge.style.routing,
-      waypoints,
       obstacles,
+      frames,
+      input: {
+        source: src,
+        target: tgt,
+        sourceSideHint,
+        targetSideHint: rep.visTo === rep.edge.to ? rep.edge.toSide : "auto",
+        routing: rep.edge.style.routing,
+        waypoints,
+        obstacles,
+        ...(source === "diamond" || target === "diamond" ? { aroundEnds: true } : {}),
+      },
     });
+  }
+
+  const routed: Routed[] = [];
+  // Bundling candidates: redrawn all at once after routing finishes.
+  const cands: BundleCandidate[] = [];
+  for (const [i, input] of assignCorners(ready, ctx.router).entries()) {
+    const { group, from, to, source, target, sourceSideHint, obstacles, frames } = ready[i]!;
+    const rep = group[0]!;
+    const { source: src, target: tgt, waypoints = [] } = input;
+    const [sourceFixed, targetFixed] = [source === "diamond", target === "diamond"];
+    const route = ctx.router(input);
 
     // A line with an arrowhead at its start also leads away from the destination (see `bundle.ts`).
     const incoming = rep.edge.style.arrowStart === "none";
@@ -211,21 +249,23 @@ export function compileEdges(model: ResolvedModel, ctx: EdgeContext): SceneEdge[
         edge: routed.length,
         // The trunk is drawn as one line, so only lines that look the same are bundled (kind, style,
         // dim/highlight).
-        groupKey: [rep.visTo, isDimmed(group), isHighlighted(group), JSON.stringify(rep.edge.style)].join("\u0000"),
+        groupKey: [to, targetFixed ? route.targetSide : "", isDimmed(group), isHighlighted(group), JSON.stringify(rep.edge.style)].join("\u0000"),
         source: src,
         target: tgt,
-        sourceSideHint,
+        sourceSideHint: sourceFixed ? input.sourceSideHint : sourceSideHint,
+        ...(targetFixed ? { targetSide: route.targetSide } : {}),
+        aroundEnds: input.aroundEnds,
         route,
         obstacles,
       });
     }
     routed.push({
       group,
-      from: rep.visFrom,
-      to: rep.visTo,
+      from,
+      to,
       route,
       waypoints,
-      limits: { source: src, target: tgt, obstacles, frames },
+      limits: { source: src, target: tgt, obstacles, frames, sourceFixed, targetFixed },
     });
   }
 

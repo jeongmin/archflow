@@ -4,7 +4,7 @@
  * layout, routing and diagnostics work with.
  */
 import type { NODE_SHADOW } from "./constants.js";
-import type { Rect, SceneNode } from "./types.js";
+import type { NodeShape, Rect, SceneNode } from "./types.js";
 
 /**
  * Vertical radius of a cylinder cap, as a share of the box. The width decides it (an ellipse of
@@ -19,9 +19,18 @@ export function cylinderCapRadius(w: number, h: number): number {
   return Math.min(Math.max(w * CYLINDER_CAP.perWidth, CYLINDER_CAP.min), h * CYLINDER_CAP.perHeight);
 }
 
-/** Whether this node is drawn as a cylinder. Containers never are, not even when collapsed to a card. */
+/** The shape this node is drawn in. Containers are always rectangles, also when collapsed to a card. */
+export function drawnShape(n: Pick<SceneNode, "isContainer" | "style">): NodeShape {
+  return n.isContainer ? "rect" : n.style.shape;
+}
+
 export function isCylinder(n: Pick<SceneNode, "isContainer" | "style">): boolean {
-  return !n.isContainer && n.style.shape === "cylinder";
+  return drawnShape(n) === "cylinder";
+}
+
+/** Lines meet such a node only at its four corners, which are the middles of the sides of its rect. */
+export function isDiamond(n: Pick<SceneNode, "isContainer" | "style">): boolean {
+  return drawnShape(n) === "diamond";
 }
 
 /**
@@ -67,4 +76,47 @@ export function cylinderPath(r: Rect, outset = 0): string {
     `M${r2(r.x + r.w + outset)} ${y}` +
     `A${r2(Math.max(0, r.w / 2 + outset))} ${r2(Math.max(0, cap + outset))} 0 0 1 ${r2(r.x - outset)} ${y}`
   );
+}
+
+/** How far from a corner of a diamond its rounding starts, along the side. */
+export const DIAMOND_CUT = 7;
+
+/**
+ * Silhouette of a diamond that fills `r`: its four rounded corners touch the middles of the sides of the
+ * rect, so an arrowhead that ends there touches the line and not the point that the rounding cut off.
+ * `outset` moves the sides outwards (negative inwards) and keeps them parallel, as for the cylinder.
+ */
+export function diamondPath(r: Rect, outset = 0): string {
+  const [a, b] = [Math.max(r.w / 2, 1), Math.max(r.h / 2, 1)];
+  const side = Math.hypot(a, b);
+  const cut = Math.min(DIAMOND_CUT, side / 4);
+  // A corner rounded by a quadratic curve ends halfway between its point and the chord. Growing both half
+  // axes by the same share puts all four of them back on the rect.
+  const grown = 1 + cut / (2 * side);
+  const toSide = (a * b * grown) / side;
+  const k = (grown * Math.max(0, toSide + outset)) / toSide;
+  const [cx, cy] = [r.x + r.w / 2, r.y + r.h / 2];
+  const [dx, dy] = [a / side, b / side];
+  // Corners keep the same center of curvature, so the blunt ones at top and bottom grow less.
+  const flat = Math.max(0, cut + (outset * b) / a);
+  const sharp = Math.max(0, cut + (outset * a) / b);
+  const at = (x: number, y: number): string => `${r2(cx + x)} ${r2(cy + y)}`;
+  const [A, B] = [a * k, b * k];
+  return (
+    `M${at(-flat * dx, -B + flat * dy)}Q${at(0, -B)} ${at(flat * dx, -B + flat * dy)}` +
+    `L${at(A - sharp * dx, -sharp * dy)}Q${at(A, 0)} ${at(A - sharp * dx, sharp * dy)}` +
+    `L${at(flat * dx, B - flat * dy)}Q${at(0, B)} ${at(-flat * dx, B - flat * dy)}` +
+    `L${at(-A + sharp * dx, sharp * dy)}Q${at(-A, 0)} ${at(-A + sharp * dx, -sharp * dy)}Z`
+  );
+}
+
+/** The body of a node in `r`, or null for a rectangle, which the renderers draw with their own means. */
+export function bodyPath(shape: NodeShape, r: Rect, outset = 0): string | null {
+  return shape === "cylinder" ? cylinderPath(r, outset) : outlinePath(shape, r, outset);
+}
+
+/** The silhouette alone, for rings: what [[bodyPath]] draws without the lines inside it. */
+export function outlinePath(shape: NodeShape, r: Rect, outset = 0): string | null {
+  if (shape === "cylinder") return cylinderOutlinePath(r, outset);
+  return shape === "diamond" ? diamondPath(r, outset) : null;
 }

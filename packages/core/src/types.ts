@@ -160,8 +160,11 @@ export interface Matcher {
 
 // ── Style presets ────────────────────────────────────────────────
 
-/** How a leaf box is drawn. The node rect, and everything computed from it, does not depend on it. */
-export type NodeShape = "rect" | "cylinder";
+/**
+ * How a leaf box is drawn. The node rect does not depend on it. Lines meet a diamond only at its corners,
+ * the middles of the sides of its rect.
+ */
+export type NodeShape = "rect" | "cylinder" | "diamond";
 
 export interface StyleOverride {
   shape?: NodeShape; // leaves only. W304 on a container
