@@ -2,7 +2,7 @@
 
 The Archflow code is under the [MIT License](LICENSE). The icons below were not made by Archflow and are subject to the terms of their respective sources.
 
-The npm package `@anitoy/archflow` carries these icons inlined in the JavaScript under `dist/`. The file paths below are paths in the [repository](https://github.com/jeongmin/archflow).
+The npm package `@anitoy/archflow` carries these icons inlined in the JavaScript under `dist/`, and so does the published editor, whose `licenses.txt` has this notice and the licenses of the libraries it contains. The file paths below are paths in the [repository](https://github.com/jeongmin/archflow).
 
 ## AWS Architecture Icons
 

@@ -646,7 +646,7 @@ Instrumentation: a `performance.mark` based pipeline timer in studio (developmen
 | Item | Decision |
 |------|------|
 | Package build | Each package uses tsup (ESM + d.ts). Apps use Vite. TS project references give incremental workspace builds |
-| studio deployment | `vite build` → static output. Relative path `base: './'`: deploy by copying the folder to any static server or file share on the internal network |
+| studio deployment | `vite build` → static output. Relative path `base: './'`: deploy by copying the folder to any static server or file share on the internal network. CI publishes `main` to GitHub Pages (<https://jeongmin.github.io/archflow/>) |
 | Icon packs | At studio build time, copy `@archflow/icons/assets` to `public/icons/` + manifest JSON. **Not put into the JS bundle** (adding a pack needs no rebuild, the browser cache is used). Only on export are the used icons fetched → inlined as data URIs |
 | viewer bundle | Build `apps/viewer` as a **separate Vite library build (single IIFE, inline CSS)** → studio embeds it as a string with a `?raw` import → `renderStandaloneHtml` reuses it. self-contained HTML = viewer IIFE + YAML source + inline icons + subset font (base64 woff2). 0 external requests |
 | Fonts | Ship the Pretendard subset woff2 + metrics table JSON in the icons package (the physical basis of the determinism in §4) |

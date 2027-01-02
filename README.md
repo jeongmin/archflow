@@ -137,7 +137,11 @@ This adds four tools: `diagram_read`, `diagram_render` (diagnostics and PNG), `d
 
 ### Editor and development
 
-The editor is not part of the npm package; run it from a clone. It opens and saves local files directly, which requires a Chromium-based browser such as Chrome or Edge.
+**Open the editor at <https://jeongmin.github.io/archflow/>.** There is nothing to install, and your diagrams stay on your computer: the page has no server and sends nothing. Click `Open file` in the top bar to open an `.arch.yaml` file, or start from the example, and press `Mod+S` to save. `Mod` is Cmd on macOS and Ctrl elsewhere.
+
+Opening and saving local files directly requires Chrome, Edge or another Chromium-based browser on a computer. In other browsers you can edit the example or paste your YAML into `Source`, and saving downloads a copy.
+
+To work on Archflow itself, or to run the editor locally, clone the repository (the editor is not part of the npm package):
 
 ```bash
 git clone https://github.com/jeongmin/archflow.git
@@ -146,7 +150,7 @@ npm install
 npm run dev
 ```
 
-Open the address shown in the terminal (`http://localhost:5173` by default) in Chrome or Edge. Click `Open file` in the top bar to open an `.arch.yaml` file, and press `Mod+S` to save. `Mod` is Cmd on macOS and Ctrl elsewhere.
+Open the address shown in the terminal (`http://localhost:5173` by default).
 
 In a clone, `npm run cli --` runs the CLI from source. To use your clone as the `archflow` command, link `bin/archflow` into a directory on your PATH, and register `bin/archflow-mcp` as the MCP server:
 

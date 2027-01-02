@@ -129,7 +129,11 @@ archflow check --help                                          # 명령의 플�
 claude mcp add --scope user archflow -- npx -y @anitoy/archflow mcp
 ```
 
-**에디터와 개발.** 에디터는 npm 패키지에 들어 있지 않으므로 저장소를 받아 실행합니다. 로컬 파일을 직접 열고 저장하기 위해 Chromium 계열 브라우저(Chrome, Edge)에서 동작합니다.
+**에디터.** <https://jeongmin.github.io/archflow/>에서 설치 없이 바로 쓸 수 있습니다. 서버가 없는 페이지라서 그림은 내 컴퓨터에만 있고 어디로도 전송되지 않습니다. 상단의 `Open file`로 내 `.arch.yaml`을 열거나 예시에서 시작하고, `Mod+S`로 저장합니다(`Mod`는 macOS에서 Cmd, 그 밖에서는 Ctrl입니다).
+
+로컬 파일을 직접 열고 저장하려면 컴퓨터의 Chrome, Edge 같은 Chromium 계열 브라우저가 필요합니다. 다른 브라우저에서는 예시를 고치거나 `Source`에 YAML을 붙여 넣을 수 있고, 저장하면 사본을 내려받습니다.
+
+**개발.** Archflow를 고치거나 에디터를 내 컴퓨터에서 실행하려면 저장소를 받습니다. 에디터는 npm 패키지에 들어 있지 않습니다.
 
 ```bash
 git clone https://github.com/jeongmin/archflow.git
@@ -138,7 +142,7 @@ npm install
 npm run dev
 ```
 
-터미널에 뜨는 주소(기본 `http://localhost:5173`)를 Chrome이나 Edge 창에서 열고, 상단의 `Open file`로 내 `.arch.yaml`을 연 뒤 `Mod+S`로 저장합니다.
+터미널에 뜨는 주소(기본 `http://localhost:5173`)를 엽니다.
 
 받은 저장소에서는 `npm run cli --`가 소스의 CLI를 실행합니다. 이 저장소의 코드를 `archflow` 명령으로 쓰려면 `bin/archflow`를 PATH에 링크하고, MCP 서버로는 `bin/archflow-mcp`를 등록합니다.
 

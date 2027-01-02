@@ -1,5 +1,6 @@
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 import react from "@vitejs/plugin-react";
+import { licenses } from "./licenses.js";
 
 // The @archflow/* workspace packages have no dist build: package.json "exports" points straight at
 // "./src/index.ts" (the packages are pure TS source). Exclude them from optimizeDeps so Vite treats them
@@ -18,7 +19,9 @@ const archflowPackages = [
 ];
 
 export default defineConfig({
-  plugins: [react()],
+  // Relative, so that the folder works wherever it is copied, GitHub Pages (/archflow/) included.
+  base: "./",
+  plugins: [react(), licenses()],
   resolve: {
     // Do not resolve symlinks (workspace links) to real paths. It is the default, but stated explicitly so
     // that linked monorepo packages outside node_modules (sibling packages/*) are still treated as source

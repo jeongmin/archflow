@@ -1,7 +1,7 @@
 ---
 tags: [project/archflow, category/guide, type/manual]
 created: 2026-08-06
-updated: 2027-01-01
+updated: 2027-01-02
 status: active
 type: guide
 summary: How to use the archflow editor: gestures, shortcuts and the model that mixes auto layout with manual placement. Only what is implemented is listed.
@@ -16,17 +16,15 @@ summary: How to use the archflow editor: gestures, shortcuts and the model that 
 
 ## 1. Getting started
 
-```bash
-npm run dev
-```
-
-Open the address printed in the terminal **in a browser window you launched yourself** (a Chromium browser: Chrome or Edge).
+Open <https://jeongmin.github.io/archflow/> in Chrome or Edge, or run `npm run dev` in a clone and open the address it prints
+**in a browser window you launched yourself**.
 
 > [!important] In background or hidden tabs the browser pauses `requestAnimationFrame`, so edges are not
 > drawn. This is browser behavior, not a problem with the app.
 
-The example document (`fixtures/platform.arch.yaml`) opens automatically. To open your own file, use **`Open file`**
-in the top bar. After that, `Mod+S` saves straight back to that file.
+The example document (`examples/shop.en.arch.yaml`) opens automatically. To open your own file, use **`Open file`**
+in the top bar. After that, `Mod+S` saves straight back to that file. The example is not in a file yet, so its first save asks
+where to put it. Browsers without local files (Safari, Firefox) download a copy on every save.
 Turn on **Autosave** in Settings (⚙) to save 2 seconds after you stop editing. The first time after opening a file, the browser
 asks for write permission, so you may have to press `Mod+S` yourself.
 
