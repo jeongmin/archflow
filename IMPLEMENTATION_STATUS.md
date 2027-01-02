@@ -2636,3 +2636,16 @@ The editor is public at <https://jeongmin.github.io/archflow/>. It is a static p
 
 > [!note] Remaining
 > The editor needs the screen of a computer: on a phone the inspector is cut off.
+
+## 2027-01-02 — Dense pictures: one owner per label, a legend, decisions
+
+In dense pictures a reader could give a label to the wrong line, had to guess what a dashed line stands for, and could not tell a question from a step.
+
+- **Every line label has one owner.** A line joins a bundle only if its label has a free place before the junction (`scene/bundle.ts`). Labels avoid places where they could belong to another line; placement and lint share the rules (`scene/ownership.ts`). Lines slide off container titles (`scene/separate.ts`) and off labels that have no other place (`scene/room.ts`). `check` reports labels on titles (W404), lines through titles (W409) and labels that can be read as another line's (W412). Boxes never move for it, and a picture without such a defect is drawn as before.
+- **Legend of line kinds.** compile places it under the picture (`Scene.legend`), and SVG, PNG, HTML and the canvas draw the same entries. It is shown when the visible lines differ by kind; the top-level `legend: true|false` forces it. Every document of this repository gets one, so the pictures in the README are 35px taller.
+- **Decisions.** `shape: diamond` and the built-in variant `decision` (196x112) draw a question in a flow. Outline and text placement come from core for both renderers; a label takes two lines, and the diamond widens up to 320px. Lines meet it at its four corners: `scene/corners.ts` chooses them for all lines of a diamond before routing, so up to three answers stay apart from each other and from the incoming line. ELK lines the next box up with the corner. The palette has a Decision entry.
+
+> [!note] Remaining
+> - Moving a line adds no bend and finds no other way around a box, so a title as wide as the way in stays crossed.
+> - Widths of legend labels are estimated, and the legend does not list a `style` set on a single line.
+> - More than three answers share a corner, which `check` reports as W410. Choosing corners is slow in large flows: 100 random nodes with 33 decisions compile in about 1.9s.

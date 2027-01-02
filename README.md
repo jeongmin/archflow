@@ -38,7 +38,7 @@ claude mcp add --scope user archflow -- npx -y @anitoy/archflow mcp   # or give 
 |---|---|
 | **No coordinates to write** | Describe the relationships and the ELK engine does the layout. Boxes inside a group are placed with their connections outside the group in mind, so lines between groups tangle less. |
 | **Lines and labels stay readable** | Lines that would run on top of each other are drawn apart, and a label that would cover a box or be struck through by another line moves to a free spot next to its own line. |
-| **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, label overlaps, and lines on top of each other as diagnostic codes (W401–W411), each with a hint. It can also render a PNG, so the agent can look at the result and revise. A mistake in the writing comes back with the corrected line. |
+| **AI draws it, then fixes it** | `archflow check` reports text overflow, lines running through boxes, crossings, label overlaps, and lines on top of each other as diagnostic codes (W401–W412), each with a hint. It can also render a PNG, so the agent can look at the result and revise. A mistake in the writing comes back with the corrected line. |
 | **Your layout stays yours** | Drag a box in the editor and only that box moves; its neighbors are pinned in place. The MCP editing tools reject any edit that changes or invents coordinates. |
 | **One document, many views** | Define `views` such as "Payment path" or "Async processing" to highlight one part of the diagram and dim the rest. |
 | **Lines that show direction** | Mark a line type `animated: true`, or a view `flow: true`, and dots travel along those lines in the editor, the SVG and the HTML. PNG, print and "reduce motion" keep the plain line. |
@@ -172,7 +172,7 @@ edges:
   - "api -> db : | query"
 ```
 
-Use `children` to put boxes in a group, `kinds` to define line types (color, dash, width, flow animation), and `variants` to define box styles. Four styles are built in: `container` and `band` for groups, `external` for systems you do not own (dashed), and `storage` for databases and caches (a cylinder). Set the flow direction and spacing with, for example, `defaults.layout: {direction: DOWN, nodeSpacing: 48}`. The full syntax, with examples, is in [`docs/guide/yaml.md`](docs/guide/yaml.md).
+Use `children` to put boxes in a group, `kinds` to define line types (color, dash, width, flow animation), and `variants` to define box styles. Five styles are built in: `container` and `band` for groups, `external` for systems you do not own (dashed), `storage` for databases and caches (a cylinder), and `decision` for a question with more than one way out (a diamond). When the lines are of different kinds, a legend under the picture names them; `legend: false` leaves it out. Set the flow direction and spacing with, for example, `defaults.layout: {direction: DOWN, nodeSpacing: 48}`. The full syntax, with examples, is in [`docs/guide/yaml.md`](docs/guide/yaml.md).
 
 ## In the editor
 
@@ -191,14 +191,15 @@ All gestures and shortcuts are in [`docs/guide/editing.md`](docs/guide/editing.m
 | `W401` | A label is wider than its box, so the text is squeezed |
 | `W402` | A line runs through another box |
 | `W403` | Lines cross |
-| `W404` | A line's label overlaps a box or another label |
+| `W404` | A line's label overlaps a box, another label or the title of a group |
 | `W405` | A line has no label |
 | `W406` | The diagram has more than 12 leaf boxes |
 | `W407` | Two unrelated boxes overlap because of manually set positions |
 | `W408` | A fixed row or column order forces lines around the groups in between, causing crossings |
-| `W409` | A line runs through another line's label, so the label is hard to read |
+| `W409` | A line runs through another line's label or the title of a group, so the text is hard to read |
 | `W410` | Two lines run on top of each other, so you cannot tell which goes where |
 | `W411` | Dark mode cannot convert a color, so the box or line keeps its light colors |
+| `W412` | A label can be read as the label of another line |
 
 Each diagnostic comes with a hint and a path to the relevant part of the document. Errors (`E`) and the remaining warnings are listed in [`AGENTS.md`](AGENTS.md).
 
