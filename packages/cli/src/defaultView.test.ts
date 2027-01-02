@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { render, runCheck } from "./index.js";
+import { formatDiagnosticsText, groupDiagnostics, render, runCheck } from "./index.js";
 
 const REPO = path.resolve(import.meta.dirname, "../../..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "archflow-default-view-"));
@@ -78,6 +78,80 @@ describe("the commands say that they drew the default view", () => {
     expect(r.stderr).toContain("the diagnostics and counts are of the whole document");
     expect(r.stderr).toMatch(/^nodes 4 \(leaves 4\), edges 2, /m);
     expect(cli("check", FILE).stderr).toMatch(/^nodes 4 .*\n$/);
+  });
+});
+
+describe("layout defects that only the default view has", () => {
+  const platform = fs.readFileSync(path.join(REPO, "fixtures/platform.arch.yaml"), "utf8");
+  /** `overview` collapses two containers: their titles do not fit the cards, and other lines cross. */
+  const OVERVIEW = platform.replace(", default: true", "").replace("- id: overview\n", "- id: overview\n    default: true\n");
+  /** Nothing is wrong with the whole document, but the title of `zone` does not fit its card. */
+  const CARD = `version: 1
+nodes:
+  - {id: zone, label: A title that is too long for the card of a collapsed container, children: [{id: a}, {id: b}]}
+  - {id: c}
+edges:
+  - "c -> a | one"
+  - "c -> b | two"
+views:
+  - {id: closed, collapse: [zone], default: true}
+`;
+
+  it("come after those of the whole document, marked with the view and as check --view gives them", async () => {
+    const plain = await runCheck(OVERVIEW);
+    const all = await runCheck(OVERVIEW, { view: "all" });
+    const named = await runCheck(OVERVIEW, { view: "overview" });
+    const n = all.diagnostics.length;
+    expect(plain.diagnostics.slice(0, n)).toEqual(all.diagnostics);
+    expect(plain.stats).toEqual(all.stats);
+    const added = plain.diagnostics.slice(n);
+    expect(added.map((d) => [d.code, d.view])).toEqual([["W401", "overview"], ["W401", "overview"], ["W403", "overview"]]);
+    expect(added[2]!.message).toMatch(/^13 edge crossings/);
+    for (const { view: _view, ...d } of added) expect(named.diagnostics).toContainEqual(d);
+    expect([...all.diagnostics, ...named.diagnostics].some((d) => "view" in d)).toBe(false);
+  });
+
+  it("do not repeat an edge without a label under the name of the card", async () => {
+    const named = await runCheck(OVERVIEW, { view: "overview" });
+    expect(named.diagnostics.map((d) => d.message)).toContain("Edge svcs -> live-captions has no label");
+    expect(formatDiagnosticsText((await runCheck(OVERVIEW)).diagnostics)).not.toContain("svcs -> live-captions\n");
+  });
+
+  it("decide the exit code of --strict, and edges merged into one line are not missing a label", async () => {
+    expect((await runCheck(CARD, { view: "all", strict: true })).exitCode).toBe(0);
+    const r = await runCheck(CARD, { strict: true });
+    expect(r.diagnostics.map((d) => [d.code, d.view])).toEqual([["W401", "closed"]]);
+    expect(r.exitCode).toBe(2);
+    expect((await runCheck(CARD)).exitCode).toBe(0);
+  });
+
+  it("are marked in the text, in --json and in the groups", async () => {
+    const file = path.join(tmp, "overview.arch.yaml");
+    fs.writeFileSync(file, OVERVIEW);
+    const r = cli("check", file, "--png", "overview.png");
+    expect(r.stdout).toMatch(/^W403 {2}W edges {2}9 edge crossings/m);
+    expect(r.stdout).toMatch(/^W403 {2}W edges {2}\[in view overview\] {2}13 edge crossings/m);
+    expect(r.stdout).toMatch(/^W401 {2}W ×2 {2}\[in view overview\] {2}Label/m);
+    expect(r.stdout).toContain("0 error, 19 warning");
+    expect(r.stderr).toContain("the counts and the diagnostics without a view are of the whole document");
+
+    const json = JSON.parse(cli("check", file, "--json").stdout) as { code: string; view?: string; line?: number }[];
+    expect(json.filter((d) => d.view === "overview").map((d) => [d.code, d.line])).toEqual([["W401", 43], ["W401", 64], ["W403", 74]]);
+
+    const groups = groupDiagnostics((await runCheck(OVERVIEW)).diagnostics);
+    expect(groups.map((g) => [g.code, g.view, g.count])).toEqual([
+      ["W403", undefined, 1], ["W405", undefined, 14], ["W406", undefined, 1], ["W401", "overview", 2], ["W403", "overview", 1],
+    ]);
+  });
+
+  it.each([
+    ["the fixture with its own default view", platform],
+    ["a view that hides the rest, with fewer crossings", platform.replace("match: {kinds: [auth]}", "match: {nodes: [signin, svcs, nginx, encoder]}, others: hide")],
+    ["a view without defects", DOC],
+  ])("%s: nothing is added", async (_name, source) => {
+    const [plain, all] = [await runCheck(source), await runCheck(source, { view: "all" })];
+    expect(plain.defaultView).toBeDefined();
+    expect([plain.diagnostics, plain.stats, plain.exitCode]).toEqual([all.diagnostics, all.stats, all.exitCode]);
   });
 });
 

@@ -15,10 +15,12 @@ export interface DiagnosticItem {
   suggestions?: string[];
 }
 
-/** The diagnostics of one code and severity. */
+/** The diagnostics of one code and severity, and of one `view`. */
 export interface DiagnosticGroup {
   code: string;
   severity: Diagnostic["severity"];
+  /** They are about the picture of this view: defects the whole document does not have. */
+  view?: string;
   count: number;
   /** Absent when the messages share no wording; then each `detail` is a whole message. */
   message?: string;
@@ -47,17 +49,17 @@ function sharedEnds(messages: string[]): { head: string; tail: string } {
   return { head, tail };
 }
 
-/** Groups by code and severity, in the order of first appearance. */
+/** Groups by code, severity and `view`, in the order of first appearance. */
 export function groupDiagnostics(diags: Diagnostic[]): DiagnosticGroup[] {
   const byKey = new Map<string, Diagnostic[]>();
   for (const d of diags) {
-    const key = `${d.code} ${d.severity}`;
+    const key = `${d.code} ${d.severity} ${d.view ?? ""}`;
     const list = byKey.get(key);
     if (list) list.push(d);
     else byKey.set(key, [d]);
   }
   return [...byKey.values()].map((list) => {
-    const { code, severity, message, hint } = list[0]!;
+    const { code, severity, view, message, hint } = list[0]!;
     const sameMessage = list.every((d) => d.message === message);
     const sameHint = list.every((d) => d.hint === hint);
     const { head, tail } = sameMessage ? { head: "", tail: "" } : sharedEnds(list.map((d) => d.message));
@@ -65,6 +67,7 @@ export function groupDiagnostics(diags: Diagnostic[]): DiagnosticGroup[] {
     return {
       code,
       severity,
+      ...(view === undefined ? {} : { view }),
       count: list.length,
       ...(template === undefined ? {} : { message: template }),
       ...(sameHint && hint !== undefined ? { hint } : {}),
@@ -92,13 +95,14 @@ export function formatDiagnosticsText(diags: Diagnostic[], max = 50): string {
     const sev = g.severity === "error" ? "E" : "W";
     const items = g.items.slice(0, left);
     left -= items.length;
+    const of = g.view === undefined ? "" : `  [in view ${g.view}]`;
     if (g.count === 1) {
       const i = g.items[0]!;
-      lines.push(`${g.code}  ${sev} ${where(i)}  ${g.message}${similar(i)}`);
+      lines.push(`${g.code}  ${sev} ${where(i)}${of}  ${g.message}${similar(i)}`);
       if (g.hint) lines.push(`      ↳ ${g.hint}`);
       continue;
     }
-    lines.push(`${g.code}  ${sev} ×${g.count}${g.message === undefined ? "" : `  ${g.message}`}`);
+    lines.push(`${g.code}  ${sev} ×${g.count}${of}${g.message === undefined ? "" : `  ${g.message}`}`);
     for (const i of items) {
       lines.push(`      ${where(i)}${i.detail === undefined ? "" : `  ${i.detail}`}${similar(i)}`);
       if (i.hint) lines.push(`        ↳ ${i.hint}`);

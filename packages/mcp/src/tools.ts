@@ -124,7 +124,7 @@ export const readInput = {
 
 export const renderInput = {
   file: fileArg,
-  view: z.string().optional().describe("Id of the view to check and render; all is the whole document. Omit to check the whole document and get the picture a person sees on opening it: the view with default: true, or everything if there is none. An id the document does not define is an error"),
+  view: z.string().optional().describe("Id of the view to check and render; all is the whole document. Omit to check the whole document, plus what only its default view has wrong, and get the picture a person sees on opening it: the view with default: true, or everything if there is none. An id the document does not define is an error"),
   image: z.boolean().optional().describe("Whether to return a PNG image as well. Default true"),
   theme: z
     .enum(["light", "dark"])
@@ -200,6 +200,40 @@ function report(source: string, diagnostics: Diagnostic[]) {
   return { errorCount: errors, warningCount: diagnostics.length - errors, diagnostics: groupDiagnostics(withLines(source, diagnostics)) };
 }
 
+/** A document with everything on one line would repeat itself in every item. */
+const PATCHED_TEXT_MAX = 200;
+
+/**
+ * `report` for a patch that was rejected. `source` exists nowhere: the caller sent ops, and the file is
+ * unchanged. A line number in it would look like a line of the file, so each item gives the text of that
+ * line instead. A line of the file is not derived from it: a patch can add, remove and rewrite lines.
+ */
+function reportOfPatched(source: string, diagnostics: Diagnostic[]) {
+  const lines = source.split("\n");
+  const textAt = (line: number): string => {
+    const t = (lines[line - 1] ?? "").trim();
+    return t.length > PATCHED_TEXT_MAX ? `${t.slice(0, PATCHED_TEXT_MAX)}…` : t;
+  };
+  const r = report(source, diagnostics);
+  return {
+    ...r,
+    diagnostics: r.diagnostics.map((g) => ({
+      ...g,
+      items: g.items.map(({ line, ...item }) => (line === undefined ? item : { ...item, patchedText: textAt(line) })),
+    })),
+  };
+}
+
+const PATCHED_NOTE = "path and patchedText (the text of the line at path) in diagnostics are of the document the patch "
+  + "would have produced, not of the file: change the ops, or read the file with diagram_read for its own lines";
+
+/** What `view` on a diagnostic means, or undefined when none has it. */
+function viewNote(diagnostics: readonly Diagnostic[]): string | undefined {
+  const view = diagnostics.find((d) => d.view !== undefined)?.view;
+  return view === undefined ? undefined
+    : `diagnostics with view: "${view}" are defects of the default view that the whole document does not have; the others and stats are of the whole document`;
+}
+
 /**
  * The result of a write that went through: the file now holds `source`, so the check of
  * `diagram_render` runs on it (without the picture) and its layout diagnostics join the validation
@@ -211,10 +245,12 @@ async function applied(outcome: WriteOutcome, source: string, validation: Diagno
     const checked = await runCheck(source);
     diagnostics = [...validation, ...checked.diagnostics.filter((d) => d.code.startsWith("W4"))];
     outcome.stats = checked.stats ?? null;
+    const ofView = viewNote(diagnostics);
     outcome.notes.push(
       checked.stats
         ? "diagnostics include the layout check; call diagram_render to see the picture"
         : "The layout was not checked because the file still has errors; see diagnostics",
+      ...(ofView === undefined ? [] : [ofView]),
     );
   } catch (e) {
     outcome.stats = null;
@@ -233,6 +269,8 @@ async function commit(args: {
   raw: string | null;
   /** The new source to apply (LF). */
   after: string;
+  /** `after` comes from ops: the caller has not seen it, so a rejection must not give lines of it. */
+  fromOps?: boolean;
   renames?: ReadonlyMap<string, string>;
   extra?: Record<string, unknown>;
   extraWarnings?: string[];
@@ -251,7 +289,11 @@ async function commit(args: {
     notes: [],
     ...args.extra,
   };
-  const rejected = (): ToolResult => ({ content: [json({ ...outcome, ...report(after, diagnostics) })], isError: true });
+  const rejected = (): ToolResult => {
+    if (args.fromOps && diagnostics.length > 0) outcome.notes.push(PATCHED_NOTE);
+    const reported = args.fromOps ? reportOfPatched(after, diagnostics) : report(after, diagnostics);
+    return { content: [json({ ...outcome, ...reported })], isError: true };
+  };
   if (guard.violations.length > 0 || !check.ok) {
     outcome.notes.push(
       guard.violations.length > 0
@@ -342,6 +384,8 @@ export async function diagramRender(args: RenderArgs): Promise<ToolResult> {
   const errors = result.diagnostics.filter((d) => d.severity === "error").length;
   // Only with a picture: without one, the whole document is all that the result is about.
   const shown = args.image === false ? undefined : result.defaultView;
+  const ofView = viewNote(result.diagnostics);
+  const scope = ofView ?? "diagnostics and stats are of the whole document";
   const summary = {
     file: args.file,
     exitCode: result.exitCode,
@@ -350,10 +394,10 @@ export async function diagramRender(args: RenderArgs): Promise<ToolResult> {
     stats: result.stats ?? null,
     diagnostics: groupDiagnostics(withLines(source, result.diagnostics)),
     ...(result.svg === undefined ? { note: "Not rendered because of validation errors; fix the errors first" } : {}),
-    ...(shown === undefined ? {} : {
+    ...(shown !== undefined ? {
       view: shown,
-      note: `The picture shows "${shown}", the default view of the document; diagnostics and stats are of the whole document. Use view: "all" to see everything, view: "${shown}" to check that view alone`,
-    }),
+      note: `The picture shows "${shown}", the default view of the document; ${scope}. Use view: "all" to see everything, view: "${shown}" to check that view alone`,
+    } : ofView !== undefined ? { note: ofView } : {}),
   };
   const content: ToolContent[] = [json(summary)];
   if (result.svg !== undefined && args.image !== false) {
@@ -406,6 +450,7 @@ export async function diagramPatch(args: PatchArgs): Promise<ToolResult> {
     file: args.file,
     raw,
     after,
+    fromOps: true,
     renames: expanded.renames,
     extra: { appliedOps: expanded.ops },
     extraWarnings:

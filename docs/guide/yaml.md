@@ -306,8 +306,9 @@ views:
 
 `--view <id>` (`view` in `diagram_render`) draws another view, and `--view all` draws everything. Naming no view
 changes the picture only: `archflow check` and the MCP tools still diagnose the whole document, so a defect in a part
-that the default view hides is reported. `check --view <id>` diagnoses what that one view draws; use it for a view with
-`collapse` or `expand`, which can have defects of its own.
+that the default view hides is reported. A view with `collapse` or `expand` can also have defects of its own. Those of
+the default view are added, marked with the view (`[in view <id>]`, or `view` in JSON); for another view use
+`check --view <id>`, which diagnoses what that one view draws.
 
 ---
 

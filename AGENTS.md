@@ -27,6 +27,9 @@ archflow check path/to/diagram.arch.yaml --json --png /tmp/diagram.png
   `diagram_render`) is the one a person sees on opening it: the view with `default: true`, or everything if there is
   none. The output says when it drew the default view. `--view all` draws everything; `check --view <id>` diagnoses that
   view alone.
+- A default view can have layout defects that the whole document does not have, mostly through `collapse` and `expand`.
+  Without `--view` they come after the others, marked `[in view <id>]` (`view` in JSON). Fix them like the others, and
+  look for them in the picture of that view. A `W403` marked this way counts every crossing of that view.
 - `-` as the file reads stdin (`validate`, `check`, `export`, `fmt`). An unknown flag, an unknown `--view` or a
   missing flag value is an error, not ignored. `archflow <command> --help` lists the flags.
 - **Open the PNG as an image.** W4xx only catches computable defects (overflow, run-through, crossing, overlap). Reading
@@ -37,11 +40,12 @@ archflow check path/to/diagram.arch.yaml --json --png /tmp/diagram.png
   picture or check one view ([`docs/guide/mcp.md`](docs/guide/mcp.md)). `archflow mcp` (or `archflow-mcp`) starts
   the server.
 
-Each diagnostic in the `--json` output is `{ code, severity, message, path, hint?, line? }`. `path` is a
+Each diagnostic in the `--json` output is `{ code, severity, message, path, hint?, line?, view? }`. `path` is a
 JSON pointer path from the document root (array indices refer to **the source arrays**). `line` is the 1-based
 line of that place in the source: the key for a map entry, the item for an array index, and the enclosing item
 when the field itself is not written out (inside an EdgeString, or missing). It is absent when the path leads
-nowhere, as for a YAML syntax error. The code list is in §6 below. **Fix W4xx by following
+nowhere, as for a YAML syntax error. `view` is there only on a defect of the default view that the whole document
+does not have. The code list is in §6 below. **Fix W4xx by following
 `hint`**: fixing them by writing coordinates is not the answer (§1).
 
 Without `--json`, a code that repeats is written once with its count, one line per item and the shared hint; the
@@ -203,7 +207,7 @@ The values are preserved but do not appear on screen or in export (`W309`):
 | `W309` | Field that is declared but not rendered |
 | `W401` | A leaf label is wider than its box, so the text is compressed |
 | `W402` | An edge runs through another node box |
-| `W403` | Edges cross each other (one per document) |
+| `W403` | Edges cross each other (one per document, and one for the default view if other edges cross there) |
 | `W404` | An edge label overlaps a node or another edge label |
 | `W405` | An edge has no label |
 | `W406` | Too many leaf boxes (more than 12) |

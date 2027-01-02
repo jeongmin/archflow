@@ -190,6 +190,38 @@ describe("a document with a default view", () => {
     );
     expect(patched.stats).toMatchObject({ nodes: 5 });
   });
+
+  it("defects that only that view has are groups of their own with view, and the result says what that means", async () => {
+    const platform = fs.readFileSync(PLATFORM, "utf8");
+    const file = put("o.arch.yaml", platform.replace(", default: true", "").replace("- id: overview\n", "- id: overview\n    default: true\n"));
+    const all = body(await diagramRender({ file, view: "all" }));
+    const meaning = 'diagnostics with view: "overview" are defects of the default view that the whole document does not have; '
+      + "the others and stats are of the whole document";
+
+    const plain = body(await diagramRender({ file }));
+    const groups = plain.diagnostics as { code: string; view?: string; count: number }[];
+    expect(groups.filter((g) => g.view === undefined)).toEqual(all.diagnostics);
+    expect(groups.filter((g) => g.view !== undefined))
+      .toMatchObject([{ code: "W401", view: "overview", count: 2 }, { code: "W403", view: "overview", count: 1 }]);
+    expect(plain.warnings).toBe((all.warnings as number) + 3);
+    expect(plain.stats).toEqual(all.stats);
+    expect(plain.view).toBe("overview");
+    expect(plain.note).toContain(meaning);
+
+    const noImage = body(await diagramRender({ file, image: false }));
+    expect([noImage.diagnostics, noImage.note, "view" in noImage]).toEqual([groups, meaning, false]);
+
+    const written = body(await diagramWrite({ file, yaml: fs.readFileSync(file, "utf8") }));
+    expect([written.diagnostics, written.warningCount]).toEqual([groups, plain.warnings]);
+    expect(written.notes).toContain(meaning);
+  });
+
+  it("the fixture, whose default view adds nothing, has no view on a group and the note as before", async () => {
+    const plain = body(await diagramRender({ file: PLATFORM }));
+    expect(plain.diagnostics).toEqual(body(await diagramRender({ file: PLATFORM, view: "all" })).diagnostics);
+    expect(plain.note).toBe('The picture shows "auth-view", the default view of the document; diagnostics and stats are of the whole document. Use view: "all" to see everything, view: "auth-view" to check that view alone');
+    expect(body(await diagramRender({ file: PLATFORM, image: false }))).not.toHaveProperty("note");
+  });
 });
 
 describe("diagram_write", () => {
@@ -386,15 +418,44 @@ edges:
       file, ops: [{ op: "node.add", parentId: null, node: { id: "c", variant: "gone" } }],
     })) as unknown as Written;
     expect(patched.applied).toBe(false);
-    const line = patched.diagnostics.find((d) => d.code === "E204")?.items[0]?.line;
-    // Counted in the source that would have been written.
-    expect(line).toBe(8);
+    // Not a line number: this document was never written, and the caller sent ops.
+    expect(patched.diagnostics.find((d) => d.code === "E204")?.items)
+      .toEqual([{ path: ["nodes", 2, "variant"], patchedText: "variant: gone" }]);
 
     const added = body(await diagramPatch({
       file, ops: [{ op: "node.add", parentId: null, node: { id: "c" } }],
     })) as unknown as Written;
     expect(added.diagnostics).toMatchObject([{ code: "W405", items: [{ path: ["edges", 0], line: 10 }] }]);
     expect(fs.readFileSync(file, "utf8").split("\r\n")[10 - 1]).toBe("  - from: a");
+  });
+
+  it("a rejected patch gives the text of each offending line instead of its number, and says where it is", async () => {
+    const source = 'version: 1\nnodes: [{id: a}, {id: b}, {id: c}]\nedges:\n  - "a -> b | go"\n  - "b -> c | on"\n';
+    const file = put("r.arch.yaml", source);
+    const ops = [
+      { op: "node.remove", id: "a" },
+      { op: "edge.add", edge: { from: "b", to: "ghost", label: "x" } },
+    ] as const;
+    const r = body(await diagramPatch({ file, ops: [...ops] })) as unknown as Written;
+    expect(r.applied).toBe(false);
+    // Line 5 of the patched document, and line 5 of the file is another edge.
+    expect(r.diagnostics).toMatchObject([{ code: "E201", items: [{ path: ["edges", 1, "to"], patchedText: '- "b -> ghost | x"' }] }]);
+    expect(JSON.stringify(r.diagnostics)).not.toContain('"line"');
+    expect(r.notes.join(" ")).toContain("are of the document the patch would have produced, not of the file");
+    expect(fs.readFileSync(file, "utf8")).toBe(source);
+
+    // The caller of write has the text, so it gets the line.
+    const w = body(await diagramWrite({ file, yaml: source.replace("b -> c", "b -> ghost") })) as unknown as Written;
+    expect(w.diagnostics).toMatchObject([{ code: "E201", items: [{ path: ["edges", 1, "to"], line: 5 }] }]);
+    expect(JSON.stringify(w)).not.toContain("patched");
+  });
+
+  it("patchedText of a document on one line is cut", async () => {
+    const nodes = Array.from({ length: 40 }, (_, i) => `{id: n${i}}`).join(", ");
+    const file = put("one.arch.yaml", `version: 1\nnodes: [${nodes}]\n`);
+    const r = body(await diagramPatch({ file, ops: [{ op: "node.set", id: "n0", field: "variant", value: "gone" }] }));
+    const [item] = (r.diagnostics as { items: { patchedText: string }[] }[])[0]!.items;
+    expect(item!.patchedText).toMatch(/^nodes: \[.{192}…$/);
   });
 
   it("a failing layout check leaves the write applied", async () => {

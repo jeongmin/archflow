@@ -2564,9 +2564,6 @@ Run `npm run docs:pictures -- --check` after a change to rendering: a difference
 
 A path that ends in a map key points at the key, so a diagnostic about a whole list points at `edges:`. A field that is not written out (inside an EdgeString, or missing) points at the enclosing item. A YAML syntax error has no path and so no line, except in the write tools, which take it from the parser.
 
-> [!note] Remaining
-> After a rejected `diagram_patch` the lines count in the document the patch would have produced, which the agent has not seen.
-
 ## 2027-01-02 — CLI: light and dark pictures in one export
 
 A README that follows GitHub's theme took two export runs and a hand-written `<picture>` element.
@@ -2585,14 +2582,11 @@ The editor opens a document in its `default: true` view, but `export`, `check --
 | Piece | Location | Notes |
 |---|---|---|
 | Picture | `cli/src/render.ts` | Without a view: the default view, or everything if there is none. `all` is always everything. `RenderResult.defaultView` is set when the default was drawn unasked |
-| Diagnostics and stats | `cli/src/check.ts` | Of the whole document unless a view is named, since a view can hide or collapse the part with the defect. The second Scene comes from the same layout. `diagram_render` and the write tools share this |
+| Diagnostics and stats | `cli/src/check.ts` | Of the whole document unless a view is named, since a view can hide or collapse the part with the defect. The second Scene comes from the same layout. `diagram_render` and the write tools share this. What only the default view has wrong is added: see "Defects of the default view" below |
 | What the caller is told | `cli/src/run.ts`, `mcp/src/tools.ts` | `export` and `check --png` name the view on stderr, `diagram_render` in `view` and `note` |
 | Tests | `tests/defaultView.test.ts`, `cli/src/defaultView.test.ts`, `mcp/src/tools.test.ts` | The first compares the picture of the editor store, `render` and `diagram_render` |
 
 Documents without a default view give the same bytes as before. For the next release note: a document with a default view, exported without `--view`, now gives the picture of that view.
-
-> [!note] Remaining
-> A default view with `collapse` or `expand` can have defects the whole document does not have; only `check --view <id>` (or `view` in `diagram_render`) reports them.
 
 ## 2027-01-02 — Development tools: vitest 4 and a single vite
 
@@ -2607,3 +2601,22 @@ Dependabot listed 16 known vulnerabilities, all in vitest 2 and the vite, esbuil
 | Tests | `scene/src/compile.test.ts`, `react/src/containerNode.test.ts` | |
 
 A document without `view.dimOpacity` exports byte for byte as before.
+
+## 2027-01-02 — Defects of the default view, and lines of a rejected patch
+
+Without a named view the picture was the default view, but only defects of the whole document were reported. A rejected `diagram_patch` gave line numbers of a document that was never written.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Defects of the default view | `cli/src/viewDefects.ts`, `check.ts` | Added after those of the whole document, with `view` on the diagnostic. `stats` stays that of the whole document; `--strict` counts them |
+| The same defect | `cli/src/viewDefects.ts` | W402, W403, W404, W407, W409, W410: the same two things, a line being its source edges. W405, W406, W408, W411: the same place in the document. Others: place and message. The pairs come from `lintScene` on a Scene reduced to two things, since messages shorten their lists |
+| Output | `cli/src/format-diagnostics.ts`, `mcp/src/tools.ts` | Text: `[in view <id>]`. `--json`: `view`. MCP: groups of their own with `view`, explained in `note` or `notes` |
+| Rejected patch | `mcp/src/tools.ts` | `patchedText`, the text of the line, instead of `line`; `notes` says which document it is from. `diagram_write` keeps `line` |
+| Tests | `cli/src/viewDefects.test.ts`, `cli/src/defaultView.test.ts`, `mcp/src/tools.test.ts` | |
+
+A document without a default view, or whose default view adds no defect, gives the same bytes as before. A W403 with `view` counts every crossing of that view, also those the whole document has.
+
+Cost, only for a document with a default view: 0.1 s more on random graphs of 100 edges (0.6 s), 2.4 s more with 200 (3.4 s) and 6.7 s more with 300 (13 s), where routing is already the slow part.
+
+> [!note] Remaining
+> `check --view <id>` reports W405 for a line merged from edges that all have labels. The line shows `×N`, so there is nothing to fix.

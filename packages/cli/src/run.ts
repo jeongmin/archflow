@@ -120,9 +120,12 @@ async function main(argv: readonly string[], host: readonly HostCommand[]): Prom
     writeFileSync(pngOut, await svgToPng(r.svg, { background: pngBackground(r.scene!.theme) }));
     process.stderr.write(`png → ${pngOut}\n`);
     if (r.defaultView !== undefined) {
+      const diagnosed = r.diagnostics.some((d) => d.view !== undefined)
+        ? "the counts and the diagnostics without a view"
+        : "the diagnostics and counts";
       process.stderr.write(
         `the png shows view ${r.defaultView} (the default view of the document; --view all draws everything), ` +
-          "the diagnostics and counts are of the whole document\n",
+          `${diagnosed} are of the whole document\n`,
       );
     }
   }

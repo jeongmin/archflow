@@ -24,7 +24,7 @@ Every tool's `file` must be an **absolute path** ending in `.arch.yaml`. Relativ
 | Tool | Input | What it does |
 |---|---|---|
 | `diagram_read` | `file`, `format?` = `outline` (default) · `yaml` · `normalized` | Reads the structure. outline shows a tree with one line per node, one line per edge (the source EdgeString) and only the names of kinds, variants and views, so it uses the fewest tokens. Coordinate values are not included; nodes are only marked `(placed by hand)` |
-| `diagram_render` | `file`, `view?`, `image?` (default true), `theme?` = `light` · `dark` (default: the document's `theme.mode`) | Runs validation → auto layout → W4xx layout diagnostics and returns the diagnostics and statistics as JSON plus a **PNG image**. If there are validation errors, only diagnostics come back, with no image. Without `view`, diagnostics and stats are of the whole document, and the picture is the one a person sees on opening it: the `default: true` view if there is one, named in `view` and `note` of the result, or else everything. `view: "all"` shows everything; another id checks and shows that view alone. A `view` the document does not define is an error that lists the views |
+| `diagram_render` | `file`, `view?`, `image?` (default true), `theme?` = `light` · `dark` (default: the document's `theme.mode`) | Runs validation → auto layout → W4xx layout diagnostics and returns the diagnostics and statistics as JSON plus a **PNG image**. If there are validation errors, only diagnostics come back, with no image. Without `view`, diagnostics and stats are of the whole document (plus the [defects only its default view has](#defects-of-the-default-view)), and the picture is the one a person sees on opening it: the `default: true` view if there is one, named in `view` and `note` of the result, or else everything. `view: "all"` shows everything; another id checks and shows that view alone. A `view` the document does not define is an error that lists the views |
 | `diagram_write` | `file`, `yaml`, `create?` | Writes the full YAML text and returns the diagnostics and stats of the result. For new diagrams or large structural changes. `create: true` is for new files only (rejected if the file exists); omitted, it only overwrites an existing file (rejected if there is none) |
 | `diagram_patch` | `file`, `ops: DocPatchOp[]` | Applies a list of ops to the source text with minimal intrusion (comments, key order and quotes are preserved), and returns the diagnostics and stats of the result. For local edits that need reference cleanup, such as deleting, moving or renaming nodes |
 
@@ -36,11 +36,11 @@ diagram_read ─▶ diagram_write / diagram_patch (apply + diagnostics)
                         └── fix using hints┘      diagram_render (PNG), when you need to look
 ```
 
-Edit, read the diagnostics that come back, and render when you need to look: reading order and crowding show only in the picture, and one view is checked only by `diagram_render` with `view`.
+Edit, read the diagnostics that come back, and render when you need to look: reading order and crowding show only in the picture, and a view other than the default one is checked only by `diagram_render` with `view`.
 
 ### Diagnostics
 
-All tools return diagnostics grouped by code and severity, so a repeated one does not repeat its message and hint:
+All tools return diagnostics grouped by code and severity (and `view`, see below), so a repeated one does not repeat its message and hint:
 
 ```json
 {"code":"W405","severity":"warning","count":2,"message":"Edge … has no label","hint":"Say what flows along it with a | label",
@@ -50,15 +50,33 @@ All tools return diagnostics grouped by code and severity, so a repeated one doe
 | Field | Content |
 |---|---|
 | `code`, `severity`, `count`, `items` | Always present. `items` has `count` entries, in document order of discovery |
+| `view` | Only on [defects of the default view](#defects-of-the-default-view) |
 | `message` | The message. Where the messages of the items differ, the part that differs is `…` and each item gives it as `detail`. Absent when they share no wording; then `detail` is the whole message |
 | `hint` | The hint all items share. Where hints differ, each item has its own `hint` |
 | `items[].path` | Path from the document root, as in `check --json` |
-| `items[].line` | 1-based line of that path in the source, as in `check --json`. Absent when the path leads nowhere. A YAML syntax error has no path, but the write tools still give its line |
+| `items[].line` | 1-based line of that path in the source, as in `check --json`. Absent when the path leads nowhere. A YAML syntax error has no path, but the write tools still give its line. Never after a rejected `diagram_patch` |
+| `items[].patchedText` | Instead of `line` after a rejected `diagram_patch`: the text of that line |
 | `items[].detail`, `.hint`, `.suggestions` | Only where they apply |
 
-After a write that was rejected, the lines are those of the source that would have been written, not of the file, which is unchanged.
+After a rejected `diagram_write`, the lines count in the `yaml` that was sent. After a rejected `diagram_patch` there is no line number: the document the patch would have produced was never written, and a number would look like a line of the file, which is unchanged. Each item then gives the text of the line, cut after 200 characters, and `notes` says that `path` and this text are of that document:
 
-`diagram_render` counts items in `errors` and `warnings`. `diagram_write` and `diagram_patch` use `errorCount` and `warningCount`, since their `warnings` holds the remarks of the coordinate guard. A successful write also has `stats` (as in `diagram_render`). The diagnostics and `stats` of a write are always of the whole document, as in `diagram_render` without `view`. `stats` is `null`, with the reason in `notes`, when the file still has errors it had before or when the layout check fails; the write stays applied either way.
+```json
+"items":[{"path":["edges",1,"to"],"patchedText":"- \"b -> ghost | x\""}]
+```
+
+#### Defects of the default view
+
+A view draws other boxes and lines than the whole document when it has `collapse` or `expand`, so it can have layout defects of its own. When no `view` is named, those of the default view come after the diagnostics of the whole document, in groups with `view`, and `note` (`notes` in the write tools) says so:
+
+```json
+{"code":"W401","severity":"warning","view":"overview","count":1,"message":"Label \"Live captions\" is 38% wider than its box, so the text is squeezed", …}
+```
+
+- A defect that both have is given once, without `view`. Both have it when it is about the same two things in each other's way (`W402`, `W403`, `W404`, `W407`, `W409`, `W410`), or the same place in the document (the other codes). An edge drawn to a collapsed card is still the edge it was.
+- A diagnostic that lists several things is given as `view: "<id>"` would give it, as soon as one of them is new. So a `W403` with `view` counts every crossing of that view, and the number is not to be added to that of the whole document.
+- They count as warnings, so `archflow check --strict` exits 2 on them. `stats` stays that of the whole document.
+
+`diagram_render` counts items in `errors` and `warnings`. `diagram_write` and `diagram_patch` use `errorCount` and `warningCount`, since their `warnings` holds the remarks of the coordinate guard. A successful write also has `stats` (as in `diagram_render`). The diagnostics and `stats` of a write are those of `diagram_render` without `view`. `stats` is `null`, with the reason in `notes`, when the file still has errors it had before or when the layout check fails; the write stays applied either way.
 
 ### What the write tools have in common
 

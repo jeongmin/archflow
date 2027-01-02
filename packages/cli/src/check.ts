@@ -8,7 +8,9 @@
  *
  * Without `view` the **whole document** is checked, also when it has a default view and the picture
  * shows that one: a view can hide or collapse the part that has the defect, and a check that left it out
- * would read as "no problems". With `view`, only what that view draws is checked.
+ * would read as "no problems". A view can also have defects of its own (`viewDefects.ts`), and those of the
+ * default view are in the picture the caller looks at, so they are added, marked with `view`.
+ * With `view`, only what that view draws is checked.
  */
 import { DEFAULT_THEME } from "@archflow/core";
 import type { Diagnostic, Rect, Scene, ThemeMode } from "@archflow/core";
@@ -16,16 +18,20 @@ import { lintScene } from "@archflow/scene";
 import { exitCodeFor } from "./format-diagnostics.js";
 import { buildPathIndex } from "./paths.js";
 import { render } from "./render.js";
+import { defectsOnlyIn } from "./viewDefects.js";
 
 export interface CheckResult {
-  /** validate diagnostics + W4xx. If validate has errors, only the validate diagnostics. */
+  /**
+   * validate diagnostics + W4xx. If validate has errors, only the validate diagnostics. Those with `view`
+   * come last and are not defects of the whole document: only its default view has them.
+   */
   diagnostics: Diagnostic[];
   exitCode: 0 | 1 | 2;
   /** What `svg` shows. Not always what `diagnostics` and `stats` are about: see `defaultView`. */
   scene?: Scene;
   /**
    * Set when no view was asked for and the document has a default view: `scene` and `svg` show that view,
-   * while `diagnostics` and `stats` are those of the whole document.
+   * while `stats` and the `diagnostics` without `view` are those of the whole document.
    */
   defaultView?: string;
   /**
@@ -48,12 +54,13 @@ export async function runCheck(
 
   const paths = buildPathIndex(r.doc, r.model);
   const checked = r.defaultView === undefined ? r.scene : r.wholeScene();
-  const lint = lintScene(checked, {
-    ...paths,
-    fontSize: r.doc.theme?.fontSize ?? DEFAULT_THEME.fontSize,
-    model: r.model,
-  });
-  const diagnostics = [...r.diagnostics, ...lint];
+  const ctx = { ...paths, fontSize: r.doc.theme?.fontSize ?? DEFAULT_THEME.fontSize, model: r.model };
+  const lint = lintScene(checked, ctx);
+  const { defaultView } = r;
+  const ofView = defaultView === undefined
+    ? []
+    : defectsOnlyIn(r.scene, checked, lint, ctx).map((d) => ({ ...d, view: defaultView }));
+  const diagnostics = [...r.diagnostics, ...lint, ...ofView];
   const visible = checked.nodes.filter((n) => !n.hidden);
   return {
     diagnostics,
