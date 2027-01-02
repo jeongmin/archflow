@@ -2538,3 +2538,61 @@ The editor is not in the package. A change to `AGENTS.md`, `docs/guide/yaml.md` 
 1. Set `version` in `packages/archflow/package.json`, then run `npm install` so that `package-lock.json` follows.
 2. `npm run verify` and `npm run verify:pack`.
 3. `cd packages/archflow && npm publish` (`prepack` builds again, and `publishConfig` makes the scoped package public).
+
+## 2027-01-02 — CI and the rules of `main`
+
+Everything had been run on macOS by hand. `.github/workflows/ci.yml` runs the four checks on Linux, with Node 20 and Node 24, for every push to `main` and every pull request: `verify`, the editor build, `eval:corpus` and `verify:pack`. On GitHub, `main` refuses force pushes and deletion, a pull request merges only when both jobs pass, and a merged branch is deleted.
+
+## 2027-01-02 — README pictures are reproducible
+
+The four first-draft pictures came from two documents that were not in the repository.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Sources | `docs/assets/readme/shop-first-draft*.arch.yaml` | Next to their pictures, outside the directories the layout benchmark and the tests scan: their lines cross on purpose |
+| Script | `tooling/readme-pictures.mjs` (`npm run docs:pictures`) | Writes all twelve pictures. `-- --check` compares them with the committed ones. Meaningful on macOS only, since PNG text depends on the fonts of the machine, so it is not in CI or `verify` |
+
+Run `npm run docs:pictures -- --check` after a change to rendering: a difference means the pictures of the README are stale.
+
+## 2027-01-02 — Line numbers in JSON diagnostics
+
+`check --json` and `validate --json` named a path but no line, and the MCP tools gave a line for validation diagnostics only.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Mapping | `io/src/lines.ts` | `withLines(source, diagnostics)` adds `line` (1-based, in the source as given, CRLF included). The CLI and the MCP server both use it |
+| CLI | `cli/src/run.ts` | Only with `--json`; the text output is unchanged |
+| MCP | `mcp/src/tools.ts` | `diagram_render`, `diagram_write`, `diagram_patch` and `diagram_read` (`normalized`) give `line` on every item that resolves, layout diagnostics (W4xx) included |
+| Tests | `cli/src/usability.test.ts`, `mcp/src/tools.test.ts` | |
+
+A path that ends in a map key points at the key, so a diagnostic about a whole list points at `edges:`. A field that is not written out (inside an EdgeString, or missing) points at the enclosing item. A YAML syntax error has no path and so no line, except in the write tools, which take it from the parser.
+
+> [!note] Remaining
+> After a rejected `diagram_patch` the lines count in the document the patch would have produced, which the agent has not seen.
+
+## 2027-01-02 — CLI: light and dark pictures in one export
+
+A README that follows GitHub's theme took two export runs and a hand-written `<picture>` element.
+
+| Piece | Location | Notes |
+|---|---|---|
+| `export --theme both` | `cli/src/run.ts` | Renders once per mode before writing anything. Each output path gets the light file, and the same path with `-dark` before its last extension the dark one, byte-identical to two runs |
+| `<picture>` element | `cli/src/bothThemes.ts` | Printed on stdout with `--png` or `--svg` (PNG preferred). `alt` is `meta.title`, escaped; a space is `%20` in `srcset` |
+| Arguments | `cli/src/commands.ts` | `both` is a value of `export` only and needs an output flag (exit 2) |
+| Tests | `cli/src/bothThemes.test.ts` | |
+
+## 2027-01-02 — The default view outside the editor
+
+The editor opens a document in its `default: true` view, but `export`, `check --png` and the MCP `diagram_render` ignored the mark and drew everything.
+
+| Piece | Location | Notes |
+|---|---|---|
+| Picture | `cli/src/render.ts` | Without a view: the default view, or everything if there is none. `all` is always everything. `RenderResult.defaultView` is set when the default was drawn unasked |
+| Diagnostics and stats | `cli/src/check.ts` | Of the whole document unless a view is named, since a view can hide or collapse the part with the defect. The second Scene comes from the same layout. `diagram_render` and the write tools share this |
+| What the caller is told | `cli/src/run.ts`, `mcp/src/tools.ts` | `export` and `check --png` name the view on stderr, `diagram_render` in `view` and `note` |
+| Tests | `tests/defaultView.test.ts`, `cli/src/defaultView.test.ts`, `mcp/src/tools.test.ts` | The first compares the picture of the editor store, `render` and `diagram_render` |
+
+Documents without a default view give the same bytes as before. For the next release note: a document with a default view, exported without `--view`, now gives the picture of that view.
+
+> [!note] Remaining
+> A default view with `collapse` or `expand` can have defects the whole document does not have; only `check --view <id>` (or `view` in `diagram_render`) reports them.
