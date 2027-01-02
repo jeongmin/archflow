@@ -23,6 +23,10 @@ archflow check path/to/diagram.arch.yaml --json --png /tmp/diagram.png
   installing. In a clone of the Archflow repository, `npm run cli -- check …` runs the same CLI from source.
 - `--theme dark|light` on `check` and `export` (and `theme` on `diagram_render`) draws the other mode without editing
   the file. Without it the picture follows `theme.mode`.
+- Without `--view`, `check` diagnoses and counts the whole document, and the picture (`export`, `check --png`,
+  `diagram_render`) is the one a person sees on opening it: the view with `default: true`, or everything if there is
+  none. The output says when it drew the default view. `--view all` draws everything; `check --view <id>` diagnoses that
+  view alone.
 - `-` as the file reads stdin (`validate`, `check`, `export`, `fmt`). An unknown flag, an unknown `--view` or a
   missing flag value is an error, not ignored. `archflow <command> --help` lists the flags.
 - **Open the PNG as an image.** W4xx only catches computable defects (overflow, run-through, crossing, overlap). Reading

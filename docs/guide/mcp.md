@@ -24,7 +24,7 @@ Every tool's `file` must be an **absolute path** ending in `.arch.yaml`. Relativ
 | Tool | Input | What it does |
 |---|---|---|
 | `diagram_read` | `file`, `format?` = `outline` (default) · `yaml` · `normalized` | Reads the structure. outline shows a tree with one line per node, one line per edge (the source EdgeString) and only the names of kinds, variants and views, so it uses the fewest tokens. Coordinate values are not included; nodes are only marked `(placed by hand)` |
-| `diagram_render` | `file`, `view?`, `image?` (default true), `theme?` = `light` · `dark` (default: the document's `theme.mode`) | Runs validation → auto layout → W4xx layout diagnostics and returns the diagnostics and statistics as JSON plus a **PNG image**. If there are validation errors, only diagnostics come back, with no image. A `view` the document does not define is an error that lists the views |
+| `diagram_render` | `file`, `view?`, `image?` (default true), `theme?` = `light` · `dark` (default: the document's `theme.mode`) | Runs validation → auto layout → W4xx layout diagnostics and returns the diagnostics and statistics as JSON plus a **PNG image**. If there are validation errors, only diagnostics come back, with no image. Without `view`, diagnostics and stats are of the whole document, and the picture is the one a person sees on opening it: the `default: true` view if there is one, named in `view` and `note` of the result, or else everything. `view: "all"` shows everything; another id checks and shows that view alone. A `view` the document does not define is an error that lists the views |
 | `diagram_write` | `file`, `yaml`, `create?` | Writes the full YAML text and returns the diagnostics and stats of the result. For new diagrams or large structural changes. `create: true` is for new files only (rejected if the file exists); omitted, it only overwrites an existing file (rejected if there is none) |
 | `diagram_patch` | `file`, `ops: DocPatchOp[]` | Applies a list of ops to the source text with minimal intrusion (comments, key order and quotes are preserved), and returns the diagnostics and stats of the result. For local edits that need reference cleanup, such as deleting, moving or renaming nodes |
 
@@ -55,7 +55,7 @@ All tools return diagnostics grouped by code and severity, so a repeated one doe
 | `items[].path` | Path from the document root, as in `check --json` |
 | `items[].detail`, `.hint`, `.line`, `.suggestions` | Only where they apply |
 
-`diagram_render` counts items in `errors` and `warnings`. `diagram_write` and `diagram_patch` use `errorCount` and `warningCount`, since their `warnings` holds the remarks of the coordinate guard. A successful write also has `stats` (as in `diagram_render`). It is `null`, with the reason in `notes`, when the file still has errors it had before or when the layout check fails; the write stays applied either way.
+`diagram_render` counts items in `errors` and `warnings`. `diagram_write` and `diagram_patch` use `errorCount` and `warningCount`, since their `warnings` holds the remarks of the coordinate guard. A successful write also has `stats` (as in `diagram_render`). The diagnostics and `stats` of a write are always of the whole document, as in `diagram_render` without `view`. `stats` is `null`, with the reason in `notes`, when the file still has errors it had before or when the layout check fails; the write stays applied either way.
 
 ### What the write tools have in common
 

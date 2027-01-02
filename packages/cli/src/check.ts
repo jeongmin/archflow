@@ -4,7 +4,11 @@
  *
  * validate looks only at syntax and references. Defects that **show only in the picture**, such as
  * label overflow, run-throughs and crossings, can be computed only from a laid-out Scene, which is
- * why this is a separate step. The CLI and MCP (`diagram_render`) share this function.
+ * why this is a separate step. The CLI and MCP (`diagram_render` and the write tools) share this function.
+ *
+ * Without `view` the **whole document** is checked, also when it has a default view and the picture
+ * shows that one: a view can hide or collapse the part that has the defect, and a check that left it out
+ * would read as "no problems". With `view`, only what that view draws is checked.
  */
 import { DEFAULT_THEME } from "@archflow/core";
 import type { Diagnostic, Rect, Scene, ThemeMode } from "@archflow/core";
@@ -17,7 +21,13 @@ export interface CheckResult {
   /** validate diagnostics + W4xx. If validate has errors, only the validate diagnostics. */
   diagnostics: Diagnostic[];
   exitCode: 0 | 1 | 2;
+  /** What `svg` shows. Not always what `diagnostics` and `stats` are about: see `defaultView`. */
   scene?: Scene;
+  /**
+   * Set when no view was asked for and the document has a default view: `scene` and `svg` show that view,
+   * while `diagnostics` and `stats` are those of the whole document.
+   */
+  defaultView?: string;
   /**
    * The **static** SVG (no flow overlay): callers of `check` only rasterise it (`check --png`, MCP
    * `diagram_render`). For the moving file output use `render`.
@@ -32,28 +42,30 @@ export async function runCheck(
 ): Promise<CheckResult> {
   const view = opts.view ?? null;
   const r = await render(source, { view, html: false, ...(opts.theme ? { theme: opts.theme } : {}) });
-  if (!r.scene || !r.doc || !r.model) {
+  if (!r.scene || !r.doc || !r.model || !r.wholeScene) {
     return { diagnostics: r.diagnostics, exitCode: exitCodeFor(r.diagnostics, opts.strict) };
   }
 
   const paths = buildPathIndex(r.doc, r.model);
-  const lint = lintScene(r.scene, {
+  const checked = r.defaultView === undefined ? r.scene : r.wholeScene();
+  const lint = lintScene(checked, {
     ...paths,
     fontSize: r.doc.theme?.fontSize ?? DEFAULT_THEME.fontSize,
     model: r.model,
   });
   const diagnostics = [...r.diagnostics, ...lint];
-  const visible = r.scene.nodes.filter((n) => !n.hidden);
+  const visible = checked.nodes.filter((n) => !n.hidden);
   return {
     diagnostics,
     exitCode: exitCodeFor(diagnostics, opts.strict),
     scene: r.scene,
+    ...(r.defaultView === undefined ? {} : { defaultView: r.defaultView }),
     svg: r.pngInputSvg,
     stats: {
       nodes: visible.length,
       leaves: visible.filter((n) => !n.isContainer || n.collapsed).length,
-      edges: r.scene.edges.filter((e) => !e.hidden).length,
-      bounds: r.scene.bounds,
+      edges: checked.edges.filter((e) => !e.hidden).length,
+      bounds: checked.bounds,
     },
   };
 }

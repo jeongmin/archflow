@@ -271,6 +271,12 @@ Converting text to outlines (paths) is **not recommended**: no search or editing
 > browsers and resvg agree. `--theme light|dark` of `export` and `check`, and `theme` of the MCP `diagram_render`, apply
 > `withThemeMode` between validation and resolution. The headless PNG stands on the theme background.
 
+> [!note] Implementation status (2027-01-02): the view of a headless render
+> Without a view, `export`, `check --png` and the MCP `diagram_render` draw the view with `default: true`, like the
+> editor on opening the document, and say so; without such a view they draw everything, and `all` always does.
+> `check`, `diagram_render` and the MCP write tools diagnose and count the whole document unless a view is named: a
+> view with `others: hide` or `collapse` leaves out parts that can have defects.
+
 ### 4.2 PNG (`export/png.ts`)
 
 **PNG is always static.** A raster cannot move, and dots frozen into it would read as a different line style.

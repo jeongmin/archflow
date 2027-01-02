@@ -78,7 +78,10 @@ async function main(argv: readonly string[], host: readonly HostCommand[]): Prom
     if (htmlOut) writeFileSync(htmlOut, r.html!, "utf8");
     if (pngOut) writeFileSync(pngOut, await svgToPng(r.pngInputSvg!, { background: pngBackground(r.scene.theme) }));
     if (!svgOut && !htmlOut && !pngOut) process.stdout.write(r.svg! + "\n");
-    process.stderr.write(`export ok — nodes ${r.scene.nodes.length}, edges ${r.scene.edges.length}\n`);
+    const drawn = r.defaultView === undefined
+      ? ""
+      : `, view ${r.defaultView} (the default view of the document; --view all draws everything)`;
+    process.stderr.write(`export ok — nodes ${r.scene.nodes.length}, edges ${r.scene.edges.length}${drawn}\n`);
     return 0;
   }
 
@@ -95,6 +98,12 @@ async function main(argv: readonly string[], host: readonly HostCommand[]): Prom
   if (pngOut && r.svg) {
     writeFileSync(pngOut, await svgToPng(r.svg, { background: pngBackground(r.scene!.theme) }));
     process.stderr.write(`png → ${pngOut}\n`);
+    if (r.defaultView !== undefined) {
+      process.stderr.write(
+        `the png shows view ${r.defaultView} (the default view of the document; --view all draws everything), ` +
+          "the diagnostics and counts are of the whole document\n",
+      );
+    }
   }
   if (r.stats) {
     const { nodes, leaves, edges, bounds } = r.stats;

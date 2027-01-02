@@ -299,9 +299,14 @@ views:
 | `focus` | `highlight` emphasizes the selection |
 | `flow` | `true` makes every selected edge flow while this view is open ([Flowing edges](#flowing-edges)). With an empty `match`, every edge |
 | `collapse` / `expand` | Containers to collapse or expand in this view only |
-| `default: true` | Open the document in this view (only one, `E208`) |
+| `default: true` | Open the document in this view (only one, `E208`). It is also the picture of `archflow export`, `check --png` and the MCP tool `diagram_render` when no view is named |
 
 > `id: all` is a **reserved word** (`E207`): the toolbar's `All` occupies that slot.
+
+`--view <id>` (`view` in `diagram_render`) draws another view, and `--view all` draws everything. Naming no view
+changes the picture only: `archflow check` and the MCP tools still diagnose the whole document, so a defect in a part
+that the default view hides is reported. `check --view <id>` diagnoses what that one view draws; use it for a view with
+`collapse` or `expand`, which can have defects of its own.
 
 ---
 

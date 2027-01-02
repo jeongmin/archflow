@@ -13,7 +13,12 @@ export interface RenderResult {
   /** A document that passed validation and its resolution, for diagnostic paths (`buildPathIndex`). */
   doc?: ArchDoc;
   model?: ResolvedModel;
+  /** What the picture shows: the view asked for, or else the default view, or else everything. */
   scene?: Scene;
+  /** The id of the document's default view, when it was drawn because the caller named no view. */
+  defaultView?: string;
+  /** The Scene of the whole document, from the same layout. It is `scene` itself when no view was drawn. */
+  wholeScene?: () => Scene;
   /** The SVG as a file or stdout: edges that flow move, unless the caller passed `motion: false`. */
   svg?: string;
   /**
@@ -26,6 +31,11 @@ export interface RenderResult {
 
 function viewStateFor(activeViewId: string | null): ViewState {
   return { activeViewId, sessionCollapsed: new Map() };
+}
+
+/** The view the editor opens the document in (01-schema §5.1). Validation allows at most one (E208). */
+function defaultViewOf(doc: ArchDoc): string | undefined {
+  return doc.views?.find((v) => v.default === true)?.id;
 }
 
 function unknownView(doc: ArchDoc, view: string | null): Diagnostic | undefined {
@@ -45,6 +55,8 @@ function unknownView(doc: ArchDoc, view: string | null): Diagnostic | undefined 
  * draws the SVG once more).
  * `motion: false` makes the SVG and the HTML static too (`export --no-motion`), for a target that should
  * not move, such as a slide or a document that is read as a still.
+ * Without `view` the picture is the one the editor opens with: the default view of the document, or
+ * everything when it has none. `view: "all"` is everything in any case.
  * `theme` draws the document in that mode instead of its own `theme.mode` (`export --theme`).
  */
 export async function render(
@@ -66,11 +78,18 @@ export async function render(
   const doc = opts.theme ? withThemeMode(written, opts.theme) : written;
   const model = resolve(doc);
   const lay = await layout(model, toLayoutOptions(doc.defaults?.layout));
-  const scene = compile(model, lay, viewStateFor(opts.view ?? null), { router: route });
+  const defaultView = opts.view == null ? defaultViewOf(doc) : undefined;
+  const draw = (view: string | null): Scene => compile(model, lay, viewStateFor(view), { router: route });
+  const view = opts.view ?? defaultView ?? null;
+  const scene = draw(view);
+  const wholeScene = (): Scene => (view === null || view === "all" ? scene : draw(null));
   const motion = opts.motion !== false;
   const pngInputSvg = toSvg(scene, { motion: false });
   const svg = motion ? toSvg(scene, { motion: true }) : pngInputSvg;
   const html = opts.html === false ? undefined
     : toStandaloneHtml(scene, { motion, ...(opts.sourceYaml ? { sourceYaml: source } : {}) });
-  return { diagnostics, doc, model, scene, svg, pngInputSvg, html };
+  return {
+    diagnostics, doc, model, scene, ...(defaultView === undefined ? {} : { defaultView }), wholeScene,
+    svg, pngInputSvg, html,
+  };
 }

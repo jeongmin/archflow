@@ -124,7 +124,7 @@ export const readInput = {
 
 export const renderInput = {
   file: fileArg,
-  view: z.string().optional().describe("Id of the view to render. Omit (or all) for the whole document; an id the document does not define is an error"),
+  view: z.string().optional().describe("Id of the view to check and render; all is the whole document. Omit to check the whole document and get the picture a person sees on opening it: the view with default: true, or everything if there is none. An id the document does not define is an error"),
   image: z.boolean().optional().describe("Whether to return a PNG image as well. Default true"),
   theme: z
     .enum(["light", "dark"])
@@ -340,6 +340,8 @@ export async function diagramRender(args: RenderArgs): Promise<ToolResult> {
     ...(args.theme ? { theme: args.theme } : {}),
   });
   const errors = result.diagnostics.filter((d) => d.severity === "error").length;
+  // Only with a picture: without one, the whole document is all that the result is about.
+  const shown = args.image === false ? undefined : result.defaultView;
   const summary = {
     file: args.file,
     exitCode: result.exitCode,
@@ -348,10 +350,14 @@ export async function diagramRender(args: RenderArgs): Promise<ToolResult> {
     stats: result.stats ?? null,
     diagnostics: groupDiagnostics(result.diagnostics),
     ...(result.svg === undefined ? { note: "Not rendered because of validation errors; fix the errors first" } : {}),
+    ...(shown === undefined ? {} : {
+      view: shown,
+      note: `The picture shows "${shown}", the default view of the document; diagnostics and stats are of the whole document. Use view: "all" to see everything, view: "${shown}" to check that view alone`,
+    }),
   };
   const content: ToolContent[] = [json(summary)];
   if (result.svg !== undefined && args.image !== false) {
-    const b = result.stats?.bounds;
+    const b = result.scene?.bounds;
     const longest = b === undefined ? 0 : Math.max(b.w, b.h);
     const scale = longest > 0 ? Math.min(PNG_MAX_SCALE, PNG_MAX_EDGE / longest) : PNG_MAX_SCALE;
     const png = await svgToPng(result.svg, { scale, background: pngBackground(result.scene!.theme) });

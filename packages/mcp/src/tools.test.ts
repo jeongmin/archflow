@@ -150,6 +150,48 @@ describe("diagram_render", () => {
   });
 });
 
+describe("a document with a default view", () => {
+  /** The default view hides `c` and `d`, and with them the edge that has no label (W405). */
+  const source = [
+    "version: 1", "nodes: [{id: a}, {id: b}, {id: c}, {id: d}]", "edges:", '  - "a -> b | go"', '  - "c -> d"',
+    "views:", "  - {id: front, match: {nodes: [a, b]}, others: hide, default: true}", "",
+  ].join("\n");
+
+  it("render shows that view and says so; diagnostics and stats are of the whole document", async () => {
+    const file = put("d.arch.yaml", source);
+    rasterised.length = 0;
+    const plain = await diagramRender({ file });
+    const front = await diagramRender({ file, view: "front" });
+    const all = body(await diagramRender({ file, view: "all" }));
+    expect(rasterised[0]).toBe(rasterised[1]);
+    expect(rasterised[0]).not.toBe(rasterised[2]);
+    expect(plain.content[1]).toEqual(front.content[1]);
+
+    const { view, note, ...rest } = body(plain);
+    expect(view).toBe("front");
+    expect(note).toContain("diagnostics and stats are of the whole document");
+    expect(rest).toEqual(all);
+    expect(rest).toMatchObject({ warnings: 1, stats: { nodes: 4, edges: 2 }, diagnostics: [{ code: "W405" }] });
+    expect(body(front)).toMatchObject({ warnings: 0, stats: { nodes: 2, edges: 1 } });
+    expect(body(await diagramRender({ file, image: false }))).toEqual(all);
+  });
+
+  it("write and patch return the diagnostics and stats that render gives", async () => {
+    const file = path.join(dir, "d.arch.yaml");
+    const same = async (written: ToolResult) => {
+      const w = body(written);
+      const r = body(await diagramRender({ file }));
+      expect([w.diagnostics, w.stats, w.warningCount]).toEqual([r.diagnostics, r.stats, r.warnings]);
+      return w;
+    };
+    expect((await same(await diagramWrite({ file, yaml: source, create: true }))).warningCount).toBe(1);
+    const patched = await same(
+      await diagramPatch({ file, ops: [{ op: "node.add", parentId: null, node: { id: "outside" } }] }),
+    );
+    expect(patched.stats).toMatchObject({ nodes: 5 });
+  });
+});
+
 describe("diagram_write", () => {
   it("create rules: a missing file is rejected without create, an existing one is rejected with create", async () => {
     const missing = path.join(dir, "new.arch.yaml");

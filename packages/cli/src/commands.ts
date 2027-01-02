@@ -26,7 +26,14 @@ export interface CommandSpec {
 
 const JSON_FLAG: FlagSpec = { name: "--json", help: "Print the diagnostics as a JSON array, one entry per item" };
 const STRICT: FlagSpec = { name: "--strict", help: "Exit 2 when there are warnings" };
-const VIEW: FlagSpec = { name: "--view", value: "id", help: "Draw this view of the document (all: everything)" };
+const VIEW: FlagSpec = {
+  name: "--view", value: "id",
+  help: "Draw this view (all: everything). Without it: the view with default: true, or else everything",
+};
+const CHECK_VIEW: FlagSpec = {
+  name: "--view", value: "id",
+  help: "Check and draw this view only. Without it: check everything, draw the default view if there is one",
+};
 const THEME: FlagSpec = {
   name: "--theme", value: "light|dark", values: ["light", "dark"],
   help: "Draw in this mode instead of the theme.mode of the document",
@@ -48,7 +55,7 @@ export const COMMANDS: readonly CommandSpec[] = [
     name: "check",
     summary: "Validate, lay out and report layout problems",
     file: "file.arch.yaml",
-    flags: [JSON_FLAG, STRICT, VIEW, THEME, { name: "--png", value: "out.png", help: "Also save the picture as a PNG" }],
+    flags: [JSON_FLAG, STRICT, CHECK_VIEW, THEME, { name: "--png", value: "out.png", help: "Also save the picture as a PNG" }],
     example: "archflow check diagram.arch.yaml --png diagram.png",
     exits: CHECK_EXITS,
   },
