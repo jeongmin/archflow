@@ -270,6 +270,8 @@ Converting text to outlines (paths) is **not recommended**: no search or editing
 > laid over opaque leaf boxes in their own shape) and a halo under the highlight ring: plain SVG, no CSS filters, so that
 > browsers and resvg agree. `--theme light|dark` of `export` and `check`, and `theme` of the MCP `diagram_render`, apply
 > `withThemeMode` between validation and resolution. The headless PNG stands on the theme background.
+> `export --theme both` renders once per mode: each output path gets the light file and `-dark` before its last
+> extension the dark one, the same bytes as two runs, and `--png` or `--svg` also prints a `<picture>` element.
 
 ### 4.2 PNG (`export/png.ts`)
 
